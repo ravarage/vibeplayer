@@ -113,6 +113,14 @@ fun NetworkScreen(
     val askLocal = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { localAllowed = it }
     LaunchedEffect(Unit) { if (!localAllowed) askLocal.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
 
+    val network = rememberNetworkState()
+    val openAppSettings = {
+        context.startActivity(
+            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(android.net.Uri.fromParts("package", context.packageName, null))
+        )
+    }
+
     fun openLink(url: String) {
         val u = url.trim()
         if (u.isEmpty()) return
@@ -137,6 +145,31 @@ fun NetworkScreen(
         }
     ) { pad ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(pad), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+            if (network == NetworkState.BLOCKED || network == NetworkState.OFFLINE) {
+                item {
+                    val blocked = network == NetworkState.BLOCKED
+                    androidx.compose.material3.Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                            .semantics { contentDescription = "net_blocked" }
+                    ) {
+                        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            VibeIcon(R.drawable.ic_wifi_off, size = 24.dp, tint = MaterialTheme.colorScheme.onErrorContainer)
+                            Column {
+                                Text(if (blocked) "Android is blocking this app's network" else "No network connection", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (blocked) "The phone is online, but Vibe Player may not use it. Check Network permission, Wi-Fi and mobile data " +
+                                        "in the app's settings, and restricted networking mode and data saver in the phone's."
+                                    else "Nothing here can open until the phone is back online.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                if (blocked) TextButton(onClick = openAppSettings) { Text("Open app settings") }
+                            }
+                        }
+                    }
+                }
+            }
             if (!localAllowed) {
                 item {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -145,10 +178,7 @@ fun NetworkScreen(
                             "Servers on your Wi-Fi (NAS, PC, DLNA) need the Nearby devices permission. Internet links work without it.",
                             style = MaterialTheme.typography.bodySmall
                         )
-                        TextButton(onClick = {
-                            context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                                .setData(android.net.Uri.fromParts("package", context.packageName, null)))
-                        }) { Text("Open app permissions") }
+                        TextButton(onClick = openAppSettings) { Text("Open app permissions") }
                     }
                 }
             }

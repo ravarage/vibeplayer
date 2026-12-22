@@ -75,6 +75,8 @@ fun MoreSheet(
     onSavePicture: (PictureAdjust) -> Unit = {},
     bookmarkCount: Int = 0,
     onOpenBookmarks: (() -> Unit)? = null,
+    queueSize: Int = 0,
+    onOpenQueue: () -> Unit = {},
     folderShow: FolderShowControls? = null,
     shaders: ShaderControls? = null
 ) {
@@ -141,6 +143,7 @@ fun MoreSheet(
                 },
                 isSelected = abLoopAMs != null,
                 onClick = onCycleAbLoop,
+                icon = com.vibeplayer.R.drawable.ic_timer,
                 modifier = Modifier.semantics {
                     contentDescription = "ab_repeat"
                     testTag = "ab_repeat"
@@ -153,6 +156,7 @@ fun MoreSheet(
                 subtitle = if (loopFile) "On" else "Off",
                 isSelected = loopFile,
                 onClick = onToggleLoopFile,
+                icon = com.vibeplayer.R.drawable.ic_replay,
                 modifier = Modifier.semantics {
                     contentDescription = "loop_file"
                     testTag = "loop_file"
@@ -166,9 +170,25 @@ fun MoreSheet(
                     subtitle = if (bookmarkCount == 0) "Save spots in this video" else "$bookmarkCount saved",
                     isSelected = false,
                     onClick = onOpenBookmarks,
-                    modifier = Modifier.semantics {
+                    icon = com.vibeplayer.R.drawable.ic_bookmarks,
+                modifier = Modifier.semantics {
                         contentDescription = "bookmarks"
                         testTag = "bookmarks"
+                    }
+                )
+            }
+        }
+        if (queueSize > 0) {
+            item {
+                TrackRow(
+                    title = "Queue",
+                    subtitle = if (queueSize == 1) "1 video plays after this one" else "$queueSize videos play after this one",
+                    isSelected = false,
+                    onClick = onOpenQueue,
+                    icon = com.vibeplayer.R.drawable.ic_playlist_play,
+                    modifier = Modifier.semantics {
+                        contentDescription = "queue"
+                        testTag = "queue"
                     }
                 )
             }
@@ -188,6 +208,7 @@ fun MoreSheet(
                 subtitle = rotationMode.label + if (rotationMode == RotationMode.AUTO) " (follows the video)" else "",
                 isSelected = rotationMode != RotationMode.AUTO,
                 onClick = onCycleRotation,
+                icon = com.vibeplayer.R.drawable.ic_screen_rotation,
                 modifier = Modifier.semantics {
                     contentDescription = "rotate"
                     testTag = "rotate"

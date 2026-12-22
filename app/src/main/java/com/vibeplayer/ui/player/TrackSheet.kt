@@ -99,7 +99,11 @@ fun SubtitleTrackSheet(
     onOpenSync: (() -> Unit)? = null,
     onLoadSubtitle: (() -> Unit)? = null,
     /** Previous (false) or next (true) subtitle line; the panel stays open so the line can be heard again. */
-    onSubSeek: ((Boolean) -> Unit)? = null
+    onSubSeek: ((Boolean) -> Unit)? = null,
+    onOpenStyle: (() -> Unit)? = null,
+    /** P14: the subtitle shown at the top along with the first one, or null; [onSelectSecond] null hides the choice. */
+    secondTrackId: Int? = null,
+    onSelectSecond: ((Track?) -> Unit)? = null
 ) {
     TrackRecomposition("SubtitleTrackSheet")
     val subTracks = remember(tracks) { tracks.filter { it.type == "sub" } }
@@ -108,6 +112,9 @@ fun SubtitleTrackSheet(
         title = "Subtitles",
         onDismiss = onDismiss,
         headerActions = {
+            if (onOpenStyle != null) {
+                PanelChip(text = "Style", icon = com.vibeplayer.R.drawable.ic_palette, onClick = onOpenStyle, tag = "subtitle_style")
+            }
             if (onOpenSync != null) {
                 PanelChip(text = "Sync", icon = com.vibeplayer.R.drawable.ic_timer, onClick = onOpenSync, tag = "subtitle_sync")
             }
@@ -185,5 +192,33 @@ fun SubtitleTrackSheet(
                 }
             )
         }
+
+        val others = subTracks.filter { it.id != selectedTrackId }
+        if (onSelectSecond != null && selectedTrackId != null && others.isNotEmpty()) {
+            item { PanelSectionLabel("Second subtitle, at the top") }
+            item {
+                androidx.compose.foundation.layout.FlowRow(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                ) {
+                    PanelChip(text = "Off", selected = secondTrackId == null, onClick = { onSelectSecond(null) }, tag = "second_sub_off")
+                    others.forEach { t ->
+                        PanelChip(
+                            text = secondSubtitleLabel(t),
+                            selected = t.id == secondTrackId,
+                            onClick = { onSelectSecond(t) },
+                            tag = "second_sub_${t.id}"
+                        )
+                    }
+                }
+            }
+        }
     }
+}
+
+/** Short enough for a chip: "EN Signs & Songs", "JA", "#3". */
+internal fun secondSubtitleLabel(t: Track): String {
+    val name = listOfNotNull(t.lang?.uppercase(), t.title).filter { it.isNotBlank() }.joinToString(" ").ifEmpty { "#${t.id}" }
+    return if (name.length > 26) name.take(25).trimEnd() + "\u2026" else name
 }

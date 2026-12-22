@@ -990,6 +990,13 @@ class PlaybackService : Service() {
         }
     }
 
+    /** P14: plays an entry of the queue now, ahead of the ones before it. */
+    fun playQueued(item: PlayQueue.Item) {
+        PlayQueue.shared.remove(item.id)
+        Log.i("VP", "Queue: playing ${item.path}")
+        openVideo(item.path, playAfterLoad = true)
+    }
+
     fun skipToNeighbour(forward: Boolean) {
         val from = currentVideoPath ?: return
         // P10-10: next/previous from a headset or lock screen starts playback; foreground first.

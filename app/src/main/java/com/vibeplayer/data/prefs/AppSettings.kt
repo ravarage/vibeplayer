@@ -109,6 +109,11 @@ data class AppSettings(
 
     fun pictureAdjust() = com.vibeplayer.player.PictureAdjust(pictureBrightness, pictureContrast, pictureSaturation, pictureGamma)
 
+    fun withSubtitleStyle(s: com.vibeplayer.player.SubtitleStyle) = copy(
+        subtitleScale = s.scale, subtitlePos = s.pos, subtitleAssOverride = s.assOverride,
+        subtitleColor = s.color.name, subtitleOutline = s.outline.name, subtitleBox = s.box, subtitleBold = s.bold
+    )
+
     fun subtitleStyle() = com.vibeplayer.player.SubtitleStyle(
         scale = subtitleScale,
         pos = subtitlePos,

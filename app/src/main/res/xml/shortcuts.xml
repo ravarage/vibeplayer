@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="resume_last"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_resume"
+        android:shortcutShortLabel="@string/resume_short"
+        android:shortcutLongLabel="@string/resume_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.vibeplayer"
+            android:targetClass="com.vibeplayer.ResumeActivity" />
+    </shortcut>
+</shortcuts>

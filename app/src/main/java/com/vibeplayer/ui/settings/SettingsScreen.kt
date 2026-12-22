@@ -76,7 +76,7 @@ enum class SettingsPage(val title: String, val summary: String, @DrawableRes val
     PLAYBACK("Playback", "Quality mode, renderer, auto-play, background audio", R.drawable.ic_video_settings),
     CONTROLS("Gestures and controls", "Swipes, double tap, hold speed", R.drawable.ic_gesture),
     AUDIO("Audio", "Languages, night mode, volume boost", R.drawable.ic_volume_up),
-    SUBTITLES("Subtitles", "Languages, look, second subtitle, folders", R.drawable.ic_subtitles),
+    SUBTITLES("Subtitles", "Languages, size and look, folders, encoding", R.drawable.ic_subtitles),
     PICTURE("Picture", "Shaders, debanding, HDR, refresh rate", R.drawable.ic_palette),
     LIBRARY("Library and backup", "Hidden folders, back up and restore", R.drawable.ic_library_books),
     DEVELOPER("Developer", "Debug builds only", R.drawable.ic_info);
@@ -206,7 +206,7 @@ private fun PlaybackPage(settings: AppSettings, onUpdate: Update) {
         )
         SettingsSwitchRow(
             title = "Auto-play next",
-            description = "When a video ends, play the next one: the queue first, then the same folder",
+            description = "When a video ends, play the next one in the folder. Queued videos always play",
             checked = settings.autoPlayNext,
             onCheckedChange = { v -> onUpdate { it.copy(autoPlayNext = v) } }
         )

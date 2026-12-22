@@ -43,6 +43,11 @@ object NetLauncher {
         return if (uri.authority == NetFileProvider.authority(context.packageName)) NetFileProvider.parse(uri)?.first else null
     }
 
+    /** Whether [resume] can open [identity]: a stream address, or a file of a source that is still saved. */
+    fun canReopen(context: Context, identity: String, sourceIds: Set<Long>): Boolean =
+        if (identity.startsWith("content://")) sourceId(context, identity) in sourceIds
+        else com.vibeplayer.player.NetOptions.isUrl(identity)
+
     /**
      * P14: plays an address from the history (Continue Watching) again. A stream of a saved WebDAV or web
      * folder gets that source's sign-in back; the listing it came from is not loaded, so there is no next file.

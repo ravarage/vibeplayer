@@ -196,4 +196,20 @@ class TrackSelectorTest {
         assertEquals(2, result.selectedSubTrackId)
         assertTrue(result.subEnabled)
     }
+
+    @Test
+    fun secondSubtitleIsAnotherTrackOfTheAskedLanguage() {
+        val tracks = listOf(
+            Track(1, "sub", title = "Signs", lang = "eng", forced = true),
+            Track(2, "sub", title = "Full", lang = "eng"),
+            Track(3, "sub", lang = "jpn"),
+            Track(1, "audio", lang = "jpn")
+        )
+        org.junit.Assert.assertEquals(3, TrackSelector.secondSubtitle(tracks, 2, listOf("ja")))
+        org.junit.Assert.assertEquals(2, TrackSelector.secondSubtitle(tracks, 3, listOf("en")))
+        org.junit.Assert.assertEquals(1, TrackSelector.secondSubtitle(tracks, 2, listOf("en")))
+        org.junit.Assert.assertNull(TrackSelector.secondSubtitle(tracks, 3, listOf("ja")))
+        org.junit.Assert.assertNull(TrackSelector.secondSubtitle(tracks, null, listOf("ja")))
+        org.junit.Assert.assertNull(TrackSelector.secondSubtitle(tracks, 2, emptyList()))
+    }
 }

@@ -161,7 +161,8 @@ fun TrackRow(
     subtitle: String,
     isSelected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    @androidx.annotation.DrawableRes icon: Int? = null
 ) {
     Row(
         modifier = modifier
@@ -175,6 +176,10 @@ fun TrackRow(
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (icon != null) {
+            com.vibeplayer.ui.common.VibeIcon(icon, size = 20.dp, tint = if (isSelected) PanelColors.accent else PanelColors.secondaryText)
+            Spacer(modifier = Modifier.width(12.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,

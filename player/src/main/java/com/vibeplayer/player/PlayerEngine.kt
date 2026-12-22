@@ -1392,6 +1392,7 @@ class PlayerEngine(
             subtitleStyle.mpvOptions().forEach { (k, v) -> options.add("$k=$v") }
             // Chosen again by language once the new file's tracks are known (applySecondSubtitle).
             options.add("secondary-sid=no")
+            secondSubtitleChosen = false
 
             if (paused) {
                 options.add("pause=yes")
@@ -2163,12 +2164,19 @@ class PlayerEngine(
 
     @Volatile private var secondSubtitleLanguages: List<String> = emptyList()
 
+    /** The second subtitle of this file was picked by hand, so its language does not decide (command thread). */
+    private var secondSubtitleChosen = false
+
     /** Command thread: shows the second subtitle the languages ask for, or none. */
     private fun applySecondSubtitle() {
         assertCommandThread()
         if (handle == 0L || !fileLoaded) return
         val st = _state.value
-        val wanted = TrackSelector.secondSubtitle(st.tracks, st.selectedSubTrackId, secondSubtitleLanguages)
+        val wanted = if (secondSubtitleChosen) {
+            st.secondSubTrackId.takeIf { st.selectedSubTrackId != null && it != st.selectedSubTrackId }
+        } else {
+            TrackSelector.secondSubtitle(st.tracks, st.selectedSubTrackId, secondSubtitleLanguages)
+        }
         if (wanted != st.secondSubTrackId) setSecondSubtitleInternal(wanted)
     }
 
@@ -2176,7 +2184,10 @@ class PlayerEngine(
     fun setSecondSubtitle(trackId: Int?) {
         executeCommand {
             assertCommandThread()
-            if (handle != 0L) setSecondSubtitleInternal(trackId)
+            if (handle != 0L) {
+                secondSubtitleChosen = true
+                setSecondSubtitleInternal(trackId)
+            }
         }
     }
 
@@ -2293,6 +2304,8 @@ class PlayerEngine(
             assertCommandThread()
             if (handle != 0L) {
                 val value = trackId?.toString() ?: "no"
+                // mpv refuses a track that is already shown as the second subtitle.
+                if (trackId != null && trackId == _state.value.secondSubTrackId) setSecondSubtitleInternal(null)
                 MpvNative.setPropertyString(handle, "sid", value)
                 Log.i("VP", "setSubtitleTrack: sid=$value")
                 _state.update { it.copy(selectedSubTrackId = trackId) }
@@ -2329,6 +2342,7 @@ class PlayerEngine(
                 val res = MpvNative.command(handle, cmd)
                 Log.i("VP", "sub-add: path=$fdPath, title=$title, select=$select, res=$res")
                 updateTracks()
+                if (secondSubtitleLanguages.isNotEmpty()) executeCommand { applySecondSubtitle() }
             } else {
                 pendingSubtitle.getAndSet(PendingSubtitle(fdPath, title, select))?.let { closeFdPath(it.fdPath) }
                 // release() may have taken (an empty) pendingSubtitle meanwhile: nobody else closes this one.

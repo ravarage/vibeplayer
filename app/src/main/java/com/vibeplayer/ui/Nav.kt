@@ -87,10 +87,7 @@ fun BrowserNavGraph(
                 history, videos, hidden.map { it.bucketId }.toSet(), System.currentTimeMillis(),
                 // A saved source's file while the source is still there, or a plain stream address; a
                 // content:// address from another app cannot be opened again.
-                isNetworkPlayable = { address ->
-                    if (address.startsWith("content://")) NetLauncher.sourceId(context, address) in sourceIds
-                    else com.vibeplayer.player.NetOptions.isUrl(address)
-                }
+                isNetworkPlayable = { address -> NetLauncher.canReopen(context, address, sourceIds) }
             )
         }.flowOn(Dispatchers.IO)
     }
