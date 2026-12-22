@@ -81,6 +81,19 @@ object VideoFileActions {
         Log.i("VP", "History moved: $oldPath -> $newPath")
     }
 
+    /** Marks a video watched (its position goes to the end) or not watched (back to the start). */
+    suspend fun setWatched(db: AppDatabase, path: String, sizeBytes: Long, durationMs: Long, watched: Boolean) {
+        val files = db.fileSettingsDao()
+        val keys = historyKeys(path, sizeBytes)
+        // The row the browser and the player find first.
+        val key = keys.firstOrNull { files.getByKey(it) != null } ?: keys.first()
+        files.edit(key) { s ->
+            val duration = if (s.durationMs > 0L) s.durationMs else durationMs
+            s.copy(positionMs = if (watched) duration else 0L, durationMs = duration)
+        }
+        Log.i("VP", "Marked ${if (watched) "watched" else "not watched"}: $path")
+    }
+
     /** Forgets position, tracks and bookmarks of a deleted file. */
     suspend fun deleteHistory(db: AppDatabase, path: String, sizeBytes: Long) {
         for (key in historyKeys(path, sizeBytes)) {

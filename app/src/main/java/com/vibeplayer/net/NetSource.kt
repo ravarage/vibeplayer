@@ -49,6 +49,9 @@ interface NetSourceDao {
     @Query("SELECT * FROM network_sources ORDER BY name COLLATE NOCASE")
     fun observeAll(): Flow<List<NetSource>>
 
+    @Query("SELECT * FROM network_sources")
+    suspend fun all(): List<NetSource>
+
     @Query("SELECT * FROM network_sources WHERE id = :id")
     suspend fun get(id: Long): NetSource?
 

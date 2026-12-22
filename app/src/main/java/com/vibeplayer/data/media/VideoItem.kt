@@ -15,5 +15,7 @@ data class VideoItem(
     val sizeBytes: Long,
     val dateModified: Long,
     val width: Int,
-    val height: Int
+    val height: Int,
+    /** When the file arrived on the phone (seconds); a copied file keeps its old [dateModified]. */
+    val dateAdded: Long = 0L
 )

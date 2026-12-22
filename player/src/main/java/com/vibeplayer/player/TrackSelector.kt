@@ -94,6 +94,20 @@ object TrackSelector {
         return SubtitleKind.FULL
     }
 
+    /**
+     * P14: the track to show as the second subtitle: the first of [languages] that has one besides the first
+     * subtitle [firstSid], full subtitles before signs and songs. Null without a first subtitle.
+     */
+    fun secondSubtitle(tracks: List<Track>, firstSid: Int?, languages: List<String>): Int? {
+        if (firstSid == null) return null
+        val others = tracks.filter { it.type == "sub" && it.id != firstSid }
+        for (lang in languages) {
+            val matching = others.filter { langMatches(it.lang, lang) }
+            (matching.firstOrNull { getSubtitleKind(it) == SubtitleKind.FULL } ?: matching.firstOrNull())?.let { return it.id }
+        }
+        return null
+    }
+
     fun selectTracks(
         tracks: List<Track>,
         fileChoice: FileTrackChoice? = null,
