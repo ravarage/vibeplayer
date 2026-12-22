@@ -26,7 +26,9 @@ Application id and base package: `com.vibeplayer`.
 :app     com.vibeplayer
   ui.browser       folder list, video list, thumbnails
   ui.player        player screen, controls, gestures, pickers, debug overlay
-  ui.settings      settings screen
+  ui.settings      settings pages and search (SettingsRows: the row types)
+  ui.common        VibeIcon, IconAction, empty states, action rows
+  ResumeActivity   "Resume last video" for the app shortcut and the Quick Settings tile
   data.media       MediaStore repository
   data.db          Room database, DAOs, entities
   data.thumbs      thumbnail generator + disk cache
@@ -349,6 +351,13 @@ _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `en
 - **Room** (`data.db`), file key = `path + size`:
   - `FileSettings(key, positionMs, durationMs, audioTrackId, subTrackId, subEnabled, speed, aspect, lastPlayedAt)`
   - History is `FileSettings` ordered by `lastPlayedAt`; no separate table.
+  - Every change goes through `FileSettingsDao.edit` / `editOrCreate` (one transaction): the position save, track,
+    speed and delay choices run at the same time and must not write over each other. What a position save may
+    fill in is in `SavedPosition.merge`.
+- **Library** (`data.media.Library`): built off the main thread from MediaStore, history, hidden folders and saved
+  sources; Continue Watching, history per video and new counts. The browser reads only this.
+- **PlayQueue** (`playback`): in memory, ahead of NetPlaylist and FolderPlaylist for Up next and skip forward.
+- **Settings changes** use `AppSettingsRepository.update { it.copy(...) }`, applied to the stored values.
 - **DataStore** (`data.prefs`): playback mode, renderer, sort order, gesture toggles, shader preset.
 - **Thumbnails** (`data.thumbs`): `MediaMetadataRetriever` first; if it fails, a second mpv handle
   (`vo=null`, `ao=null`) with `screenshot-raw`. Encoded with `Bitmap.compress` (FFmpeg has no

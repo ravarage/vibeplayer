@@ -85,6 +85,32 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.setEqualizer(eq) }
     }
 
+    val showRemainingTime: StateFlow<Boolean> = appSettingsRepository.appSettingsFlow
+        .map { it.showRemainingTime }.distinctUntilChanged()
+        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, false)
+
+    fun toggleRemainingTime() {
+        viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.update { it.copy(showRemainingTime = !it.showRemainingTime) } }
+    }
+
+    val subtitleStyle: StateFlow<com.vibeplayer.player.SubtitleStyle> = appSettingsRepository.appSettingsFlow
+        .map { it.subtitleStyle() }.distinctUntilChanged()
+        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, com.vibeplayer.player.SubtitleStyle())
+
+    fun saveSubtitleStyle(style: com.vibeplayer.player.SubtitleStyle) {
+        viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.update { it.withSubtitleStyle(style) } }
+    }
+
+    /** Shows [track] as the second subtitle and asks for its language in the next videos too; null turns it off. */
+    fun setSecondSubtitle(track: com.vibeplayer.player.Track?) {
+        playerEngine.setSecondSubtitle(track?.id)
+        viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.update { it.copy(secondSubtitleLanguage = track?.lang.orEmpty()) } }
+    }
+
+    fun playQueued(item: com.vibeplayer.playback.PlayQueue.Item) {
+        (service ?: PlaybackService.currentInstance)?.playQueued(item)
+    }
+
     fun setNightMode(on: Boolean) {
         viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.setNightMode(on) }
     }

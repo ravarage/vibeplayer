@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -81,6 +82,27 @@ class BrowserPreferences(private val context: Context) {
             val old = p[recentLinksKey]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
             p[recentLinksKey] = old.filter { it != link }.joinToString("\n")
         }
+    }
+
+    private val folderGridKey = booleanPreferencesKey("folder_grid")
+    private val videoGridKey = booleanPreferencesKey("video_grid")
+
+    /** P14: folders as cover cards (default) or rows. */
+    val folderGridFlow: Flow<Boolean> = context.browserDataStore.data
+        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
+        .map { it[folderGridKey] ?: true }
+
+    /** P14: videos as cards or rows (default: file names are long). */
+    val videoGridFlow: Flow<Boolean> = context.browserDataStore.data
+        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
+        .map { it[videoGridKey] ?: false }
+
+    suspend fun setFolderGrid(grid: Boolean) {
+        context.browserDataStore.edit { it[folderGridKey] = grid }
+    }
+
+    suspend fun setVideoGrid(grid: Boolean) {
+        context.browserDataStore.edit { it[videoGridKey] = grid }
     }
 
     suspend fun setSortOrder(order: VideoSortOrder) {

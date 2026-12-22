@@ -526,6 +526,9 @@ class PlayerActivity : ComponentActivity() {
             val folderShow by viewModel.folderShow.collectAsState()
             val pictureAdjust by viewModel.pictureAdjust.collectAsState()
             val equalizer by viewModel.equalizer.collectAsState()
+            val showRemainingTime by viewModel.showRemainingTime.collectAsState()
+            val subtitleStyle by viewModel.subtitleStyle.collectAsState()
+            val queue by com.vibeplayer.playback.PlayQueue.shared.items.collectAsState()
             val currentRotation by rotationMode.collectAsState()
             // A lower boost setting takes effect at once (the level may now be past the new top).
             // Only mpv's volume is lowered: the media volume is never raised here (the first value can be
@@ -668,6 +671,13 @@ class PlayerActivity : ComponentActivity() {
                                 onPreviewEqualizer = { viewModel.previewEqualizer(it) },
                                 onSaveEqualizer = { viewModel.saveEqualizer(it) },
                                 onSelectShader = { viewModel.selectShaderPreset(it) },
+                                showRemainingTime = showRemainingTime,
+                                onToggleRemainingTime = { viewModel.toggleRemainingTime() },
+                                subtitleStyle = subtitleStyle,
+                                onSaveSubtitleStyle = { viewModel.saveSubtitleStyle(it) },
+                                onSelectSecondSub = { viewModel.setSecondSubtitle(it) },
+                                queue = queue,
+                                onPlayQueued = { viewModel.playQueued(it) },
                                 bookmarks = bookmarks,
                                 onAddBookmark = { viewModel.addBookmark() },
                                 onDeleteBookmark = { viewModel.deleteBookmark(it.id) },

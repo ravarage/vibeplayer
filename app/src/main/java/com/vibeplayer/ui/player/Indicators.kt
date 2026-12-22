@@ -46,7 +46,7 @@ import kotlin.math.roundToInt
 @Composable
 private fun LevelIndicator(
     visible: Boolean,
-    icon: String,
+    @androidx.annotation.DrawableRes icon: Int,
     percent: Int,
     fraction: Float,
     modifier: Modifier = Modifier,
@@ -66,7 +66,7 @@ private fun LevelIndicator(
                 .padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = icon, fontSize = 16.sp, color = Color.White)
+            com.vibeplayer.ui.common.VibeIcon(icon, size = 20.dp, tint = Color.White)
             Spacer(modifier = Modifier.height(8.dp))
             Box(
                 modifier = Modifier
@@ -103,7 +103,7 @@ fun BrightnessIndicator(
 ) {
     LevelIndicator(
         visible = visible,
-        icon = "☀",
+        icon = com.vibeplayer.R.drawable.ic_brightness_medium,
         percent = (brightness * 100f).roundToInt().coerceIn(0, 100),
         fraction = brightness,
         modifier = modifier
@@ -124,9 +124,9 @@ fun VolumeIndicator(
     LevelIndicator(
         visible = visible,
         icon = when {
-            volume <= 0 -> "🔇"
-            fraction < 0.5f -> "🔉"
-            else -> "🔊"
+            volume <= 0 -> com.vibeplayer.R.drawable.ic_volume_off
+            fraction < 0.5f -> com.vibeplayer.R.drawable.ic_volume_down
+            else -> com.vibeplayer.R.drawable.ic_volume_up
         },
         percent = shownPercent,
         fraction = fraction,
@@ -233,11 +233,10 @@ fun DoubleTapSkipIndicator(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(
-                    text = if (isLeft) "◀◀" else "▶▶",
-                    fontSize = 22.sp,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
+                com.vibeplayer.ui.common.VibeIcon(
+                    if (isLeft) com.vibeplayer.R.drawable.ic_fast_rewind else com.vibeplayer.R.drawable.ic_forward,
+                    size = 34.dp,
+                    tint = Color.White
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 val sign = if (isLeft) "-" else "+"
@@ -279,10 +278,7 @@ fun ResetZoomButton(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = "🔍",
-                    fontSize = 12.sp
-                )
+                com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_zoom_in, size = 16.dp, tint = Color.White)
                 Text(
                     text = "Reset Zoom ($percent%)",
                     color = Color.White,

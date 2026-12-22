@@ -54,9 +54,19 @@ Source of truth for task status is `PROGRESS.md` and `TASKS.md`; this is a summa
 - P12-05 rename and delete, P12-06 hidden folders, P12-09 stats overlay: by-hand checks.
 - P13-01, P13-02 network links and saved sources: SFTP, SMB, WebDAV, FTP, DLNA and a real IPTV list by hand.
 
+- P14-01..06 new library, settings pages, icons, queue, second subtitle, subtitle style panel, resume shortcut and
+  tile (0.10.0): nothing of it has run on the phone yet; tools/shower_check.sh first.
+
 ## Planned
 
-Nothing new is scheduled; the next work is closing the checks above.
+After the checks above, in this order if wanted:
+
+- Jellyfin as a saved source (its own API: posters, watched state both ways).
+- Save a network video to the phone for offline watching.
+- Thumbnails for network folders (costs a partial download per file, so only on Wi-Fi and on request).
+- Left out on purpose: thumbnails over the seek bar (the video itself follows the finger, and a second decoder
+  costs performance) and dragging subtitles (it collides with the volume and brightness swipes; the style panel
+  has a height slider).
 
 ## Known issues
 
@@ -69,7 +79,7 @@ Nothing new is scheduled; the next work is closing the checks above.
   smooth.
 - With renderer set to Vulkan, 4K clips keep copy-back and drop frames (needed for experimental HDR output);
   Auto and OpenGL ES play them smoothly.
-- Subtitle files next to a video load automatically only from folders granted in Settings > Subtitle folders
+- Subtitle files next to a video load automatically only from folders granted in Settings > Subtitles > Subtitle folders
   (the app may only read videos on its own).
 - ADPF performance hints (P10-06) do nothing on this phone: it has no ADPF support.
 - Vulkan is experimental and depends on the owner's unfinished driver port.

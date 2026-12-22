@@ -43,6 +43,11 @@ class NetRepository(private val context: Context) {
         }
     }
 
+    /** The sign-in header of the saved WebDAV or web folder source [url] belongs to; empty for any other address. */
+    suspend fun headersFor(url: String): List<String> =
+        dao.all().firstOrNull { it.username.isNotEmpty() && it.netType in setOf(NetType.WEBDAV, NetType.HTTP) && sameOrigin(it.host, url) }
+            ?.let { listOfNotNull(Http.basicAuth(it.username, Secrets.decrypt(it.secret))) } ?: emptyList()
+
     /** A playlist's text from http(s) or a content:// file chosen with the system picker. */
     fun readText(location: String, user: String = "", password: String = ""): String =
         if (location.startsWith("content://")) {
@@ -95,6 +100,15 @@ class NetRepository(private val context: Context) {
     }
 
     companion object {
+        /** Same scheme, host and port: a password never goes to another server. */
+        fun sameOrigin(a: String, b: String): Boolean {
+            fun origin(u: String) = runCatching {
+                java.net.URI(u.substringBefore('?').replace(" ", "%20")).let { Triple(it.scheme?.lowercase(), it.host?.lowercase(), it.port) }
+            }.getOrNull()?.takeIf { it.first != null && it.second != null }
+            val x = origin(a) ?: return false
+            return x == origin(b)
+        }
+
         /** A friendly one-line reason for a failed connection or listing. */
         fun explain(e: Throwable): String = when {
             e is java.net.UnknownHostException -> "Server not found: ${e.message}"

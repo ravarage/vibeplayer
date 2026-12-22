@@ -33,6 +33,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
         <activity
@@ -94,6 +95,24 @@
                 <data android:pathPattern=".*\\.ts" />
             </intent-filter>
         </activity>
+
+        <!-- P14: "Resume last video", from the app shortcut and the Quick Settings tile. -->
+        <activity
+            android:name=".ResumeActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@style/Theme.Vibeplayer.Invisible" />
+        <service
+            android:name=".ResumeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_play_arrow"
+            android:label="@string/tile_resume"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- P13: SFTP / SMB / FTP files as seekable descriptors for the player; this app only. -->
         <provider

@@ -62,11 +62,10 @@ fun DebugOverlay(
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace
                 )
-                Text(
-                    text = "✕",
-                    color = Color.LightGray,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
+                com.vibeplayer.ui.common.VibeIcon(
+                    com.vibeplayer.R.drawable.ic_close,
+                    size = 24.dp,
+                    tint = Color.LightGray,
                     modifier = Modifier
                         .clickable(onClick = onClose)
                         .padding(4.dp)

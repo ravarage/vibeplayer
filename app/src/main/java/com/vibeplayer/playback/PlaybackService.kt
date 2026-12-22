@@ -352,7 +352,12 @@ class PlaybackService : Service() {
     val currentVideoTitle: StateFlow<String> = _currentVideoTitle.asStateFlow()
 
     private val _neighbours = MutableStateFlow(Neighbours())
-    val neighbours: StateFlow<Neighbours> = _neighbours.asStateFlow()
+    /** Neighbours in the folder or network list; a queued video (P14) also counts as a next one. */
+    val neighbours: StateFlow<Neighbours> by lazy {
+        combine(_neighbours, PlayQueue.shared.items) { n, queue ->
+            if (queue.isEmpty()) n else n.copy(next = true)
+        }.stateIn(serviceScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, _neighbours.value)
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -468,6 +473,10 @@ class PlaybackService : Service() {
         serviceScope.launch {
             appSettingsRepository.appSettingsFlow.map { it.deband }.distinctUntilChanged()
                 .collect { playerEngine.setDeband(it) }
+        }
+        serviceScope.launch {
+            appSettingsRepository.appSettingsFlow.map { it.secondSubtitleLanguage }.distinctUntilChanged()
+                .collect { lang -> playerEngine.setSecondSubtitleLanguages(listOf(lang).filter { it.isNotBlank() }) }
         }
 
         // Listen for background audio setting changes
@@ -599,6 +608,13 @@ class PlaybackService : Service() {
         upNextJob = null
         _upNext.value = null
         if (currentVideoPath != u.endedPath) return // file changed meanwhile
+        if (u.queueId != null) {
+            PlayQueue.shared.remove(u.queueId)
+            Log.i("VP", "Queue: playing ${u.path}")
+            // Not from the beginning: a queued video can be one that was left half watched.
+            openVideo(u.path, playAfterLoad = true)
+            return
+        }
         Log.i("VP", "Auto-play: ${u.endedPath} ended -> ${com.vibeplayer.player.NetOptions.redact(u.path)}")
         val netItem = com.vibeplayer.net.NetPlaylist.neighbour(currentIdentity, forward = true)?.takeIf { it.identity == u.path }
         if (netItem != null) openNetItem(netItem, startFromBeginning = true)
@@ -940,12 +956,14 @@ class PlaybackService : Service() {
             return
         }
         val appSettings = appSettingsRepository.appSettingsFlow.first()
-        if (!appSettings.autoPlayNext) {
+        val queued = withContext(Dispatchers.IO) { PlayQueue.shared.peekExisting { File(it).exists() } }
+        // Queued videos were asked for one by one: they play with auto-play off too.
+        if (queued == null && !appSettings.autoPlayNext) {
             checkShouldStop()
             return
         }
-        val netNext = com.vibeplayer.net.NetPlaylist.neighbour(currentIdentity, forward = true)
-        val next = netNext?.identity ?: withContext(Dispatchers.IO) { FolderPlaylist.next(endedPath) }
+        val netNext = if (queued != null) null else com.vibeplayer.net.NetPlaylist.neighbour(currentIdentity, forward = true)
+        val next = queued?.path ?: netNext?.identity ?: withContext(Dispatchers.IO) { FolderPlaylist.next(endedPath) }
         if (next == null) {
             Log.i("VP", "Auto-play: no next file after $endedPath")
             checkShouldStop()
@@ -956,8 +974,9 @@ class PlaybackService : Service() {
         _upNext.value = UpNext(
             endedPath = endedPath,
             path = next,
-            title = netNext?.title ?: File(next).name,
-            endsAtElapsedMs = android.os.SystemClock.elapsedRealtime() + countdown * 1000L
+            title = queued?.title ?: netNext?.title ?: File(next).name,
+            endsAtElapsedMs = android.os.SystemClock.elapsedRealtime() + countdown * 1000L,
+            queueId = queued?.id
         )
         if (countdown <= 0) {
             playUpNext()
@@ -971,6 +990,13 @@ class PlaybackService : Service() {
         }
     }
 
+    /** P14: plays an entry of the queue now, ahead of the ones before it. */
+    fun playQueued(item: PlayQueue.Item) {
+        PlayQueue.shared.remove(item.id)
+        Log.i("VP", "Queue: playing ${item.path}")
+        openVideo(item.path, playAfterLoad = true)
+    }
+
     fun skipToNeighbour(forward: Boolean) {
         val from = currentVideoPath ?: return
         // P10-10: next/previous from a headset or lock screen starts playback; foreground first.
@@ -982,6 +1008,16 @@ class PlaybackService : Service() {
             savePositionSnapshot(leavingKey, leavingPosition, leavingState)
 
             if (currentVideoPath != from) return@launch
+            if (forward) {
+                val queued = withContext(Dispatchers.IO) { PlayQueue.shared.peekExisting { File(it).exists() } }
+                if (currentVideoPath != from) return@launch
+                if (queued != null) {
+                    PlayQueue.shared.remove(queued.id)
+                    Log.i("VP", "Queue: skipping to ${queued.path}")
+                    openVideo(queued.path, playAfterLoad = true, leavingPositionSaved = true)
+                    return@launch
+                }
+            }
             com.vibeplayer.net.NetPlaylist.neighbour(currentIdentity, forward)?.let { item ->
                 openNetItem(item, leavingPositionSaved = true)
                 return@launch
@@ -1418,22 +1454,15 @@ class PlaybackService : Service() {
                 playerEngine.state.value.tracks.firstOrNull { it.id == trackId && it.type == "audio" }
             } else null
             val isEnabled = (trackId != null)
-            val existing = dao.getByKey(key)
-            val updated = existing?.copy(
-                audioTrackId = trackId,
-                audioTrackTitle = track?.title,
-                audioTrackLang = track?.lang,
-                audioEnabled = isEnabled,
-                lastPlayedAt = System.currentTimeMillis()
-            ) ?: FileSettings(
-                key = key,
-                audioTrackId = trackId,
-                audioTrackTitle = track?.title,
-                audioTrackLang = track?.lang,
-                audioEnabled = isEnabled,
-                lastPlayedAt = System.currentTimeMillis()
-            )
-            dao.upsert(updated)
+            dao.edit(key) {
+                it.copy(
+                    audioTrackId = trackId,
+                    audioTrackTitle = track?.title,
+                    audioTrackLang = track?.lang,
+                    audioEnabled = isEnabled,
+                    lastPlayedAt = System.currentTimeMillis()
+                )
+            }
             Log.i("VP", "Persisted file audioTrackId=$trackId, audioEnabled=$isEnabled (${track?.lang}, ${track?.title}) for key=$key")
 
             val folderPath = folderPathForKey
@@ -1465,22 +1494,15 @@ class PlaybackService : Service() {
                 playerEngine.state.value.tracks.firstOrNull { it.id == trackId && it.type == "sub" }
             } else null
             val isEnabled = (trackId != null)
-            val existing = dao.getByKey(key)
-            val updated = existing?.copy(
-                subTrackId = trackId,
-                subTrackTitle = track?.title,
-                subTrackLang = track?.lang,
-                subEnabled = isEnabled,
-                lastPlayedAt = System.currentTimeMillis()
-            ) ?: FileSettings(
-                key = key,
-                subTrackId = trackId,
-                subTrackTitle = track?.title,
-                subTrackLang = track?.lang,
-                subEnabled = isEnabled,
-                lastPlayedAt = System.currentTimeMillis()
-            )
-            dao.upsert(updated)
+            dao.edit(key) {
+                it.copy(
+                    subTrackId = trackId,
+                    subTrackTitle = track?.title,
+                    subTrackLang = track?.lang,
+                    subEnabled = isEnabled,
+                    lastPlayedAt = System.currentTimeMillis()
+                )
+            }
             Log.i("VP", "Persisted file subTrackId=$trackId, subEnabled=$isEnabled (${track?.lang}, ${track?.title}) for key=$key")
 
             val folderPath = folderPathForKey
@@ -1520,20 +1542,14 @@ class PlaybackService : Service() {
 
             playerEngine.addSubtitleTrack(fdPath, displayName, select = true, sourceUri = uri.toString())
 
-            val existing = dao.getByKey(key)
-            val updated = existing?.copy(
-                externalSubUri = uri.toString(),
-                subEnabled = true,
-                subTrackTitle = displayName,
-                lastPlayedAt = System.currentTimeMillis()
-            ) ?: FileSettings(
-                key = key,
-                externalSubUri = uri.toString(),
-                subEnabled = true,
-                subTrackTitle = displayName,
-                lastPlayedAt = System.currentTimeMillis()
-            )
-            dao.upsert(updated)
+            dao.edit(key) {
+                it.copy(
+                    externalSubUri = uri.toString(),
+                    subEnabled = true,
+                    subTrackTitle = displayName,
+                    lastPlayedAt = System.currentTimeMillis()
+                )
+            }
             Log.i("VP", "Loaded external subtitle $uri (title=$displayName) for key=$key")
         }
     }
@@ -1586,16 +1602,12 @@ class PlaybackService : Service() {
         if (benchmarkRun) return
         val key = currentKey ?: return
         serviceScope.launch(Dispatchers.IO) {
-            val existing = dao.getByKey(key)
-            val updated = existing?.copy(
-                speed = speed.toFloat(),
-                lastPlayedAt = System.currentTimeMillis()
-            ) ?: FileSettings(
-                key = key,
-                speed = speed.toFloat(),
-                lastPlayedAt = System.currentTimeMillis()
-            )
-            dao.upsert(updated)
+            dao.edit(key) {
+                it.copy(
+                    speed = speed.toFloat(),
+                    lastPlayedAt = System.currentTimeMillis()
+                )
+            }
             Log.i("VP", "Persisted speed=$speed for key=$key")
         }
     }
@@ -1616,8 +1628,7 @@ class PlaybackService : Service() {
         if (benchmarkRun) return
         val key = currentKey ?: return
         serviceScope.launch(Dispatchers.IO) {
-            val base = dao.getByKey(key) ?: FileSettings(key = key)
-            dao.upsert(change(base).copy(lastPlayedAt = System.currentTimeMillis()))
+            dao.edit(key) { change(it).copy(lastPlayedAt = System.currentTimeMillis()) }
         }
     }
 
@@ -1626,16 +1637,12 @@ class PlaybackService : Service() {
         if (benchmarkRun) return
         val key = currentKey ?: return
         serviceScope.launch(Dispatchers.IO) {
-            val existing = dao.getByKey(key)
-            val updated = existing?.copy(
-                aspect = aspect,
-                lastPlayedAt = System.currentTimeMillis()
-            ) ?: FileSettings(
-                key = key,
-                aspect = aspect,
-                lastPlayedAt = System.currentTimeMillis()
-            )
-            dao.upsert(updated)
+            dao.edit(key) {
+                it.copy(
+                    aspect = aspect,
+                    lastPlayedAt = System.currentTimeMillis()
+                )
+            }
             Log.i("VP", "Persisted aspect=$aspect for key=$key")
         }
     }
@@ -1670,67 +1677,10 @@ class PlaybackService : Service() {
 
             if (pos > 0L || dur > 0L) {
                 withContext(Dispatchers.IO) {
-                    val existing = dao.getByKey(key)
-                    val finalDuration = if (dur > 0L) dur else (existing?.durationMs ?: 0L)
-
-                    val currentAid = state.selectedAudioTrackId
-                    val audioTrack = if (currentAid != null) {
-                        state.tracks.firstOrNull { it.id == currentAid && it.type == "audio" }
-                    } else null
-
-                    val currentSid = state.selectedSubTrackId
-                    val subTrack = if (currentSid != null) {
-                        state.tracks.firstOrNull { it.id == currentSid && it.type == "sub" }
-                    } else null
-
-                    val audioTrackId = existing?.audioTrackId ?: currentAid
-                    val audioTrackTitle = existing?.audioTrackTitle ?: audioTrack?.title
-                    val audioTrackLang = existing?.audioTrackLang ?: audioTrack?.lang
-                    val audioEnabled = existing?.audioEnabled ?: (currentAid != null)
-
-                    val subTrackId = existing?.subTrackId ?: currentSid
-                    val subTrackTitle = existing?.subTrackTitle ?: subTrack?.title
-                    val subTrackLang = existing?.subTrackLang ?: subTrack?.lang
-                    val subEnabled = existing?.subEnabled ?: (currentSid != null)
-
-                    // Only an explicit choice (persistSpeed) is the file's own speed: the playing speed may come
-                    // from the folder (P12-04), and saving it here would freeze it into the file.
-                    val speed = existing?.speed ?: 1.0f
-
-                    val aspect = existing?.aspect ?: state.aspect
-
-                    val updated = existing?.copy(
-                        positionMs = pos,
-                        durationMs = finalDuration,
-                        audioTrackId = audioTrackId,
-                        audioTrackTitle = audioTrackTitle,
-                        audioTrackLang = audioTrackLang,
-                        audioEnabled = audioEnabled,
-                        subTrackId = subTrackId,
-                        subTrackTitle = subTrackTitle,
-                        subTrackLang = subTrackLang,
-                        subEnabled = subEnabled,
-                        speed = speed,
-                        aspect = aspect,
-                        lastPlayedAt = System.currentTimeMillis()
-                    ) ?: FileSettings(
-                        key = key,
-                        positionMs = pos,
-                        durationMs = finalDuration,
-                        audioTrackId = audioTrackId,
-                        audioTrackTitle = audioTrackTitle,
-                        audioTrackLang = audioTrackLang,
-                        audioEnabled = audioEnabled,
-                        subTrackId = subTrackId,
-                        subTrackTitle = subTrackTitle,
-                        subTrackLang = subTrackLang,
-                        subEnabled = subEnabled,
-                        speed = speed,
-                        aspect = aspect,
-                        lastPlayedAt = System.currentTimeMillis()
-                    )
-                    dao.upsert(updated)
-                    Log.i("VP", "Saved position $pos ms (dur=$finalDuration ms) for key $key")
+                    val saved = dao.editOrCreate(key) {
+                        SavedPosition.merge(it, key, pos, state, System.currentTimeMillis())
+                    }
+                    Log.i("VP", "Saved position $pos ms (dur=${saved.durationMs} ms) for key $key")
                 }
             }
         }
@@ -1739,20 +1689,11 @@ class PlaybackService : Service() {
     private suspend fun savePositionSnapshot(key: String, positionMs: Long, state: PlayerState) {
         if (benchmarkRun || key in liveKeys) return
         withContext(Dispatchers.IO) {
-            val existing = dao.getByKey(key)
-            val duration = if (state.durationMs > 0L) state.durationMs else (existing?.durationMs ?: 0L)
+            val duration = if (state.durationMs > 0L) state.durationMs else (dao.getByKey(key)?.durationMs ?: 0L)
             if (positionMs <= 0L && duration <= 0L) return@withContext
-            val updated = existing?.copy(
-                positionMs = positionMs,
-                durationMs = duration,
-                lastPlayedAt = System.currentTimeMillis()
-            ) ?: FileSettings(
-                key = key,
-                positionMs = positionMs,
-                durationMs = duration,
-                lastPlayedAt = System.currentTimeMillis()
-            )
-            dao.upsert(updated)
+            dao.edit(key) {
+                it.copy(positionMs = positionMs, durationMs = duration, lastPlayedAt = System.currentTimeMillis())
+            }
             Log.i("VP", "Saved leaving-file position $positionMs ms (dur=$duration ms) for key $key")
         }
     }

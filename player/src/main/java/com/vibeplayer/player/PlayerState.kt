@@ -71,6 +71,8 @@ data class PlayerState(
     val tracks: List<Track> = emptyList(),
     val selectedAudioTrackId: Int? = null,
     val selectedSubTrackId: Int? = null,
+    /** P14: a second subtitle at the top of the picture (mpv secondary-sid), or null. */
+    val secondSubTrackId: Int? = null,
     val videoCodec: String? = null,
     val fallback: Boolean = false,
     val aspect: String? = null,

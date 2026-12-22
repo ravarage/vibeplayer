@@ -7,7 +7,9 @@ data class UpNext(
     val path: String,
     val title: String,
     /** SystemClock.elapsedRealtime() when the next file starts. */
-    val endsAtElapsedMs: Long
+    val endsAtElapsedMs: Long,
+    /** The entry of the play queue this is, or null for the next file of the folder or network list. */
+    val queueId: Long? = null
 ) {
     /** Whole seconds left at [nowElapsedMs], rounded up (5, 4, ... 1, then 0). */
     fun secondsLeft(nowElapsedMs: Long): Int =

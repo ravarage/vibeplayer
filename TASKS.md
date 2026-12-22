@@ -885,3 +885,27 @@ folders). Android 17 ACCESS_LOCAL_NETWORK asked on first visit. *Accept*: `p13_f
 network listing; subtitle files with the video's name are offered (provider files converted to UTF-8, URLs
 read by mpv). *Accept*: `p13_folder_next` (next and the subtitle).
 
+## Phase 14: new look, queue, second subtitle (user request 2026-12-22)
+
+Built in a cloud session without the phone. `tools/shower_check.sh` runs the p14 checks; the rest is by hand
+(devcheck MANUAL p14_*).
+
+**P14-01 Icons** — Material round vector drawables instead of emoji and glyphs in every screen; the content
+descriptions the device harness uses stay. *Accept*: devcheck still finds every button; nothing looks cut off.
+
+**P14-02 Library** — folder covers or list, video list or grid (both remembered), NEW marks, Continue Watching
+with network items and without finished ones, long-press menus, sort menu with "Scan this folder again", search
+off the main thread. *Accept*: `p14_library`, `browser`; scan again finds a newly copied file; typing in search
+in a 900-video folder is smooth (P11-07 measured 61 ms at the 99th percentile before).
+
+**P14-03 Settings** — pages with a search; transactional updates. *Accept*: `p14_library`, `settings_version`;
+backup and restore rows by hand.
+
+**P14-04 Queue** — Play next / Add to queue in the library, Queue panel in the player, ahead of the folder and
+network order. *Accept*: `p14_queue`.
+
+**P14-05 Subtitles in the player** — style panel with live result; second subtitle (`secondary-sid`), language
+remembered. *Accept*: `p14_second_sub`, `p14_sub_style`.
+
+**P14-06 Shortcuts and small things** — Resume last video (app shortcut, tile), time left, blocked network
+notice. *Accept*: `p14_time_left`; the rest by hand.

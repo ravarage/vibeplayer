@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vibeplayer.R
 import com.vibeplayer.player.Chapter
 import com.vibeplayer.player.Chapters
 import com.vibeplayer.player.PlayerEngine
@@ -64,6 +65,7 @@ import java.io.File
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
 
 @Composable
@@ -109,6 +111,13 @@ fun PlayerControls(
     onDeleteBookmark: (com.vibeplayer.data.db.Bookmark) -> Unit = {},
     folderShow: FolderShowControls? = null,
     onSelectShader: ((com.vibeplayer.player.ShaderPreset) -> Unit)? = null,
+    showRemainingTime: Boolean = false,
+    onToggleRemainingTime: () -> Unit = {},
+    subtitleStyle: com.vibeplayer.player.SubtitleStyle = com.vibeplayer.player.SubtitleStyle(),
+    onSaveSubtitleStyle: ((com.vibeplayer.player.SubtitleStyle) -> Unit)? = null,
+    onSelectSecondSub: ((com.vibeplayer.player.Track?) -> Unit)? = null,
+    queue: List<com.vibeplayer.playback.PlayQueue.Item> = emptyList(),
+    onPlayQueued: (com.vibeplayer.playback.PlayQueue.Item) -> Unit = {},
     modifier: Modifier = Modifier.windowInsetsPadding(WindowInsets.displayCutout)
 ) {
     TrackRecomposition("PlayerControls")
@@ -126,29 +135,16 @@ fun PlayerControls(
         }
     }
 
-    var showAudioTrackSheet by remember { mutableStateOf(false) }
-    var showSubTrackSheet by remember { mutableStateOf(false) }
-    var showSpeedSheet by remember { mutableStateOf(false) }
-    var showSyncSheet by remember { mutableStateOf(false) }
-    var showChapterSheet by remember { mutableStateOf(false) }
-    var showMoreSheet by remember { mutableStateOf(false) }
-    var showEqSheet by remember { mutableStateOf(false) }
-    var showBookmarkSheet by remember { mutableStateOf(false) }
+    var panel by remember { mutableStateOf<Panel?>(null) }
     val shaderUi by playerEngine.shaderUi.collectAsState()
 
-    val anySheetOpen = showAudioTrackSheet || showSubTrackSheet || showSpeedSheet || showSyncSheet || showChapterSheet ||
-        showMoreSheet || showEqSheet || showBookmarkSheet
-    BackHandler(enabled = anySheetOpen) {
-        showAudioTrackSheet = false
-        showSubTrackSheet = false
-        showSpeedSheet = false
-        showSyncSheet = false
-        showChapterSheet = false
-        showMoreSheet = false
-        showEqSheet = false
-        showBookmarkSheet = false
-        interactionEvents.value = System.currentTimeMillis()
+    val anySheetOpen = panel != null
+    val touched = { interactionEvents.value = System.currentTimeMillis() }
+    val closePanel = {
+        panel = null
+        touched()
     }
+    BackHandler(enabled = anySheetOpen, onBack = closePanel)
 
     // Auto-hide controls after 3 seconds of inactivity (paused while sheet is open)
     LaunchedEffect(controlsVisible, playerState.paused, anySheetOpen) {
@@ -219,7 +215,7 @@ fun PlayerControls(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(text = "🔒", fontSize = 18.sp)
+                        com.vibeplayer.ui.common.VibeIcon(R.drawable.ic_lock, size = 22.dp, tint = Color.White)
                         Text(
                             text = "Unlock",
                             color = Color.White,
@@ -255,17 +251,7 @@ fun PlayerControls(
                             .padding(horizontal = 16.dp, vertical = 24.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Text(
-                                text = "←",
-                                color = Color.White,
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        BarIcon(R.drawable.ic_arrow_back, "back", onBack, size = 26.dp)
 
                         Spacer(modifier = Modifier.width(8.dp))
 
@@ -284,9 +270,11 @@ fun PlayerControls(
                             Text(
                                 text = title,
                                 color = Color.White,
-                                fontSize = 18.sp,
+                                // Portrait has little width: two smaller lines still show the episode number.
+                                fontSize = if (compactBar) 14.sp else 18.sp,
+                                lineHeight = if (compactBar) 18.sp else 24.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
+                                maxLines = if (compactBar) 2 else 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             // P4-15: current chapter, small, under the file name.
@@ -318,217 +306,45 @@ fun PlayerControls(
                             )
                         }
 
+                        val accent = MaterialTheme.colorScheme.primary
+                        val quality = playerEngine.playbackConfig.mode == com.vibeplayer.player.PlaybackMode.QUALITY
                         if (!compactBar) {
                             Spacer(modifier = Modifier.width(8.dp))
-
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (playerEngine.playbackConfig.mode == com.vibeplayer.player.PlaybackMode.QUALITY) Color(0x3300E676) else Color(0x22FFFFFF))
-                                    .clickable {
-                                        interactionEvents.value = System.currentTimeMillis()
-                                        onToggleMode?.invoke()
-                                    }
-                                    .semantics {
-                                        contentDescription = "quality_mode"
-                                        testTag = "quality_mode"
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (playerEngine.playbackConfig.mode == com.vibeplayer.player.PlaybackMode.QUALITY) "QUALITY" else "EFFICIENT",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (playerEngine.playbackConfig.mode == com.vibeplayer.player.PlaybackMode.QUALITY) Color(0xFF00E676) else Color.White
-                                )
+                            BarChip(if (quality) "QUALITY" else "EFFICIENT", "quality_mode", selected = quality) {
+                                touched()
+                                onToggleMode?.invoke()
                             }
-                        }
-
-                        if (!compactBar) {
                             Spacer(modifier = Modifier.width(8.dp))
-
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (playerState.speed != 1.0) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color(0x22FFFFFF))
-                                    .clickable {
-                                        interactionEvents.value = System.currentTimeMillis()
-                                        showSpeedSheet = true
-                                    }
-                                    .semantics {
-                                        contentDescription = "speed"
-                                        testTag = "speed"
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = HoldGesture.label(playerState.speed),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (playerState.speed != 1.0) MaterialTheme.colorScheme.primary else Color.White
-                                )
+                            BarChip(HoldGesture.label(playerState.speed), "speed", selected = playerState.speed != 1.0) {
+                                touched()
+                                panel = Panel.SPEED
                             }
-                        }
-
-                        if (!compactBar) {
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            if (chapters.size >= 2) {
-                                IconButton(
-                                    onClick = {
-                                        interactionEvents.value = System.currentTimeMillis()
-                                        showChapterSheet = true
-                                    },
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .semantics {
-                                            contentDescription = "chapters"
-                                            testTag = "chapters"
-                                        }
-                                ) {
-                                    Text(
-                                        text = "📑",
-                                        fontSize = 20.sp,
-                                        color = Color.White
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(4.dp))
-                            }
-                        }
-
-                        IconButton(
-                            onClick = {
-                                interactionEvents.value = System.currentTimeMillis()
-                                showAudioTrackSheet = true
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .semantics {
-                                    contentDescription = "audio"
-                                    testTag = "audio"
-                                }
-                        ) {
-                            Text(
-                                text = "🎵",
-                                fontSize = 20.sp,
-                                color = Color.White
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(4.dp))
-
-                        IconButton(
-                            onClick = {
-                                interactionEvents.value = System.currentTimeMillis()
-                                showSubTrackSheet = true
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .semantics {
-                                    contentDescription = "sub"
-                                    testTag = "sub"
-                                }
-                        ) {
-                            Text(
-                                text = "💬",
-                                fontSize = 20.sp,
-                                color = if (playerState.selectedSubTrackId != null) MaterialTheme.colorScheme.primary else Color.White
-                            )
-                        }
-
-                        if (!compactBar) {
                             Spacer(modifier = Modifier.width(4.dp))
-
-                            IconButton(
-                                onClick = {
-                                    interactionEvents.value = System.currentTimeMillis()
-                                    onCycleAspect?.invoke()
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .semantics {
-                                        contentDescription = "aspect"
-                                        testTag = "aspect"
-                                    }
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    painter = androidx.compose.ui.res.painterResource(id = com.vibeplayer.R.drawable.ic_aspect_ratio),
-                                    contentDescription = "aspect",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
+                            if (chapters.size >= 2) BarIcon(R.drawable.ic_toc, "chapters", { panel = Panel.CHAPTERS })
                         }
-
+                        BarIcon(R.drawable.ic_audiotrack, "audio", { panel = Panel.AUDIO })
+                        BarIcon(
+                            R.drawable.ic_subtitles, "sub", { panel = Panel.SUBTITLES },
+                            tint = if (playerState.selectedSubTrackId != null) accent else Color.White
+                        )
                         if (!compactBar) {
-                            Spacer(modifier = Modifier.width(4.dp))
-
-                            IconButton(
-                                onClick = {
-                                    interactionEvents.value = System.currentTimeMillis()
-                                    onEnterPip()
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .semantics {
-                                        contentDescription = "pip"
-                                        testTag = "pip"
-                                    }
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    painter = androidx.compose.ui.res.painterResource(id = com.vibeplayer.R.drawable.ic_pip),
-                                    contentDescription = "pip",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
+                            BarIcon(R.drawable.ic_aspect_ratio, "aspect", {
+                                touched()
+                                onCycleAspect?.invoke()
+                            })
+                            BarIcon(R.drawable.ic_pip, "pip", {
+                                touched()
+                                onEnterPip()
+                            })
                         }
-
-                        Spacer(modifier = Modifier.width(4.dp))
-
-                        IconButton(
-                            onClick = {
-                                interactionEvents.value = System.currentTimeMillis()
-                                showMoreSheet = true
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .semantics {
-                                    contentDescription = "more"
-                                    testTag = "more"
-                                }
-                        ) {
-                            Text(
-                                text = "⋮",
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (sleepTimer != null || playerState.abLoopAMs != null || playerState.loopFile) MaterialTheme.colorScheme.primary else Color.White
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(4.dp))
-
-                        IconButton(
-                            onClick = {
-                                interactionEvents.value = System.currentTimeMillis()
-                                onToggleLock()
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .semantics {
-                                    contentDescription = "lock"
-                                    testTag = "lock"
-                                }
-                        ) {
-                            Text(
-                                text = "🔒",
-                                fontSize = 20.sp,
-                                color = Color.White
-                            )
-                        }
+                        BarIcon(
+                            R.drawable.ic_more_vert, "more", { panel = Panel.MORE },
+                            tint = if (sleepTimer != null || playerState.abLoopAMs != null || playerState.loopFile) accent else Color.White
+                        )
+                        BarIcon(R.drawable.ic_lock, "lock", {
+                            touched()
+                            onToggleLock()
+                        }, size = 22.dp)
                     }
 
                 // Previous / play-pause / next, grouped in the center like a video-player remote.
@@ -552,7 +368,7 @@ fun PlayerControls(
                                 testTag = "prev"
                             }
                     ) {
-                        Text("|◀", color = Color.White.copy(alpha = if (canSkipPrevious) 1f else 0.35f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        com.vibeplayer.ui.common.VibeIcon(R.drawable.ic_previous, size = 34.dp, tint = Color.White.copy(alpha = if (canSkipPrevious) 1f else 0.35f))
                     }
 
                     Box(
@@ -566,14 +382,14 @@ fun PlayerControls(
                             .semantics {
                                 contentDescription = "play_pause"
                                 testTag = "play_pause"
+                                stateDescription = if (playerState.paused) "Paused" else "Playing"
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = if (playerState.paused) "▶" else "❚❚",
-                            color = Color.White,
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Bold
+                        com.vibeplayer.ui.common.VibeIcon(
+                            if (playerState.paused) R.drawable.ic_play_arrow else R.drawable.ic_pause,
+                            size = 46.dp,
+                            tint = Color.White
                         )
                     }
 
@@ -591,13 +407,18 @@ fun PlayerControls(
                                 testTag = "next"
                             }
                     ) {
-                        Text("▶|", color = Color.White.copy(alpha = if (canSkipNext) 1f else 0.35f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        com.vibeplayer.ui.common.VibeIcon(R.drawable.ic_next, size = 34.dp, tint = Color.White.copy(alpha = if (canSkipNext) 1f else 0.35f))
                     }
                 }
 
                 SeekControls(
                     positionFlow = playerEngine.position,
                     durationMs = durationMs,
+                    showRemaining = showRemainingTime,
+                    onToggleRemaining = {
+                        touched()
+                        onToggleRemainingTime()
+                    },
                     chapters = chapters,
                     paused = playerState.paused,
                     onFrameStep = { forward ->
@@ -614,192 +435,164 @@ fun PlayerControls(
             }
         }
 
-        if (showAudioTrackSheet) {
-            AudioTrackSheet(
+        when (panel) {
+            null -> Unit
+            Panel.AUDIO -> AudioTrackSheet(
                 tracks = playerState.tracks,
                 selectedTrackId = playerState.selectedAudioTrackId,
-                onSelectTrack = { id ->
-                    if (onSelectAudioTrack != null) {
-                        onSelectAudioTrack(id)
-                    } else {
-                        playerEngine.setAudioTrack(id)
-                    }
-                },
-                onDismiss = {
-                    showAudioTrackSheet = false
-                    interactionEvents.value = System.currentTimeMillis()
-                },
+                onSelectTrack = { id -> onSelectAudioTrack?.invoke(id) ?: playerEngine.setAudioTrack(id) },
+                onDismiss = closePanel,
                 nightMode = nightMode,
                 onToggleNightMode = onToggleNightMode,
                 equalizerOn = equalizer.isActive,
-                onOpenEqualizer = {
-                    showAudioTrackSheet = false
-                    showEqSheet = true
-                }
+                onOpenEqualizer = { panel = Panel.EQUALIZER }
             )
-        }
-
-        if (showSubTrackSheet) {
-            SubtitleTrackSheet(
+            Panel.SUBTITLES -> SubtitleTrackSheet(
                 tracks = playerState.tracks,
                 selectedTrackId = playerState.selectedSubTrackId,
-                onSelectTrack = { id ->
-                    if (onSelectSubTrack != null) {
-                        onSelectSubTrack(id)
-                    } else {
-                        playerEngine.setSubtitleTrack(id)
-                    }
-                },
-                onDismiss = {
-                    showSubTrackSheet = false
-                    interactionEvents.value = System.currentTimeMillis()
-                },
-                onOpenSync = {
-                    showSubTrackSheet = false
-                    showSyncSheet = true
-                },
-                onSubSeek = { next ->
-                    interactionEvents.value = System.currentTimeMillis()
-                    playerEngine.subSeek(next)
-                },
-                onLoadSubtitle = if (onLoadSubtitle != null) {
-                    {
-                        showSubTrackSheet = false
-                        interactionEvents.value = System.currentTimeMillis()
-                        onLoadSubtitle()
-                    }
-                } else null
+                onSelectTrack = { id -> onSelectSubTrack?.invoke(id) ?: playerEngine.setSubtitleTrack(id) },
+                onDismiss = closePanel,
+                onOpenSync = { panel = Panel.SYNC },
+                onSubSeek = { next -> playerEngine.subSeek(next) },
+                onLoadSubtitle = onLoadSubtitle,
+                onOpenStyle = if (onSaveSubtitleStyle != null) ({ panel = Panel.SUBTITLE_STYLE }) else null,
+                secondTrackId = playerState.secondSubTrackId,
+                onSelectSecond = onSelectSecondSub
             )
-        }
-
-        if (showSyncSheet) {
-            SyncSheet(
+            Panel.SUBTITLE_STYLE -> SubtitleStyleSheet(
+                value = subtitleStyle,
+                onPreview = { playerEngine.setSubtitleStyle(it) },
+                onSave = { onSaveSubtitleStyle?.invoke(it) },
+                onDismiss = closePanel
+            )
+            Panel.SYNC -> SyncSheet(
                 subDelayMs = playerState.subDelayMs,
                 audioDelayMs = playerState.audioDelayMs,
                 onSubDelay = { ms -> onSetSubDelay?.invoke(ms) ?: playerEngine.setSubDelay(ms) },
                 onAudioDelay = { ms -> onSetAudioDelay?.invoke(ms) ?: playerEngine.setAudioDelay(ms) },
-                onDismiss = {
-                    showSyncSheet = false
-                    interactionEvents.value = System.currentTimeMillis()
-                }
+                onDismiss = closePanel
             )
-        }
-
-        if (showBookmarkSheet && onAddBookmark != null) {
-            BookmarkSheet(
+            Panel.BOOKMARKS -> BookmarkSheet(
                 bookmarks = bookmarks,
-                onAdd = onAddBookmark,
+                onAdd = { onAddBookmark?.invoke() },
                 onJump = { playerEngine.seekTo(it.positionMs, exact = true) },
                 onDelete = onDeleteBookmark,
-                onDismiss = {
-                    showBookmarkSheet = false
-                    interactionEvents.value = System.currentTimeMillis()
-                }
+                onDismiss = closePanel
             )
-        }
-
-        if (showChapterSheet) {
-            ChapterSheet(
+            Panel.CHAPTERS -> ChapterSheet(
                 chapters = chapters,
                 currentChapter = playerState.currentChapter,
                 onSelectChapter = { playerEngine.seekToChapter(it) },
-                onDismiss = {
-                    showChapterSheet = false
-                    interactionEvents.value = System.currentTimeMillis()
-                }
+                onDismiss = closePanel
             )
-        }
-
-        if (showEqSheet) {
-            EqualizerSheet(
+            Panel.EQUALIZER -> EqualizerSheet(
                 value = equalizer,
                 onPreview = onPreviewEqualizer,
                 onSave = onSaveEqualizer,
-                onDismiss = {
-                    showEqSheet = false
-                    interactionEvents.value = System.currentTimeMillis()
-                }
+                onDismiss = closePanel
             )
-        }
-
-        if (showMoreSheet) {
-            MoreSheet(
-                sleepTimer = sleepTimer,
-                onSetSleepTimer = onSetSleepTimer,
-                abLoopAMs = playerState.abLoopAMs,
-                abLoopBMs = playerState.abLoopBMs,
-                onCycleAbLoop = { playerEngine.cycleAbLoop() },
-                loopFile = playerState.loopFile,
-                onToggleLoopFile = { playerEngine.setLoopFile(!playerState.loopFile) },
-                rotationMode = rotationMode,
-                onCycleRotation = onCycleRotation,
-                onDismiss = {
-                    showMoreSheet = false
-                    interactionEvents.value = System.currentTimeMillis()
-                },
-                pictureAdjust = pictureAdjust,
-                onPreviewPicture = onPreviewPicture,
-                onSavePicture = onSavePicture,
-                bookmarkCount = bookmarks.size,
-                onOpenBookmarks = if (onAddBookmark != null) {
-                    {
-                        showMoreSheet = false
-                        showBookmarkSheet = true
-                    }
-                } else null,
-                folderShow = folderShow,
-                shaders = onSelectShader?.let { select ->
-                    ShaderControls(
-                        ui = shaderUi,
-                        qualityMode = playerEngine.playbackConfig.mode == com.vibeplayer.player.PlaybackMode.QUALITY,
-                        vulkan = playerEngine.playbackConfig.renderer == com.vibeplayer.player.Renderer.VULKAN,
-                        onSelect = select,
-                        onCompare = { playerEngine.setShaderCompare(it) },
-                        onSwitchToQuality = onToggleMode
-                    )
-                },
-                quickActions = if (!compactBar) emptyList() else buildList {
-                    val quality = playerEngine.playbackConfig.mode == com.vibeplayer.player.PlaybackMode.QUALITY
-                    add(QuickAction("Speed ${HoldGesture.label(playerState.speed)}", "speed", selected = playerState.speed != 1.0) {
-                        showMoreSheet = false
-                        showSpeedSheet = true
-                    })
-                    if (chapters.size >= 2) add(QuickAction("📑 Chapters", "chapters") {
-                        showMoreSheet = false
-                        showChapterSheet = true
-                    })
-                    add(QuickAction("Aspect: ${playerState.aspect ?: "fit"}", "aspect") { onCycleAspect?.invoke() })
-                    add(QuickAction("Mini player", "pip") {
-                        showMoreSheet = false
-                        onEnterPip()
-                    })
-                    add(QuickAction(if (quality) "Quality" else "Efficient", "quality_mode", selected = quality) { onToggleMode?.invoke() })
-                }
-            )
-        }
-
-        if (showSpeedSheet) {
-            SpeedSheet(
+            Panel.QUEUE -> QueueSheet(items = queue, onPlay = onPlayQueued, onDismiss = closePanel)
+            Panel.SPEED -> SpeedSheet(
                 currentSpeed = playerState.speed,
-                onSpeedChanged = { speed ->
-                    if (onSelectSpeed != null) {
-                        onSelectSpeed(speed)
-                    } else {
-                        playerEngine.setSpeed(speed)
-                    }
-                },
-                onSpeedChangeFinished = { speed ->
-                    onPersistSpeed?.invoke(speed)
-                },
-                onDismiss = {
-                    showSpeedSheet = false
-                    interactionEvents.value = System.currentTimeMillis()
-                }
+                onSpeedChanged = { speed -> onSelectSpeed?.invoke(speed) ?: playerEngine.setSpeed(speed) },
+                onSpeedChangeFinished = { speed -> onPersistSpeed?.invoke(speed) },
+                onDismiss = closePanel
             )
+            Panel.MORE -> {
+                val quality = playerEngine.playbackConfig.mode == com.vibeplayer.player.PlaybackMode.QUALITY
+                MoreSheet(
+                    sleepTimer = sleepTimer,
+                    onSetSleepTimer = onSetSleepTimer,
+                    abLoopAMs = playerState.abLoopAMs,
+                    abLoopBMs = playerState.abLoopBMs,
+                    onCycleAbLoop = { playerEngine.cycleAbLoop() },
+                    loopFile = playerState.loopFile,
+                    onToggleLoopFile = { playerEngine.setLoopFile(!playerState.loopFile) },
+                    rotationMode = rotationMode,
+                    onCycleRotation = onCycleRotation,
+                    onDismiss = closePanel,
+                    pictureAdjust = pictureAdjust,
+                    onPreviewPicture = onPreviewPicture,
+                    onSavePicture = onSavePicture,
+                    bookmarkCount = bookmarks.size,
+                    onOpenBookmarks = if (onAddBookmark != null) ({ panel = Panel.BOOKMARKS }) else null,
+                    queueSize = queue.size,
+                    onOpenQueue = { panel = Panel.QUEUE },
+                    folderShow = folderShow,
+                    shaders = onSelectShader?.let { select ->
+                        ShaderControls(
+                            ui = shaderUi,
+                            qualityMode = quality,
+                            vulkan = playerEngine.playbackConfig.renderer == com.vibeplayer.player.Renderer.VULKAN,
+                            onSelect = select,
+                            onCompare = { playerEngine.setShaderCompare(it) },
+                            onSwitchToQuality = onToggleMode
+                        )
+                    },
+                    quickActions = if (!compactBar) emptyList() else buildList {
+                        add(QuickAction("Speed ${HoldGesture.label(playerState.speed)}", "speed", selected = playerState.speed != 1.0) {
+                            panel = Panel.SPEED
+                        })
+                        if (chapters.size >= 2) add(QuickAction("Chapters", "chapters") { panel = Panel.CHAPTERS })
+                        add(QuickAction("Aspect: ${playerState.aspect ?: "fit"}", "aspect") { onCycleAspect?.invoke() })
+                        add(QuickAction("Mini player", "pip") {
+                            panel = null
+                            onEnterPip()
+                        })
+                        add(QuickAction(if (quality) "Quality" else "Efficient", "quality_mode", selected = quality) { onToggleMode?.invoke() })
+                    }
+                )
+            }
+        }
         }
     }
 }
+
+/** The panels over the video; one at a time. */
+private enum class Panel { AUDIO, SUBTITLES, SUBTITLE_STYLE, SYNC, BOOKMARKS, CHAPTERS, EQUALIZER, QUEUE, SPEED, MORE }
+
+/** A button of the player's top bar. */
+@Composable
+private fun BarIcon(
+    @androidx.annotation.DrawableRes icon: Int,
+    tag: String,
+    onClick: () -> Unit,
+    size: androidx.compose.ui.unit.Dp = 24.dp,
+    tint: Color = Color.White
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(48.dp).semantics {
+            contentDescription = tag
+            testTag = tag
+        }
+    ) { com.vibeplayer.ui.common.VibeIcon(icon, size = size, tint = tint) }
 }
+
+/** A text button of the player's top bar, in the accent colour when it is not at its default. */
+@Composable
+private fun BarChip(text: String, tag: String, selected: Boolean, onClick: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) accent.copy(alpha = 0.22f) else Color(0x22FFFFFF))
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = tag
+                testTag = tag
+            }
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text = text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (selected) accent else Color.White)
+    }
+}
+
+/** The label at the right of the seek bar: the length, or the time left at [positionSeconds]. */
+internal fun endTimeLabel(positionSeconds: Long, durationMs: Long, remaining: Boolean): String =
+    if (!remaining || durationMs <= 0L) formatTime(durationMs)
+    else "-" + formatTime((durationMs / 1000 - positionSeconds).coerceAtLeast(0L) * 1000)
 
 fun formatTime(millis: Long): String {
     return formatTimeSeconds((millis / 1000).coerceAtLeast(0))
@@ -820,6 +613,8 @@ private fun formatTimeSeconds(totalSeconds: Long): String {
 private fun SeekControls(
     positionFlow: kotlinx.coroutines.flow.StateFlow<Long>,
     durationMs: Long,
+    showRemaining: Boolean,
+    onToggleRemaining: () -> Unit,
     chapters: List<Chapter>,
     paused: Boolean,
     onFrameStep: (forward: Boolean) -> Unit,
@@ -856,15 +651,23 @@ private fun SeekControls(
             // Frame by frame while paused (mpv frame-back-step / frame-step).
             if (paused) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FrameStepButton("◀▮", "frame_back") { onFrameStep(false) }
-                    FrameStepButton("▮▶", "frame_forward") { onFrameStep(true) }
+                    FrameStepButton(R.drawable.ic_navigate_before, "frame_back") { onFrameStep(false) }
+                    FrameStepButton(R.drawable.ic_navigate_next, "frame_forward") { onFrameStep(true) }
                 }
             }
             Text(
-                text = formatTime(durationMs),
+                text = endTimeLabel(shownSeconds, durationMs, showRemaining),
                 color = Color(0xFFCCCCCC),
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onToggleRemaining)
+                    .semantics {
+                        contentDescription = "duration"
+                        testTag = "duration"
+                    }
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
             )
         }
         Spacer(modifier = Modifier.height(4.dp))
@@ -895,7 +698,7 @@ private fun SeekControls(
 
 
 @Composable
-private fun FrameStepButton(text: String, tag: String, onClick: () -> Unit) {
+private fun FrameStepButton(@androidx.annotation.DrawableRes icon: Int, tag: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
@@ -908,6 +711,6 @@ private fun FrameStepButton(text: String, tag: String, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text = text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        com.vibeplayer.ui.common.VibeIcon(icon, size = 20.dp, tint = Color.White)
     }
 }

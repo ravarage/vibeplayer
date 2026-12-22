@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -138,7 +139,7 @@ fun PlayerPanel(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(text = "✕", fontSize = 14.sp, color = PanelColors.secondaryText)
+                        com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_close, size = 18.dp, tint = PanelColors.secondaryText)
                     }
                 }
                 LazyColumn(
@@ -153,14 +154,16 @@ fun PlayerPanel(
     }
 }
 
-/** One choice in a panel: a single-line title, an optional detail line, a ✓ when selected. */
+/** One choice in a panel: a single-line title, an optional detail line, a check mark when selected. */
 @Composable
 fun TrackRow(
     title: String,
     subtitle: String,
     isSelected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    @androidx.annotation.DrawableRes icon: Int? = null,
+    titleLines: Int = 1
 ) {
     Row(
         modifier = modifier
@@ -169,16 +172,22 @@ fun TrackRow(
             .clip(RoundedCornerShape(8.dp))
             .background(if (isSelected) PanelColors.accentSoft else Color.Transparent)
             .clickable(onClick = onClick)
+            // For TalkBack, and how tools/devcheck finds the chosen row.
+            .semantics { selected = isSelected }
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (icon != null) {
+            com.vibeplayer.ui.common.VibeIcon(icon, size = 20.dp, tint = if (isSelected) PanelColors.accent else PanelColors.secondaryText)
+            Spacer(modifier = Modifier.width(12.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 fontSize = 14.sp,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (isSelected) PanelColors.accent else androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis
             )
             if (subtitle.isNotEmpty()) {
@@ -192,7 +201,11 @@ fun TrackRow(
             }
         }
         if (isSelected) {
-            Text(text = "✓", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = PanelColors.accent)
+            com.vibeplayer.ui.common.VibeIcon(
+                com.vibeplayer.R.drawable.ic_check,
+                size = 18.dp,
+                tint = PanelColors.accent
+            )
         }
     }
 }
@@ -204,7 +217,9 @@ fun PanelChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
-    tag: String? = null
+    tag: String? = null,
+    @androidx.annotation.DrawableRes icon: Int? = null,
+    iconAtEnd: Boolean = false
 ) {
     Box(
         modifier = modifier
@@ -221,13 +236,18 @@ fun PanelChip(
             .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) PanelColors.onAccent else androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
-        )
+        val color = if (selected) PanelColors.onAccent else androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (icon != null && !iconAtEnd) com.vibeplayer.ui.common.VibeIcon(icon, size = 15.dp, tint = color)
+            Text(
+                text = text,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = color,
+                maxLines = 1
+            )
+            if (icon != null && iconAtEnd) com.vibeplayer.ui.common.VibeIcon(icon, size = 15.dp, tint = color)
+        }
     }
 }
 

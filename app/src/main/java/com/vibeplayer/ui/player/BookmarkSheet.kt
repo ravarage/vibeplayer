@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibeplayer.data.db.Bookmark
 
-/** P12-03: the file's bookmarks; tap one to jump there, ✕ to delete, "+ Here" to add one at the current spot. */
+/** P12-03: the file's bookmarks; tap one to jump there, the cross to delete, "Here" to add one at the current spot. */
 @Composable
 fun BookmarkSheet(
     bookmarks: List<Bookmark>,
@@ -31,10 +31,10 @@ fun BookmarkSheet(
     PlayerPanel(
         title = "Bookmarks",
         onDismiss = onDismiss,
-        headerActions = { PanelChip(text = "+ Here", onClick = onAdd, tag = "bookmark_add") }
+        headerActions = { PanelChip(text = "Here", icon = com.vibeplayer.R.drawable.ic_add, onClick = onAdd, tag = "bookmark_add") }
     ) {
         if (bookmarks.isEmpty()) {
-            item { PanelSectionLabel("No bookmarks yet: tap + Here to save this spot") }
+            item { PanelSectionLabel("No bookmarks yet: tap Here to save this spot") }
         }
         items(bookmarks, key = { it.id }) { b ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -61,7 +61,7 @@ fun BookmarkSheet(
                         .semantics { contentDescription = "bookmark_delete_${b.id}" },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = "✕", fontSize = 13.sp, color = PanelColors.secondaryText)
+                    com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_close, size = 16.dp, tint = PanelColors.secondaryText)
                 }
             }
         }

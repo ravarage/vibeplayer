@@ -1,267 +1,211 @@
 package com.vibeplayer.ui.browser
 
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.vibeplayer.data.media.VideoSearch
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.vibeplayer.R
+import com.vibeplayer.data.db.AppDatabase
+import com.vibeplayer.data.media.Library
 import com.vibeplayer.data.media.VideoFolder
+import com.vibeplayer.data.media.VideoItem
 import com.vibeplayer.data.thumbs.AsyncThumbnail
 import com.vibeplayer.data.thumbs.ThumbnailCache
+import com.vibeplayer.ui.common.EmptyState
+import com.vibeplayer.ui.common.IconAction
+import com.vibeplayer.ui.common.ThumbLabel
+import com.vibeplayer.ui.common.VibeIcon
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyRow
-import com.vibeplayer.data.media.VideoItem
-
+/** The home screen: Continue Watching, then the folders as cover cards or rows; search over every video. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderListScreen(
     folders: List<VideoFolder>,
-    isLoading: Boolean,
-    continueWatchingItems: List<ContinueWatchingItem> = emptyList(),
-    onFolderClick: (VideoFolder) -> Unit = {},
-    onPlayVideo: ((VideoItem) -> Unit)? = null,
-    onSettingsClick: () -> Unit = {},
-    /** P13: the Network screen (links, servers, DLNA, IPTV). */
-    onNetworkClick: (() -> Unit)? = null,
+    library: Library,
+    onFolderClick: (VideoFolder) -> Unit,
+    onPlay: (ContinueWatchingItem) -> Unit,
+    onPlayVideo: (VideoItem) -> Unit,
+    onSettingsClick: () -> Unit,
+    onNetworkClick: () -> Unit,
     modifier: Modifier = Modifier,
     thumbnailCache: ThumbnailCache? = null,
-    /** Every video, for the search across folders. */
-    allVideos: List<VideoItem> = emptyList(),
-    historyMap: Map<String, com.vibeplayer.data.db.FileSettings> = emptyMap(),
+    grid: Boolean = true,
+    onGridChange: (Boolean) -> Unit = {},
+    onRescan: (() -> Unit)? = null,
     /** Long-press on a folder hides it (P12-06). */
     onHideFolder: ((VideoFolder) -> Unit)? = null,
-    /** For rename and delete in search results (P12-05). */
-    db: com.vibeplayer.data.db.AppDatabase? = null
+    /** Long-press on a Continue Watching card. */
+    onRemoveContinue: (ContinueWatchingItem) -> Unit = {},
+    /** For the long-press actions on search results (P12-05). */
+    db: AppDatabase? = null
 ) {
     var actionTarget by remember { mutableStateOf<VideoItem?>(null) }
-    if (db != null) VideoActionsHost(target = actionTarget, db = db, onDone = { actionTarget = null })
+    if (db != null) VideoActionsHost(target = actionTarget, db = db, onDone = { actionTarget = null }, history = library.history)
     var folderTarget by remember { mutableStateOf<VideoFolder?>(null) }
     folderTarget?.let { target ->
         FolderActionsDialog(folder = target, onHide = { onHideFolder?.invoke(target) }, onDismiss = { folderTarget = null })
     }
+    var continueTarget by remember { mutableStateOf<ContinueWatchingItem?>(null) }
+    continueTarget?.let { target ->
+        ContinueActionsSheet(
+            item = target,
+            onPlay = { onPlay(target) },
+            onRemove = { onRemoveContinue(target) },
+            onDismiss = { continueTarget = null }
+        )
+    }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    BackHandler(enabled = searching) {
+    val stopSearch = {
         searching = false
         query = ""
     }
-    // Built only while searching, and once per video list rather than on every keystroke.
-    val searchIndex = remember(allVideos, searching) {
-        if (searching) VideoSearch.index(allVideos.sortedBy { it.displayName.lowercase() }) else null
-    }
-    val results = remember(searchIndex, query) {
-        if (query.isBlank() || searchIndex == null) emptyList() else VideoSearch.filter(searchIndex, query)
-    }
+    BackHandler(enabled = searching, onBack = stopSearch)
+    val results = rememberSearchResults(library.videos, searching, query, sortByName = true)
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    if (searching) {
-                        SearchField(query = query, onQueryChange = { query = it }, placeholder = "Search all videos")
-                    } else {
-                        Text(
-                            text = "Vibe Player",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp
-                        )
-                    }
+                    if (searching) SearchField(query = query, onQueryChange = { query = it }, placeholder = "Search all videos")
+                    else Text("Vibe Player", fontWeight = FontWeight.Bold)
                 },
+                navigationIcon = { if (searching) IconAction(R.drawable.ic_arrow_back, "close_search", stopSearch) },
                 actions = {
                     if (!searching) {
-                        IconButton(
-                            onClick = { searching = true },
-                            modifier = Modifier.semantics {
-                                contentDescription = "search"
-                                testTag = "search"
-                            }
-                        ) {
-                            Text(text = "🔍", fontSize = 18.sp)
-                        }
-                    }
-                    if (!searching && onNetworkClick != null) {
-                        IconButton(
-                            onClick = onNetworkClick,
-                            modifier = Modifier.semantics {
-                                contentDescription = "network"
-                                testTag = "network"
-                            }
-                        ) {
-                            Text(text = "🌐", fontSize = 18.sp)
-                        }
-                    }
-                    IconButton(onClick = onSettingsClick) {
-                        Text(
-                            text = "⚙",
-                            fontSize = 22.sp,
-                            color = MaterialTheme.colorScheme.onSurface
+                        IconAction(R.drawable.ic_search, "search", { searching = true })
+                        IconAction(
+                            if (grid) R.drawable.ic_view_list else R.drawable.ic_grid_view,
+                            if (grid) "view_list" else "view_grid",
+                            { onGridChange(!grid) }
                         )
+                        IconAction(R.drawable.ic_language, "network", onNetworkClick)
+                        IconAction(R.drawable.ic_settings, "settings", onSettingsClick)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         },
         modifier = modifier
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             when {
-                searching && query.isNotBlank() -> {
-                    if (results.isEmpty()) {
-                        Text(
-                            text = "No videos match \"$query\"",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    } else {
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
-                            items(items = results, key = { it.id }) { video ->
-                                VideoItemRow(
-                                    video = video,
-                                    fileSettings = historyMap["${video.path}:${video.sizeBytes}"] ?: historyMap[video.path],
-                                    onClick = { onPlayVideo?.invoke(video) },
-                                    thumbnailCache = thumbnailCache,
-                                    folderName = video.bucketName,
-                                    onLongClick = if (db != null) ({ actionTarget = video }) else null
-                                )
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                    thickness = 0.5.dp,
-                                    modifier = Modifier.padding(start = 124.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                isLoading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-                folders.isEmpty() && continueWatchingItems.isEmpty() -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No video folders found",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                searching && query.isNotBlank() -> SearchResults(
+                    results = results,
+                    query = query,
+                    library = library,
+                    thumbnailCache = thumbnailCache,
+                    showFolder = true,
+                    onPlayVideo = onPlayVideo,
+                    onLongClick = if (db != null) ({ actionTarget = it }) else null
+                )
+                !library.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                folders.isEmpty() && library.continueWatching.isEmpty() -> EmptyState(
+                    icon = R.drawable.ic_library_books,
+                    title = "No videos on this phone yet",
+                    text = "Copy some over, or play from a server, a link or an IPTV list.",
+                    modifier = Modifier.align(Alignment.Center)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (onRescan != null) FilledTonalButton(onClick = onRescan) { Text("Scan again") }
+                        FilledTonalButton(onClick = onNetworkClick) { Text("Open Network") }
                     }
                 }
                 else -> {
-                    val listState = rememberLazyListState()
+                    val state = rememberLazyGridState()
                     // The history arrives after the folder list; the list keeps the first folder row
                     // anchored, which left "Continue Watching" scrolled off the top. Show it when the
                     // user has not scrolled down.
-                    val hasContinueWatching = continueWatchingItems.isNotEmpty()
+                    val hasContinueWatching = library.continueWatching.isNotEmpty()
                     LaunchedEffect(hasContinueWatching) {
-                        if (hasContinueWatching && listState.firstVisibleItemIndex <= 1) {
-                            listState.scrollToItem(0)
-                        }
+                        if (hasContinueWatching && state.firstVisibleItemIndex <= 1) state.scrollToItem(0)
                     }
-                    LazyColumn(
-                        state = listState,
+                    LazyVerticalGrid(
+                        columns = if (grid) GridCells.Adaptive(minSize = 164.dp) else GridCells.Fixed(1),
+                        state = state,
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (grid) 16.dp else 4.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        if (continueWatchingItems.isNotEmpty()) {
-                            item(key = "continue_watching_section") {
-                                Column(modifier = Modifier.padding(bottom = 8.dp)) {
-                                    Text(
-                                        text = "Continue Watching",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                                    )
+                        if (hasContinueWatching) {
+                            item(key = "continue_watching_section", span = { GridItemSpan(maxLineSpan) }) {
+                                Column {
+                                    SectionTitle("Continue Watching")
                                     LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         contentPadding = PaddingValues(horizontal = 16.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        // Edge to edge: cards scroll past the grid's side margin, not under it.
+                                        modifier = Modifier.layout { measurable, constraints ->
+                                            val margin = 16.dp.roundToPx()
+                                            val width = constraints.maxWidth + 2 * margin
+                                            val row = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                                            layout(constraints.maxWidth, row.height) { row.place(-margin, 0) }
+                                        }
                                     ) {
-                                        items(
-                                            items = continueWatchingItems,
-                                            key = { it.settings.key }
-                                        ) { item ->
+                                        items(items = library.continueWatching, key = { it.settings.key }) { item ->
                                             ContinueWatchingCard(
                                                 item = item,
-                                                onClick = { onPlayVideo?.invoke(item.video) },
-                                                thumbnailCache = thumbnailCache
+                                                onClick = { onPlay(item) },
+                                                thumbnailCache = thumbnailCache,
+                                                onLongClick = { continueTarget = item }
                                             )
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    HorizontalDivider(
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                        thickness = 0.5.dp
-                                    )
                                 }
                             }
                         }
-
-                        items(
-                            items = folders,
-                            key = { it.bucketId }
-                        ) { folder ->
-                            FolderItemRow(
-                                folder = folder,
-                                onClick = { onFolderClick(folder) },
-                                thumbnailCache = thumbnailCache,
-                                onLongClick = if (onHideFolder != null) ({ folderTarget = folder }) else null
-                            )
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                thickness = 0.5.dp,
-                                modifier = Modifier.padding(start = 72.dp)
-                            )
+                        item(key = "folders_title", span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Folders") }
+                        items(items = folders, key = { it.bucketId }, contentType = { "folder" }) { folder ->
+                            val newCount = library.newCounts[folder.bucketId] ?: 0
+                            val onLong = if (onHideFolder != null) ({ folderTarget = folder }) else null
+                            if (grid) FolderCard(folder, newCount, thumbnailCache, { onFolderClick(folder) }, onLong)
+                            else FolderItemRow(folder, newCount, thumbnailCache, { onFolderClick(folder) }, onLong)
                         }
                     }
                 }
@@ -271,75 +215,92 @@ fun FolderListScreen(
 }
 
 @Composable
-fun FolderItemRow(
-    folder: VideoFolder,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    thumbnailCache: ThumbnailCache? = null,
-    onLongClick: (() -> Unit)? = null
-) {
-    Row(
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
+    )
+}
+
+private fun countText(folder: VideoFolder): String = if (folder.videoCount == 1) "1 video" else "${folder.videoCount} videos"
+
+@Composable
+private fun FolderCover(folder: VideoFolder, cache: ThumbnailCache?, modifier: Modifier, corner: Int) {
+    Box(
         modifier = modifier
+            .clip(RoundedCornerShape(corner.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center
+    ) {
+        val placeholder: @Composable () -> Unit = {
+            VibeIcon(R.drawable.ic_folder, size = 32.dp, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
+        }
+        if (cache != null && !folder.firstVideoPath.isNullOrEmpty()) {
+            AsyncThumbnail(folder.firstVideoPath, folder.firstVideoSize, folder.firstVideoMtime, cache, placeholder = placeholder)
+        } else placeholder()
+    }
+}
+
+private fun Modifier.folderActions(folder: VideoFolder, onClick: () -> Unit, onLongClick: (() -> Unit)?) = this
+    .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    .semantics {
+        contentDescription = "folder_${folder.name}"
+        testTag = "folder_${folder.name}"
+    }
+
+@Composable
+private fun NewLabel(count: Int, modifier: Modifier = Modifier) = ThumbLabel(
+    "$count NEW",
+    modifier,
+    background = MaterialTheme.colorScheme.tertiary,
+    color = MaterialTheme.colorScheme.onTertiary
+)
+
+@Composable
+fun FolderCard(folder: VideoFolder, newCount: Int, cache: ThumbnailCache?, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
+    Column(Modifier.clip(RoundedCornerShape(14.dp)).folderActions(folder, onClick, onLongClick)) {
+        Box {
+            FolderCover(folder, cache, Modifier.fillMaxWidth().aspectRatio(16f / 9f), corner = 14)
+            if (newCount > 0) NewLabel(newCount, Modifier.align(Alignment.TopStart).padding(6.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            folder.name,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(countText(folder), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun FolderItemRow(folder: VideoFolder, newCount: Int, cache: ThumbnailCache?, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
+    Row(
+        modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .semantics {
-                contentDescription = "folder_${folder.name}"
-                testTag = "folder_${folder.name}"
-            }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .folderActions(folder, onClick, onLongClick)
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Folder thumbnail or icon container
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(8.dp))
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                if (thumbnailCache != null && !folder.firstVideoPath.isNullOrEmpty()) {
-                    AsyncThumbnail(
-                        path = folder.firstVideoPath,
-                        sizeBytes = folder.firstVideoSize,
-                        mtime = folder.firstVideoMtime,
-                        cache = thumbnailCache
-                    ) {
-                        Text(
-                            text = "📁",
-                            fontSize = 24.sp
-                        )
-                    }
-                } else {
-                    Text(
-                        text = "📁",
-                        fontSize = 24.sp
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.Center
-        ) {
+        FolderCover(folder, cache, Modifier.size(width = 84.dp, height = 52.dp), corner = 10)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
             Text(
-                text = folder.name,
+                folder.name,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            val countText = if (folder.videoCount == 1) "1 video" else "${folder.videoCount} videos"
-            Text(
-                text = countText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Text(countText(folder), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (newCount > 0) NewLabel(newCount, Modifier.padding(horizontal = 8.dp))
+        VibeIcon(R.drawable.ic_chevron_right, size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

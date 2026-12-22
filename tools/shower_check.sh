@@ -1,8 +1,8 @@
 #!/bin/bash
-# About 15 minutes of device checks: start it, leave the phone alone (unlocked, on the desk), share the
+# About 25 minutes of device checks: start it, leave the phone alone (unlocked, on the desk), share the
 # result. Builds and installs the debug app once, then:
 #   1. P12: creates the clips in /sdcard/Movies/vibeplayer-p12 (plus a fresh copy without history for the
-#      folder-memory checks) and runs the p12 checks;
+#      folder-memory checks) and runs the p12 and p14 checks;
 #   2. P13 network: tools/network_check.sh (test server on this PC through adb reverse).
 # Each part leaves summary.md and screenshots in its own folder; the last lines list both.
 #
@@ -42,7 +42,7 @@ fi
 
 say "P12 test clips"
 A="$OUT/assets"
-CLIPS_VERSION=1
+CLIPS_VERSION=2
 ON_PHONE=$(adb shell ls "$P12_DIR" 2>/dev/null | tr -d '\r' || true)  # empty on the first run (no folder yet)
 have_all() { for f in p12_ep01.mkv p12_ep02.mkv p12_portrait.mp4; do grep -qx "$f" <<<"$ON_PHONE" || return 1; done; }
 if [ "$(adb shell cat "$P12_DIR/.clips_version" 2>/dev/null | tr -d '\r')" = "$CLIPS_VERSION" ] && have_all; then
@@ -57,19 +57,20 @@ for i in range(12):
     s = i * 5
     lines.append(f"{i + 1}\n00:00:{s:02d},500 --> 00:00:{s + 4:02d},000\nLine {i + 1}\n")
 open(f"{d}/lines.srt", "w", encoding="utf-8").write("\n".join(lines))
+open(f"{d}/lines2.srt", "w", encoding="utf-8").write("\n".join(lines).replace("Line", "Second subtitle"))
 open(f"{d}/chapters.txt", "w").write(";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=30000\ntitle=Part 1\n"
                                      "[CHAPTER]\nTIMEBASE=1/1000\nSTART=30000\nEND=60000\ntitle=Part 2\n")
 PY
   # 60 s episodes: 480p test pattern, English (440 Hz, default) and Japanese (660 Hz) audio, an SRT line every
-  # 5 s, two chapters. A keyframe every second so seeks near the end land at once.
+  # 5 s, a second subtitle, two chapters. A keyframe every second so seeks near the end land at once.
   for ep in 01 02; do
     ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=854x480:rate=24 \
       -f lavfi -i sine=frequency=440:sample_rate=48000 -f lavfi -i sine=frequency=660:sample_rate=48000 \
-      -i "$A/lines.srt" -i "$A/chapters.txt" \
-      -map 0:v -map 1:a -map 2:a -map 3:s -map_metadata 4 -map_chapters 4 -t 60 \
+      -i "$A/lines.srt" -i "$A/lines2.srt" -i "$A/chapters.txt" \
+      -map 0:v -map 1:a -map 2:a -map 3:s -map 4:s -map_metadata 5 -map_chapters 5 -t 60 \
       -c:v libx264 -preset veryfast -crf 34 -g 24 -bf 0 -pix_fmt yuv420p -c:a aac -b:a 48k -c:s srt \
       -metadata:s:a:0 language=eng -metadata:s:a:0 title=English -metadata:s:a:1 language=jpn -metadata:s:a:1 title=Japanese \
-      -metadata:s:s:0 language=eng -disposition:a:0 default -disposition:a:1 0 -disposition:s:0 default \
+      -metadata:s:s:0 language=eng -metadata:s:s:1 language=jpn -disposition:a:0 default -disposition:a:1 0 -disposition:s:0 default -disposition:s:1 0 \
       "$A/p12_ep$ep.mkv"
   done
   # 20 s clip filmed "upright": stored 1280x720 with a 90 degree display rotation
@@ -98,8 +99,8 @@ for f in p12_ep01.mkv p12_ep02.mkv p12_portrait.mp4 "$FRESH"; do
 done
 echo "fresh copy: $FRESH"
 
-say "Device checks (P12)"
-ONLY=p12_rotated_clip,p12_resume_chip,p12_up_next,p12_sub_line,p12_bookmarks,p12_shader_switch,p12_folder_speed,p12_folder_lang,no_fatal
+say "Device checks (P12, P14)"
+ONLY=p12_rotated_clip,p12_resume_chip,p12_up_next,p12_sub_line,p12_bookmarks,p12_shader_switch,p12_folder_speed,p12_folder_lang,p14_library,p14_second_sub,p14_sub_style,p14_time_left,p14_queue,settings_version,browser,no_fatal
 set +e
 python3 tools/devcheck/run.py --only "$ONLY" --out "$OUT/p12" 2>&1 | tee "$OUT/p12.log"
 RC=${PIPESTATUS[0]}
@@ -114,7 +115,7 @@ set -e
 
 say "Done"
 echo "== P12 results ($OUT/p12):"
-grep -E "^(p12_[a-z_]+|no_fatal) +(PASS|FAIL|SKIP)" "$OUT/p12.log" || true
+grep -E "^(p1[24]_[a-z_]+|settings_version|browser|no_fatal) +(PASS|FAIL|SKIP)" "$OUT/p12.log" || true
 if [ "$NETWORK" = 1 ]; then
   echo "== Network results ($(grep -o '/tmp/vp_network_check/[0-9-]*/p13' "$OUT/network.log" | tail -1)):"
   grep -E "^(p13_[a-z_]+|no_fatal) +(PASS|FAIL|SKIP)" "$OUT/network.log" || true

@@ -151,7 +151,7 @@ class PanelScreenshotTest {
             abLoopBMs = null, onCycleAbLoop = {}, loopFile = true, onToggleLoopFile = {},
             rotationMode = RotationMode.PORTRAIT, onCycleRotation = {}, onDismiss = {},
             quickActions = listOf(
-                QuickAction("Speed 1.5x", "speed", selected = true) {}, QuickAction("📑 Chapters", "chapters") {},
+                QuickAction("Speed 1.5x", "speed", selected = true) {}, QuickAction("Chapters", "chapters") {},
                 QuickAction("Aspect: fit", "aspect") {}, QuickAction("Mini player", "pip") {},
                 QuickAction("Efficient", "quality_mode") {}
             )

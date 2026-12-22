@@ -269,11 +269,11 @@ def p11_panels_look(ctx):
 
 MANUAL.extend([
     ("p11_boost", "Volume boost (P11-02)",
-     "Settings > Volume boost > Up to 200 %. In a video, swipe up on the right past 100 %: the indicator turns orange and goes to 200, "
+     "Settings > Audio > Volume boost > Up to 200 %. In a video, swipe up on the right past 100 %: the indicator turns orange and goes to 200, "
      "audibly louder. Swipe down: back to 100, then the media volume drops. Set Off while boosted: volume returns to 100 %."),
     ("p11_subs", "Subtitle folders and encoding (P11-04)",
-     "Settings > Subtitle folders > pick Movies/vibeplayer-p11. Open p11_chapters.mkv: 'p11_chapters.srt' is in the subtitle panel without loading it. "
-     "Open p11_arabic.mkv with Settings > Subtitle encoding = Arabic (Windows-1256): its subtitle shows Arabic letters, not garbage."),
+     "Settings > Subtitles > Subtitle folders > pick Movies/vibeplayer-p11. Open p11_chapters.mkv: 'p11_chapters.srt' is in the subtitle panel without loading it. "
+     "Open p11_arabic.mkv with Settings > Subtitles > Subtitle encoding = Arabic (Windows-1256): its subtitle shows Arabic letters, not garbage."),
     ("p11_search", "Search (P11-07)",
      "Folder screen: tap 🔍, type 'p11 chapters': p11_chapters.mkv is listed; back closes the search. In the WhatsApp Video folder, typing stays smooth."),
     ("p11_sleep_rotate", "Sleep timer and Rotate (P11-05)",
@@ -284,5 +284,5 @@ MANUAL.extend([
     ("p11_viper", "ViPER4Android (P11-09)",
      "With ViPER4Android installed, play a video: ViPER lists Vibe Player's session and its effects are audible."),
     ("p11_autoskip", "Auto-skip (P11-01)",
-     "Settings > Auto-skip openings and endings on. Open p11_chapters.mkv from the start: at 0:30 it jumps to 2:00 with 'Skipped opening'; seeking back into the opening plays it."),
+     "Settings > Playback > Auto-skip openings and endings on. Open p11_chapters.mkv from the start: at 0:30 it jumps to 2:00 with 'Skipped opening'; seeking back into the opening plays it."),
 ])

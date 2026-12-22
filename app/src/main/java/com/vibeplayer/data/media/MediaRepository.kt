@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.util.Log
+import com.vibeplayer.net.MediaNames
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -38,17 +39,13 @@ class MediaRepository(private val context: Context) {
 
     suspend fun scanFolder(folderPath: String) = withContext(Dispatchers.IO) {
         val dir = File(folderPath)
-        if (dir.exists() && dir.isDirectory) {
-            val files = dir.listFiles { file ->
-                file.isFile && (file.extension.lowercase() in listOf("mp4", "mkv", "webm", "avi", "mov", "ts", "flv"))
-            } ?: emptyArray()
-
-            val paths = files.map { it.absolutePath }.toTypedArray()
-            if (paths.isNotEmpty()) {
-                MediaScannerConnection.scanFile(context, paths, null) { path, uri ->
-                    Log.d("VP", "Scanned file: $path -> $uri")
-                }
-            }
+        if (!dir.isDirectory) return@withContext
+        // The directory itself: without all-files access the app only lists files MediaStore already has, and
+        // the scanner walks a directory it is given. The known files too, so ones that are gone drop out.
+        val paths = listOf(dir.absolutePath) + dir.listFiles { f -> f.isFile && MediaNames.isVideo(f.name) }.orEmpty().map { it.absolutePath }
+        Log.i("VP", "Scanning $folderPath (${paths.size - 1} known videos)")
+        MediaScannerConnection.scanFile(context, paths.toTypedArray(), null) { path, uri ->
+            Log.d("VP", "Scanned file: $path -> $uri")
         }
     }
 
@@ -66,7 +63,8 @@ class MediaRepository(private val context: Context) {
             MediaStore.Video.Media.SIZE,
             MediaStore.Video.Media.DATE_MODIFIED,
             MediaStore.Video.Media.WIDTH,
-            MediaStore.Video.Media.HEIGHT
+            MediaStore.Video.Media.HEIGHT,
+            MediaStore.Video.Media.DATE_ADDED
         )
 
         val sortOrder = "${MediaStore.Video.Media.DATE_MODIFIED} DESC"
@@ -91,6 +89,8 @@ class MediaRepository(private val context: Context) {
                 val dateModifiedCol = it.getColumnIndex(MediaStore.Video.Media.DATE_MODIFIED)
                 val widthCol = it.getColumnIndex(MediaStore.Video.Media.WIDTH)
                 val heightCol = it.getColumnIndex(MediaStore.Video.Media.HEIGHT)
+
+                val dateAddedCol = it.getColumnIndex(MediaStore.Video.Media.DATE_ADDED)
 
                 if (idCol < 0) {
                     Log.w("VP", "MediaStore query: _ID column missing")
@@ -122,7 +122,8 @@ class MediaRepository(private val context: Context) {
                             sizeBytes = size,
                             dateModified = dateModified,
                             width = width,
-                            height = height
+                            height = height,
+                            dateAdded = if (dateAddedCol >= 0) it.getLong(dateAddedCol) else 0L
                         )
                     )
                 }

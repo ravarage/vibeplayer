@@ -98,12 +98,21 @@ data class AppSettings(
     /** Built-in 10-band equalizer on. */
     val eqEnabled: Boolean = false,
     /** Equalizer gains in dB, comma separated (Equalizer.BANDS order). */
-    val eqGains: String = ""
+    val eqGains: String = "",
+    /** The seek bar's right label: time left instead of the length. */
+    val showRemainingTime: Boolean = false,
+    /** Language of a second subtitle shown at the top with the first; empty = off. */
+    val secondSubtitleLanguage: String = ""
 ) {
 
     fun equalizer() = com.vibeplayer.player.Equalizer(eqEnabled, com.vibeplayer.player.Equalizer.parseGains(eqGains))
 
     fun pictureAdjust() = com.vibeplayer.player.PictureAdjust(pictureBrightness, pictureContrast, pictureSaturation, pictureGamma)
+
+    fun withSubtitleStyle(s: com.vibeplayer.player.SubtitleStyle) = copy(
+        subtitleScale = s.scale, subtitlePos = s.pos, subtitleAssOverride = s.assOverride,
+        subtitleColor = s.color.name, subtitleOutline = s.outline.name, subtitleBox = s.box, subtitleBold = s.bold
+    )
 
     fun subtitleStyle() = com.vibeplayer.player.SubtitleStyle(
         scale = subtitleScale,
@@ -192,6 +201,8 @@ class AppSettingsRepository(private val context: Context) {
         private val KEY_NIGHT_MODE = booleanPreferencesKey("night_mode")
         private val KEY_DEBAND = booleanPreferencesKey("deband")
         private val KEY_VOLUME_BOOST_MAX = intPreferencesKey("volume_boost_max")
+        private val KEY_SHOW_REMAINING = booleanPreferencesKey("show_remaining_time")
+        private val KEY_SECOND_SUB_LANG = stringPreferencesKey("second_sub_lang")
         private val KEY_AUTO_SKIP_CHAPTERS = booleanPreferencesKey("auto_skip_chapters")
     }
 
@@ -225,7 +236,9 @@ class AppSettingsRepository(private val context: Context) {
         .catch { exception ->
             if (exception is IOException) emit(emptyPreferences()) else throw exception
         }
-        .map { prefs ->
+        .map(::read)
+
+    private fun read(prefs: Preferences): AppSettings {
         val playbackMode = try {
             PlaybackModeOption.valueOf(prefs[KEY_PLAYBACK_MODE] ?: PlaybackModeOption.EFFICIENT.name)
         } catch (_: Exception) {
@@ -261,7 +274,7 @@ class AppSettingsRepository(private val context: Context) {
             SubtitlePreferenceMode.FORCED_ONLY
         }
 
-        AppSettings(
+        return AppSettings(
             playbackMode = playbackMode,
             renderer = renderer,
             gesturesEnabled = prefs[KEY_GESTURES_ENABLED] ?: true,
@@ -296,7 +309,9 @@ class AppSettingsRepository(private val context: Context) {
             subtitleBold = prefs[KEY_SUB_BOLD] ?: false,
             eqEnabled = prefs[KEY_EQ_ENABLED] ?: false,
             eqGains = prefs[KEY_EQ_GAINS] ?: "",
-            hdrOutput = prefs[KEY_HDR_OUTPUT] ?: false
+            hdrOutput = prefs[KEY_HDR_OUTPUT] ?: false,
+            showRemainingTime = prefs[KEY_SHOW_REMAINING] ?: false,
+            secondSubtitleLanguage = prefs[KEY_SECOND_SUB_LANG] ?: ""
         )
     }
 
@@ -374,8 +389,10 @@ class AppSettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { it[KEY_SUB_ASS_OVERRIDE] = on }
     }
 
-    suspend fun updateSettings(settings: AppSettings) {
+    /** Applies [change] to what is stored now, in one transaction: quick changes in a row all survive. */
+    suspend fun update(change: (AppSettings) -> AppSettings) {
         context.settingsDataStore.edit { prefs ->
+            val settings = change(read(prefs))
             prefs[KEY_PLAYBACK_MODE] = settings.playbackMode.name
             prefs[KEY_RENDERER] = settings.renderer.name
             prefs[KEY_RENDERER_MIGRATED_TO_AUTO] = true
@@ -412,6 +429,8 @@ class AppSettingsRepository(private val context: Context) {
             prefs[KEY_DEBAND] = settings.deband
             prefs[KEY_VOLUME_BOOST_MAX] = settings.volumeBoostMax
             prefs[KEY_AUTO_SKIP_CHAPTERS] = settings.autoSkipChapters
+            prefs[KEY_SHOW_REMAINING] = settings.showRemainingTime
+            prefs[KEY_SECOND_SUB_LANG] = settings.secondSubtitleLanguage
         }
     }
 
