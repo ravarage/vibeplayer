@@ -162,7 +162,8 @@ fun TrackRow(
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    @androidx.annotation.DrawableRes icon: Int? = null
+    @androidx.annotation.DrawableRes icon: Int? = null,
+    titleLines: Int = 1
 ) {
     Row(
         modifier = modifier
@@ -186,7 +187,7 @@ fun TrackRow(
                 fontSize = 14.sp,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (isSelected) PanelColors.accent else androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis
             )
             if (subtitle.isNotEmpty()) {

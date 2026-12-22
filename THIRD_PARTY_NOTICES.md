@@ -62,6 +62,12 @@ AndroidX Activity, Lifecycle, Navigation, Core, Jetpack Compose (BOM 2026.09.00)
 DataStore 1.2.1, Media3 (media session) 1.11.1, Profile Installer 1.4.1. Kotlin and kotlinx libraries
 (Apache-2.0, https://github.com/JetBrains/kotlin). Exact artifacts: `gradle/libs.versions.toml`.
 
+## Icons
+
+Most of the icons in `app/src/main/res/drawable/ic_*.xml` are Google's Material Icons (round), Apache-2.0,
+https://github.com/google/material-design-icons, taken from the npm package `@material-design-icons/svg` 0.14.15 and
+converted to Android vector drawables.
+
 ## Corresponding source
 
 The binaries in the release APK are built entirely from this repository plus the pinned upstream sources.

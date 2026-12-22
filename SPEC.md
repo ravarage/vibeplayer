@@ -42,6 +42,7 @@ device: **POCO X5 Pro 5G (redwood)**, Snapdragon 778G, Adreno GPU, Android 17, a
 | P9 | Optional native tuning with the final compile flags |
 | P10 to P12 | Android 17 integration, player extras, watching series (TASKS.md) |
 | P13 | Network playback (owner's decision 2026-10-21, see "Network playback" below) |
+| P14 | New library, settings and player look; play queue, second subtitle, resume shortcut (TASKS.md) |
 
 ## Network playback (P13)
 Added at the owner's request on 2026-10-21; it was a non-goal until then.

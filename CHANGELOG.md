@@ -5,7 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.9.0] - unreleased (versionCode 7)
+## [0.10.0] - unreleased (versionCode 8)
+
+Built in a cloud session without the phone; `tools/shower_check.sh` runs the device checks.
+
+### Added
+- **Play queue (P14-04)**: long-press a video > Play next or Add to queue; queued videos play before the next file
+  of the folder. More > Queue in the player shows, reorders and clears it. It lasts until the app is closed.
+- **Second subtitle (P14-05)**: Subtitles > Second subtitle shows another track at the top along with the first;
+  its language is used for the next videos too.
+- **Subtitle style in the player (P14-05)**: Subtitles > Style changes size, height, color, outline, bold and box
+  while the video shows the result.
+- **Resume last video (P14-06)**: an app shortcut and a Quick Settings tile.
+- **Mark as watched / not watched** in a video's long-press menu; new videos carry a NEW mark for a week.
+- **Time left**: tap the length at the seek bar.
+- **Network videos in Continue Watching**, and a notice in Network when Android blocks the app's network.
+
+### Changed
+- **New library (P14-02)**: folders as covers or a list, videos as a list or a grid, larger Continue Watching cards.
+- **Settings in pages (P14-03)**: Playback, Gestures and controls, Audio, Subtitles (with a preview), Picture,
+  Library and backup, and a search over all of them.
+- Drawn icons everywhere instead of emoji.
+- Searching and sorting a folder run off the main thread.
+
+### Fixed
+- Two settings changed quickly after each other could undo the first one; so could a position save and a track,
+  speed, aspect or delay choice at the same moment.
+- Refresh in a folder scanned a fixed test folder instead of the open one.
+- Folders with a % in their name did not open correctly.
+- Name order in a folder did not match auto-play ("Ep 10" before "Ep 2").
+- Finished videos stayed in Continue Watching.
+- An IPTV list with the same channel twice could crash the list.
+- The back arrow in a remote folder kept the search text.
+- "No video folders" flashed at start before the library had loaded.
+
+## [0.9.0] - 2026-10-23 (versionCode 7)
 
 Device pass on the POCO X5 Pro 5G (2026-10-23): full devcheck, network checks, 30 min stability and shader runs.
 

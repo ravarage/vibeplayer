@@ -92,13 +92,13 @@ fun ContinueActionsSheet(item: ContinueWatchingItem, onPlay: () -> Unit, onRemov
     }
 }
 
-/** Long-press on a folder: hide it from the browser (P12-06). Settings > Hidden folders shows it again. */
+/** Long-press on a folder: hide it from the browser (P12-06). Settings > Library and backup shows it again. */
 @Composable
 fun FolderActionsDialog(folder: VideoFolder, onHide: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(folder.name) },
-        text = { Text("Hide this folder from the list, search and Continue Watching? Settings > Hidden folders shows it again.") },
+        text = { Text("Hide this folder from the list, search and Continue Watching? Settings > Library and backup shows it again.") },
         confirmButton = {
             TextButton(onClick = { onHide(); onDismiss() }, modifier = Modifier.semantics { contentDescription = "hide_folder" }) {
                 Text("Hide")
@@ -132,8 +132,8 @@ data class PendingFileAction(
 }
 
 /**
- * Long-press on a video: queue it, mark it watched, rename or delete it (P12-05, P14). Rename and delete ask Android for consent (the app may only read
- * media); history, position and bookmarks follow the file. Set [target] to a video to open the menu.
+ * Long-press on a video: queue it, mark it watched, rename or delete it (P12-05, P14). Rename and delete ask
+ * Android for consent (the app may only read media); history, position and bookmarks follow the file. Set [target] to a video to open the menu.
  */
 @Composable
 fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, history: Map<String, FileSettings> = emptyMap()) {

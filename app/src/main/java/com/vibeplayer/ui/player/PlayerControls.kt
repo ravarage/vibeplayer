@@ -270,9 +270,11 @@ fun PlayerControls(
                             Text(
                                 text = title,
                                 color = Color.White,
-                                fontSize = 18.sp,
+                                // Portrait has little width: two smaller lines still show the episode number.
+                                fontSize = if (compactBar) 14.sp else 18.sp,
+                                lineHeight = if (compactBar) 18.sp else 24.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
+                                maxLines = if (compactBar) 2 else 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             // P4-15: current chapter, small, under the file name.

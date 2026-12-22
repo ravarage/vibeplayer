@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -176,7 +177,17 @@ fun FolderListScreen(
                             item(key = "continue_watching_section", span = { GridItemSpan(maxLineSpan) }) {
                                 Column {
                                     SectionTitle("Continue Watching")
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 16.dp),
+                                        // Edge to edge: cards scroll past the grid's side margin, not under it.
+                                        modifier = Modifier.layout { measurable, constraints ->
+                                            val margin = 16.dp.roundToPx()
+                                            val width = constraints.maxWidth + 2 * margin
+                                            val row = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                                            layout(constraints.maxWidth, row.height) { row.place(-margin, 0) }
+                                        }
+                                    ) {
                                         items(items = library.continueWatching, key = { it.settings.key }) { item ->
                                             ContinueWatchingCard(
                                                 item = item,

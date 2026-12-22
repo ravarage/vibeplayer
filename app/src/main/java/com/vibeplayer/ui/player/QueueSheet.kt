@@ -40,6 +40,8 @@ fun QueueSheet(
                     title = entry.title,
                     subtitle = if (index == 0) "Next" else "",
                     isSelected = false,
+                    // The episode number is at the end of the name.
+                    titleLines = 2,
                     onClick = {
                         onPlay(entry)
                         onDismiss()

@@ -22,7 +22,6 @@ import com.vibeplayer.data.media.VideoItem
 import com.vibeplayer.data.prefs.AppSettings
 import com.vibeplayer.data.prefs.HiddenFolder
 import com.vibeplayer.playback.PlayQueue
-import com.vibeplayer.player.PlayerState
 import com.vibeplayer.player.SubtitleStyle
 import com.vibeplayer.player.Track
 import com.vibeplayer.ui.browser.FolderListScreen

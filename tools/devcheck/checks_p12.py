@@ -11,7 +11,7 @@ from .checks_p11 import _tap_desc, _open_panel, _close_panel, _pause_for_ui
 from .ctx import Fail, Skip, need, PLAYER, file_uri
 
 P12_DIR = "/sdcard/Movies/vibeplayer-p12"
-EP1 = "p12_ep01.mkv"      # 60 s, audio eng (default) + jpn, embedded SRT (a line every 5 s), chapters
+EP1 = "p12_ep01.mkv"      # 60 s, audio eng (default) + jpn, two embedded SRTs (eng, jpn; a line every 5 s), chapters
 EP2 = "p12_ep02.mkv"      # the same, the next file in the folder
 PORTRAIT = "p12_portrait.mp4"  # 20 s, stored 1280x720 with rotate=90 (filmed upright)
 EP_MS = 60_000
@@ -305,11 +305,11 @@ MANUAL.extend([
      "Open a half-watched video: 'Resumed at ...' with Start over shows bottom left for 8 s. Let an episode end: the "
      "Up next card counts down 5 s at the bottom right; Play now starts the next one at once."),
     ("p12_browser_tools", "Hide folder, rename, delete (P12-05, P12-06)",
-     "Long-press the vibeplayer-p12 folder > Hide: it leaves the list and search; Settings > Library > Hidden folders > Show "
+     "Long-press the vibeplayer-p12 folder > Hide: it leaves the list and search; Settings > Library and backup > Hidden folders > Show "
      "brings it back. Long-press p12_fresh_*.mkv > Rename to 'renamed': Android asks, the list shows renamed.mkv. "
      "Long-press it > Delete: Android asks, it is gone."),
     ("p12_backup", "Backup and restore (P12-10)",
-     "Settings > Library > Back up: save the zip. Change a setting and watch a minute of a video. Restore from backup > "
+     "Settings > Library and backup > Back up: save the zip. Change a setting and watch a minute of a video. Restore from backup > "
      "pick the zip > Restore: the app restarts with the old setting and position."),
     ("p12_stats", "Stats overlay rows (P12-09)",
      "Open the debug overlay on an H.264 and an HEVC 10-bit clip: VIDEO, PIXFMT, COLOR, SHADERS, A/V SYNC and CACHE read sensibly."),

@@ -881,5 +881,6 @@ MANUAL = [
 from . import checks_p11  # noqa: E402,F401
 from . import checks_p12  # noqa: E402,F401
 from . import checks_p13  # noqa: E402,F401
+from . import checks_p14  # noqa: E402,F401
 # no_fatal scans the whole run: keep it last.
 CHECKS.sort(key=lambda c: c[0] == "no_fatal")
