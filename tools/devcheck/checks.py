@@ -475,6 +475,11 @@ def _sheet_rows(ctx, opener, header):
     return rows
 
 
+def _is_chosen(row):
+    """The marked track row: selected in the UI dump, or a check mark text in builds before 0.10."""
+    return row[0].selected or "✓" in row[1]
+
+
 def _is_off(txts, desc=""):
     return "audio_track_off" in desc or "sub_track_off" in desc or any(t in ("Mute / Off", "Off") for t in txts)
 
@@ -485,8 +490,8 @@ def _track_roundtrip(ctx, clip, kind):
                                            ("sub", "Subtitles", r"setSubtitleTrack: sid=(\S+)", r"Persisted file subTrackId=(\S+),", 2))
     ctx.play_clip(clip)
     rows = _sheet_rows(ctx, opener, header)
-    sel = [r for r in rows if "✓" in r[1]]
-    others = [r for r in rows if "✓" not in r[1] and not _is_off(r[1], r[0].desc)]
+    sel = [r for r in rows if _is_chosen(r)]
+    others = [r for r in rows if not _is_chosen(r) and not _is_off(r[1], r[0].desc)]
     if not others:
         raise Skip(f"{clip}: no alternative {kind} track to choose")
     orig = sel[0] if sel else None
@@ -530,8 +535,8 @@ def folder_track_memory(ctx):
     _need_clip(ctx, CASE)
     ctx.play_clip(CASE)
     rows = _sheet_rows(ctx, "audio", "Audio Tracks")
-    sel = [r for r in rows if "✓" in r[1]]
-    others = [r for r in rows if "✓" not in r[1] and not _is_off(r[1], r[0].desc)]
+    sel = [r for r in rows if _is_chosen(r)]
+    others = [r for r in rows if not _is_chosen(r) and not _is_off(r[1], r[0].desc)]
     need(others, "no alternative audio track in Case Closed")
     m = ctx.log.mark()
     ctx.phone.tap(*uix.center(others[0][0]))
@@ -824,7 +829,7 @@ def settings_version(ctx):
     ctx.launch_main()
     ctx.sleep(4)
     ns = ctx.nodes()
-    gear = uix.find(ns, text="⚙")
+    gear = uix.find(ns, desc="settings") or uix.find(ns, text="⚙")
     need(gear, "settings gear not found on the folder list")
     # tap the gear's left part: a system edge-panel handle overlaps its right half on this phone
     g = gear.bounds

@@ -3,7 +3,7 @@ import re
 import xml.etree.ElementTree as ET
 from collections import namedtuple
 
-Node = namedtuple("Node", "text desc rid cls clickable bounds")
+Node = namedtuple("Node", "text desc rid cls clickable bounds selected", defaults=(False,))
 _B = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
 
 
@@ -23,7 +23,9 @@ def parse_dump(xml_text):
         if not m:
             continue
         out.append(Node(e.get("text", ""), e.get("content-desc", ""), e.get("resource-id", ""),
-                        e.get("class", ""), e.get("clickable") == "true", tuple(map(int, m.groups()))))
+                        e.get("class", ""), e.get("clickable") == "true", tuple(map(int, m.groups())),
+                        # Compose reports a selected row as checked (only tabs use the selected attribute)
+                        e.get("selected") == "true" or e.get("checked") == "true"))
     return out
 
 

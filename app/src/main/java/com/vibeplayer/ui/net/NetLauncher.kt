@@ -8,8 +8,11 @@ import com.vibeplayer.data.subs.SubtitleMatcher
 import com.vibeplayer.net.MediaNames
 import com.vibeplayer.net.NetFileProvider
 import com.vibeplayer.net.NetPlaylist
+import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.RemoteEntry
 import com.vibeplayer.ui.player.PlayerActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** P13: starts the player on a network entry, with the listing it came from as the playlist. */
 object NetLauncher {
@@ -32,6 +35,28 @@ object NetLauncher {
     fun playLink(context: Context, url: String) {
         NetPlaylist.set(emptyList())
         play(context, url, url.substringBefore('?').trimEnd('/').substringAfterLast('/').ifBlank { url }, null)
+    }
+
+    /** The saved source id in a provider address, or null for a plain stream address. */
+    fun sourceId(context: Context, identity: String): Long? {
+        val uri = Uri.parse(identity)
+        return if (uri.authority == NetFileProvider.authority(context.packageName)) NetFileProvider.parse(uri)?.first else null
+    }
+
+    /**
+     * P14: plays an address from the history (Continue Watching) again. A stream of a saved WebDAV or web
+     * folder gets that source's sign-in back; the listing it came from is not loaded, so there is no next file.
+     */
+    suspend fun resume(context: Context, identity: String) {
+        val title = com.vibeplayer.data.media.Library.networkTitle(identity)
+        val id = sourceId(context, identity)
+        val entry = if (id != null) {
+            RemoteEntry(name = title, path = NetFileProvider.parse(Uri.parse(identity))?.second ?: identity, isDir = false)
+        } else {
+            val headers = withContext(Dispatchers.IO) { runCatching { NetRepository(context).headersFor(identity) }.getOrDefault(emptyList()) }
+            RemoteEntry(name = title, path = identity, isDir = false, playUrl = identity, headers = headers)
+        }
+        play(context, id ?: 0L, entry, listOf(entry))
     }
 
     private fun play(context: Context, identity: String, title: String, entry: RemoteEntry?) {

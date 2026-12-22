@@ -57,25 +57,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.vibeplayer.R
 import com.vibeplayer.data.prefs.BrowserPreferences
 import com.vibeplayer.net.Dlna
 import com.vibeplayer.net.MediaNames
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.NetSource
 import com.vibeplayer.net.NetType
+import com.vibeplayer.ui.common.IconAction
+import com.vibeplayer.ui.common.IconTile
+import com.vibeplayer.ui.common.VibeIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private fun typeIcon(t: NetType?): String = when (t) {
-    NetType.SFTP -> "🔐"
-    NetType.SMB -> "🖥"
-    NetType.FTP -> "📂"
-    NetType.WEBDAV -> "☁"
-    NetType.HTTP -> "🌐"
-    NetType.DLNA -> "📡"
-    NetType.M3U -> "📺"
-    null -> "❔"
+@androidx.annotation.DrawableRes
+private fun typeIcon(t: NetType?): Int = when (t) {
+    NetType.SFTP -> R.drawable.ic_security
+    NetType.SMB -> R.drawable.ic_computer
+    NetType.FTP -> R.drawable.ic_folder_open
+    NetType.WEBDAV -> R.drawable.ic_cloud
+    NetType.HTTP -> R.drawable.ic_language
+    NetType.DLNA -> R.drawable.ic_cell_tower
+    NetType.M3U -> R.drawable.ic_live_tv
+    null -> R.drawable.ic_help
 }
 
 /**
@@ -127,7 +132,7 @@ fun NetworkScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Network", fontWeight = FontWeight.Bold) },
-                navigationIcon = { IconButton(onClick = onBack) { Text("←", fontSize = 22.sp) } }
+                navigationIcon = { IconAction(R.drawable.ic_arrow_back, "back", onBack) }
             )
         }
     ) { pad ->
@@ -165,10 +170,13 @@ fun NetworkScreen(
             items(recent, key = { "r:$it" }) { r ->
                 Row(
                     Modifier.fillMaxWidth().combinedClickable(onClick = { openLink(r) }).padding(start = 16.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("🕘  $r", maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { scope.launch { preferences.removeRecentLink(r) } }) { Text("✕", fontSize = 13.sp) }
+                    VibeIcon(R.drawable.ic_history, size = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(r, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    IconAction(R.drawable.ic_close, "remove_link", { scope.launch { preferences.removeRecentLink(r) } }, size = 18.dp,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -176,7 +184,11 @@ fun NetworkScreen(
                 Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Section("Saved", Modifier.weight(1f))
                     TextButton(onClick = { editing = NetSource(type = NetType.SFTP.name, name = "", host = "") },
-                        modifier = Modifier.semantics { contentDescription = "net_add" }) { Text("+ Add") }
+                        modifier = Modifier.semantics { contentDescription = "net_add" }) {
+                        VibeIcon(R.drawable.ic_add, size = 18.dp)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Add")
+                    }
                 }
             }
             if (sources.isEmpty()) {
@@ -227,7 +239,7 @@ fun NetworkScreen(
                 }
                 items(found, key = { "d:${it.location}" }) { d ->
                     SourceRow(
-                        icon = "📡", title = d.name, subtitle = d.location,
+                        icon = R.drawable.ic_cell_tower, title = d.name, subtitle = d.location,
                         onClick = { onBrowse(NetSource(type = NetType.DLNA.name, name = d.name, host = d.location)) },
                         onLongClick = { editing = NetSource(type = NetType.DLNA.name, name = d.name, host = d.location) }
                     )
@@ -275,7 +287,14 @@ private fun Section(text: String, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun SourceRow(icon: String, title: String, subtitle: String, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, enabled: Boolean = true) {
+internal fun SourceRow(
+    @androidx.annotation.DrawableRes icon: Int,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    enabled: Boolean = true
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -284,7 +303,8 @@ internal fun SourceRow(icon: String, title: String, subtitle: String, onClick: (
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(icon, fontSize = 22.sp, modifier = Modifier.width(40.dp))
+        IconTile(icon, dimmed = !enabled)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 title, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -296,7 +316,6 @@ internal fun SourceRow(icon: String, title: String, subtitle: String, onClick: (
             }
         }
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f), modifier = Modifier.padding(start = 56.dp))
 }
 
 /** Add or edit a source. The password field left empty keeps the saved one. */
@@ -327,7 +346,8 @@ private fun SourceDialog(initial: NetSource, onDismiss: () -> Unit, onSave: (Net
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     NetType.entries.forEach { t ->
-                        FilterChip(selected = t == type, onClick = { type = t }, label = { Text("${typeIcon(t)} ${t.label}", fontSize = 12.sp) })
+                        FilterChip(selected = t == type, onClick = { type = t }, label = { Text(t.label, fontSize = 12.sp) },
+                            leadingIcon = { VibeIcon(typeIcon(t), size = 16.dp) })
                     }
                 }
                 OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())

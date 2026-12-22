@@ -59,11 +59,9 @@ fun ChapterSkipButton(
         modifier = modifier
     ) {
         val label = chapter?.let { ChapterSkip.kindOf(it.title).skipLabel } ?: ""
-        Text(
-            text = "$label  ⏭",
-            color = Color.White,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
+        androidx.compose.foundation.layout.Row(
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
                 .background(Color(0xB3000000))
@@ -74,6 +72,9 @@ fun ChapterSkipButton(
                     testTag = "skip_chapter"
                 }
                 .padding(horizontal = 14.dp, vertical = 8.dp)
-        )
+        ) {
+            Text(text = label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_next, size = 18.dp, tint = Color.White)
+        }
     }
 }

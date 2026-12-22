@@ -69,7 +69,7 @@ fun ResumeChip(info: ResumeInfo?, onStartOver: () -> Unit, modifier: Modifier = 
                 color = Color.White,
                 fontSize = 13.sp
             )
-            CardButton(text = "⟲ Start over", tag = "start_over", accent = true) {
+            CardButton(text = "Start over", icon = com.vibeplayer.R.drawable.ic_replay, tag = "start_over", accent = true) {
                 visible = false
                 onStartOver()
             }
@@ -113,7 +113,7 @@ fun UpNextCard(upNext: UpNext?, onPlayNow: () -> Unit, onCancel: () -> Unit, mod
                 overflow = TextOverflow.Ellipsis
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CardButton(text = "▶ Play now", tag = "up_next_play", accent = true, onClick = onPlayNow)
+                CardButton(text = "Play now", icon = com.vibeplayer.R.drawable.ic_play_arrow, tag = "up_next_play", accent = true, onClick = onPlayNow)
                 CardButton(text = "Cancel", tag = "up_next_cancel", accent = false, onClick = onCancel)
             }
         }
@@ -121,17 +121,25 @@ fun UpNextCard(upNext: UpNext?, onPlayNow: () -> Unit, onCancel: () -> Unit, mod
 }
 
 @Composable
-private fun CardButton(text: String, tag: String, accent: Boolean, onClick: () -> Unit) {
-    Text(
-        text = text,
-        color = if (accent) MaterialTheme.colorScheme.onPrimary else Color.White,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
+private fun CardButton(
+    text: String,
+    tag: String,
+    accent: Boolean,
+    @androidx.annotation.DrawableRes icon: Int? = null,
+    onClick: () -> Unit
+) {
+    val color = if (accent) MaterialTheme.colorScheme.onPrimary else Color.White
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .background(if (accent) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.15f))
             .clickable(onClick = onClick)
             .semantics { contentDescription = tag; testTag = tag }
             .padding(horizontal = 12.dp, vertical = 7.dp)
-    )
+    ) {
+        if (icon != null) com.vibeplayer.ui.common.VibeIcon(icon, size = 16.dp, tint = color)
+        Text(text = text, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
 }

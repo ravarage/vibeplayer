@@ -2,8 +2,6 @@ package com.vibeplayer.ui.browser
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -18,7 +16,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 
 /** Search box for a top bar title slot; focused (keyboard up) when it appears. */
 @Composable
@@ -38,9 +36,7 @@ fun SearchField(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         trailingIcon = {
             if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Text(text = "✕", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                com.vibeplayer.ui.common.IconAction(com.vibeplayer.R.drawable.ic_close, "clear_search", { onQueryChange("") }, size = 20.dp)
             }
         },
         colors = TextFieldDefaults.colors(

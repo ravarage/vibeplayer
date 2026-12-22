@@ -30,11 +30,12 @@ fun AudioTrackSheet(
         onDismiss = onDismiss,
         headerActions = {
             if (onOpenEqualizer != null) {
-                PanelChip(text = "🎚 EQ", onClick = onOpenEqualizer, selected = equalizerOn, tag = "equalizer")
+                PanelChip(text = "EQ", icon = com.vibeplayer.R.drawable.ic_equalizer, onClick = onOpenEqualizer, selected = equalizerOn, tag = "equalizer")
             }
             if (onToggleNightMode != null) {
                 PanelChip(
-                    text = if (nightMode) "🌙 Night on" else "🌙 Night",
+                    text = if (nightMode) "Night on" else "Night",
+                    icon = com.vibeplayer.R.drawable.ic_nightlight,
                     onClick = onToggleNightMode,
                     selected = nightMode,
                     tag = "night_mode"
@@ -108,11 +109,12 @@ fun SubtitleTrackSheet(
         onDismiss = onDismiss,
         headerActions = {
             if (onOpenSync != null) {
-                PanelChip(text = "⏱ Sync", onClick = onOpenSync, tag = "subtitle_sync")
+                PanelChip(text = "Sync", icon = com.vibeplayer.R.drawable.ic_timer, onClick = onOpenSync, tag = "subtitle_sync")
             }
             if (onLoadSubtitle != null) {
                 PanelChip(
-                    text = "📂 Load",
+                    text = "Load",
+                    icon = com.vibeplayer.R.drawable.ic_folder_open,
                     onClick = {
                         onLoadSubtitle()
                         onDismiss()
@@ -128,8 +130,8 @@ fun SubtitleTrackSheet(
                     modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 4.dp),
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
                 ) {
-                    PanelChip(text = "⏮ Previous line", onClick = { onSubSeek(false) }, tag = "sub_line_prev")
-                    PanelChip(text = "Next line ⏭", onClick = { onSubSeek(true) }, tag = "sub_line_next")
+                    PanelChip(text = "Previous line", icon = com.vibeplayer.R.drawable.ic_previous, onClick = { onSubSeek(false) }, tag = "sub_line_prev")
+                    PanelChip(text = "Next line", icon = com.vibeplayer.R.drawable.ic_next, iconAtEnd = true, onClick = { onSubSeek(true) }, tag = "sub_line_next")
                 }
             }
         }

@@ -278,7 +278,7 @@ private fun FolderShowSection(c: FolderShowControls) {
             val folderSpeed = c.show.speed
             when {
                 folderSpeed != null && folderSpeed == speed ->
-                    PanelChip(text = "Speed ${HoldGesture.label(speed.toDouble())} for all ✓", selected = true, tag = "folder_speed_clear",
+                    PanelChip(text = "Speed ${HoldGesture.label(speed.toDouble())} for all", icon = com.vibeplayer.R.drawable.ic_check, selected = true, tag = "folder_speed_clear",
                         onClick = { c.onSetSpeed(null) })
                 speed != 1f ->
                     PanelChip(text = "Use ${HoldGesture.label(speed.toDouble())} for all", tag = "folder_speed_set",
@@ -336,7 +336,8 @@ private fun ShaderSection(c: ShaderControls) {
             }
             if (preset != com.vibeplayer.player.ShaderPreset.NONE && c.qualityMode) {
                 PanelChip(
-                    text = if (c.ui.showingOriginal) "◐ Showing original" else "◐ Compare",
+                    text = if (c.ui.showingOriginal) "Showing original" else "Compare",
+                    icon = com.vibeplayer.R.drawable.ic_compare,
                     selected = c.ui.showingOriginal,
                     tag = "shader_compare",
                     onClick = { c.onCompare(!c.ui.showingOriginal) }

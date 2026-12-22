@@ -1,75 +1,474 @@
 package com.vibeplayer.ui.settings
 
-import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vibeplayer.BuildConfig
+import com.vibeplayer.R
+import com.vibeplayer.data.backup.Backup
+import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.prefs.AppSettings
+import com.vibeplayer.data.prefs.AppSettingsRepository
+import com.vibeplayer.data.prefs.HiddenFolder
 import com.vibeplayer.data.prefs.PlaybackModeOption
 import com.vibeplayer.data.prefs.RendererOption
 import com.vibeplayer.data.prefs.ShaderPresetOption
 import com.vibeplayer.data.prefs.SubtitlePreferenceMode
+import com.vibeplayer.data.subs.SubtitleCharset
+import com.vibeplayer.diagnostics.ExitDiagnostics
+import com.vibeplayer.player.PlayerEngine
+import com.vibeplayer.player.SubColor
+import com.vibeplayer.player.SubOutline
+import com.vibeplayer.player.SubtitleStyle
+import com.vibeplayer.player.VolumeBoost
+import com.vibeplayer.ui.browser.SearchField
+import com.vibeplayer.ui.common.EmptyState
+import com.vibeplayer.ui.common.IconAction
+import com.vibeplayer.ui.player.HoldGesture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+import kotlin.math.roundToInt
 
+enum class SettingsPage(val title: String, val summary: String, @DrawableRes val icon: Int) {
+    PLAYBACK("Playback", "Quality mode, renderer, auto-play, background audio", R.drawable.ic_video_settings),
+    CONTROLS("Gestures and controls", "Swipes, double tap, hold speed", R.drawable.ic_gesture),
+    AUDIO("Audio", "Languages, night mode, volume boost", R.drawable.ic_volume_up),
+    SUBTITLES("Subtitles", "Languages, look, second subtitle, folders", R.drawable.ic_subtitles),
+    PICTURE("Picture", "Shaders, debanding, HDR, refresh rate", R.drawable.ic_palette),
+    LIBRARY("Library and backup", "Hidden folders, back up and restore", R.drawable.ic_library_books),
+    DEVELOPER("Developer", "Debug builds only", R.drawable.ic_info);
+
+    companion object {
+        /** Developer tools are for debug builds only (user's request 2026-10-23). */
+        val shown: List<SettingsPage> = entries.filter { it != DEVELOPER || BuildConfig.DEBUG }
+    }
+}
+
+/**
+ * Settings: a start page of categories, a page for each, and a search over all of them. [onUpdate] gets a
+ * change to apply to the stored settings, so two quick changes cannot undo each other.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
-    onUpdateSettings: (AppSettings) -> Unit,
+    onUpdate: ((AppSettings) -> AppSettings) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    hiddenFolders: List<com.vibeplayer.data.prefs.HiddenFolder> = emptyList(),
-    onUnhideFolder: (com.vibeplayer.data.prefs.HiddenFolder) -> Unit = {}
+    hiddenFolders: List<HiddenFolder> = emptyList(),
+    onUnhideFolder: (HiddenFolder) -> Unit = {},
+    initialPage: SettingsPage? = null
 ) {
-    BackHandler(onBack = onBack)
-    var showHiddenFoldersDialog by remember { mutableStateOf(false) }
-    // P12-10 backup and restore
-    val backupScope = androidx.compose.runtime.rememberCoroutineScope()
-    var restoreCandidate by remember { mutableStateOf<com.vibeplayer.data.backup.Backup.Checked?>(null) }
-    var backupMessage by remember { mutableStateOf<String?>(null) }
-    val backupContext = androidx.compose.ui.platform.LocalContext.current
-    val exportBackup = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")
-    ) { uri ->
-        if (uri != null) backupScope.launch {
-            backupMessage = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    var page by rememberSaveable { mutableStateOf(initialPage) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val goBack = {
+        when {
+            searching -> {
+                searching = false
+                query = ""
+            }
+            page != null -> page = null
+            else -> onBack()
+        }
+    }
+    BackHandler(onBack = goBack)
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    if (searching) SearchField(query = query, onQueryChange = { query = it }, placeholder = "Search settings")
+                    else Text(page?.title ?: "Settings", fontWeight = FontWeight.Bold)
+                },
+                navigationIcon = { IconAction(R.drawable.ic_arrow_back, "back", goBack) },
+                actions = { if (!searching) IconAction(R.drawable.ic_search, "search", { searching = true }) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+            )
+        },
+        modifier = modifier
+    ) { innerPadding ->
+        val pageContent: @Composable (SettingsPage) -> Unit = { p ->
+            when (p) {
+                SettingsPage.PLAYBACK -> PlaybackPage(settings, onUpdate)
+                SettingsPage.CONTROLS -> ControlsPage(settings, onUpdate)
+                SettingsPage.AUDIO -> AudioPage(settings, onUpdate)
+                SettingsPage.SUBTITLES -> SubtitlesPage(settings, onUpdate)
+                SettingsPage.PICTURE -> PicturePage(settings, onUpdate)
+                SettingsPage.LIBRARY -> LibraryPage(hiddenFolders, onUnhideFolder)
+                SettingsPage.DEVELOPER -> DeveloperPage(settings, onUpdate)
+            }
+        }
+        val shownPage = page
+        // Each page keeps its own scroll position.
+        key(if (searching) "search" else shownPage?.name) {
+            Column(Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                when {
+                    searching -> if (query.isNotBlank()) {
+                        var empty by remember { mutableStateOf(false) }
+                        Column(Modifier.fillMaxWidth().onSizeChanged { empty = it.height == 0 }) {
+                            CompositionLocalProvider(LocalSettingsQuery provides query) { SettingsPage.shown.forEach { pageContent(it) } }
+                        }
+                        if (empty) EmptyState(R.drawable.ic_search, "No setting matches \"${query.trim()}\"", Modifier.fillMaxWidth())
+                    }
+                    shownPage != null -> pageContent(shownPage)
+                    else -> {
+                        SettingsGroup { SettingsPage.shown.forEach { p -> SettingsPageRow(p) { page = p } } }
+                        Text(
+                            // tools/devcheck reads the version from this line
+                            text = "Vibe Player ${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private typealias Update = ((AppSettings) -> AppSettings) -> Unit
+
+@Composable
+private fun PlaybackPage(settings: AppSettings, onUpdate: Update) {
+    val renderers = remember {
+        val vulkan = PlayerEngine.getGpuApiChoices().any { it.equals("vulkan", ignoreCase = true) }
+        RendererOption.entries.filter { it != RendererOption.VULKAN || vulkan }
+    }
+    SettingsGroup("Engine") {
+        SettingsChoiceRow(
+            title = "Playback mode", options = PlaybackModeOption.entries, selected = settings.playbackMode,
+            label = { it.displayName }, description = settings.playbackMode.description, optionDescription = { it.description },
+            onSelect = { v -> onUpdate { it.copy(playbackMode = v) } }
+        )
+        SettingsChoiceRow(
+            title = "Video renderer", options = renderers, selected = settings.renderer,
+            label = { it.displayName }, description = settings.renderer.description, optionDescription = { it.description },
+            onSelect = { v -> onUpdate { it.copy(renderer = v) } }
+        )
+        SettingsSwitchRow(
+            title = "Performance hints (experimental)",
+            description = "Tell Android how much time each frame needs (ADPF) while a video plays",
+            checked = settings.performanceHints,
+            onCheckedChange = { v -> onUpdate { it.copy(performanceHints = v) } }
+        )
+    }
+    SettingsGroup("While watching") {
+        SettingsSwitchRow(
+            title = "Background audio",
+            description = "Keep playing the sound when the app is minimized or the screen is off",
+            checked = settings.backgroundAudio,
+            onCheckedChange = { v -> onUpdate { it.copy(backgroundAudio = v) } }
+        )
+        SettingsSwitchRow(
+            title = "Auto-play next",
+            description = "When a video ends, play the next one: the queue first, then the same folder",
+            checked = settings.autoPlayNext,
+            onCheckedChange = { v -> onUpdate { it.copy(autoPlayNext = v) } }
+        )
+        if (settings.autoPlayNext) {
+            SettingsChoiceRow(
+                title = "Next video countdown", options = AppSettingsRepository.NEXT_COUNTDOWN_CHOICES,
+                selected = settings.nextCountdownSeconds, label = ::nextCountdownLabel,
+                description = "Shows an \"Up next\" card with Play now and Cancel before the next file starts",
+                onSelect = { v -> onUpdate { it.copy(nextCountdownSeconds = v) } }
+            )
+        }
+        SettingsSwitchRow(
+            title = "Auto-skip openings and endings",
+            description = "Jump past chapters named Opening, OP, Intro, Ending, ED or Credits as soon as they start (once per file)",
+            checked = settings.autoSkipChapters,
+            onCheckedChange = { v -> onUpdate { it.copy(autoSkipChapters = v) } }
+        )
+    }
+}
+
+@Composable
+private fun ControlsPage(settings: AppSettings, onUpdate: Update) {
+    SettingsGroup {
+        SettingsSwitchRow(
+            title = "Touch gestures",
+            description = "Swipe for volume, brightness and seeking",
+            checked = settings.gesturesEnabled,
+            onCheckedChange = { v -> onUpdate { it.copy(gesturesEnabled = v) } }
+        )
+        SettingsChoiceRow(
+            title = "Double tap skips", options = listOf(5, 10, 15, 30), selected = settings.skipSeconds,
+            label = { "$it seconds" }, description = "How far a double tap on the left or right side jumps",
+            onSelect = { v -> onUpdate { it.copy(skipSeconds = v) } }
+        )
+        SettingsChoiceRow(
+            title = "Hold speed", options = HoldGesture.SPEEDS, selected = settings.holdSpeed, label = HoldGesture::label,
+            description = "Speed while pressing and holding the right half of the video",
+            onSelect = { v -> onUpdate { it.copy(holdSpeed = v) } }
+        )
+        SettingsSwitchRow(
+            title = "Show the time left",
+            description = "The time at the right of the seek bar counts down instead of showing the length; tapping it switches too",
+            checked = settings.showRemainingTime,
+            onCheckedChange = { v -> onUpdate { it.copy(showRemainingTime = v) } }
+        )
+    }
+}
+
+@Composable
+private fun AudioPage(settings: AppSettings, onUpdate: Update) {
+    SettingsGroup {
+        SettingsLanguagesRow(
+            title = "Preferred audio languages", languages = settings.preferredAudioLanguages,
+            description = "Which audio track to pick, for example ja, en",
+            onSave = { v -> onUpdate { it.copy(preferredAudioLanguages = v) } }
+        )
+        SettingsSwitchRow(
+            title = "Night mode",
+            description = "Even out loud music and quiet dialogue; also in the player's audio menu",
+            checked = settings.nightMode,
+            onCheckedChange = { v -> onUpdate { it.copy(nightMode = v) } }
+        )
+        SettingsChoiceRow(
+            title = "Volume boost", options = VolumeBoost.CHOICES, selected = settings.volumeBoostMax, label = ::volumeBoostLabel,
+            description = "Lets the volume swipe and the volume keys go past 100 % when the media volume is at its maximum",
+            optionDescription = { if (it > 100) "Loud: can distort on the phone speaker" else null },
+            onSelect = { v -> onUpdate { it.copy(volumeBoostMax = v) } }
+        )
+    }
+}
+
+@Composable
+private fun SubtitlesPage(settings: AppSettings, onUpdate: Update) {
+    val context = LocalContext.current
+    var showFolders by remember { mutableStateOf(false) }
+    // A persisted read grant per folder (SAF), so files next to videos can be listed.
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                onUpdate { it.copy(subtitleFolders = (it.subtitleFolders + uri.toString()).distinct()) }
+            } catch (e: SecurityException) {
+                android.util.Log.w("VP", "Subtitle folder grant failed for $uri: ${e.message}")
+            }
+        }
+    }
+    val style = settings.subtitleStyle()
+
+    SettingsGroup("Which subtitles") {
+        SettingsLanguagesRow(
+            title = "Preferred subtitle languages", languages = settings.preferredSubtitleLanguages,
+            description = "Which subtitle track to pick, for example en, ja",
+            onSave = { v -> onUpdate { it.copy(preferredSubtitleLanguages = v) } }
+        )
+        SettingsChoiceRow(
+            title = "Subtitle mode", options = SubtitlePreferenceMode.entries, selected = settings.subtitleMode,
+            label = { it.displayName }, description = settings.subtitleMode.description, optionDescription = { it.description },
+            onSelect = { v -> onUpdate { it.copy(subtitleMode = v) } }
+        )
+    }
+    SettingsGroup("Look") {
+        if (LocalSettingsQuery.current == null) SubtitlePreview(style)
+        SettingsSliderRow(
+            title = "Subtitle size", value = settings.subtitleScale.toFloat(),
+            valueRange = SubtitleStyle.MIN_SCALE.toFloat()..SubtitleStyle.MAX_SCALE.toFloat(), steps = 13,
+            label = { String.format(Locale.US, "%.1fx", it) },
+            onCommit = { v -> onUpdate { it.copy(subtitleScale = SubtitleStyle.normalizeScale(v.toDouble())) } }
+        )
+        SettingsSliderRow(
+            title = "Subtitle position", value = settings.subtitlePos.toFloat(), valueRange = 0f..100f, steps = 0,
+            label = { v -> v.roundToInt().let { if (it >= 100) "Bottom" else if (it <= 0) "Top" else "$it %" } },
+            onCommit = { v -> onUpdate { it.copy(subtitlePos = v.roundToInt()) } }
+        )
+        SettingsChoiceRow(
+            title = "Subtitle color", options = SubColor.entries, selected = style.color, label = { it.label },
+            description = "For plain subtitles (SRT, VTT); styled ASS keeps its own unless Override ASS style is on",
+            onSelect = { v -> onUpdate { it.copy(subtitleColor = v.name) } }
+        )
+        SettingsChoiceRow(
+            title = "Subtitle outline", options = SubOutline.entries, selected = style.outline, label = { it.label },
+            onSelect = { v -> onUpdate { it.copy(subtitleOutline = v.name) } }
+        )
+        SettingsSwitchRow(
+            title = "Subtitle background box",
+            description = "A dark box behind plain subtitles, easier to read on bright scenes",
+            checked = settings.subtitleBox,
+            onCheckedChange = { v -> onUpdate { it.copy(subtitleBox = v) } }
+        )
+        SettingsSwitchRow(
+            title = "Bold subtitles", checked = settings.subtitleBold,
+            onCheckedChange = { v -> onUpdate { it.copy(subtitleBold = v) } }
+        )
+        SettingsSwitchRow(
+            title = "Override ASS style",
+            description = "Off keeps styled (ASS) subtitles exactly as authored. On applies the look above to them too.",
+            checked = settings.subtitleAssOverride,
+            onCheckedChange = { v -> onUpdate { it.copy(subtitleAssOverride = v) } }
+        )
+    }
+    SettingsGroup("Subtitle files") {
+        SettingsClickableRow(
+            title = "Subtitle folders",
+            value = if (settings.subtitleFolders.isEmpty()) "None" else settings.subtitleFolders.joinToString(", ") { subtitleFolderLabel(it) },
+            description = "Subtitle files named like the video in these folders (and their subfolders) load on their own, " +
+                "e.g. Ep01.srt or Ep01.en.ass for Ep01.mkv",
+            onClick = { if (settings.subtitleFolders.isEmpty()) pickFolder.launch(null) else showFolders = true }
+        )
+        SettingsChoiceRow(
+            title = "Subtitle encoding", options = SubtitleCharset.CHOICES.map { it.first }, selected = settings.subtitleEncoding,
+            label = { SubtitleCharset.label(it) },
+            description = "For external subtitle files that are not UTF-8 (garbled letters in old SRT files)",
+            note = "UTF-8 and UTF-16 files are always read as they are.",
+            onSelect = { v -> onUpdate { it.copy(subtitleEncoding = v) } }
+        )
+    }
+
+    if (showFolders) {
+        SettingsRemovableDialog(
+            title = "Subtitle folders", items = settings.subtitleFolders, label = ::subtitleFolderLabel, removeText = "Remove",
+            onRemove = { folder ->
                 try {
-                    backupContext.contentResolver.openOutputStream(uri)?.use { out ->
-                        val n = com.vibeplayer.data.backup.Backup.export(backupContext, out, com.vibeplayer.BuildConfig.VERSION_NAME)
-                        "Backup saved ($n files)"
+                    context.contentResolver.releasePersistableUriPermission(
+                        android.net.Uri.parse(folder), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: SecurityException) {
+                }
+                onUpdate { it.copy(subtitleFolders = it.subtitleFolders - folder) }
+            },
+            onDismiss = { showFolders = false },
+            onAdd = {
+                showFolders = false
+                pickFolder.launch(null)
+            }
+        )
+    }
+}
+
+/** A line of text in the chosen look, on a stand-in for a video. The real drawing is libass's: close, not exact. */
+@Composable
+private fun SubtitlePreview(style: SubtitleStyle) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .height(104.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF2E5E8C), Color(0xFF8C6A4E), Color(0xFF3C6C5A)))),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        val blur = when (style.outline) {
+            SubOutline.NONE -> 0f
+            SubOutline.THIN -> 4f
+            SubOutline.NORMAL -> 8f
+            SubOutline.THICK -> 14f
+        }
+        Text(
+            text = "This is how subtitles look",
+            style = TextStyle(
+                color = Color(android.graphics.Color.parseColor(style.color.mpv)),
+                fontSize = (17 * style.scale).sp,
+                fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Medium,
+                shadow = if (blur > 0f && !style.box) Shadow(Color.Black, blurRadius = blur) else null
+            ),
+            maxLines = 1,
+            modifier = Modifier
+                .padding(bottom = 12.dp)
+                .background(if (style.box) Color(0xB0000000) else Color.Transparent)
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun PicturePage(settings: AppSettings, onUpdate: Update) {
+    val quality = settings.playbackMode == PlaybackModeOption.QUALITY
+    SettingsGroup("Shaders") {
+        SettingsChoiceRow(
+            title = "Shader preset", options = ShaderPresetOption.entries, selected = settings.shaderPreset,
+            label = { it.displayName },
+            description = settings.shaderPreset.description +
+                if (settings.shaderPreset != ShaderPresetOption.NONE && !quality) ". Waiting: shaders run in Quality mode only" else "",
+            optionDescription = { it.description },
+            note = "Shaders run in Quality mode only.",
+            onSelect = { v -> onUpdate { it.copy(shaderPreset = v) } }
+        )
+        SettingsSwitchRow(
+            title = "Deband",
+            description = "Smooths colour banding in dark scenes and gradients (adds a light grain). Quality mode only; off costs nothing",
+            checked = settings.deband,
+            onCheckedChange = { v -> onUpdate { it.copy(deband = v) } }
+        )
+    }
+    SettingsGroup("Display") {
+        SettingsSwitchRow(
+            title = "Match display refresh rate",
+            description = "Switch the screen to a refresh rate that fits the video",
+            checked = settings.matchDisplayRefreshRate,
+            onCheckedChange = { v -> onUpdate { it.copy(matchDisplayRefreshRate = v) } }
+        )
+        SettingsSwitchRow(
+            title = "HDR output (experimental)",
+            description = "Show HDR10 and HLG videos in HDR when the renderer is Vulkan (quality mode); otherwise they are tone-mapped to SDR",
+            checked = settings.hdrOutput,
+            onCheckedChange = { v -> onUpdate { it.copy(hdrOutput = v) } }
+        )
+    }
+}
+
+@Composable
+private fun LibraryPage(hiddenFolders: List<HiddenFolder>, onUnhideFolder: (HiddenFolder) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var showHidden by remember { mutableStateOf(false) }
+    // P12-10 backup and restore
+    var candidate by remember { mutableStateOf<Backup.Checked?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) scope.launch {
+            message = withContext(Dispatchers.IO) {
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        "Backup saved (${Backup.export(context, out, BuildConfig.VERSION_NAME)} files)"
                     } ?: "Could not write the backup"
                 } catch (e: Exception) {
                     "Backup failed: ${e.message}"
@@ -77,1119 +476,98 @@ fun SettingsScreen(
             }
         }
     }
-    val importBackup = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) backupScope.launch {
-            val (checked, reason) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val (checked, reason) = withContext(Dispatchers.IO) {
                 try {
-                    backupContext.contentResolver.openInputStream(uri)?.use { input ->
-                        com.vibeplayer.data.backup.Backup.unpack(
-                            input, java.io.File(backupContext.cacheDir, "restore"),
-                            maxDbVersion = com.vibeplayer.data.db.AppDatabase.VERSION
-                        )
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        Backup.unpack(input, java.io.File(context.cacheDir, "restore"), maxDbVersion = AppDatabase.VERSION)
                     } ?: (null to "cannot read the file")
                 } catch (e: Exception) {
                     null to (e.message ?: "cannot read the file")
                 }
             }
-            if (checked != null) restoreCandidate = checked else backupMessage = "Cannot restore: $reason"
+            if (checked != null) candidate = checked else message = "Cannot restore: $reason"
         }
     }
 
-    var showPlaybackModeDialog by remember { mutableStateOf(false) }
-    var showRendererDialog by remember { mutableStateOf(false) }
-    var showSkipDialog by remember { mutableStateOf(false) }
-    var showHoldSpeedDialog by remember { mutableStateOf(false) }
-    var showShaderDialog by remember { mutableStateOf(false) }
-    var showAudioLangDialog by remember { mutableStateOf(false) }
-    var showSubLangDialog by remember { mutableStateOf(false) }
-    var showSubtitleModeDialog by remember { mutableStateOf(false) }
-    var showVolumeBoostDialog by remember { mutableStateOf(false) }
-    var showNextCountdownDialog by remember { mutableStateOf(false) }
-    var showSubEncodingDialog by remember { mutableStateOf(false) }
-    var showSubColorDialog by remember { mutableStateOf(false) }
-    var showSubOutlineDialog by remember { mutableStateOf(false) }
-    var showSubFoldersDialog by remember { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    // Subtitle folders: a persisted read grant per folder (SAF), so files next to videos can be listed.
-    val pickSubtitleFolder = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        if (uri != null) {
-            try {
-                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                val folders = (settings.subtitleFolders + uri.toString()).distinct()
-                onUpdateSettings(settings.copy(subtitleFolders = folders))
-            } catch (e: SecurityException) {
-                android.util.Log.w("VP", "Subtitle folder grant failed for $uri: ${e.message}")
-            }
-        }
+    SettingsGroup("Library") {
+        SettingsClickableRow(
+            title = "Hidden folders",
+            value = if (hiddenFolders.isEmpty()) "None" else hiddenFolders.joinToString(", ") { it.name },
+            description = "Long-press a folder on the home screen to hide it; show it again here",
+            enabled = hiddenFolders.isNotEmpty(),
+            onClick = { showHidden = true }
+        )
     }
-
-    val availableGpuApis = remember { com.vibeplayer.player.PlayerEngine.getGpuApiChoices() }
-    val vulkanSupported = remember(availableGpuApis) {
-        availableGpuApis.any { it.equals("vulkan", ignoreCase = true) }
-    }
-    val rendererOptions = remember(vulkanSupported) {
-        RendererOption.entries.filter { it != RendererOption.VULKAN || vulkanSupported }
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Vibe Player Settings",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Text(
-                            text = "←",
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
-            )
-        },
-        modifier = modifier
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-        ) {
-            // Category: Playback Engine
-            SettingsSectionHeader(title = "Playback Engine")
-
-            SettingsClickableRow(
-                title = "Playback Mode",
-                subtitle = settings.playbackMode.displayName,
-                description = settings.playbackMode.description,
-                onClick = { showPlaybackModeDialog = true }
-            )
-
-            SettingsClickableRow(
-                title = "Video Renderer",
-                subtitle = settings.renderer.displayName,
-                description = settings.renderer.description,
-                onClick = { showRendererDialog = true }
-            )
-
-            SettingsSwitchRow(
-                title = "Background Audio",
-                description = "Continue playing audio when app is minimized or screen is off",
-                checked = settings.backgroundAudio,
-                onCheckedChange = { checked ->
-                    onUpdateSettings(settings.copy(backgroundAudio = checked))
-                }
-            )
-
-            SettingsSwitchRow(
-                title = "Auto-play Next",
-                description = "When a video ends, play the next file in the same folder",
-                checked = settings.autoPlayNext,
-                onCheckedChange = { checked ->
-                    onUpdateSettings(settings.copy(autoPlayNext = checked))
-                }
-            )
-
-            if (settings.autoPlayNext) {
-                SettingsClickableRow(
-                    title = "Next video countdown",
-                    subtitle = nextCountdownLabel(settings.nextCountdownSeconds),
-                    description = "Shows an \"Up next\" card with Play now and Cancel before the next file starts",
-                    onClick = { showNextCountdownDialog = true }
-                )
-            }
-
-            SettingsSwitchRow(
-                title = "Auto-skip openings and endings",
-                description = "Jump past chapters named Opening, OP, Intro, Ending, ED or Credits as soon as they start (once per file)",
-                checked = settings.autoSkipChapters,
-                onCheckedChange = { checked ->
-                    onUpdateSettings(settings.copy(autoSkipChapters = checked))
-                }
-            )
-
-            SettingsSwitchRow(
-                title = "Match display refresh rate",
-                description = "Seamlessly switch display refresh rate to match video frame rate",
-                checked = settings.matchDisplayRefreshRate,
-                onCheckedChange = { checked ->
-                    onUpdateSettings(settings.copy(matchDisplayRefreshRate = checked))
-                }
-            )
-
-            SettingsSwitchRow(
-                title = "HDR output (experimental)",
-                description = "Show HDR10 and HLG videos in HDR when the renderer is Vulkan (quality mode); otherwise they are tone-mapped to SDR",
-                checked = settings.hdrOutput,
-                onCheckedChange = { checked ->
-                    onUpdateSettings(settings.copy(hdrOutput = checked))
-                }
-            )
-
-            SettingsSwitchRow(
-                title = "Performance hints (experimental)",
-                description = "Tell Android how much time each frame needs (ADPF) while a video plays",
-                checked = settings.performanceHints,
-                onCheckedChange = { checked ->
-                    onUpdateSettings(settings.copy(performanceHints = checked))
-                }
-            )
-
-            // Developer tool: debug builds only (user's request 2026-10-23), like the exit diagnostics.
-            if (com.vibeplayer.BuildConfig.DEBUG) {
-                SettingsSwitchRow(
-                    title = "Collect system profiles",
-                    description = "Register system profiling triggers (ANR, anomaly, app-fully-drawn) via ProfilingManager",
-                    checked = settings.collectSystemProfiles,
-                    onCheckedChange = { checked ->
-                        onUpdateSettings(settings.copy(collectSystemProfiles = checked))
-                    }
-                )
-            }
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-
-
-            // Category: Controls & Gestures
-            SettingsSectionHeader(title = "Controls & Gestures")
-
-            SettingsSwitchRow(
-                title = "Touch Gestures",
-                description = "Enable swipe controls for volume, brightness, and seek",
-                checked = settings.gesturesEnabled,
-                onCheckedChange = { checked ->
-                    onUpdateSettings(settings.copy(gesturesEnabled = checked))
-                }
-            )
-
-            SettingsClickableRow(
-                title = "Double Tap Skip Interval",
-                subtitle = "${settings.skipSeconds} seconds",
-                description = "Time skipped when double-tapping left or right screen edges",
-                onClick = { showSkipDialog = true }
-            )
-
-            SettingsSwitchRow(
-                title = "Night mode",
-                description = "Even out loud music and quiet dialogue; also in the player's audio menu",
-                checked = settings.nightMode,
-                onCheckedChange = { onUpdateSettings(settings.copy(nightMode = it)) }
-            )
-
-            SettingsClickableRow(
-                title = "Volume boost",
-                subtitle = volumeBoostLabel(settings.volumeBoostMax),
-                description = "Lets the volume swipe and the volume keys go past 100 % when the media volume is at its maximum",
-                onClick = { showVolumeBoostDialog = true }
-            )
-
-            SettingsClickableRow(
-                title = "Hold Speed",
-                subtitle = com.vibeplayer.ui.player.HoldGesture.label(settings.holdSpeed),
-                description = "Speed while pressing and holding the right half of the video",
-                onClick = { showHoldSpeedDialog = true }
-            )
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-
-            // Category: Languages
-            SettingsSectionHeader(title = "Languages")
-
-            SettingsClickableRow(
-                title = "Preferred Audio Languages",
-                subtitle = settings.preferredAudioLanguages.joinToString(", "),
-                description = "Priority order of preferred audio languages (e.g. en, ja)",
-                onClick = { showAudioLangDialog = true }
-            )
-
-            SettingsClickableRow(
-                title = "Preferred Subtitle Languages",
-                subtitle = settings.preferredSubtitleLanguages.joinToString(", "),
-                description = "Priority order of preferred subtitle languages (e.g. en, ja)",
-                onClick = { showSubLangDialog = true }
-            )
-
-            SettingsClickableRow(
-                title = "Subtitle Mode",
-                subtitle = settings.subtitleMode.displayName,
-                description = settings.subtitleMode.description,
-                onClick = { showSubtitleModeDialog = true }
-            )
-
-            SettingsSliderRow(
-                title = "Subtitle size",
-                valueLabel = String.format(java.util.Locale.US, "%.2fx", settings.subtitleScale),
-                value = settings.subtitleScale.toFloat(),
-                valueRange = com.vibeplayer.player.SubtitleStyle.MIN_SCALE.toFloat()..com.vibeplayer.player.SubtitleStyle.MAX_SCALE.toFloat(),
-                steps = 13,
-                onCommit = { onUpdateSettings(settings.copy(subtitleScale = com.vibeplayer.player.SubtitleStyle.normalizeScale(it.toDouble()))) }
-            )
-
-            SettingsSliderRow(
-                title = "Subtitle position",
-                valueLabel = "${settings.subtitlePos} (0 top, 100 bottom)",
-                value = settings.subtitlePos.toFloat(),
-                valueRange = 0f..100f,
-                steps = 0,
-                onCommit = { onUpdateSettings(settings.copy(subtitlePos = it.toInt())) }
-            )
-
-            SettingsSwitchRow(
-                title = "Override ASS style",
-                description = "Off keeps styled (ASS) subtitles exactly as authored. On applies the size and position above to them too.",
-                checked = settings.subtitleAssOverride,
-                onCheckedChange = { onUpdateSettings(settings.copy(subtitleAssOverride = it)) }
-            )
-
-            val subStyle = settings.subtitleStyle()
-            SettingsClickableRow(
-                title = "Subtitle color",
-                subtitle = subStyle.color.label,
-                description = "For plain subtitles (SRT, VTT); styled ASS keeps its own unless Override ASS style is on",
-                onClick = { showSubColorDialog = true }
-            )
-
-            SettingsClickableRow(
-                title = "Subtitle outline",
-                subtitle = subStyle.outline.label,
-                onClick = { showSubOutlineDialog = true }
-            )
-
-            SettingsSwitchRow(
-                title = "Subtitle background box",
-                description = "A dark box behind plain subtitles, easier to read on bright scenes",
-                checked = settings.subtitleBox,
-                onCheckedChange = { onUpdateSettings(settings.copy(subtitleBox = it)) }
-            )
-
-            SettingsSwitchRow(
-                title = "Bold subtitles",
-                checked = settings.subtitleBold,
-                onCheckedChange = { onUpdateSettings(settings.copy(subtitleBold = it)) }
-            )
-
-            SettingsClickableRow(
-                title = "Subtitle folders",
-                subtitle = if (settings.subtitleFolders.isEmpty()) "None" else "${settings.subtitleFolders.size} folder(s)",
-                description = "Subtitle files next to a video in these folders (and their subfolders) load automatically, e.g. Ep01.srt or Ep01.en.ass for Ep01.mkv",
-                onClick = {
-                    if (settings.subtitleFolders.isEmpty()) pickSubtitleFolder.launch(null) else showSubFoldersDialog = true
-                }
-            )
-
-            SettingsClickableRow(
-                title = "Subtitle encoding",
-                subtitle = com.vibeplayer.data.subs.SubtitleCharset.label(settings.subtitleEncoding),
-                description = "For external subtitle files that are not UTF-8 (garbled letters in old SRT files)",
-                onClick = { showSubEncodingDialog = true }
-            )
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-
-            // Category: Shaders & Quality
-            SettingsSectionHeader(title = "Post-Processing Shaders")
-
-            SettingsClickableRow(
-                title = "Shader Preset",
-                subtitle = settings.shaderPreset.displayName,
-                description = "${settings.shaderPreset.description}\nNote: Shaders apply in Quality mode only (inactive in Efficient mode; will take effect once Quality mode is selected)",
-                onClick = { showShaderDialog = true }
-            )
-
-            SettingsSwitchRow(
-                title = "Deband",
-                description = "Smooths colour banding in dark scenes and gradients (adds a light grain). Quality mode only; off costs nothing",
-                checked = settings.deband,
-                onCheckedChange = { onUpdateSettings(settings.copy(deband = it)) }
-            )
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-
-            // Category: Library
-            SettingsSectionHeader(title = "Library")
-
-            SettingsClickableRow(
-                title = "Hidden folders",
-                subtitle = if (hiddenFolders.isEmpty()) "None" else hiddenFolders.joinToString(", ") { it.name },
-                description = "Long-press a folder in the list to hide it; show it again here",
-                onClick = { if (hiddenFolders.isNotEmpty()) showHiddenFoldersDialog = true }
-            )
-
-            SettingsClickableRow(
-                title = "Back up history and settings",
-                subtitle = "Save a copy of your library",
-                description = "Includes positions, tracks, bookmarks, folder settings and app settings",
-                onClick = { exportBackup.launch(com.vibeplayer.data.backup.Backup.fileName(System.currentTimeMillis())) }
-            )
-
-            SettingsClickableRow(
-                title = "Restore from backup",
-                subtitle = "Load a saved copy",
-                description = "Replaces the current history and settings, then restarts the app",
-                onClick = { importBackup.launch(arrayOf("application/zip", "application/octet-stream")) }
-            )
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-
-            // Category: About
-            SettingsSectionHeader(title = "About")
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Text(
-                    text = "Vibe Player ${com.vibeplayer.BuildConfig.VERSION_NAME}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            // Category: Exit Diagnostics (P10-05), debug builds only (user's request 2026-10-23)
-            if (com.vibeplayer.BuildConfig.DEBUG) {
-                val recentExits by com.vibeplayer.diagnostics.ExitDiagnostics.recentExits.collectAsState()
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    modifier = Modifier.padding(vertical = 8.dp)
-                )
-                SettingsSectionHeader(title = "Process Exit Diagnostics")
-                if (recentExits.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = "No prior exit reasons recorded",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    recentExits.take(5).forEach { exit ->
-                        val dateStr = remember(exit.timestampMs) {
-                            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
-                                .format(java.util.Date(exit.timestampMs))
-                        }
-                        val pssMb = exit.pssBytes / (1024 * 1024)
-                        val rssMb = exit.rssBytes / (1024 * 1024)
-                        val descStr = if (!exit.description.isNullOrBlank()) " • ${exit.description}" else ""
-                        SettingsInfoRow(
-                            title = "${exit.reasonName}$descStr",
-                            subtitle = dateStr,
-                            description = "PSS: ${pssMb}MB • RSS: ${rssMb}MB (code ${exit.reasonCode})"
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-        }
-    }
-
-    if (showSubColorDialog) {
-        SettingsChoiceDialog(
-            title = "Subtitle color",
-            options = com.vibeplayer.player.SubColor.entries,
-            selected = settings.subtitleStyle().color,
-            label = { it.label },
-            onSelect = { onUpdateSettings(settings.copy(subtitleColor = it.name)) },
-            onDismiss = { showSubColorDialog = false }
+    SettingsGroup("Backup") {
+        SettingsClickableRow(
+            title = "Back up history and settings",
+            description = "Saves positions, tracks, bookmarks, folder settings and app settings to a file you choose",
+            icon = R.drawable.ic_backup,
+            onClick = { export.launch(Backup.fileName(System.currentTimeMillis())) }
+        )
+        SettingsClickableRow(
+            title = "Restore from a backup",
+            description = "Replaces the current history and settings, then restarts the app",
+            icon = R.drawable.ic_history,
+            onClick = { import.launch(arrayOf("application/zip", "application/octet-stream")) }
         )
     }
 
-    if (showSubOutlineDialog) {
-        SettingsChoiceDialog(
-            title = "Subtitle outline",
-            options = com.vibeplayer.player.SubOutline.entries,
-            selected = settings.subtitleStyle().outline,
-            label = { it.label },
-            description = { if (it == com.vibeplayer.player.SubOutline.NORMAL) "mpv default" else null },
-            onSelect = { onUpdateSettings(settings.copy(subtitleOutline = it.name)) },
-            onDismiss = { showSubOutlineDialog = false }
+    if (showHidden) {
+        SettingsRemovableDialog(
+            title = "Hidden folders", items = hiddenFolders, label = { it.name }, removeText = "Show",
+            onRemove = onUnhideFolder, onDismiss = { showHidden = false }
         )
     }
-
-    if (showSubEncodingDialog) {
-        SettingsChoiceDialog(
-            title = "Subtitle encoding",
-            options = com.vibeplayer.data.subs.SubtitleCharset.CHOICES.map { it.first },
-            selected = settings.subtitleEncoding,
-            label = { com.vibeplayer.data.subs.SubtitleCharset.label(it) },
-            description = { if (it == com.vibeplayer.data.subs.SubtitleCharset.DEFAULT) "UTF-8 and UTF-16 files are always read as they are" else null },
-            onSelect = { onUpdateSettings(settings.copy(subtitleEncoding = it)) },
-            onDismiss = { showSubEncodingDialog = false }
-        )
-    }
-
-    if (showSubFoldersDialog) {
+    candidate?.let { checked ->
         AlertDialog(
-            onDismissRequest = { showSubFoldersDialog = false },
-            title = { Text("Subtitle folders") },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    settings.subtitleFolders.forEach { folder ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = subtitleFolderLabel(folder),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(onClick = {
-                                try {
-                                    context.contentResolver.releasePersistableUriPermission(
-                                        android.net.Uri.parse(folder), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                    )
-                                } catch (_: SecurityException) {
-                                }
-                                val left = settings.subtitleFolders - folder
-                                onUpdateSettings(settings.copy(subtitleFolders = left))
-                                if (left.isEmpty()) showSubFoldersDialog = false
-                            }) {
-                                Text("Remove")
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showSubFoldersDialog = false
-                    pickSubtitleFolder.launch(null)
-                }) {
-                    Text("Add folder")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSubFoldersDialog = false }) {
-                    Text("Close")
-                }
-            }
-        )
-    }
-
-    restoreCandidate?.let { checked ->
-        AlertDialog(
-            onDismissRequest = { restoreCandidate = null },
+            onDismissRequest = { candidate = null },
             title = { Text("Restore this backup?") },
             text = { Text("Your current history, bookmarks and settings are replaced by the ones in the backup. Vibe Player restarts.") },
             confirmButton = {
                 TextButton(onClick = {
-                    restoreCandidate = null
-                    backupScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                        com.vibeplayer.data.backup.Backup.restoreAndRestart(backupContext, checked)
-                    }
+                    candidate = null
+                    scope.launch(Dispatchers.IO) { Backup.restoreAndRestart(context, checked) }
                 }) { Text("Restore") }
             },
-            dismissButton = { TextButton(onClick = { restoreCandidate = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { candidate = null }) { Text("Cancel") } }
         )
     }
-
-    backupMessage?.let { msg ->
+    message?.let { msg ->
         AlertDialog(
-            onDismissRequest = { backupMessage = null },
+            onDismissRequest = { message = null },
             text = { Text(msg) },
-            confirmButton = { TextButton(onClick = { backupMessage = null }) { Text("OK") } }
-        )
-    }
-
-    if (showHiddenFoldersDialog) {
-        AlertDialog(
-            onDismissRequest = { showHiddenFoldersDialog = false },
-            title = { Text("Hidden folders") },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    hiddenFolders.forEach { folder ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(text = folder.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            TextButton(onClick = {
-                                onUnhideFolder(folder)
-                                if (hiddenFolders.size <= 1) showHiddenFoldersDialog = false
-                            }) {
-                                Text("Show")
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showHiddenFoldersDialog = false }) { Text("Done") } }
-        )
-    }
-
-    if (showNextCountdownDialog) {
-        SettingsChoiceDialog(
-            title = "Next video countdown",
-            options = com.vibeplayer.data.prefs.AppSettingsRepository.NEXT_COUNTDOWN_CHOICES,
-            selected = settings.nextCountdownSeconds,
-            label = ::nextCountdownLabel,
-            description = { null },
-            onSelect = { onUpdateSettings(settings.copy(nextCountdownSeconds = it)) },
-            onDismiss = { showNextCountdownDialog = false }
-        )
-    }
-
-    if (showVolumeBoostDialog) {
-        SettingsChoiceDialog(
-            title = "Volume boost",
-            options = com.vibeplayer.player.VolumeBoost.CHOICES,
-            selected = settings.volumeBoostMax,
-            label = ::volumeBoostLabel,
-            description = { if (it > 100) "Loud: can distort on the phone speaker" else null },
-            onSelect = { onUpdateSettings(settings.copy(volumeBoostMax = it)) },
-            onDismiss = { showVolumeBoostDialog = false }
-        )
-    }
-
-    // Playback Mode Dialog
-    if (showPlaybackModeDialog) {
-        AlertDialog(
-            onDismissRequest = { showPlaybackModeDialog = false },
-            title = { Text("Select Playback Mode") },
-            text = {
-                Column {
-                    PlaybackModeOption.entries.forEach { option ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onUpdateSettings(settings.copy(playbackMode = option))
-                                    showPlaybackModeDialog = false
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = (option == settings.playbackMode),
-                                onClick = {
-                                    onUpdateSettings(settings.copy(playbackMode = option))
-                                    showPlaybackModeDialog = false
-                                }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(text = option.displayName, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    text = option.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showPlaybackModeDialog = false }) {
-                    Text("Close")
-                }
-            }
-        )
-    }
-
-    // Renderer Dialog
-    if (showRendererDialog) {
-        AlertDialog(
-            onDismissRequest = { showRendererDialog = false },
-            title = { Text("Select Video Renderer") },
-            text = {
-                Column {
-                    rendererOptions.forEach { option ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onUpdateSettings(settings.copy(renderer = option))
-                                    showRendererDialog = false
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = (option == settings.renderer),
-                                onClick = {
-                                    onUpdateSettings(settings.copy(renderer = option))
-                                    showRendererDialog = false
-                                }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(text = option.displayName, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    text = option.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showRendererDialog = false }) {
-                    Text("Close")
-                }
-            }
-        )
-    }
-
-    if (showHoldSpeedDialog) {
-        AlertDialog(
-            onDismissRequest = { showHoldSpeedDialog = false },
-            title = { Text("Hold Speed") },
-            text = {
-                Column {
-                    com.vibeplayer.ui.player.HoldGesture.SPEEDS.forEach { speed ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onUpdateSettings(settings.copy(holdSpeed = speed))
-                                    showHoldSpeedDialog = false
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = (speed == settings.holdSpeed),
-                                onClick = {
-                                    onUpdateSettings(settings.copy(holdSpeed = speed))
-                                    showHoldSpeedDialog = false
-                                }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = com.vibeplayer.ui.player.HoldGesture.label(speed), fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showHoldSpeedDialog = false }) { Text("Close") }
-            }
-        )
-    }
-
-    // Skip Seconds Dialog
-    if (showSkipDialog) {
-        val skipOptions = listOf(5, 10, 15, 30)
-        AlertDialog(
-            onDismissRequest = { showSkipDialog = false },
-            title = { Text("Skip Interval") },
-            text = {
-                Column {
-                    skipOptions.forEach { seconds ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onUpdateSettings(settings.copy(skipSeconds = seconds))
-                                    showSkipDialog = false
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = (seconds == settings.skipSeconds),
-                                onClick = {
-                                    onUpdateSettings(settings.copy(skipSeconds = seconds))
-                                    showSkipDialog = false
-                                }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = "$seconds seconds", fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSkipDialog = false }) {
-                    Text("Close")
-                }
-            }
-        )
-    }
-
-    // Shader Preset Dialog
-    if (showShaderDialog) {
-        AlertDialog(
-            onDismissRequest = { showShaderDialog = false },
-            title = {
-                Column {
-                    Text("Shader Preset")
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Shaders apply in Quality mode only (inactive in Efficient mode).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            text = {
-                Column {
-                    ShaderPresetOption.entries.forEach { option ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onUpdateSettings(settings.copy(shaderPreset = option))
-                                    showShaderDialog = false
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = (option == settings.shaderPreset),
-                                onClick = {
-                                    onUpdateSettings(settings.copy(shaderPreset = option))
-                                    showShaderDialog = false
-                                }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(text = option.displayName, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    text = option.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showShaderDialog = false }) {
-                    Text("Close")
-                }
-            }
-        )
-    }
-
-    // Audio Language Dialog
-    if (showAudioLangDialog) {
-        var textValue by remember { mutableStateOf(settings.preferredAudioLanguages.joinToString(", ")) }
-        AlertDialog(
-            onDismissRequest = { showAudioLangDialog = false },
-            title = { Text("Preferred Audio Languages") },
-            text = {
-                Column {
-                    Text(
-                        text = "Enter comma-separated language codes in priority order:",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = textValue,
-                        onValueChange = { textValue = it },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val langs = textValue.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                            .ifEmpty { listOf("en") }
-                        onUpdateSettings(settings.copy(preferredAudioLanguages = langs))
-                        showAudioLangDialog = false
-                    }
-                ) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAudioLangDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    // Subtitle Language Dialog
-    if (showSubLangDialog) {
-        var textValue by remember { mutableStateOf(settings.preferredSubtitleLanguages.joinToString(", ")) }
-        AlertDialog(
-            onDismissRequest = { showSubLangDialog = false },
-            title = { Text("Preferred Subtitle Languages") },
-            text = {
-                Column {
-                    Text(
-                        text = "Enter comma-separated language codes in priority order:",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = textValue,
-                        onValueChange = { textValue = it },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val langs = textValue.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                            .ifEmpty { listOf("en") }
-                        onUpdateSettings(settings.copy(preferredSubtitleLanguages = langs))
-                        showSubLangDialog = false
-                    }
-                ) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSubLangDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    // Subtitle Mode Dialog
-    if (showSubtitleModeDialog) {
-        AlertDialog(
-            onDismissRequest = { showSubtitleModeDialog = false },
-            title = { Text("Subtitle Mode") },
-            text = {
-                Column {
-                    SubtitlePreferenceMode.entries.forEach { option ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onUpdateSettings(settings.copy(subtitleMode = option))
-                                    showSubtitleModeDialog = false
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = (option == settings.subtitleMode),
-                                onClick = {
-                                    onUpdateSettings(settings.copy(subtitleMode = option))
-                                    showSubtitleModeDialog = false
-                                }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(text = option.displayName, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    text = option.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSubtitleModeDialog = false }) {
-                    Text("Close")
-                }
-            }
+            confirmButton = { TextButton(onClick = { message = null }) { Text("OK") } }
         )
     }
 }
 
 @Composable
-fun SettingsSectionHeader(title: String, modifier: Modifier = Modifier) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold,
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-    )
-}
-
-@Composable
-fun SettingsClickableRow(
-    title: String,
-    subtitle: String,
-    description: String? = null,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-        if (description != null) {
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-fun SettingsSwitchRow(
-    title: String,
-    description: String? = null,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            if (description != null) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Spacer(modifier = Modifier.width(16.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange
+private fun DeveloperPage(settings: AppSettings, onUpdate: Update) {
+    val exits by ExitDiagnostics.recentExits.collectAsState()
+    SettingsGroup {
+        SettingsSwitchRow(
+            title = "Collect system profiles",
+            description = "Register system profiling triggers (ANR, anomaly, app-fully-drawn) via ProfilingManager",
+            checked = settings.collectSystemProfiles,
+            onCheckedChange = { v -> onUpdate { it.copy(collectSystemProfiles = v) } }
         )
     }
-}
-
-@Composable
-fun SettingsSliderRow(
-    title: String,
-    valueLabel: String,
-    value: Float,
-    valueRange: ClosedFloatingPointRange<Float>,
-    steps: Int,
-    onCommit: (Float) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var dragging by remember(value) { mutableStateOf(value) }
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = if (dragging == value) valueLabel else String.format(java.util.Locale.US, "%.2f", dragging),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-        androidx.compose.material3.Slider(
-            value = dragging,
-            onValueChange = { dragging = it },
-            onValueChangeFinished = { onCommit(dragging) },
-            valueRange = valueRange,
-            steps = steps
-        )
-    }
-}
-
-@Composable
-fun SettingsInfoRow(
-    title: String,
-    subtitle: String? = null,
-    description: String? = null,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+    SettingsGroup("Process exits") {
+        if (exits.isEmpty()) SettingsClickableRow(title = "No earlier exits recorded", enabled = false, onClick = {})
+        exits.take(5).forEach { exit ->
+            val date = remember(exit.timestampMs) {
+                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(java.util.Date(exit.timestampMs))
             }
-        }
-        if (description != null) {
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            val mb = 1024 * 1024
+            SettingsClickableRow(
+                title = exit.reasonName + if (exit.description.isNullOrBlank()) "" else " · ${exit.description}",
+                value = date,
+                description = "PSS ${exit.pssBytes / mb} MB · RSS ${exit.rssBytes / mb} MB (code ${exit.reasonCode})",
+                enabled = false,
+                onClick = {}
             )
         }
     }
@@ -1198,63 +576,6 @@ fun SettingsInfoRow(
 private fun volumeBoostLabel(max: Int): String = if (max <= 100) "Off" else "Up to $max %"
 
 private fun nextCountdownLabel(seconds: Int): String = if (seconds <= 0) "Off (play at once)" else "$seconds s"
-
-/** A radio list that closes on a choice; shared by the newer settings. */
-@Composable
-fun <T> SettingsChoiceDialog(
-    title: String,
-    options: List<T>,
-    selected: T,
-    label: (T) -> String,
-    description: (T) -> String? = { null },
-    onSelect: (T) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                options.forEach { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onSelect(option)
-                                onDismiss()
-                            }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = option == selected,
-                            onClick = {
-                                onSelect(option)
-                                onDismiss()
-                            }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text(text = label(option), fontWeight = FontWeight.SemiBold)
-                            description(option)?.let {
-                                Text(
-                                    text = it,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
-            }
-        }
-    )
-}
 
 /** "Movies/Anime" for a tree URI of primary:Movies/Anime. */
 private fun subtitleFolderLabel(treeUri: String): String = try {

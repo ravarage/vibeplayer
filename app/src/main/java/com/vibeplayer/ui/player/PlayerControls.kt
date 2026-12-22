@@ -64,6 +64,7 @@ import java.io.File
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
 
 @Composable
@@ -219,7 +220,7 @@ fun PlayerControls(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(text = "🔒", fontSize = 18.sp)
+                        com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_lock, size = 22.dp, tint = Color.White)
                         Text(
                             text = "Unlock",
                             color = Color.White,
@@ -259,12 +260,7 @@ fun PlayerControls(
                             onClick = onBack,
                             modifier = Modifier.size(48.dp)
                         ) {
-                            Text(
-                                text = "←",
-                                color = Color.White,
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_arrow_back, size = 26.dp, tint = Color.White)
                         }
 
                         Spacer(modifier = Modifier.width(8.dp))
@@ -388,11 +384,7 @@ fun PlayerControls(
                                             testTag = "chapters"
                                         }
                                 ) {
-                                    Text(
-                                        text = "📑",
-                                        fontSize = 20.sp,
-                                        color = Color.White
-                                    )
+                                    com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_toc, size = 24.dp, tint = Color.White)
                                 }
 
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -411,11 +403,7 @@ fun PlayerControls(
                                     testTag = "audio"
                                 }
                         ) {
-                            Text(
-                                text = "🎵",
-                                fontSize = 20.sp,
-                                color = Color.White
-                            )
+                            com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_audiotrack, size = 24.dp, tint = Color.White)
                         }
 
                         Spacer(modifier = Modifier.width(4.dp))
@@ -432,10 +420,9 @@ fun PlayerControls(
                                     testTag = "sub"
                                 }
                         ) {
-                            Text(
-                                text = "💬",
-                                fontSize = 20.sp,
-                                color = if (playerState.selectedSubTrackId != null) MaterialTheme.colorScheme.primary else Color.White
+                            com.vibeplayer.ui.common.VibeIcon(
+                                com.vibeplayer.R.drawable.ic_subtitles,
+                                tint = if (playerState.selectedSubTrackId != null) MaterialTheme.colorScheme.primary else Color.White
                             )
                         }
 
@@ -501,11 +488,9 @@ fun PlayerControls(
                                     testTag = "more"
                                 }
                         ) {
-                            Text(
-                                text = "⋮",
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (sleepTimer != null || playerState.abLoopAMs != null || playerState.loopFile) MaterialTheme.colorScheme.primary else Color.White
+                            com.vibeplayer.ui.common.VibeIcon(
+                                com.vibeplayer.R.drawable.ic_more_vert,
+                                tint = if (sleepTimer != null || playerState.abLoopAMs != null || playerState.loopFile) MaterialTheme.colorScheme.primary else Color.White
                             )
                         }
 
@@ -523,11 +508,7 @@ fun PlayerControls(
                                     testTag = "lock"
                                 }
                         ) {
-                            Text(
-                                text = "🔒",
-                                fontSize = 20.sp,
-                                color = Color.White
-                            )
+                            com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_lock, size = 22.dp, tint = Color.White)
                         }
                     }
 
@@ -552,7 +533,7 @@ fun PlayerControls(
                                 testTag = "prev"
                             }
                     ) {
-                        Text("|◀", color = Color.White.copy(alpha = if (canSkipPrevious) 1f else 0.35f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_previous, size = 34.dp, tint = Color.White.copy(alpha = if (canSkipPrevious) 1f else 0.35f))
                     }
 
                     Box(
@@ -566,14 +547,14 @@ fun PlayerControls(
                             .semantics {
                                 contentDescription = "play_pause"
                                 testTag = "play_pause"
+                                stateDescription = if (playerState.paused) "Paused" else "Playing"
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = if (playerState.paused) "▶" else "❚❚",
-                            color = Color.White,
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Bold
+                        com.vibeplayer.ui.common.VibeIcon(
+                            if (playerState.paused) com.vibeplayer.R.drawable.ic_play_arrow else com.vibeplayer.R.drawable.ic_pause,
+                            size = 46.dp,
+                            tint = Color.White
                         )
                     }
 
@@ -591,7 +572,7 @@ fun PlayerControls(
                                 testTag = "next"
                             }
                     ) {
-                        Text("▶|", color = Color.White.copy(alpha = if (canSkipNext) 1f else 0.35f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_next, size = 34.dp, tint = Color.White.copy(alpha = if (canSkipNext) 1f else 0.35f))
                     }
                 }
 
@@ -764,7 +745,7 @@ fun PlayerControls(
                         showMoreSheet = false
                         showSpeedSheet = true
                     })
-                    if (chapters.size >= 2) add(QuickAction("📑 Chapters", "chapters") {
+                    if (chapters.size >= 2) add(QuickAction("Chapters", "chapters") {
                         showMoreSheet = false
                         showChapterSheet = true
                     })
@@ -856,8 +837,8 @@ private fun SeekControls(
             // Frame by frame while paused (mpv frame-back-step / frame-step).
             if (paused) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FrameStepButton("◀▮", "frame_back") { onFrameStep(false) }
-                    FrameStepButton("▮▶", "frame_forward") { onFrameStep(true) }
+                    FrameStepButton(com.vibeplayer.R.drawable.ic_navigate_before, "frame_back") { onFrameStep(false) }
+                    FrameStepButton(com.vibeplayer.R.drawable.ic_navigate_next, "frame_forward") { onFrameStep(true) }
                 }
             }
             Text(
@@ -895,7 +876,7 @@ private fun SeekControls(
 
 
 @Composable
-private fun FrameStepButton(text: String, tag: String, onClick: () -> Unit) {
+private fun FrameStepButton(@androidx.annotation.DrawableRes icon: Int, tag: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
@@ -908,6 +889,6 @@ private fun FrameStepButton(text: String, tag: String, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text = text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        com.vibeplayer.ui.common.VibeIcon(icon, size = 20.dp, tint = Color.White)
     }
 }

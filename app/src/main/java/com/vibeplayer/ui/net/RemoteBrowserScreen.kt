@@ -9,11 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -36,11 +35,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.vibeplayer.R
 import com.vibeplayer.net.MediaNames
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.NetSource
 import com.vibeplayer.net.RemoteEntry
+import com.vibeplayer.ui.common.EmptyState
+import com.vibeplayer.ui.common.IconAction
 
 /**
  * P13: browses one network source: folders open in place (Back goes up), videos and channels play with
@@ -78,13 +79,14 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
         }
     }
 
-    BackHandler {
+    fun goUp() {
         if (stack.size > 1) {
             stack.removeAt(stack.lastIndex)
             filter = ""
             nav++
         } else onBack()
     }
+    BackHandler(onBack = ::goUp)
 
     Scaffold(
         topBar = {
@@ -99,12 +101,7 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = {
-                        if (stack.size > 1) {
-                            stack.removeAt(stack.lastIndex)
-                            nav++
-                        } else onBack()
-                    }) { Text("←", fontSize = 22.sp) }
+                    IconAction(R.drawable.ic_arrow_back, "back", ::goUp)
                 }
             )
         }
@@ -121,7 +118,7 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
                     Button(onClick = { reload++ }) { Text("Retry") }
                 }
                 list == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                list.isEmpty() -> Text("Nothing to play here", Modifier.align(Alignment.Center))
+                list.isEmpty() -> EmptyState(R.drawable.ic_folder_open, "Nothing to play here", modifier = Modifier.align(Alignment.Center))
                 else -> {
                     val shown = if (filter.isBlank()) list else list.filter { it.name.contains(filter.trim(), ignoreCase = true) }
                     LazyColumn(Modifier.fillMaxSize()) {
@@ -135,13 +132,14 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
                                 )
                             }
                         }
-                        items(shown, key = { it.path + "|" + it.name }) { e ->
+                        // IPTV lists repeat channels (same name and address): the position keeps the keys unique.
+                        itemsIndexed(shown, key = { i, e -> "$i|${e.path}" }) { _, e ->
                             val playable = !e.isDir && isPlayable(e.name, e.playUrl)
                             val icon = when {
-                                e.isDir -> "📁"
-                                e.live -> "📺"
-                                MediaNames.isSubtitle(e.name) -> "💬"
-                                else -> "🎬"
+                                e.isDir -> R.drawable.ic_folder
+                                e.live -> R.drawable.ic_live_tv
+                                MediaNames.isSubtitle(e.name) -> R.drawable.ic_subtitles
+                                else -> R.drawable.ic_movie
                             }
                             val detail = listOfNotNull(
                                 e.group?.takeIf { stack.size <= 1 },

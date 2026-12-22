@@ -1,5 +1,20 @@
 package com.vibeplayer.ui.browser
 
+import com.vibeplayer.ui.common.ActionRow
+import com.vibeplayer.playback.PlayQueue
+import com.vibeplayer.data.media.Library
+import com.vibeplayer.data.db.WatchProgress
+import com.vibeplayer.data.db.FileSettings
+import com.vibeplayer.R
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.padding
 import android.app.Activity
 import android.util.Log
 import android.widget.Toast
@@ -35,6 +50,47 @@ import com.vibeplayer.data.media.VideoItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** The folder, size, resolution and date of [video] in a few lines. */
+private fun videoInfo(video: VideoItem): String = buildList {
+    val facts = buildList {
+        if (video.width > 0 && video.height > 0) add("${video.width}×${video.height}")
+        if (video.sizeBytes > 0) add(formatFileSize(video.sizeBytes))
+        if (video.durationMs > 0) add(formatDuration(video.durationMs))
+        if (video.dateModified > 0) add(java.text.DateFormat.getDateInstance().format(java.util.Date(video.dateModified * 1000)))
+    }
+    if (facts.isNotEmpty()) add(facts.joinToString(" · "))
+    java.io.File(video.path).parent?.let { add(it) }
+}.joinToString("\n")
+
+/** A bottom sheet with a heading and [ActionRow]s. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ActionSheet(title: String, subtitle: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 10.dp))
+            content()
+        }
+    }
+}
+
+/** Long-press on a Continue Watching card. */
+@Composable
+fun ContinueActionsSheet(item: ContinueWatchingItem, onPlay: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+    val s = item.settings
+    ActionSheet(
+        title = item.video.displayName,
+        subtitle = "${formatDuration(s.positionMs)} of ${formatDuration(s.durationMs)}",
+        onDismiss = onDismiss
+    ) {
+        ActionRow(R.drawable.ic_play_arrow, "Continue", "continue_play") { onPlay(); onDismiss() }
+        ActionRow(R.drawable.ic_close, "Remove from Continue Watching", "continue_remove") { onRemove(); onDismiss() }
+    }
+}
 
 /** Long-press on a folder: hide it from the browser (P12-06). Settings > Hidden folders shows it again. */
 @Composable
@@ -76,11 +132,11 @@ data class PendingFileAction(
 }
 
 /**
- * Long-press on a video: Rename or Delete (P12-05). Both ask Android for consent (the app may only read
+ * Long-press on a video: queue it, mark it watched, rename or delete it (P12-05, P14). Rename and delete ask Android for consent (the app may only read
  * media); history, position and bookmarks follow the file. Set [target] to a video to open the menu.
  */
 @Composable
-fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit) {
+fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, history: Map<String, FileSettings> = emptyMap()) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var step by remember(target) { mutableStateOf(VideoActionStep.MENU) }
@@ -136,21 +192,33 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit) {
 
     val video = target ?: return
     when (step) {
-        VideoActionStep.MENU -> AlertDialog(
-            onDismissRequest = onDone,
-            title = { Text(video.displayName, maxLines = 2) },
-            text = { Text("Rename or delete this video. Android asks you to allow it first.") },
-            confirmButton = {
-                TextButton(onClick = { step = VideoActionStep.RENAME }, modifier = Modifier.semantics { contentDescription = "rename_video" }) {
-                    Text("Rename")
+        VideoActionStep.MENU -> {
+            val watched = WatchProgress.isWatched(Library.of(history, video))
+            ActionSheet(title = video.displayName, subtitle = videoInfo(video), onDismiss = onDone) {
+                ActionRow(R.drawable.ic_queue_play_next, "Play next", "queue_next") {
+                    PlayQueue.shared.playNext(video.path, video.displayName)
+                    Toast.makeText(context, "Plays after the current video", Toast.LENGTH_SHORT).show()
+                    onDone()
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { step = VideoActionStep.CONFIRM_DELETE }, modifier = Modifier.semantics { contentDescription = "delete_video" }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                ActionRow(R.drawable.ic_playlist_add, "Add to queue", "queue_add") {
+                    PlayQueue.shared.add(video.path, video.displayName)
+                    Toast.makeText(context, "Added to the queue (${PlayQueue.shared.items.value.size})", Toast.LENGTH_SHORT).show()
+                    onDone()
                 }
+                if (video.durationMs > 0L) {
+                    ActionRow(
+                        if (watched) R.drawable.ic_visibility_off else R.drawable.ic_check,
+                        if (watched) "Mark as not watched" else "Mark as watched",
+                        "toggle_watched"
+                    ) {
+                        scope.launch(Dispatchers.IO) { VideoFileActions.setWatched(db, video.path, video.sizeBytes, video.durationMs, !watched) }
+                        onDone()
+                    }
+                }
+                ActionRow(R.drawable.ic_edit, "Rename", "rename_video") { step = VideoActionStep.RENAME }
+                ActionRow(R.drawable.ic_delete, "Delete", "delete_video", danger = true) { step = VideoActionStep.CONFIRM_DELETE }
             }
-        )
+        }
         VideoActionStep.RENAME -> {
             val base = video.displayName.substringBeforeLast('.', video.displayName)
             var field by remember(video) { mutableStateOf(TextFieldValue(video.displayName, TextRange(0, base.length))) }
