@@ -147,7 +147,7 @@ class DevicePolicyTest {
     @Test
     fun `a stuttering setup is replaced and the best one stays when all stutter`() {
         val order = mutableListOf<String>()
-        val rates = listOf(300L, 100L, 200L)
+        val rates = listOf(300L, 100L, 200L, 250L)
         for (drops in rates) {
             val key = resolve(gen2, VideoFormat.H264_8BIT).tuning!!
             order += key.candidate
@@ -155,7 +155,7 @@ class DevicePolicyTest {
             assertEquals("not judged on a few seconds", key, resolve(gen2, VideoFormat.H264_8BIT).tuning)
             PlaybackTuning.record(key.case, key.candidate, 1_000, drops)
         }
-        assertEquals(listOf("mediacodec+gles+gpu", "mediacodec-copy+gles+gpu", "mediacodec-copy+vulkan+gpu-next"), order)
+        assertEquals(listOf("mediacodec+gles+gpu", "mediacodec-copy+gles+gpu", "mediacodec-copy+vulkan+gpu-next", "no+vulkan+gpu"), order)
         assertEquals(order[1], resolve(gen2, VideoFormat.H264_8BIT).tuning!!.candidate)
         // Another size is another case.
         assertEquals(order[0], resolve(gen2, VideoFormat.H264_8BIT, ClipInfo(VideoFormat.H264_8BIT, 24.0, 1280, 720)).tuning!!.candidate)
