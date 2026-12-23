@@ -1020,3 +1020,6 @@ V4L2 decoder, videos play and `decoder.json` says `"starting": null` afterwards;
 **P29-03 All chip makers** — Vulkan driver file of every maker; Linux stateless decoders as `v4l2request` too, and a message when FFmpeg lacks
 them. *Accept*: on a Mali, Xclipse or PowerVR phone a driver update starts the measurements over; a Linux phone with a stateless decoder
 plays in hardware with a patched FFmpeg, and Settings > Playback explains the software decoding with a normal one.
+
+**P30-01 Weak and split decoders** — software after all hardware setups, 10-bit from any decoder of the format. *Accept*: on a phone that is not a
+778G, a video that stutters in hardware ends in the setup with the fewest dropped frames; the 778G plays as before.

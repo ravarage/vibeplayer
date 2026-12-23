@@ -10,7 +10,7 @@ from public information, which is why the app checks it on the phone.
 ## 1. What is read (`DeviceProfiler`, once per ROM build and app version)
 
 - Hardware decoders for H.264, HEVC, VP9 and AV1 with their largest size and 10-bit support (`MediaCodecList`;
-  software and secure decoders do not count).
+  software and secure decoders do not count; with several for one format, 10-bit counts when any of them has it).
 - The graphics chip (`GL_RENDERER`), the chip model (`Build.SOC_MODEL`) and the Vulkan version the ROM states.
   That version can be older than the driver on a custom ROM, so it only orders the attempts.
 
@@ -20,7 +20,7 @@ from public information, which is why the app checks it on the phone.
 
 | Video | First | Then, if it stutters or fails |
 |---|---|---|
-| The hardware decoder takes it, up to 1440p | hardware, zero-copy, OpenGL ES | hardware copy on OpenGL ES, hardware copy on Vulkan |
+| The hardware decoder takes it, up to 1440p | hardware, zero-copy, OpenGL ES | hardware copy on OpenGL ES, hardware copy on Vulkan, software |
 | The hardware decoder takes it, above 1440p | hardware, zero-copy, OpenGL ES | software |
 | No hardware decoder, Adreno 6xx or newer stating Vulkan 1.2+ | software, Vulkan `gpu` | OpenGL ES, Vulkan `gpu-next` |
 | No hardware decoder, other graphics chips (Mali, Immortalis, Xclipse, PowerVR, older Adreno) | software, OpenGL ES | Vulkan `gpu`, Vulkan `gpu-next` |

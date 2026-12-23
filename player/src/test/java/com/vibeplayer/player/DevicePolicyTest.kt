@@ -147,7 +147,7 @@ class DevicePolicyTest {
     @Test
     fun `a stuttering setup is replaced and the best one stays when all stutter`() {
         val order = mutableListOf<String>()
-        val rates = listOf(300L, 100L, 200L)
+        val rates = listOf(300L, 100L, 200L, 250L)
         for (drops in rates) {
             val key = resolve(gen2, VideoFormat.H264_8BIT).tuning!!
             order += key.candidate
@@ -155,7 +155,7 @@ class DevicePolicyTest {
             assertEquals("not judged on a few seconds", key, resolve(gen2, VideoFormat.H264_8BIT).tuning)
             PlaybackTuning.record(key.case, key.candidate, 1_000, drops)
         }
-        assertEquals(listOf("mediacodec+gles+gpu", "mediacodec-copy+gles+gpu", "mediacodec-copy+vulkan+gpu-next"), order)
+        assertEquals(listOf("mediacodec+gles+gpu", "mediacodec-copy+gles+gpu", "mediacodec-copy+vulkan+gpu-next", "no+vulkan+gpu"), order)
         assertEquals(order[1], resolve(gen2, VideoFormat.H264_8BIT).tuning!!.candidate)
         // Another size is another case.
         assertEquals(order[0], resolve(gen2, VideoFormat.H264_8BIT, ClipInfo(VideoFormat.H264_8BIT, 24.0, 1280, 720)).tuning!!.candidate)
@@ -231,5 +231,29 @@ class DevicePolicyTest {
         assertEquals(gles, resolve(gen2, VideoFormat.HEVC, clip, renderer = RendererSetting.GLES).setup())
         // Profile 8 has an HDR10 picture underneath: like any HEVC.
         assertEquals(direct, resolve(gen2, VideoFormat.HEVC, uhd.copy(dolbyVision = 8)).setup())
+    }
+
+    @Test
+    fun `10-bit counts when any hardware decoder of the format has it`() {
+        val large = HwDecoder(tenBit = false, maxWidth = 7680, maxHeight = 4320)
+        val deep = HwDecoder(tenBit = true, maxWidth = 3840, maxHeight = 2160)
+        assertEquals(large.copy(tenBit = true), listOf(large, deep).together())
+        assertEquals(large, listOf(large).together())
+        assertEquals(null, emptyList<HwDecoder>().together())
+    }
+
+    @Test
+    fun `software comes after a hardware decoder that stutters every way`() {
+        val cheap = DeviceProfile("MT6769", "Mali-G52 MC2", (1 shl 22) or (1 shl 12), threeCodecs)
+        for ((vulkan, hardwareWays) in listOf(true to 3, false to 2)) {
+            PlaybackTuning.install(cheap, emptyMap())
+            val tried = List(hardwareWays + 1) {
+                val r = resolve(cheap, VideoFormat.HEVC, vulkan = vulkan)
+                PlaybackTuning.recordFailure(r.tuning!!.case, r.tuning.candidate)
+                r.decodeMode
+            }
+            assertEquals(direct.first, tried.first())
+            assertEquals(hardwareWays, tried.indexOf(DecodeMode.SOFTWARE))
+        }
     }
 }
