@@ -253,6 +253,12 @@ if half != "library":
     view.choose_decoder(policy.HARDWARE)
     at = player.position
     wait("plays on after the switch", lambda: player.position > at + 1)
+    path, at = player.path, player.position
+    view.play("/nonexistent/film.mkv")
+    wait("says that a video cannot be played", lambda: view.failure.get_visible() and "Cannot play this" in view.failure.get_label() and not view.ring.get_visible())
+    shot("failed")
+    view.play(path, start=at)
+    wait("the next video plays without the message", lambda: player.position > at + 0.5 and not view.failure.get_visible() and not player.waiting)
     view.set_locked(True)
     shot("locked")
     view.set_locked(False)

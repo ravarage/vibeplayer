@@ -648,7 +648,7 @@ class PlayerEngine(
                 // Not an mpv property: mpv_jni.c reports a file that could not be opened or read this way.
                 "end-file-error" -> {
                     Log.w("VP", "Playback failed: $value")
-                    _onScreenMessage.tryEmit("Cannot play this: $value")
+                    _state.update { it.copy(error = value?.toString() ?: "unknown error", opening = false, buffering = false) }
                 }
                 "container-fps" -> {
                     val f = (value as? Number)?.toDouble() ?: (value as? String)?.toDoubleOrNull()
@@ -672,6 +672,7 @@ class PlayerEngine(
                     lastPlaybackRestartMs = System.currentTimeMillis()
                     PerfLog.mark("playback-restart")
                     _firstFrameReady.value = true
+                    _state.update { if (it.opening) it.copy(opening = false) else it }
                     scheduleFallbackCheck()
                 }
                 MpvEvent.END_FILE -> {
@@ -1402,6 +1403,9 @@ class PlayerEngine(
         _state.update {
             it.copy(
                 videoCodec = null,
+                opening = true,
+                buffering = false,
+                error = null,
                 fallback = false,
                 aspect = aspect,
                 rendererInUse = if (playbackConfig.mode == PlaybackMode.QUALITY) playbackConfig.renderer.name else "GLES",

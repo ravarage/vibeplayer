@@ -457,7 +457,7 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
   `CertificateList`'s PEM copy of Android's system authorities. FFmpeg refuses the whole file when mbedTLS cannot read one entry, so only
   RSA and EC keys go in. Without a readable list playback goes on unchecked, as before.
 - fontconfig's built-in cache folder does not exist on Android: `VibePlayerApp` points `XDG_CACHE_HOME` to the app's cache.
-- `mpv_jni.c` reports an `end-file` with an error as the property `end-file-error`; the player shows it. It also takes `user:password@` out
+- `mpv_jni.c` reports an `end-file` with an error as the property `end-file-error`; `PlayerState.error`, shown by `PlayerNotice` until the next load, which also draws the ring while `opening` or `buffering`. It also takes `user:password@` out
   of mpv's log lines. `ytdl=no`: mpv would otherwise look for youtube-dl after every failed address.
 
 ## Versions

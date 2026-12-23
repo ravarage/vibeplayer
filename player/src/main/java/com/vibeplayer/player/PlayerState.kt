@@ -68,6 +68,9 @@ data class PlayerState(
     val speed: Double = 1.0,
     val hwdecCurrent: String = "no",
     val buffering: Boolean = false,
+    /** From the request for a file to its first picture or sound. */
+    val opening: Boolean = false,
+    /** Why the file cannot be played, until the next one opens. */
     val error: String? = null,
     val eof: Boolean = false,
     val tracks: List<Track> = emptyList(),

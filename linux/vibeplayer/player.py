@@ -60,6 +60,7 @@ class Player(Gtk.GLArea):
         self.aspect = "fit"
         self.original = False    # "Compare": the picture without shaders
         self.deinterlace = False # switched on by hand, remembered for this file
+        self.failure = None      # why this file cannot be played, until the next one opens
         self._context = None
         self._pending = None     # (path, start) until there is a GL context
         self._mark = None        # (clock, position, drops) of the last look at the counters
@@ -104,6 +105,7 @@ class Player(Gtk.GLArea):
         self.path = path
         self.case = None
         self._forced = None
+        self.failure = None
         self._mark = None
         self._generation += 1
         self._start = start
@@ -160,6 +162,12 @@ class Player(Gtk.GLArea):
     @property
     def paused(self):
         return bool(self.mpv.pause) or self.ended
+
+    @property
+    def waiting(self):
+        """Opening or buffering."""
+        m = self.mpv
+        return bool(self.path and not self.failure and not self._suspended and m.core_idle and not m.pause and not m.eof_reached)
 
     @property
     def speed(self):
@@ -426,6 +434,7 @@ class Player(Gtk.GLArea):
 
     def _fail(self, generation, text):
         if generation == self._generation and self.path:
+            self.failure = text
             self.emit("failed", text)
 
     # Drawing
@@ -448,7 +457,8 @@ class Player(Gtk.GLArea):
         if self._context:
             self.make_current()
             self._context.free()
-            self._context = None
+            self.failure = None      # why this file cannot be played, until the next one opens
+        self._context = None
 
     def _draw_if_needed(self):
         if self._context and self._context.update():

@@ -810,6 +810,9 @@ class PlayerActivity : ComponentActivity() {
                                     .windowInsetsPadding(WindowInsets.displayCutout)
                             )
 
+                            if (!isInPip) {
+                                PlayerNotice(waiting = playerState.opening || playerState.buffering, error = playerState.error)
+                            }
                             if (!isLocked && !isInPip) {
                                 ResumeChip(
                                     info = resumedFrom,

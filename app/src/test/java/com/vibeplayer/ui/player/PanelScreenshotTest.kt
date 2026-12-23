@@ -133,6 +133,11 @@ open class PanelScreenshotTest {
     }
 
     @Test
+    fun cannotPlayLandscape() = shot("cannot_play_land") {
+        PlayerNotice(waiting = false, error = "loading failed")
+    }
+
+    @Test
     fun cardsLandscape() = shot("cards_land") {
         Box(Modifier.fillMaxSize()) {
             ResumeChip(

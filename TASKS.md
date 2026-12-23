@@ -1003,3 +1003,6 @@ the choice in Settings holds for the next video.
 
 **P28-03 Certificates and fonts** — an https video that gets a sign-in is played only from a server with a valid certificate; the font
 list is kept between starts. *Accept*: a Jellyfin film over https plays; the same address with a wrong certificate does not.
+
+**P28-04 Waiting and failing** — a ring while a video opens or buffers for longer than 0.8 s, and a lasting message when it cannot be
+played. *Accept*: a slow address shows the ring until the picture comes; a dead one shows the message; local files show neither.
