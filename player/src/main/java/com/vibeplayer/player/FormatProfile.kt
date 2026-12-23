@@ -51,6 +51,9 @@ data class FormatProfile(
     val operatingRate: OperatingRatePolicy = OperatingRatePolicy.AUTO
 )
 
+/** The case and the candidate that dropped frames are counted for. */
+data class TuningKey(val case: String, val candidate: String)
+
 /**
  * The final configuration picked before opening the video.
  */
@@ -63,7 +66,11 @@ data class ResolvedConfiguration(
     val reason: String,
     val isQualityMode: Boolean = false,
     /** Which table the row came from: a driver hash, "default" or "built-in". */
-    val tableSource: String = ""
+    val tableSource: String = "",
+    /** Software decoding was chosen by the user. */
+    val softwareChosen: Boolean = false,
+    /** Set while this phone still measures which configuration is smoothest ([PlaybackTuning]). */
+    val tuning: TuningKey? = null
 ) {
     val chosenRowDescription: String
         get() = "${format.label} -> ${decodeMode.hwdec} / $renderer ($vo)" +

@@ -98,7 +98,7 @@ clean option if ever wanted, for files the TV plays itself.
 
 
 - An LGPL build option without GPL-only FFmpeg components.
-- Testing on more devices, and hardware AV1 decode where available.
+- Testing on more devices (hardware AV1 and per-phone choices are in since P15, untested on other phones).
 
 ## Platform features deferred from the Android 17 research (2026-10-15)
 

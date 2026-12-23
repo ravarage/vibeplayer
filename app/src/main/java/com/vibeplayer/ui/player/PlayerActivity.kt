@@ -225,13 +225,14 @@ class PlayerActivity : ComponentActivity() {
         appSettings: AppSettings,
         clip: com.vibeplayer.player.ClipInfo? = null
     ): PlaybackConfig =
-        resolveConfig(appSettings.playbackMode, appSettings.renderer, clip)
+        resolveConfig(appSettings.playbackMode, appSettings.renderer, clip, appSettings.softwareFormats)
 
     /** Null mode/renderer (no settings yet): keep what the service-owned engine runs. */
     private fun resolveConfig(
         modeSetting: com.vibeplayer.data.prefs.PlaybackModeOption? = null,
         rendererSetting: com.vibeplayer.data.prefs.RendererOption? = null,
-        clip: com.vibeplayer.player.ClipInfo? = null
+        clip: com.vibeplayer.player.ClipInfo? = null,
+        softwareFormats: Set<String> = emptySet()
     ): PlaybackConfig {
         val format = clip?.format
         val modeArg = intent.getStringExtra("mode") ?: intent.getStringExtra("playback_mode")
@@ -279,7 +280,8 @@ class PlayerActivity : ComponentActivity() {
                 mode = mode,
                 rendererSetting = targetRendererSetting,
                 isVulkanAvailableForFormat = isVulkanAvailable,
-                clip = clip
+                clip = clip,
+                software = format.formatKey in softwareFormats
             )
         } else null
 
@@ -413,6 +415,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (com.vibeplayer.CpuCheck.closeIfUnsupported(this)) return
         Log.i("VP", "PlayerActivity onCreate")
         // Before the ViewModel exists: it decides whether the service may post a notification.
         PlaybackService.benchmarkRun = intent.getBooleanExtra("benchmark", false)
@@ -658,6 +661,7 @@ class PlayerActivity : ComponentActivity() {
                                 onSetSubDelay = { viewModel.setSubDelay(it) },
                                 onSetAudioDelay = { viewModel.setAudioDelay(it) },
                                 onToggleMode = { viewModel.togglePlaybackMode() },
+                                onSetSoftwareDecoding = { viewModel.setSoftwareDecoding(it) },
                                 nightMode = nightMode,
                                 onToggleNightMode = { viewModel.setNightMode(!nightMode) },
                                 sleepTimer = sleepTimer,
@@ -784,17 +788,23 @@ class PlayerActivity : ComponentActivity() {
             val detectedClip = if (videoPath.isNotEmpty()) {
                 VideoFormatDetector.detectClip(applicationContext, videoPath, targetKey)
             } else null
-            val hinted = resolveConfig(modeHint, rendererHint, detectedClip)
+            // Normally loaded by onCreate's background thread already; reads the decoders once per ROM build.
+            com.vibeplayer.playback.DeviceProfiler.ensure(applicationContext)
+            val softwareHint = startupHints.getStringSet("software", null).orEmpty()
+            val hinted = resolveConfig(modeHint, rendererHint, detectedClip, softwareHint)
             // false: the handle exists already (running session, or init stopped waiting). No
             // reconfigure here: an open applies the configuration from settings in
             // PlaybackService.openVideo, and a re-attach must not touch the playing file (a config
             // resolved without settings uses renderer Auto and would rebuild the handle).
             engine.provideInitialConfig(hinted)
             val settings = viewModel.appSettingsRepository.appSettingsFlow.first()
-            if (settings.playbackMode.name != modeHint?.name || settings.renderer.name != rendererHint?.name) {
+            if (settings.playbackMode.name != modeHint?.name || settings.renderer.name != rendererHint?.name ||
+                settings.softwareFormats != softwareHint
+            ) {
                 startupHints.edit()
                     .putString("mode", settings.playbackMode.name)
                     .putString("renderer", settings.renderer.name)
+                    .putStringSet("software", settings.softwareFormats)
                     .apply()
             }
             computeStartup(settings, detectedClip)

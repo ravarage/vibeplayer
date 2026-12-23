@@ -32,6 +32,8 @@ data class FormatTableSelection(val rows: Map<VideoFormat, FormatProfile>, val s
 object FormatProfileTable {
 
     const val SOURCE_DEFAULT = "default"
+    /** Chosen for this phone by [DevicePolicy]. */
+    const val SOURCE_DEVICE = "device"
     const val SOURCE_BUILT_IN = "built-in"
     const val ASSET_NAME = "format_table.json"
 
@@ -88,10 +90,10 @@ object FormatProfileTable {
 
     val OTHER_PROFILE = FormatProfile(
         format = VideoFormat.OTHER,
-        decodeMode = DecodeMode.SOFTWARE,
+        decodeMode = DecodeMode.MEDIACODEC_COPY,
         preferredRenderer = Renderer.GLES,
         vo = "gpu",
-        reason = "safe default",
+        reason = "format not known before opening: hardware decoder if there is one",
         operatingRate = OperatingRatePolicy.OFF
     )
 
@@ -189,17 +191,29 @@ object FormatProfileTable {
      *    OpenGL ES instead (gpu-next in Quality mode). Copy-back cannot carry 4K: hevc10_4k (4K 60 fps 10-bit)
      *    dropped 48 of 60 frames/s on Vulkan and 25 on GLES, 0 with zero-copy (2026-10-23). The upscaling
      *    shaders that need Vulkan have nothing to upscale on a source larger than the screen.
+     * 8. The row itself comes from [DevicePolicy]: the measured table on the chip it was measured on, otherwise
+     *    what this phone's decoders and GPU suggest, corrected by [PlaybackTuning] in Efficient mode with
+     *    renderer Auto. [software] replaces the row's decoder.
      */
     fun resolve(
         format: VideoFormat,
         mode: PlaybackMode,
         rendererSetting: RendererSetting,
         isVulkanAvailableForFormat: Boolean,
-        clip: ClipInfo? = null
+        clip: ClipInfo? = null,
+        /** The user wants this format or file decoded in software. */
+        software: Boolean = false
     ): ResolvedConfiguration {
         val selection = active
-        val profile = selection.rows[format] ?: getProfile(format)
         val quality = mode == PlaybackMode.QUALITY
+        val tableRow = selection.rows[format] ?: getProfile(format)
+        val candidates = DevicePolicy.candidates(PlaybackTuning.device, format, clip, tableRow, isVulkanAvailableForFormat, software)
+        // Rows measured with this very driver need no trials; neither does a choice made by the user.
+        val tunes = candidates.size > 1 && !quality && rendererSetting == RendererSetting.AUTO && selection.source == SOURCE_DEFAULT
+        val case = PlaybackTuning.caseKey(format, clip, software)
+        val profile = if (tunes) PlaybackTuning.choose(candidates, case, PlaybackTuning.samples) else candidates.first()
+        val source = if (profile === tableRow) selection.source else SOURCE_DEVICE
+        val tuning = if (tunes) TuningKey(case, PlaybackTuning.candidateId(profile)) else null
 
         val targetRenderer = when (rendererSetting) {
             RendererSetting.GLES -> Renderer.GLES
@@ -239,7 +253,8 @@ object FormatProfileTable {
                 vo = if (quality) "gpu-next" else profile.glesVo ?: "gpu",
                 reason = "${clip?.width}x${clip?.height} is too large for copy-back, zero-copy on OpenGL ES",
                 isQualityMode = quality,
-                tableSource = selection.source
+                tableSource = source,
+                softwareChosen = software
             )
         }
 
@@ -251,7 +266,9 @@ object FormatProfileTable {
             vo = targetVo,
             reason = if (glesFallback) profile.glesReason ?: profile.reason else profile.reason,
             isQualityMode = quality,
-            tableSource = selection.source
+            tableSource = source,
+            softwareChosen = software,
+            tuning = tuning
         )
     }
 

@@ -57,7 +57,14 @@ import com.vibeplayer.data.prefs.ShaderPresetOption
 import com.vibeplayer.data.prefs.SubtitlePreferenceMode
 import com.vibeplayer.data.subs.SubtitleCharset
 import com.vibeplayer.diagnostics.ExitDiagnostics
+import com.vibeplayer.player.DevicePolicy
+import com.vibeplayer.player.PlaybackTuning
 import com.vibeplayer.player.PlayerEngine
+import com.vibeplayer.player.VideoFormat
+import com.vibeplayer.playback.DeviceProfiler
+import com.vibeplayer.playback.SocNames
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
 import com.vibeplayer.player.SubColor
 import com.vibeplayer.player.SubOutline
 import com.vibeplayer.player.SubtitleStyle
@@ -66,7 +73,6 @@ import com.vibeplayer.ui.browser.SearchField
 import com.vibeplayer.ui.common.EmptyState
 import com.vibeplayer.ui.common.IconAction
 import com.vibeplayer.ui.player.HoldGesture
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -197,6 +203,7 @@ private fun PlaybackPage(settings: AppSettings, onUpdate: Update) {
             onCheckedChange = { v -> onUpdate { it.copy(performanceHints = v) } }
         )
     }
+    DecodersGroup(settings, onUpdate)
     SettingsGroup("While watching") {
         SettingsSwitchRow(
             title = "Background audio",
@@ -225,6 +232,71 @@ private fun PlaybackPage(settings: AppSettings, onUpdate: Update) {
             onCheckedChange = { v -> onUpdate { it.copy(autoSkipChapters = v) } }
         )
     }
+}
+
+/** What this phone decodes in hardware, and software decoding for a format where the hardware misbehaves. */
+@Composable
+private fun DecodersGroup(settings: AppSettings, onUpdate: Update) {
+    val context = LocalContext.current
+    var measured by remember { mutableStateOf(PlaybackTuning.samples.isNotEmpty()) }
+    val device by produceState(PlaybackTuning.device) {
+        if (value == null) value = withContext(Dispatchers.IO) {
+            DeviceProfiler.ensure(context.applicationContext)
+            PlaybackTuning.device
+        }
+        measured = PlaybackTuning.samples.isNotEmpty()
+    }
+    val phone = device ?: return
+    SettingsGroup("Video decoders") {
+        SettingsClickableRow(
+            title = "This phone",
+            value = SocNames.of(phone.soc),
+            description = phone.gpu.ifBlank { "Graphics chip not reported" },
+            enabled = false, onClick = {}
+        )
+        DevicePolicy.HARDWARE_FORMATS.forEach { format ->
+            val name = decoderName(format)
+            val hardware = phone.decoders[format]
+            if (hardware == null) {
+                SettingsClickableRow(
+                    title = "$name decoder", value = "Software",
+                    description = "This phone has no hardware decoder for $name", enabled = false, onClick = {}
+                )
+            } else {
+                SettingsChoiceRow(
+                    title = "$name decoder", options = listOf(false, true), selected = format.formatKey in settings.softwareFormats,
+                    label = { if (it) "Software" else "Hardware" },
+                    description = "Hardware: up to ${hardware.maxWidth}x${hardware.maxHeight}${if (hardware.tenBit) ", 10-bit" else ""}",
+                    optionDescription = {
+                        if (it) "The processor decodes. Needs more battery; for videos the hardware shows wrongly"
+                        else "Smoothest and saves battery. Videos it cannot decode still use software"
+                    },
+                    onSelect = { software ->
+                        onUpdate {
+                            it.copy(softwareFormats = if (software) it.softwareFormats + format.formatKey else it.softwareFormats - format.formatKey)
+                        }
+                    }
+                )
+            }
+        }
+        if (measured) {
+            SettingsClickableRow(
+                title = "Forget playback measurements",
+                description = "The app remembers which settings play smoothly on this phone. This starts over",
+                onClick = {
+                    PlaybackTuning.forget()
+                    DeviceProfiler.saveSamples(context.applicationContext)
+                    measured = false
+                }
+            )
+        }
+    }
+}
+
+private fun decoderName(format: VideoFormat): String = when (format) {
+    VideoFormat.H264_8BIT -> "H.264"
+    VideoFormat.HEVC -> "HEVC"
+    else -> format.formatKey.uppercase()
 }
 
 @Composable

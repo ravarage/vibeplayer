@@ -48,7 +48,7 @@ class FormatTableDataTest {
             assertEquals(Triple(Renderer.VULKAN, "gpu", DecodeMode.SOFTWARE), Triple(it.renderer, it.vo, it.decodeMode))
         }
         resolve(VideoFormat.OTHER).let {
-            assertEquals(Triple(Renderer.GLES, "gpu", DecodeMode.SOFTWARE), Triple(it.renderer, it.vo, it.decodeMode))
+            assertEquals(Triple(Renderer.GLES, "gpu", DecodeMode.MEDIACODEC_COPY), Triple(it.renderer, it.vo, it.decodeMode))
         }
     }
 

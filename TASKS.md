@@ -909,3 +909,22 @@ remembered. *Accept*: `p14_second_sub`, `p14_sub_style`.
 
 **P14-06 Shortcuts and small things** — Resume last video (app shortcut, tile), time left, blocked network
 notice. *Accept*: `p14_time_left`; the rest by hand.
+
+## Phase 15: best settings on every phone (user request 2026-12-23)
+
+Built in a cloud session without a phone. Rules and reasons: docs/DEVICES.md.
+
+**P15-01 Device profile and starting setup** — decoders, GPU and chip read at runtime; `DevicePolicy` lists setups per
+format; AV1 in hardware where the phone has it. *Accept*: on the reference phone the format table rows are unchanged
+(`p15_decoder` and the renderer checks pass); on another phone MANUAL `p15_devices`.
+
+**P15-02 Self-tuning** — dropped frames per setup, next setup at the next open. *Accept*: on another phone a stuttering
+setup is left after a minute of video; no tuning line in the log with driver `c0b92d25178c8b21`.
+
+**P15-03 Hardware / software choice** — per format in Settings, per video in More. *Accept*: `p15_decoder`.
+
+**P15-04 Network files in hardware** — unknown formats use copy-back, zero-copy above 1440p. *Accept*: `p13_http_link`
+shows a mediacodec decoder; a 4K network file plays without heavy drops.
+
+**P15-05 Compat APK and CPU check** — `-PnativeLibs=generic`. *Accept*: starts on a Snapdragon 845 class phone; the
+standard APK shows the notice there.

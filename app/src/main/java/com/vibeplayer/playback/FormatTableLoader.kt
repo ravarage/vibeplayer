@@ -27,6 +27,8 @@ object FormatTableLoader {
     fun loadAsync(context: Context) {
         if (!started.compareAndSet(false, true)) return
         val app = context.applicationContext
+        // Its own thread: the first read of the decoders must not delay the table.
+        Thread({ DeviceProfiler.ensure(app) }, "vp-device").apply { isDaemon = true }.start()
         Thread({ load(app) }, "vp-format-table").apply { isDaemon = true }.start()
     }
 

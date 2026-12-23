@@ -292,7 +292,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Quality/efficient switch (and renderer re-resolve) on the service-owned engine. */
-    fun togglePlaybackMode() {
+    fun togglePlaybackMode() = resolveAgain { engine, renderer, vulkan -> engine.togglePlaybackMode(renderer, vulkan) }
+
+    /** The current file only; Settings > Playback decides for the next ones. */
+    fun setSoftwareDecoding(software: Boolean) =
+        resolveAgain { engine, renderer, vulkan -> engine.setSoftwareDecoding(software, renderer, vulkan) }
+
+    private fun resolveAgain(apply: (com.vibeplayer.player.PlayerEngine, com.vibeplayer.player.RendererSetting, Boolean) -> Unit) {
         val engine = playerEngine
         // IO: settings, gpu-api list and the Vulkan driver cache. The user's renderer setting
         // (e.g. OpenGL ES) and remembered per-format Vulkan failures must hold for the toggle too.
@@ -307,7 +313,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             val vulkanAvailable = com.vibeplayer.playback.VulkanDriverCache.isVulkanAvailable(
                 getApplication(), engine.currentFormat, libMpvHasVulkan
             )
-            engine.togglePlaybackMode(setting, vulkanAvailable)
+            apply(engine, setting, vulkanAvailable)
         }
     }
 

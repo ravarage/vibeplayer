@@ -38,7 +38,19 @@ echo "== Build $VERSION (release)"
 ./gradlew :app:assembleRelease 2>&1 | tail -3
 mkdir -p "$OUT"
 cp app/build/outputs/apk/release/app-release.apk "$OUT/$APK"
-(cd "$OUT" && sha256sum "$APK" > SHA256SUMS && cat SHA256SUMS)
+
+FILES=("$OUT/$APK")
+# Second APK for processors older than Cortex-A76, from the generic libraries (TUNED=0 native/build.sh).
+if [ -f native/out/generic/arm64-v8a/libmpv.so ]; then
+  COMPAT="VibePlayer-$VERSION-arm64-compat.apk"
+  echo "== Build $VERSION compat (older processors)"
+  ./gradlew :app:assembleRelease -PnativeLibs=generic 2>&1 | tail -3
+  cp app/build/outputs/apk/release/app-release.apk "$OUT/$COMPAT"
+  FILES+=("$OUT/$COMPAT")
+else
+  echo "== No compat APK (Snapdragon 845 and older): run TUNED=0 native/build.sh once to include it"
+fi
+(cd "$OUT" && sha256sum -- $(basename -a "${FILES[@]}") > SHA256SUMS && cat SHA256SUMS)
 
 if [ "$INSTALL" = 1 ]; then
   echo "== Install on the phone (keeps history and settings)"
@@ -46,5 +58,5 @@ if [ "$INSTALL" = 1 ]; then
 fi
 
 echo "== Publish v$VERSION"
-gh release create "v$VERSION" "$OUT/$APK" "$OUT/SHA256SUMS" \
+gh release create "v$VERSION" "${FILES[@]}" "$OUT/SHA256SUMS" \
   --target "$(git rev-parse HEAD)" --title "Vibe Player $VERSION" --notes-file "$NOTES"

@@ -103,17 +103,16 @@ class FormatProfileTableTest {
     }
 
     @Test
-    fun `other format selects software and GLES safe default`() {
+    fun `other format uses copy-back on GLES`() {
         val resolved = FormatProfileTable.resolve(
             format = VideoFormat.OTHER,
             mode = PlaybackMode.EFFICIENT,
             rendererSetting = RendererSetting.AUTO,
             isVulkanAvailableForFormat = true
         )
-        assertEquals(DecodeMode.SOFTWARE, resolved.decodeMode)
+        assertEquals(DecodeMode.MEDIACODEC_COPY, resolved.decodeMode)
         assertEquals(Renderer.GLES, resolved.renderer)
         assertEquals("gpu", resolved.vo)
-        assertEquals("safe default", resolved.reason)
     }
 
     @Test

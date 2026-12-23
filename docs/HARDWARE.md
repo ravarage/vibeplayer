@@ -1,6 +1,6 @@
 # Hardware and compatibility
 
-Vibe Player has been developed and tested on exactly one device. Everything else below is either
+Vibe Player has been developed and tested on exactly one device. How it adapts to others: [DEVICES.md](DEVICES.md). Everything else below is either
 a reasoned expectation or marked untested.
 
 ## Best (the reference device)

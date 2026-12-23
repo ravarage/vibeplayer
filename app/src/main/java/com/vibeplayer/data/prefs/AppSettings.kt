@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -102,7 +103,9 @@ data class AppSettings(
     /** The seek bar's right label: time left instead of the length. */
     val showRemainingTime: Boolean = false,
     /** Language of a second subtitle shown at the top with the first; empty = off. */
-    val secondSubtitleLanguage: String = ""
+    val secondSubtitleLanguage: String = "",
+    /** Formats (VideoFormat.formatKey) always decoded in software although this phone has a hardware decoder. */
+    val softwareFormats: Set<String> = emptySet()
 ) {
 
     fun equalizer() = com.vibeplayer.player.Equalizer(eqEnabled, com.vibeplayer.player.Equalizer.parseGains(eqGains))
@@ -203,6 +206,7 @@ class AppSettingsRepository(private val context: Context) {
         private val KEY_VOLUME_BOOST_MAX = intPreferencesKey("volume_boost_max")
         private val KEY_SHOW_REMAINING = booleanPreferencesKey("show_remaining_time")
         private val KEY_SECOND_SUB_LANG = stringPreferencesKey("second_sub_lang")
+        private val KEY_SOFTWARE_FORMATS = stringSetPreferencesKey("software_formats")
         private val KEY_AUTO_SKIP_CHAPTERS = booleanPreferencesKey("auto_skip_chapters")
     }
 
@@ -311,7 +315,8 @@ class AppSettingsRepository(private val context: Context) {
             eqGains = prefs[KEY_EQ_GAINS] ?: "",
             hdrOutput = prefs[KEY_HDR_OUTPUT] ?: false,
             showRemainingTime = prefs[KEY_SHOW_REMAINING] ?: false,
-            secondSubtitleLanguage = prefs[KEY_SECOND_SUB_LANG] ?: ""
+            secondSubtitleLanguage = prefs[KEY_SECOND_SUB_LANG] ?: "",
+            softwareFormats = prefs[KEY_SOFTWARE_FORMATS] ?: emptySet()
         )
     }
 
@@ -413,6 +418,7 @@ class AppSettingsRepository(private val context: Context) {
             prefs[KEY_PERFORMANCE_HINTS] = settings.performanceHints
             prefs[KEY_HDR_OUTPUT] = settings.hdrOutput
             prefs[KEY_COLLECT_SYSTEM_PROFILES] = settings.collectSystemProfiles
+            prefs[KEY_SOFTWARE_FORMATS] = settings.softwareFormats
             prefs[KEY_EQ_GAINS] = settings.eqGains
             prefs[KEY_EQ_ENABLED] = settings.eqEnabled
             prefs[KEY_SUB_BOLD] = settings.subtitleBold

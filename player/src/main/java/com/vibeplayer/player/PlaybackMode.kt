@@ -34,6 +34,24 @@ data class PlaybackConfig(
     val debugMpvOptions: Map<String, String> = emptyMap()
 ) {
     companion object {
+        /** Decoded in hardware on every phone this app was made for; AV1 is added per phone. */
+        const val DEFAULT_HWDEC_CODECS = "h264,hevc,vp9"
+
+        /** mpv's `hwdec-codecs` on this phone ([DeviceProfile.hwdecCodecs]). */
+        @Volatile var hwdecCodecs: String = DEFAULT_HWDEC_CODECS
+
+        /**
+         * Formats kept away from the hardware decoder for a file whose format is only known once it plays (network).
+         * For every other file the resolved configuration already says hardware or software.
+         */
+        @Volatile var softwareForUnknown: Set<VideoFormat> = emptySet()
+
+        /** What mpv may open a MediaCodec decoder for, right now. */
+        fun allowedHwdecCodecs(): List<String> {
+            val software = softwareForUnknown.mapNotNull(OperatingRate::mediaCodecCodec)
+            return hwdecCodecs.split(',') - software.toSet()
+        }
+
         /** Default shader cache directory used across all playback sessions if not overridden. */
         @Volatile var defaultShaderCacheDir: String? = "/data/data/com.vibeplayer/cache/gpu-shader-cache"
     }
@@ -54,7 +72,7 @@ data class PlaybackConfig(
         options["ao"] = "audiotrack"
         options["keep-open"] = "yes"
         options["vd-lavc-threads"] = "0"
-        options["hwdec-codecs"] = "h264,hevc,vp9"
+        options["hwdec-codecs"] = allowedHwdecCodecs().joinToString(",")
         options["sub-auto"] = "fuzzy"
         options["audio-pitch-correction"] = "yes"
         options.putAll(MemoryBudget.demuxerOptions()) // P7-07

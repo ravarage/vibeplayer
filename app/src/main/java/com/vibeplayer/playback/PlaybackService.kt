@@ -401,6 +401,8 @@ class PlaybackService : Service() {
             appSettingsRepository.appSettingsFlow.map { it.performanceHints }
         ).start(serviceScope)
 
+        PlaybackTuner(applicationContext, playerEngine).start(serviceScope)
+
         // P10-09: HDR output for HDR content on Vulkan gpu-next (setting, default off).
         serviceScope.launch {
             appSettingsRepository.appSettingsFlow.map { it.hdrOutput }.distinctUntilChanged()
@@ -553,7 +555,7 @@ class PlaybackService : Service() {
 
         serviceScope.launch {
             playerEngine.position.collect {
-                playerAdapter?.notifyStateChanged()
+                playerAdapter?.notifyPosition(it)
             }
         }
 
@@ -1207,6 +1209,7 @@ class PlaybackService : Service() {
             val formatDeferred = async { clipDeferred.await().format }
             // IO: the gpu-api query can create a temporary mpv handle, and the driver cache reads
             // SharedPreferences and stats the Vulkan driver file.
+            val deviceDeferred = async(Dispatchers.IO) { DeviceProfiler.ensure(applicationContext) }
             val vulkanDeferred = async(Dispatchers.IO) {
                 val libMpvChoices = playerEngine.availableGpuApis.ifEmpty { PlayerEngine.getGpuApiChoices() }
                 val libMpvHasVulkan = libMpvChoices.any { it.equals("vulkan", ignoreCase = true) }
@@ -1224,6 +1227,7 @@ class PlaybackService : Service() {
             val detectedClip = clipDeferred.await()
             val detectedFormat = detectedClip.format
             val isVulkanAvailable = vulkanDeferred.await()
+            deviceDeferred.await()
             if (generation != loadGeneration || currentVideoPath != path) return@launch
 
             var resumedAt = 0L
@@ -1330,8 +1334,12 @@ class PlaybackService : Service() {
                 mode = targetMode,
                 rendererSetting = rendererSetting,
                 isVulkanAvailableForFormat = isVulkanAvailable,
-                clip = detectedClip
+                clip = detectedClip,
+                software = detectedFormat.formatKey in appSettings.softwareFormats
             )
+            PlaybackConfig.softwareForUnknown =
+                if (detectedFormat != VideoFormat.OTHER) emptySet()
+                else VideoFormat.entries.filter { it.formatKey in appSettings.softwareFormats }.toSet()
             playerEngine.setCurrentFormatProfile(resolvedConfig)
 
             Log.i("VP", "Picked configuration for ${detectedFormat.label}: ${resolvedConfig.chosenRowDescription} (table: ${resolvedConfig.tableSource}, reason: ${resolvedConfig.reason})")
