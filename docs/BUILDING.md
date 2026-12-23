@@ -54,8 +54,8 @@ The APK can carry a second set of libraries for processors older than Cortex-A76
 `NativeLibs` picks the set at start. `tools/release.sh` builds them when they are missing or `native/` changed. A build
 without them works on Snapdragon 855 and newer only and says so elsewhere.
 
-compileSdk, targetSdk and minSdk are all 37, and the ABI filter is arm64-v8a, so the APK installs only on
-Android 17 arm64 devices.
+compileSdk and targetSdk are 37, minSdk is 26, and the ABI filter is arm64-v8a, so the APK installs on 64-bit ARM
+phones with Android 8 and newer. `:app:lintDebug` fails the check when a call needs a newer Android without a version test.
 
 ## Signing
 

@@ -1,8 +1,39 @@
-"""Finds videos and their order."""
+"""Finds videos; their order, search and labels are the Android app's (VideoSort, VideoSearch, Library, VideoList)."""
 import os
 import re
+import time
+import unicodedata
+from dataclasses import dataclass
+from urllib.parse import unquote, urlsplit
 
 VIDEO = {".mkv", ".mp4", ".webm", ".m4v", ".mov", ".avi", ".ts", ".m2ts", ".flv", ".wmv", ".mpg", ".mpeg", ".ogv", ".3gp"}
+SUBTITLE = {".srt", ".ass", ".ssa", ".vtt", ".sub", ".sup"}
+SORTS = {"NAME_ASC": "Name (A-Z)", "NAME_DESC": "Name (Z-A)", "DATE_DESC": "Date (Newest)", "DATE_ASC": "Date (Oldest)",
+         "SIZE_DESC": "Size (Largest)", "SIZE_ASC": "Size (Smallest)"}
+NEW_DAYS = 7
+
+
+@dataclass(frozen=True)
+class Video:
+    path: str
+    size: int = 0
+    modified: float = 0
+    added: float = 0
+
+    @property
+    def name(self):
+        return title_of(self.path)
+
+    @property
+    def folder(self):
+        return os.path.dirname(self.path)
+
+
+def title_of(path):
+    if "://" in path:
+        parts = urlsplit(path)
+        return unquote(os.path.basename(parts.path.rstrip("/"))) or parts.netloc or path
+    return os.path.basename(path)
 
 
 def natural(name):
@@ -10,32 +41,98 @@ def natural(name):
     return [(0, int(p), "") if p.isdecimal() else (1, 0, p) for p in re.split(r"(\d+)", name.casefold()) if p]
 
 
-def videos_in(folder):
+def _videos_in(folder):
+    out = []
     try:
-        names = [e.name for e in os.scandir(folder)
-                 if os.path.splitext(e.name)[1].lower() in VIDEO and not e.name.startswith(".") and e.is_file()]
+        with os.scandir(folder) as entries:
+            for e in entries:
+                if os.path.splitext(e.name)[1].lower() in VIDEO and not e.name.startswith(".") and e.is_file():
+                    s = e.stat()
+                    out.append(Video(e.path, s.st_size, s.st_mtime, s.st_ctime))
     except OSError:
         return []
-    return [os.path.join(folder, n) for n in sorted(names, key=natural)]
+    return sorted(out, key=lambda v: natural(v.name))
+
+
+def videos_in(folder):
+    return [v.path for v in _videos_in(folder)]
 
 
 def scan(roots, max_depth=5):
-    """[(folder, [videos])] for every folder below [roots] with videos."""
+    """[(folder, [Video])] for every folder below [roots] with videos."""
     found = {}
     for root in roots:
         root = os.path.abspath(root)
         for folder, dirs, _ in os.walk(root):
             depth = os.path.relpath(folder, root).count(os.sep) + (folder != root)
             dirs[:] = sorted((d for d in dirs if not d.startswith(".")), key=natural) if depth < max_depth else []
-            if folder not in found and (videos := videos_in(folder)):
+            if folder not in found and (videos := _videos_in(folder)):
                 found[folder] = videos
     return list(found.items())
 
 
 def neighbour(path, step):
     """The next or previous video of the same folder, or None."""
-    videos = videos_in(os.path.dirname(path))
-    if path not in videos:
+    return neighbour_in(videos_in(os.path.dirname(path)), path, step)
+
+
+def neighbour_in(paths, path, step):
+    if path not in paths:
         return None
-    i = videos.index(path) + step
-    return videos[i] if 0 <= i < len(videos) else None
+    i = paths.index(path) + step
+    return paths[i] if 0 <= i < len(paths) else None
+
+
+def sort(videos, order):
+    field, _, way = order.partition("_")
+    key = {"NAME": lambda v: natural(v.name), "DATE": lambda v: v.modified, "SIZE": lambda v: v.size}[field]
+    return sorted(videos, key=key, reverse=way == "DESC")
+
+
+def normalize(text):
+    plain = "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn").lower()
+    return re.sub(r"[\W_]+", " ", plain).strip()
+
+
+def search(items, query, name=lambda v: v.name):
+    """Every word must be in the name; names that start with the query first, then the query as a phrase."""
+    phrase = normalize(query)
+    words = phrase.split()
+    names = [(normalize(name(i)), i) for i in items]
+    hits = [(n, i) for n, i in names if all(w in n for w in words)]
+    return [i for _, i in sorted(hits, key=lambda h: 0 if h[0].startswith(phrase) else 1 if phrase in h[0] else 2)]
+
+
+def is_new(video, known, now=None):
+    return not known and video.added > 0 and 0 <= (now or time.time()) - video.added <= NEW_DAYS * 86400
+
+
+# Labels
+
+def clock(seconds):
+    s = int(max(0, seconds))
+    return f"{s // 3600}:{s // 60 % 60:02}:{s % 60:02}" if s >= 3600 else f"{s // 60:02}:{s % 60:02}"
+
+
+def time_left(position, duration):
+    minutes = int(max(0, duration - position) + 59.999) // 60
+    return f"{minutes // 60} h {minutes % 60} min left" if minutes >= 60 else f"{minutes} min left"
+
+
+def file_size(size):
+    for unit, name in ((1 << 30, "GB"), (1 << 20, "MB"), (1 << 10, "KB")):
+        if size >= unit:
+            return f"{size / unit:.1f} {name}"
+    return f"{size} B"
+
+
+def resolution(width, height):
+    long, short = max(width, height), min(width, height)
+    for low, high, name in ((3800, 4096, "4K"), (2500, 2600, "1440p"), (1900, 2048, "1080p"), (1260, 1300, "720p")):
+        if low <= long <= high:
+            return name
+    return {720: "720p", 480: "480p"}.get(short, f"{width}×{height}")
+
+
+def count(n):
+    return "1 video" if n == 1 else f"{n} videos"

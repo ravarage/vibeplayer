@@ -125,9 +125,12 @@ object PipHelper {
 
         val builder = PictureInPictureParams.Builder()
             .setAspectRatio(aspect)
-            .setSeamlessResizeEnabled(true)
-            .setAutoEnterEnabled(!isPaused && hasDuration)
             .setActions(listOf(rewindAction, playPauseAction, forwardAction))
+
+        // Before Android 12 the activity enters the mini player itself (onUserLeaveHint).
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            builder.setSeamlessResizeEnabled(true).setAutoEnterEnabled(!isPaused && hasDuration)
+        }
 
         if (rectHint != null) {
             builder.setSourceRectHint(rectHint)

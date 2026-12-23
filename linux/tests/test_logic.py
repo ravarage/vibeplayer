@@ -1,13 +1,22 @@
 import errno
 import os
+import re
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from vibeplayer import hardware as hw, library, policy  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../tools"))
+from vibeplayer import hardware as hw, library, net, policy, sound, theme, tracks  # noqa: E402
 from vibeplayer.policy import Sample  # noqa: E402
-from vibeplayer.store import Store  # noqa: E402
+from vibeplayer.store import DEFAULTS, Store  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
+
+
+def read(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+        return f.read()
 
 
 def fourcc(s):
@@ -118,14 +127,177 @@ class Files(unittest.TestCase):
         s.set_position("/done.mkv", 1390, 1400)
         s.record("c", "hw", 240, 3)
         s.software.add("hevc")
+        s.choose("/v.mkv", sid=2)
+        s.choose_show("/show/a.mkv", speed=1.5)
+        s.toggle_bookmark("/v.mkv", 30)
+        s["skip_seconds"] = 15
         s.save()
-        s = Store(path)
-        self.assertEqual((s.resume_at("/v.mkv"), s.resume_at("/done.mkv"), s.resume_at("/new.mkv")), (600, 0, 0))
-        self.assertEqual((s.samples, s.software), ({"c|hw": Sample(240, 3)}, {"hevc"}))
+        again = Store(path)
+        self.assertEqual(again.dump(), s.dump())
+        self.assertEqual((again.resume_at("/v.mkv"), again.resume_at("/done.mkv"), again.resume_at("/new.mkv")), (600, 0, 0))
+        self.assertEqual((again.watched("/done.mkv"), again.watched("/v.mkv")), (True, False))
+        self.assertEqual((again.samples, again.software), ({"c|hw": Sample(240, 3)}, {"hevc"}))
+        self.assertEqual(again.show("/show/b.mkv").get("speed"), 1.5)
+        again.renamed("/v.mkv", "/w.mkv")
+        self.assertEqual((again.resume_at("/w.mkv"), again.file("/w.mkv")["sid"], again.bookmarks["/w.mkv"]), (600, 2, [30]))
+        again.forget("/w.mkv")
+        self.assertEqual((again.resume_at("/w.mkv"), again.bookmarks.get("/w.mkv")), (0, None))
         with open(path, "w") as f:
             f.write("{broken")
-        self.assertEqual(Store(path).positions, {})
+        self.assertEqual(Store(path).files, {})
         self.assertTrue(os.path.exists(path + ".bad"))
+
+    def test_a_broken_backup_changes_nothing(self):
+        s = Store(os.path.join(self.tmp.name, "state.json"))
+        s.set_position("/v.mkv", 600, 1400)
+        before = s.dump()
+        for bad in ([], {}, {"settings": 1}, "x"):
+            with self.assertRaises(ValueError):
+                s.restore(bad)
+        self.assertEqual(s.dump(), before)
+        s.restore({**before, "settings": {"skip_seconds": "many", "unknown": 1, "hold_speed": 3.0}})
+        self.assertEqual((s["skip_seconds"], s["hold_speed"], "unknown" in s.settings), (10, 3.0, False))
+
+
+class Library(unittest.TestCase):
+    def test_texts(self):
+        self.assertEqual((library.clock(1420), library.clock(3725)), ("23:40", "1:02:05"))
+        self.assertEqual((library.count(1), library.count(23)), ("1 video", "23 videos"))
+        self.assertEqual((library.resolution(1920, 1080), library.file_size(512 << 20)), ("1080p", "512.0 MB"))
+
+    def test_search_and_sort(self):
+        videos = [library.Video("/a/[Group] Frieren_Ep.10.mkv", 5, 1), library.Video("/a/Frieren Ep 2.mkv", 9, 3)]
+        self.assertEqual(len(library.search(videos, "frieren ep")), 2)
+        self.assertEqual([v.size for v in library.search(videos, "group 10")], [5])
+        self.assertEqual([v.size for v in library.sort(videos, "DATE_DESC")], [9, 5])
+        self.assertEqual([v.size for v in library.sort(videos, "SIZE_ASC")], [5, 9])
+
+
+class Tracks(unittest.TestCase):
+    tracks = [{"id": 1, "type": "audio", "lang": "eng"}, {"id": 2, "type": "audio", "lang": "jpn"}, {"id": 1, "type": "sub", "lang": "en", "title": "Signs & Songs"},
+              {"id": 2, "type": "sub", "lang": "eng", "title": "Full"}, {"id": 3, "type": "sub", "lang": "de"}]
+
+    def pick(self, file=None, show=None, **settings):
+        return tracks.select(self.tracks, file or {}, show or {}, {**DEFAULTS, **settings})
+
+    def test_languages_and_modes(self):
+        self.assertEqual(self.pick(), (1, 1))                                       # English audio: only signs
+        self.assertEqual(self.pick(subtitle_mode="FULL"), (1, 2))
+        self.assertEqual(self.pick(subtitle_mode="OFF"), (1, "no"))
+        self.assertEqual(self.pick(audio_languages=["ja"], subtitle_languages=["de"]), (2, "no"))
+        self.assertEqual(self.pick(audio_languages=["fr"], subtitle_languages=["de"]), (1, 3))
+
+    def test_choices_win(self):
+        self.assertEqual(self.pick({"aid": 2, "sid": 3}), (2, 3))
+        self.assertEqual(self.pick({"aid": 9}), (1, 1))                             # a track that is gone
+        self.assertEqual(self.pick(show={"audio_lang": "ja", "sub_lang": "en", "sub_title": "full"}), (2, 2))
+        self.assertEqual(self.pick(show={"sub_off": True})[1], "no")
+
+    def test_second_subtitle(self):
+        self.assertEqual(tracks.second_subtitle(self.tracks, 2, "de"), 3)
+        self.assertEqual(tracks.second_subtitle(self.tracks, "no", "de"), "no")
+
+    def test_chapters(self):
+        kinds = {t: tracks.chapter_kind(t) for t in ("Opening", "OP2", "Intro", "Operation", "ED", "Ending", "Credits", "Part A", "Edward", None)}
+        self.assertEqual(kinds, {"Opening": "opening", "OP2": "opening", "Intro": "opening", "Operation": None, "ED": "ending", "Ending": "ending", "Credits": "ending",
+                                 "Part A": None, "Edward": None, None: None})
+
+
+class Network(unittest.TestCase):
+    def test_playlist(self):
+        found = net.parse_m3u("""#EXTM3U
+#EXTINF:-1 tvg-name="x" group-title="News, world",Channel, one
+#EXTVLCOPT:http-user-agent=Test
+http://a.example/live
+#EXTINF:0,Film
+films/a.mp4
+file:///etc/passwd
+""", "http://b.example/list.m3u")
+        self.assertEqual([(e.name, e.play, e.group, e.live, e.agent) for e in found],
+                         [("Channel, one", "http://a.example/live", "News, world", True, "Test"), ("Film", "http://b.example/films/a.mp4", "", False, "")])
+        self.assertTrue(net.is_stream("#EXTM3U\n#EXT-X-TARGETDURATION:6"))
+
+    def test_only_network_links_open(self):
+        self.assertTrue(net.is_link("https://a.example/x.mkv"))
+        for bad in ("file:///etc/passwd", "lavfi://testsrc", "/etc/passwd", "av://x11grab:0", "fd://0"):
+            self.assertFalse(net.is_link(bad), bad)
+
+    def test_web_folder(self):
+        page = """<a href="../">up</a><a href="?C=N">Name</a><a href="Ep%2010.mkv">x</a><a href="Ep%202.mkv">x</a><a href="S2/">x</a><a href=".hidden.mkv">x</a>
+                  <a href="http://other.example/v/x.mkv">x</a><a href="/v/readme.txt">x</a>"""
+        self.assertEqual([(e.name, e.folder) for e in net.parse_index(page, "http://h.example/v/")], [("S2", True), ("Ep 2.mkv", False), ("Ep 10.mkv", False)])
+
+    def test_dlna(self):
+        device = """<root xmlns="urn:schemas-upnp-org:device-1-0"><device><friendlyName>TV</friendlyName><serviceList><service>
+            <serviceType>urn:schemas-upnp-org:service:ContentDirectory:1</serviceType><controlURL>/ctl</controlURL></service></serviceList></device></root>"""
+        self.assertEqual(net.describe(device, "http://h.example:80/d.xml"), ("TV", "http://h.example:80/ctl"))
+        didl = """&lt;DIDL-Lite xmlns:dc="d"&gt;&lt;container id="7"&gt;&lt;dc:title&gt;Films&lt;/dc:title&gt;&lt;/container&gt;&lt;item id="8"&gt;&lt;dc:title&gt;A&lt;/dc:title&gt;
+            &lt;res protocolInfo="http-get:*:video/mp4:*" size="12"&gt;http://h.example/a.mp4&lt;/res&gt;&lt;/item&gt;&lt;/DIDL-Lite&gt;"""
+        reply = f"<e><Result>{didl}</Result><NumberReturned>2</NumberReturned><TotalMatches>2</TotalMatches></e>"
+        entries, returned, total = net.parse_browse(reply)
+        self.assertEqual([(e.name, e.folder, e.play, e.size) for e in entries], [("Films", True, "", 0), ("A", False, "http://h.example/a.mp4", 12)])
+        self.assertEqual((returned, total), (2, 2))
+
+    def test_server_addresses(self):
+        base = {"port": 0, "path": "", "user": ""}
+        self.assertEqual(net.gio_uri({**base, "type": "SFTP", "host": "pc", "port": 2222, "path": "/home/me/My Videos", "user": "me"}), "sftp://me@pc:2222/home/me/My%20Videos")
+        self.assertEqual(net.gio_uri({**base, "type": "SMB", "host": "nas", "path": "/Media", "user": "WORK\\me"}), "smb://WORK;me@nas/Media")
+        self.assertEqual(net.gio_uri({**base, "type": "WEBDAV", "host": "https://c.example/dav/", "user": "me"}), "davs://me@c.example/dav/")
+
+
+class SameAsAndroid(unittest.TestCase):
+    """The two apps look and behave alike: what one changes, the other has to follow."""
+
+    def test_colors(self):
+        block = read("app/src/main/java/com/vibeplayer/ui/theme/VibeTheme.kt").split("FallbackColors = darkColorScheme(")[1]
+        colors = {k: f"#{v}" for k, v in re.findall(r"(\w+) = Color\(0xFF(\w{6})\)", block)}
+        self.assertEqual({k: v for k, v in theme.COLORS.items() if k in colors}, colors)
+        self.assertNotRegex(theme.css(), r"\{\w+(/\d+)?\}")
+
+    def test_icons(self):
+        import make_icons
+        folder = make_icons.TARGET
+        here = {}
+        for file in os.listdir(folder):
+            with open(os.path.join(folder, file), encoding="utf-8") as f:
+                here[file] = f.read()
+        self.assertEqual(here, make_icons.icons(), "run tools/make_icons.py")
+        used = set()
+        for file in os.listdir(os.path.join(ROOT, "linux/vibeplayer")):
+            if file.endswith(".py"):
+                used |= set(re.findall(r'(?:icon|icon_button|empty_state|source_row|icon_tile|self\.bar\.add|symbol=)\(?"([a-z-]+)"', read("linux/vibeplayer/" + file)))
+        self.assertGreater(len(used), 20)
+        self.assertEqual({n for n in used if f"vp-{n}-symbolic.svg" not in here}, set())
+
+    def test_equalizer(self):
+        text = read("player/src/main/java/com/vibeplayer/player/AudioFilters.kt")
+        presets = {n: [int(g) for g in gains.split(",")] for n, gains in re.findall(r'"([\w ]+)" to listOf\(([-\d, ]+)\)', text)}
+        self.assertEqual({k: v for k, v in sound.PRESETS.items() if k != "Flat"}, {k: v for k, v in presets.items() if k != "Flat"})
+        self.assertIn("dynaudnorm=f=150:g=15:p=0.9:m=10", text)
+
+    def test_shaders(self):
+        android = set(re.findall(r'"([\w.-]+\.(?:glsl|hook))"', read("player/src/main/java/com/vibeplayer/player/ShaderPreset.kt")))
+        linux = set(re.findall(r'"([\w.-]+\.(?:glsl|hook))"', read("linux/vibeplayer/player.py")))
+        self.assertEqual(linux, android)
+        self.assertLessEqual(linux, set(os.listdir(os.path.join(ROOT, "app/src/main/assets/shaders"))))
+
+    def test_defaults(self):
+        block = read("app/src/main/java/com/vibeplayer/data/prefs/AppSettings.kt").split("data class AppSettings(")[1].split("\n)")[0]
+        android = dict(re.findall(r"val (\w+): [^=\n]+ = ([^,\n]+)", block))
+        for theirs, ours in {"gesturesEnabled": "gestures", "skipSeconds": "skip_seconds", "holdSpeed": "hold_speed", "backgroundAudio": "background_audio",
+                             "autoPlayNext": "auto_next", "nextCountdownSeconds": "countdown", "showRemainingTime": "show_remaining", "eqEnabled": "eq_on",
+                             "subtitleBox": "sub_box", "subtitleBold": "sub_bold", "subtitlePos": "sub_pos", "subtitleAssOverride": "sub_ass"}.items():
+            self.assertIn(theirs, android)
+            value = DEFAULTS[ours]
+            self.assertEqual(android[theirs], str(value).lower() if isinstance(value, bool) else str(value), theirs)
+
+    def test_setting_titles(self):
+        """Every setting here has the name it has on Android, but for those only Linux needs."""
+        android = "".join(read("app/src/main/java/com/vibeplayer/ui/" + f) for f in ("settings/SettingsScreen.kt", "player/MoreSheet.kt"))
+        page = read("linux/vibeplayer/settings.py")
+        titles = set(re.findall(r'(?:_switch|_choice|_languages|\.click|\.slider)\(\s*"([^"]+)"', page)) - {"Video folders"}
+        self.assertGreater(len(titles), 25)
+        self.assertEqual({t for t in titles if f'"{t}"' not in android}, set())
 
 
 if __name__ == "__main__":

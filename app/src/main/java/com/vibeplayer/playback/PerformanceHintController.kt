@@ -33,6 +33,7 @@ import java.io.File
  * report one work duration derived from the drop counters ([AdpfHintPolicy.reportedDurationNanos]).
  * When mpv does not answer the drop read (decoder stall, B-08) that second is not reported.
  */
+@androidx.annotation.RequiresApi(34)
 class PerformanceHintController(
     context: Context,
     private val engine: PlayerEngine,
@@ -148,7 +149,7 @@ class PerformanceHintController(
                         }
                     }
                     val wantPower = AdpfHintPolicy.preferPowerEfficiency(state.hwdecCurrent)
-                    if (wantPower != powerEfficient) {
+                    if (android.os.Build.VERSION.SDK_INT >= 35 && wantPower != powerEfficient) {
                         try {
                             active.setPreferPowerEfficiency(wantPower)
                             powerEfficient = wantPower

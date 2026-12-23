@@ -10,7 +10,7 @@ android {
     ndkVersion = "30.0.16248370"
 
     defaultConfig {
-        minSdk = 37
+        minSdk = 26
         buildConfigField("boolean", "HAS_GENERIC_LIBS", "$hasGenericLibs")
 
         consumerProguardFiles("consumer-rules.pro")

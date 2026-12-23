@@ -1,452 +1,475 @@
-"""Library, player and settings. One column that fits a phone held upright."""
+"""The window: library, folders and search, with the player over them (FolderListScreen, VideoListScreen, ContinueWatching, BrowserActions)."""
 import os
 import threading
+import time
 
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
-from . import APP_ID, hardware, library
-from .player import Player
-
-SEEK_STEP = 10
-SPEEDS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
-
-
-def clock(seconds):
-    s = int(max(0, seconds))
-    return f"{s // 3600}:{s // 60 % 60:02}:{s % 60:02}" if s >= 3600 else f"{s // 60}:{s % 60:02}"
+from . import hardware, library
+from .library import Video, clock, count, file_size
+from .network import NetworkPage
+from .page import Page
+from .playerview import PlayerView
+from .settings import SettingsPage
+from .thumbs import Thumbs
+from .widgets import (CENTER, END, H, START, V, Layers, Ratio, box, button, empty_state, icon, label, name, on_hold, pill, scroller)
 
 
-def _button(icon, tip, action, css="flat"):
-    b = Gtk.Button(icon_name=icon, tooltip_text=tip, css_classes=[css, "circular"])
-    b.connect("clicked", lambda *_: action())
-    return b
+class Thumb(Gtk.Overlay):
+    """A video's picture with its length, progress, watched tick and NEW label."""
+
+    def __init__(self, window, corner=12, show_state=True):
+        self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True)
+        self.symbol = icon("movie", 28, "dim", halign=CENTER, valign=CENTER)
+        super().__init__(child=self.picture, css_classes=["thumb", f"r{corner}"], overflow=Gtk.Overflow.HIDDEN)
+        self.window, self._states = window, show_state
+        self.length = label("", "badge", "numeric", halign=END, valign=END, margin_end=4, margin_bottom=4, visible=False)
+        self.new = label("NEW", "badge", "new", halign=START, valign=START, margin_start=4, margin_top=4, visible=False)
+        self.tick = box(H, icon("check", 13, hexpand=True), css=("watched",), halign=END, valign=START, margin_end=4, margin_top=4, visible=False)
+        self.progress = Gtk.ProgressBar(css_classes=["watch"], valign=END, visible=False)
+        for w in (self.symbol, self.length, self.new, self.tick, self.progress):
+            self.add_overlay(w)
+        self.video = None
+
+    def set(self, video, info=None):
+        """[info] is called when the length and size are known."""
+        self.video = video
+        store = self.window.store
+        watched, progress = store.watched(video.path), store.progress(video.path)
+        self.tick.set_visible(self._states and watched)
+        self.progress.set_visible(progress > 0 and not watched)
+        self.progress.set_fraction(progress)
+        self.length.set_margin_bottom(7 if progress > 0 and not watched else 4)
+        self.new.set_visible(self._states and library.is_new(video, bool(store.file(video.path))))
+        remote = "://" in video.path
+        self.symbol.set_from_icon_name(f"vp-{'cloud' if remote else 'movie'}-symbolic")
+        self._fill(None)
+        if remote:
+            self._length(store.file(video.path).get("duration", 0))
+            return
+
+        def known(found):
+            if self.video is video:
+                self._fill(found["picture"])
+                self._length(found["duration"])
+                if info:
+                    info(found)
+        found = self.window.thumbs.get(video, known)
+        if found:
+            known(found)
+
+    def _fill(self, texture):
+        self.picture.set_paintable(texture)
+        self.symbol.set_visible(texture is None)
+
+    def _length(self, seconds):
+        self.length.set_label(clock(seconds))
+        self.length.set_visible(seconds > 0)
+
+
+def _details(video, info=None):
+    size = library.resolution(info["width"], info["height"]) if info and info["width"] else None
+    return " · ".join(filter(None, (size, file_size(video.size))))
+
+
+class _Item(GObject.Object):
+    def __init__(self, video):
+        super().__init__()
+        self.video = video
+
+
+class Videos(Gtk.ScrolledWindow):
+    """Rows or cards. Only the ones on screen exist, so a folder with thousands of videos opens at once."""
+
+    def __init__(self, window, videos, grid, show_folder=False):
+        self.window, self.grid, self.show_folder = window, grid, show_folder
+        model = Gio.ListStore()
+        model.splice(0, 0, [_Item(v) for v in videos])
+        factory = Gtk.SignalListItemFactory()
+        factory.connect("setup", self._setup)
+        factory.connect("bind", self._bind)
+        chosen = Gtk.NoSelection(model=model)
+        if grid:
+            view = Gtk.GridView(model=chosen, factory=factory, min_columns=1, max_columns=12, margin_start=10, margin_end=10)
+        else:
+            view = Gtk.ListView(model=chosen, factory=factory)
+        super().__init__(child=view, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+
+    def _setup(self, _, item):
+        thumb = Thumb(self.window, 12 if self.grid else 10)
+        title, details = label("", "body-m", "semi", lines=2), label("", "body-s", "muted")
+        if self.grid:
+            content = box(V, Ratio(thumb, 164), title, details, margin_start=6, margin_end=6, margin_top=4, margin_bottom=10)
+            title.set_margin_top(6)
+        else:
+            thumb.set_size_request(124, 70)
+            thumb.set_valign(CENTER)
+            folder = box(H, icon("folder", 14, "muted"), label("", "body-s", "muted"), spacing=4, visible=self.show_folder)
+            content = box(H, thumb, box(V, title, details, folder, spacing=3, hexpand=True, valign=CENTER), spacing=14, margin_start=16, margin_end=16, margin_top=8, margin_bottom=8)
+            content.folder = folder
+        content.thumb, content.title, content.details = thumb, title, details
+        row = button(content, lambda: self.window.play(content.video.path))
+        on_hold(row, lambda: self.window.video_actions(content.video))
+        item.set_child(row)
+
+    def _bind(self, _, item):
+        content, video = item.get_child().get_child(), item.get_item().video
+        content.video = video
+        content.title.set_label(video.name)
+        content.title.set_css_classes(["body-m", "semi"] + (["muted"] if self.window.store.watched(video.path) else []))
+        content.details.set_label(_details(video))
+        content.thumb.set(video, lambda info: content.video is video and content.details.set_label(_details(video, info)))
+        name(item.get_child(), video.name)
+        if not self.grid and self.show_folder:
+            content.folder.get_last_child().set_label(os.path.basename(video.folder))
+
+
+class Home(Page):
+    is_home = True
+
+    def __init__(self, window):
+        super().__init__(window, "Vibe Player", "Search all videos")
+        self.bar.add("search", "Search", self.bar.start_search)
+        self.view = self.bar.add("view-list", "List or covers", self._switch)
+        self.bar.add("language", "Network", lambda: window.nav.push(NetworkPage(window)))
+        self.bar.add("settings", "Settings", lambda: window.nav.push(SettingsPage(window)))
+
+    def _switch(self):
+        self.window.store["grid_home"] = not self.window.store["grid_home"]
+        self.window.store.save()
+        self.refresh()
+
+    def search(self, query):
+        if not query or not query.strip():
+            self.refresh()
+            return
+        everything = library.sort([v for _, videos in self.window.shown_folders() for v in videos], "NAME_ASC")
+        self.show_results(everything, query, True)
+
+    def show_results(self, videos, query, show_folder):
+        found = library.search(videos, query)
+        self.show(Videos(self.window, found, False, show_folder) if found else empty_state("search", f'No videos match "{query.strip()}"'))
+
+    def refresh(self):
+        if self.bar.searching and self.bar.field.get_text().strip():
+            return
+        w = self.window
+        grid = w.store["grid_home"]
+        self.view.get_child().set_from_icon_name(f"vp-{'view-list' if grid else 'grid-view'}-symbolic")
+        if w.folders is None:
+            self.show(Gtk.Spinner(spinning=True, halign=CENTER, valign=CENTER, vexpand=True, width_request=48, height_request=48))
+            return
+        started, folders = w.store.continue_watching()[:50], w.shown_folders()
+        if not folders and not started:
+            self.show(empty_state("library-books", "No videos on this phone yet", "Copy some over, or play from a server, a link or an IPTV list.",
+                                  pill("Scan again", w.reload, "tonal"), pill("Open Network", lambda: w.nav.push(NetworkPage(w)), "tonal")))
+            return
+        content = box(V, margin_bottom=24)
+        if started:
+            content.append(label("Continue Watching", "title-m", margin_start=16, margin_top=6, margin_bottom=10))
+            cards = box(H, *(self._continue_card(p) for p in started), spacing=12, margin_start=16, margin_end=16)
+            content.append(Gtk.ScrolledWindow(child=cards, vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.EXTERNAL))
+        if folders:
+            content.append(label("Folders", "title-m", margin_start=16, margin_top=(22 if grid else 10) if started else 6, margin_bottom=22 if grid else 10))
+        if grid:
+            flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=12, row_spacing=16, min_children_per_line=2, max_children_per_line=8,
+                               margin_start=16, margin_end=16, valign=START)
+            for f in folders:
+                flow.append(self._folder(*f, True))
+            content.append(flow)
+        else:
+            content.append(box(V, *(self._folder(*f, False) for f in folders), spacing=4, margin_start=16, margin_end=16))
+        old = self._body.get_first_child()
+        at = old.get_vadjustment().get_value() if isinstance(old, Gtk.ScrolledWindow) and getattr(old, "home", False) else 0
+        scroll = scroller(content)
+        scroll.home = True
+        self.show(scroll)
+        GLib.idle_add(lambda: scroll.get_vadjustment().set_value(at) and False)
+
+    def _continue_card(self, path):
+        w, f = self.window, self.window.store.file(path)
+        video = w.video(path)
+        thumb = Thumb(w, 14, show_state=False)
+        thumb.set(video)
+        thumb.add_overlay(box(H, icon("play-arrow", 26, hexpand=True), css=("play-dot",), halign=CENTER, valign=CENTER))
+        thumb.set_size_request(208, 117)
+        card = box(V, thumb, label(video.name, "body-m", "semi", max_width_chars=1, margin_top=8), label(library.time_left(f["position"], f["duration"]), "body-s", "medium", "muted"),
+                   width_request=208)
+        b = button(card, lambda: w.play(path), tip=f"Continue {video.name}")
+
+        def remove():
+            w.store.choose(path, position=0)
+            w.store.save()
+            self.refresh()
+        return on_hold(b, lambda: w.layers.sheet(video.name, f"{clock(f['position'])} of {clock(f['duration'])}",
+                                                 [("play-arrow", "Continue", lambda: w.play(path)), ("close", "Remove from Continue Watching", remove)]))
+
+    def _folder(self, folder, videos, grid):
+        w = self.window
+        title = os.path.basename(folder) or folder
+        new = sum(library.is_new(v, bool(w.store.file(v.path))) for v in videos)
+        cover = Thumb(w, 14 if grid else 10, show_state=False)
+        cover.symbol.set_from_icon_name("vp-folder-symbolic")
+        cover.symbol.set_pixel_size(32)
+        cover.symbol.set_css_classes(["folder-icon"])
+        found = w.thumbs.get(videos[0], lambda info: cover._fill(info["picture"]))
+        if found:
+            cover._fill(found["picture"])
+        badge = label(f"{new} NEW", "badge", "new", halign=START, valign=START) if new else None
+        if grid:
+            if badge:
+                badge.set_margin_start(6)
+                badge.set_margin_top(6)
+                cover.add_overlay(badge)
+            content = box(V, Ratio(cover, 156), label(title, "body-l", "semi", max_width_chars=1, margin_top=6), label(count(len(videos)), "body-s", "muted"))
+        else:
+            cover.set_size_request(84, 52)
+            if badge:
+                badge.set_valign(CENTER)
+                badge.set_margin_end(8)
+            content = box(H, cover, box(V, label(title, "body-l", "semi"), label(count(len(videos)), "body-s", "muted"), hexpand=True, valign=CENTER, margin_start=14), badge,
+                          icon("chevron-right", 20, "muted"), margin_top=6, margin_bottom=6)
+        b = button(content, lambda: w.nav.push(FolderPage(w, folder)), tip=title, valign=START)
+
+        def hide():
+            w.store.hidden.append(folder)
+            w.store.save()
+            self.refresh()
+        return on_hold(b, lambda: w.layers.dialog(title, "Hide this folder from the list, search and Continue Watching? Settings > Library and backup shows it again.",
+                                                  [("Cancel", None), ("Hide", hide)]))
+
+
+class FolderPage(Page):
+    def __init__(self, window, folder):
+        title = os.path.basename(folder) or folder
+        super().__init__(window, title, f"Search in {title}")
+        self.folder = folder
+        self.bar.add("search", "Search", self.bar.start_search)
+        self.view = self.bar.add("view-list", "List or covers", self._switch)
+        self.sort = self.bar.add("sort", "Sort", self._sort_menu)
+        self.refresh()
+
+    def videos(self):
+        return library.sort(dict(self.window.folders or ()).get(self.folder, ()), self.window.store["sort"])
+
+    def refresh(self):
+        videos, grid = self.videos(), self.window.store["grid_folder"]
+        self.bar.set_subtitle(count(len(videos)))
+        self.view.get_child().set_from_icon_name(f"vp-{'view-list' if grid else 'grid-view'}-symbolic")
+        if not self.bar.searching:
+            self.show(Videos(self.window, videos, grid) if videos else empty_state("movie", "No videos in this folder"))
+
+    def search(self, query):
+        Home.show_results(self, self.videos(), query, False) if query and query.strip() else self.refresh()
+
+    def _switch(self):
+        self.window.store["grid_folder"] = not self.window.store["grid_folder"]
+        self.window.store.save()
+        self.refresh()
+
+    def _sort_menu(self):
+        s = self.window.store
+        menu = Gtk.Popover(has_arrow=False, position=Gtk.PositionType.BOTTOM, css_classes=["menu"])
+
+        def choose(order):
+            menu.popdown()
+            s["sort"] = order
+            s.save()
+            self.refresh()
+        rows = box(V)
+        for order, text in library.SORTS.items():
+            mark = icon("check", 20, "accent", opacity=1 if order == s["sort"] else 0)
+            rows.append(button(box(H, mark, label(text, "body-m", hexpand=True), spacing=12, margin_start=12, margin_end=16, height_request=44), lambda o=order: choose(o), tip=text))
+        rows.append(Gtk.Separator())
+        rows.append(button(box(H, icon("refresh", 20), label("Scan this folder again", "body-m", hexpand=True), spacing=12, margin_start=12, margin_end=16, height_request=44),
+                           lambda: (menu.popdown(), self.window.reload()), tip="Scan again"))
+        menu.set_child(rows)
+        menu.set_parent(self.sort)
+        menu.connect("closed", lambda m: GLib.idle_add(m.unparent))
+        menu.popup()
+        return menu
 
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app, store):
-        super().__init__(application=app, title="Vibe Player", default_width=420, default_height=760)
+        super().__init__(application=app, title="Vibe Player", default_width=420, default_height=860)
         self.store = store
         self.decoders = hardware.decoders()
         self.phone = hardware.phone_name()
-        self._inhibit = 0
-        self._hide_id = 0
-        self._dragging = False
-        self.player = Player(store, self.decoders)
-        self.player.connect("changed", lambda *_: self._refresh())
-        self.player.connect("loaded", lambda *_: self._on_loaded())
-        self.player.connect("ended", lambda *_: self._play_neighbour(1, auto=True))
-        self.player.connect("failed", lambda _, text: self._toast(f"Cannot play this: {text}"))
+        self.folders = None       # [(folder, [Video])] once the first scan is done
+        self.thumbs = Thumbs(GLib.idle_add, Gdk.Texture.new_from_filename)
         self.nav = Adw.NavigationView()
-        self.nav.add(self._library_page())
-        self.player_page = self._player_page()
-        self.nav.connect("popped", lambda _, page: page is self.player_page and self._leave_player())
-        self.toasts = Adw.ToastOverlay(child=self.nav)
+        self.home = Home(self)
+        self.nav.add(self.home)
+        self.nav.connect("popped", lambda *_: self._refresh_page())
+        self.view = PlayerView(self)
+        self.view.set_visible(False)
+        self.player = self.view.player
+        over = Gtk.Overlay(child=self.nav)
+        over.add_overlay(self.view)
+        self.layers = Layers(over)
+        self.toasts = Adw.ToastOverlay(child=self.layers)
         self.set_content(self.toasts)
         self.connect("close-request", self._on_close)
-        keys = Gtk.EventControllerKey()
+        if self.find_property("suspended"):  # GTK 4.12
+            self.connect("notify::suspended", lambda *_: self.player.suspend(self.is_suspended()))
+        keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", self._on_key)
         self.add_controller(keys)
-        GLib.timeout_add(500, self._tick)
-        GLib.timeout_add_seconds(10, self._save_position)
+        self.home.refresh()
         self.reload()
 
     # Library
 
-    def _library_page(self):
-        self.list = Adw.PreferencesPage()
-        header = Adw.HeaderBar()
-        header.pack_start(_button("document-open-symbolic", "Open a file", self._open_file))
-        header.pack_start(_button("insert-link-symbolic", "Open a link", self._open_link))
-        header.pack_end(_button("emblem-system-symbolic", "Settings", self._settings))
-        header.pack_end(_button("view-refresh-symbolic", "Scan again", self.reload))
-        self.groups = []
-        self.empty = Adw.StatusPage(icon_name="folder-videos-symbolic", title="No videos",
-                                    description="Put videos in your Videos folder, or add a folder in Settings.")
-        self.stack = Gtk.Stack()
-        self.stack.add_named(self.list, "list")
-        self.stack.add_named(self.empty, "empty")
-        view = Adw.ToolbarView(content=self.stack)
-        view.add_top_bar(header)
-        return Adw.NavigationPage(title="Vibe Player", child=view, tag="library")
-
     def reload(self):
-        roots = [GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS), *self.store.folders]
-        threading.Thread(target=lambda: GLib.idle_add(self._show_library, library.scan([r for r in roots if r])), daemon=True).start()
+        videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS)
+        roots = [r for r in (videos, *self.store.folders) if r]
 
-    def _show_library(self, folders):
-        self.folders = folders
-        for g in self.groups:
-            self.list.remove(g)
-        self.groups = []
-        known = {v for _, videos in folders for v in videos}
-        recent = [p for p in reversed(self.store.positions) if p in known and self.store.resume_at(p)][:3]
-        if recent:
-            self._add_group("Continue watching", recent)
-        for folder, videos in folders:
-            self._add_group(os.path.basename(folder) or folder, videos, expanded=len(folders) == 1)
-        self.stack.set_visible_child_name("list" if folders else "empty")
+        def work():
+            GLib.idle_add(self._scanned, library.scan(roots))
+        threading.Thread(target=work, daemon=True).start()
 
-    def _add_group(self, title, videos, expanded=None):
-        group = Adw.PreferencesGroup()
-        if expanded is None:
-            group.set_title(GLib.markup_escape_text(title))
-            for v in videos:
-                group.add(self._video_row(v))
-        else:
-            row = Adw.ExpanderRow(title=GLib.markup_escape_text(title), subtitle=f"{len(videos)} videos")
-            # Rows are made when the folder opens: hundreds of them would slow the start on a phone.
-            row.connect("notify::expanded", lambda r, _: self._fill(r, videos))
-            row.set_expanded(expanded)
-            group.add(row)
-        self.list.add(group)
-        self.groups.append(group)
+    def _scanned(self, folders):
+        self.folders = sorted(folders, key=lambda f: library.natural(os.path.basename(f[0])))
+        self._refresh_page()
+        return False
 
-    def _fill(self, row, videos):
-        if row.get_expanded() and not getattr(row, "filled", False):
-            row.filled = True
-            for v in videos:
-                row.add_row(self._video_row(v))
+    def shown_folders(self):
+        return [f for f in self.folders or () if f[0] not in self.store.hidden]
 
-    def _video_row(self, path):
-        done = self.store.progress(path)
-        text = "Watched" if done >= 0.95 else f"{round(done * 100)}% watched" if done > 0.01 else ""
-        row = Adw.ActionRow(title=GLib.markup_escape_text(os.path.splitext(os.path.basename(path))[0]), subtitle=text,
-                            title_lines=2, activatable=True)
-        row.add_suffix(Gtk.Image(icon_name="media-playback-start-symbolic"))
-        row.connect("activated", lambda *_: self.play(path))
-        return row
+    def video(self, path):
+        for folder, videos in self.folders or ():
+            if folder == os.path.dirname(path):
+                for v in videos:
+                    if v.path == path:
+                        return v
+        try:
+            s = os.stat(path)
+            return Video(path, s.st_size, s.st_mtime)
+        except OSError:
+            return Video(path)
 
-    def _open_file(self):
-        dialog = Gtk.FileDialog(title="Open a video")
+    def _refresh_page(self):
+        page = self.nav.get_visible_page()
+        if isinstance(page, (Home, FolderPage)):
+            page.refresh()
 
-        def done(d, result):
-            try:
-                self.play(d.open_finish(result).get_path())
-            except GLib.Error:
-                pass  # cancelled
-        dialog.open(self, None, done)
+    def video_actions(self, video):
+        w, store, queue = self, self.store, self.view.queue
+        watched = store.watched(video.path)
+        found = self.thumbs.get(video, lambda _: None)
+        facts = [f"{found['width']}×{found['height']}" if found and found["width"] else None, file_size(video.size),
+                 clock(found["duration"]) if found and found["duration"] else None, time.strftime("%x", time.localtime(video.modified))]
 
-    def _open_link(self):
-        entry = Gtk.Entry(placeholder_text="https://", input_purpose=Gtk.InputPurpose.URL, activates_default=True)
-        dialog = Adw.MessageDialog(transient_for=self, heading="Open a link", extra_child=entry, default_response="open", close_response="cancel")
-        dialog.add_response("cancel", "Cancel")
-        dialog.add_response("open", "Play")
-        dialog.set_response_appearance("open", Adw.ResponseAppearance.SUGGESTED)
-
-        def answered(_, response):
-            url = entry.get_text().strip()
-            if response != "open" or not url:
-                return
-            # Only network addresses: mpv also has schemes that run or read local things.
-            if url.split("://")[0].lower() in ("http", "https", "rtsp", "rtmp", "ftp", "sftp", "smb", "udp", "rtp", "srt") and "://" in url:
-                self.play(url)
+        def mark():
+            if watched:
+                store.forget(video.path)
             else:
-                self._toast("This is not a video link")
-        dialog.connect("response", answered)
-        dialog.present()
+                length = (found or {}).get("duration") or 1
+                store.set_position(video.path, length, length)
+            store.save()
+            w._refresh_page()
+        self.layers.sheet(video.name, " · ".join(filter(None, facts)) + "\n" + video.folder, [
+            ("queue-play-next", "Play next", lambda: (queue.insert(0, video.path), w.toast("Plays after the current video"))),
+            ("playlist-add", "Add to queue", lambda: (queue.append(video.path), w.toast(f"Added to the queue ({len(queue)})"))),
+            ("visibility-off" if watched else "check", "Mark as not watched" if watched else "Mark as watched", mark),
+            ("edit", "Rename", lambda: self._rename(video)),
+            ("delete", "Delete", lambda: self._delete(video), True)])
+
+    def _rename(self, video):
+        stem, end = os.path.splitext(video.name)
+        field = Gtk.Entry(text=stem, activates_default=True, margin_top=4, margin_bottom=4)
+
+        def rename():
+            new = os.path.join(video.folder, field.get_text().strip().replace("/", "") + end)
+            if new == video.path or os.path.basename(new) == end:
+                return
+            if os.path.exists(new):
+                self.toast("There is already a video with this name")
+                return
+            try:
+                os.rename(video.path, new)
+            except OSError as e:
+                self.toast(f"Could not rename {video.name}: {e.strerror}")
+                return
+            self.store.renamed(video.path, new)
+            self.store.save()
+            self.toast(f"Renamed to {os.path.basename(new)}")
+            self.reload()
+        close = self.layers.dialog("Rename", field, [("Cancel", None), ("Rename", rename)])
+        field.connect("activate", lambda *_: (close(), rename()))
+
+    def _delete(self, video):
+        def delete():
+            try:
+                os.remove(video.path)
+            except OSError as e:
+                self.toast(f"Could not delete {video.name}: {e.strerror}")
+                return
+            self.store.forget(video.path)
+            self.store.save()
+            self.toast(f"Deleted {video.name}")
+            self.reload()
+        self.layers.dialog("Delete video?", f"{video.name} is deleted from the phone, with its position and bookmarks.", [("Cancel", None), ("Delete", delete, "error")])
 
     # Player
 
-    def _player_page(self):
-        overlay = Gtk.Overlay(child=self.player, css_classes=["player"])
-        self.title = Gtk.Label(ellipsize=Pango.EllipsizeMode.END, hexpand=True, xalign=0, css_classes=["heading"])
-        self.more = Gtk.MenuButton(icon_name="view-more-symbolic", tooltip_text="Tracks, speed and decoder", css_classes=["flat", "circular"])
-        self.more.set_create_popup_func(self._fill_menu)
-        self.top = Gtk.Box(spacing=6, valign=Gtk.Align.START, css_classes=["controls"])
-        for w in (_button("go-previous-symbolic", "Back", self.nav.pop), self.title,
-                  _button("view-fullscreen-symbolic", "Full screen", self._toggle_fullscreen), self.more):
-            self.top.append(w)
-
-        self.seek = Gtk.Scale(hexpand=True, draw_value=False, adjustment=Gtk.Adjustment(upper=1, step_increment=5, page_increment=30))
-        self.seek.connect("change-value", self._on_seek)
-        self.now, self.total = Gtk.Label(css_classes=["numeric"]), Gtk.Label(css_classes=["numeric"])
-        bar = Gtk.Box(spacing=6)
-        for w in (self.now, self.seek, self.total):
-            bar.append(w)
-        self.play_button = _button("media-playback-pause-symbolic", "Play or pause", self._toggle_pause, "suggested-action")
-        self.play_button.set_size_request(56, 56)
-        buttons = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
-        for w in (_button("media-skip-backward-symbolic", "Previous video", lambda: self._play_neighbour(-1)),
-                  _button("media-seek-backward-symbolic", "Back 10 seconds", lambda: self._step(-SEEK_STEP)), self.play_button,
-                  _button("media-seek-forward-symbolic", "Forward 10 seconds", lambda: self._step(SEEK_STEP)),
-                  _button("media-skip-forward-symbolic", "Next video", lambda: self._play_neighbour(1))):
-            w.set_valign(Gtk.Align.CENTER)
-            buttons.append(w)
-        self.bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.END, css_classes=["controls"])
-        self.bottom.append(bar)
-        self.bottom.append(buttons)
-        self.osd = Gtk.Label(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, visible=False, can_target=False, css_classes=["osd-text"])
-        for w in (self.top, self.bottom, self.osd):
-            overlay.add_overlay(w)
-
-        tap = Gtk.GestureClick()
-        tap.connect("released", self._on_tap)
-        self.player.add_controller(tap)
-        drag = Gtk.GestureDrag()
-        drag.connect("drag-begin", self._on_drag_begin)
-        drag.connect("drag-update", self._on_drag)
-        drag.connect("drag-end", self._on_drag_end)
-        self.player.add_controller(drag)
-        # No swipe back: it would fight with seeking.
-        return Adw.NavigationPage(title="Player", child=overlay, tag="player", can_pop=True)
-
-    def play(self, path):
+    def play(self, path, **more):
         if not path:
             return
         if "://" not in path:
             path = os.path.abspath(path)
-        self._save_position()
-        self.title.set_text(os.path.basename(path.split("?")[0]) or path)
-        if self.nav.get_visible_page() is not self.player_page:
-            self.nav.push(self.player_page)
-        self.player.open(path, self.store.resume_at(path))
-        self._show_controls(True)
+        self.view.play(path, **more)
 
-    def _on_loaded(self):
-        start = self.store.resume_at(self.player.path)
-        if start:
-            self._show_osd(f"Resumed at {clock(start)}")
-        self._refresh()
-
-    def _leave_player(self):
-        self._save_position()
-        self.player.stop()
-        self._set_inhibit(False)
-        self.unfullscreen()
-        self.store.save()
-        self._show_library(getattr(self, "folders", []))
-
-    def _play_neighbour(self, step, auto=False):
-        path = self.player.path
-        other = library.neighbour(path, step) if path and "://" not in path else None
-        if other:
-            self.play(other)
-        elif auto:
-            self._show_controls(True)
+    def player_shown(self, shown):
+        """The whole screen on a phone, like Android; a desktop window stays as it is."""
+        self.nav.set_can_target(not shown)
+        if shown:
+            surface = self.get_surface()
+            monitor = surface and self.get_display().get_monitor_at_surface(surface)
+            if monitor and min(monitor.get_geometry().width, monitor.get_geometry().height) <= 620:
+                self.fullscreen()
         else:
-            self._toast("No more videos in this folder")
+            self.unfullscreen()
+            self._refresh_page()
 
-    def _toggle_pause(self):
-        p = self.player
-        if p.ended:
-            p.seek_to(0)
-            p.mpv.pause = False
-        else:
-            p.mpv.pause = not p.mpv.pause
-        self._show_controls(True)
-
-    def _step(self, seconds):
-        self.player.seek_by(seconds)
-        self._show_osd(f"{'+' if seconds > 0 else '-'}{abs(seconds)} s")
-        self._show_controls(self.top.get_visible())
-
-    def _on_seek(self, _, _scroll, value):
-        self.player.seek_to(value)
-        self.now.set_text(clock(value))
-        self._show_controls(True)
-        return False
-
-    def _on_tap(self, gesture, presses, x, _y):
-        third = self.player.get_width() / 3
-        if presses == 1:
-            self._show_controls(not self.top.get_visible())
-        elif presses % 2 == 0:
-            if x < third:
-                self._step(-SEEK_STEP)
-            elif x > 2 * third:
-                self._step(SEEK_STEP)
-            else:
-                self._toggle_pause()
-
-    def _on_drag_begin(self, _, x, _y):
-        self._drag = {"x": x, "axis": None, "position": self.player.position, "volume": self.player.mpv.volume or 0}
-
-    def _on_drag(self, _, dx, dy):
-        d = self._drag
-        if d["axis"] is None and max(abs(dx), abs(dy)) > 24:
-            d["axis"] = "seek" if abs(dx) > abs(dy) else "volume"
-        if d["axis"] == "seek" and self.player.duration:
-            # A full swipe is two minutes, whatever the length.
-            d["target"] = max(0, min(self.player.duration, d["position"] + dx / max(1, self.player.get_width()) * 120))
-            self._show_osd(f"{clock(d['target'])} / {clock(self.player.duration)}")
-        elif d["axis"] == "volume":
-            volume = max(0, min(100, d["volume"] - dy / max(1, self.player.get_height()) * 100))
-            self.player.mpv.volume = volume
-            self._show_osd(f"Volume {round(volume)}%")
-
-    def _on_drag_end(self, *_):
-        if self._drag["axis"] == "seek" and "target" in self._drag:
-            self.player.seek_to(self._drag["target"])
-
-    def _on_key(self, _, key, _code, _state):
-        if self.nav.get_visible_page() is not self.player_page:
-            return False
-        actions = {Gdk.KEY_space: self._toggle_pause, Gdk.KEY_Left: lambda: self._step(-SEEK_STEP), Gdk.KEY_Right: lambda: self._step(SEEK_STEP),
-                   Gdk.KEY_f: self._toggle_fullscreen, Gdk.KEY_n: lambda: self._play_neighbour(1), Gdk.KEY_p: lambda: self._play_neighbour(-1),
-                   Gdk.KEY_Escape: self.nav.pop, Gdk.KEY_AudioPlay: self._toggle_pause}
-        if key not in actions:
-            return False
-        actions[key]()
-        return True
-
-    def _toggle_fullscreen(self):
+    def toggle_fullscreen(self):
         self.unfullscreen() if self.is_fullscreen() else self.fullscreen()
 
-    def _show_controls(self, visible):
-        self.top.set_visible(visible)
-        self.bottom.set_visible(visible)
-        if self._hide_id:
-            GLib.source_remove(self._hide_id)
-            self._hide_id = 0
-        if visible:
-            self._tick()
-            self._hide_id = GLib.timeout_add_seconds(4, self._auto_hide)
+    def restore(self, store_data):
+        """A backup takes the place of everything that is open."""
+        self.store.restore(store_data)
+        self.player.apply()
+        self.folders = None
+        self.nav.pop_to_page(self.home)
+        self.home.refresh()
+        self.reload()
 
-    def _auto_hide(self):
-        if self.player.mpv.pause or self.player.ended or self.more.get_active():
-            return True
-        self._hide_id = 0
-        self._show_controls(False)
-        return False
-
-    def _show_osd(self, text):
-        self.osd.set_text(text)
-        self.osd.set_visible(True)
-        self._osd_serial = getattr(self, "_osd_serial", 0) + 1
-        GLib.timeout_add(1000, lambda s: self.osd.set_visible(s != self._osd_serial and self.osd.get_visible()), self._osd_serial)
-
-    def _refresh(self):
-        playing = bool(self.player.path) and not self.player.mpv.pause and not self.player.ended
-        self.play_button.set_icon_name("media-playback-pause-symbolic" if playing else "media-playback-start-symbolic")
-        self._set_inhibit(playing)
-
-    def _tick(self):
-        # Nothing to update while the controls are hidden.
-        if self.player.path and self.top.get_visible():
-            self.seek.set_range(0, max(1, self.player.duration))
-            self.seek.set_value(self.player.position)
-            self.now.set_text(clock(self.player.position))
-            self.total.set_text(clock(self.player.duration))
-        return True
-
-    def _set_inhibit(self, playing):
-        """Keeps the screen on while a video plays."""
-        app = self.get_application()
-        if playing and not self._inhibit:
-            self._inhibit = app.inhibit(self, Gtk.ApplicationInhibitFlags.IDLE | Gtk.ApplicationInhibitFlags.SUSPEND, "Playing a video")
-        elif not playing and self._inhibit:
-            app.uninhibit(self._inhibit)
-            self._inhibit = 0
-
-    def _save_position(self):
-        p = self.player
-        if p.path and p.duration:
-            self.store.set_position(p.path, p.duration if p.ended else p.position, p.duration)
-            if not p.mpv.pause:
-                self.store.save()
-        return True
-
-    # The player's menu
-
-    def _fill_menu(self, button):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
-        m = self.player.mpv
-        tracks = m.track_list or []
-        for kind, title, prop in (("sub", "Subtitles", "sid"), ("audio", "Audio", "aid")):
-            options = [("Off", "no")] if kind == "sub" else []
-            options += [(self._track_name(t), t["id"]) for t in tracks if t.get("type") == kind]
-            if len(options) > 1:
-                current = next((t["id"] for t in tracks if t.get("type") == kind and t.get("selected")), "no")
-                box.append(self._choice(title, options, current, lambda v, prop=prop: m.__setitem__(prop, v)))
-        box.append(self._choice("Speed", [(f"{s:g}x", s) for s in SPEEDS], m.speed, lambda v: setattr(m, "speed", v)))
-        if self.player.in_hardware or self.player.mpv.hwdec == "no" or self.decoders:
-            box.append(self._choice("Video decoder", [("Hardware", False), ("Software", True)], not self.player.in_hardware, self._choose_decoder))
-        scroll = Gtk.ScrolledWindow(child=box, propagate_natural_height=True, propagate_natural_width=True, max_content_height=460,
-                                    hscrollbar_policy=Gtk.PolicyType.NEVER)
-        button.set_popover(Gtk.Popover(child=scroll))
-
-    def _choose_decoder(self, software):
-        self.player.set_software(software)
-        if not software:
-            GLib.timeout_add_seconds(2, lambda: None if self.player.in_hardware else self._toast("This phone cannot decode this video in hardware"))
-
-    @staticmethod
-    def _track_name(t):
-        return " ".join(str(x) for x in (t.get("lang"), t.get("title")) if x) or f"Track {t['id']}"
-
-    def _choice(self, title, options, current, action):
-        group = Adw.PreferencesGroup(title=title)
-        first = None
-        for label, value in options:
-            check = Gtk.CheckButton(active=value == current)
-            if first:
-                check.set_group(first)
-            first = first or check
-            check.connect("toggled", lambda c, v=value: c.get_active() and action(v))
-            row = Adw.ActionRow(title=GLib.markup_escape_text(label), activatable_widget=check)
-            row.add_prefix(check)
-            group.add(row)
-        return group
-
-    # Settings
-
-    def _settings(self):
-        window = Adw.PreferencesWindow(transient_for=self, modal=True, search_enabled=False, title="Settings")
-        page = Adw.PreferencesPage()
-        group = Adw.PreferencesGroup(title="Video decoders", description=GLib.markup_escape_text(
-            f"{self.phone}. Hardware saves battery; choose software for a format that shows errors."))
-        for codec, name in hardware.CODECS.items():
-            d = self.decoders.get(codec)
-            if d:
-                size = f"Hardware, up to {d.max_width}x{d.max_height}" if d.max_width else "Hardware"
-                row = Adw.SwitchRow(title=f"{name} in hardware", subtitle=size, active=codec not in self.store.software)
-                row.connect("notify::active", lambda r, _, c=codec: self._set_codec(c, r.get_active()))
+    def _on_key(self, _, key, _code, _state):
+        if isinstance(self.get_focus(), Gtk.Text) and key not in (Gdk.KEY_Escape, Gdk.KEY_Back):
+            return False
+        playing = self.view.get_visible() and not self.view.mini
+        if key in (Gdk.KEY_Escape, Gdk.KEY_Back):
+            if self.layers.close_top():
+                return True
+            if playing:
+                self.view.back()
+            elif isinstance(page := self.nav.get_visible_page(), Page) and (page.bar.searching or not page.is_home):
+                page.go_back()
             else:
-                row = Adw.ActionRow(title=name, subtitle="Software: no hardware decoder found for it")
-            group.add(row)
-        page.add(group)
-        folders = Adw.PreferencesGroup(title="Folders", description="Besides your Videos folder")
-        for folder in self.store.folders:
-            row = Adw.ActionRow(title=GLib.markup_escape_text(folder))
-            row.add_suffix(_button("user-trash-symbolic", "Remove from the library", lambda f=folder: (self.store.folders.remove(f), self.store.save(), self.reload(), window.close())))
-            folders.add(row)
-        add = Adw.ActionRow(title="Add a folder", activatable=True)
-        add.add_prefix(Gtk.Image(icon_name="list-add-symbolic"))
-        add.connect("activated", lambda *_: self._add_folder(window))
-        folders.add(add)
-        page.add(folders)
-        if self.store.samples:
-            reset = Adw.PreferencesGroup()
-            row = Adw.ActionRow(title="Forget playback measurements", subtitle="The app remembers what plays smoothly here", activatable=True)
-            row.connect("activated", lambda *_: (self.store.samples.clear(), self.store.save(), window.close()))
-            reset.add(row)
-            page.add(reset)
-        window.add(page)
-        window.present()
-        return window
+                return False
+            return True
+        return playing and self.view.key(key)
 
-    def _set_codec(self, codec, in_hardware):
-        (self.store.software.discard if in_hardware else self.store.software.add)(codec)
-        self.store.save()
+    def dialog(self, *args):
+        return self.layers.dialog(*args)
 
-    def _add_folder(self, window):
-        def done(d, result):
-            try:
-                path = d.select_folder_finish(result).get_path()
-            except GLib.Error:
-                return
-            if path and path not in self.store.folders:
-                self.store.folders.append(path)
-                self.store.save()
-                self.reload()
-            window.close()
-        Gtk.FileDialog(title="Add a folder").select_folder(window, None, done)
-
-    def _toast(self, text):
-        self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=4))
+    def toast(self, text):
+        self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=3))
 
     def _on_close(self, *_):
-        self._save_position()
+        self.view.save_position()
+        self.view.close()
         self.store.save()
         self.player.shutdown()
         return False

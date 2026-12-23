@@ -1,16 +1,36 @@
-"""mpv drawn into a GTK GLArea, and the choice between hardware and software decoding."""
+"""mpv drawn into a GTK GLArea: playback, the user's settings as mpv properties, and the choice between hardware and software decoding."""
 import ctypes
 import ctypes.util
+import os
 import time
 
 import mpv
 from gi.repository import GLib, GObject, Gtk
 
-from . import policy
+from . import policy, sound, tracks
 
 _GL_DRAW_FRAMEBUFFER_BINDING = 0x8CA6
 _SETTLE_S = 5
 _TICK_S = 10
+SUB_COLORS = {"WHITE": ("White", "#FFFFFF"), "YELLOW": ("Yellow", "#FFE14D"), "CYAN": ("Cyan", "#7FE8FF"), "GREEN": ("Green", "#9CFF8A")}
+SUB_OUTLINES = {"NONE": ("None", 0), "THIN": ("Thin", 1.0), "NORMAL": ("Normal", 1.65), "THICK": ("Thick", 3.0)}
+_ANIME = ("Anime4K_AutoDownscalePre_x2.glsl", "Anime4K_AutoDownscalePre_x4.glsl", "Anime4K_Upscale_CNN_x2_S.glsl")
+SHADERS = {  # ShaderPreset.kt
+    "NONE": (),
+    "ANIME4K_A": ("Anime4K_Clamp_Highlights.glsl", "Anime4K_Restore_CNN_M.glsl", "Anime4K_Upscale_CNN_x2_M.glsl", *_ANIME),
+    "ANIME4K_B": ("Anime4K_Clamp_Highlights.glsl", "Anime4K_Restore_CNN_Soft_M.glsl", "Anime4K_Upscale_CNN_x2_M.glsl", *_ANIME),
+    "ANIME4K_C": ("Anime4K_Clamp_Highlights.glsl", "Anime4K_Upscale_Denoise_CNN_x2_M.glsl", *_ANIME),
+    "SNAPDRAGON_GSR": ("SGSR.glsl",), "FSRCNNX": ("FSRCNNX_x2_8-0-4-1.glsl",), "RAVU": ("ravu-lite-ar-r4.hook",),
+}
+ASPECTS = ("fit", "crop", "stretch", "16:9", "4:3")
+
+
+def shader_folder():
+    """Installed next to this file; in a source checkout they are the Android app's."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    installed = os.path.join(here, "shaders")
+    return installed if os.path.isdir(installed) else os.path.normpath(os.path.join(here, "../../app/src/main/assets/shaders"))
+
 
 _egl = ctypes.CDLL(ctypes.util.find_library("EGL") or "libEGL.so.1")
 _egl.eglGetProcAddress.restype = ctypes.c_void_p
@@ -30,21 +50,24 @@ class Player(Gtk.GLArea):
         super().__init__(hexpand=True, vexpand=True, auto_render=False)
         self.store = store
         self.decoders = decoders
-        self.hwdec = policy.hwdec_option(decoders)
         self.path = None
         self.way = policy.HARDWARE
         self.case = None
         self._forced = None      # the user's choice for this file only
+        self._start = 0
+        self._suspended = False
+        self.aspect = "fit"
+        self.original = False    # "Compare": the picture without shaders
         self._context = None
         self._pending = None     # (path, start) until there is a GL context
         self._mark = None        # (clock, position, drops) of the last look at the counters
         self._generation = 0
         self._change_queued = False
         self.mpv = mpv.MPV(
-            vo="libmpv", profile="fast", hwdec=self.hwdec, keep_open="yes", ytdl=False, osc=False, input_default_bindings=False,
+            vo="libmpv", profile="fast", hwdec=self.hwdec, volume_max=200, keep_open="yes", keep_open_pause="no", ytdl=False, osc=False, input_default_bindings=False,
             input_vo_keyboard=False, sub_auto="fuzzy", audio_client_name="Vibe Player", video_timing_offset=0,
             log_handler=lambda level, prefix, text: print(f"mpv {prefix}: {text.strip()}"), loglevel="warn")
-        for name in ("pause", "duration", "track-list", "hwdec-current", "speed"):
+        for name in ("pause", "duration", "track-list", "hwdec-current", "speed", "chapter", "chapter-list", "ab-loop-a", "ab-loop-b", "loop-file"):
             self.mpv.observe_property(name, self._queue_change)
         self.mpv.observe_property("eof-reached", lambda _, v: v and GLib.idle_add(self._emit_once, "ended", self._generation))
         self.mpv.event_callback("file-loaded")(lambda _: GLib.idle_add(self._on_loaded, self._generation))
@@ -53,22 +76,41 @@ class Player(Gtk.GLArea):
         self.connect("unrealize", self._on_unrealize)
         self.connect("render", self._on_render)
         GLib.timeout_add_seconds(_TICK_S, self._measure)
+        self.apply()
 
     # Playback
 
-    def open(self, path, start=0):
+    @property
+    def hwdec(self):
+        """Quality mode copies the picture back, so filters and shaders get at it."""
+        names = policy.hwdec_option(self.decoders).split(",")
+        if self.store["quality"]:
+            names = list(dict.fromkeys("auto-copy-safe" if n == "auto-safe" else n if n.endswith("-copy") else n + "-copy" for n in names))
+        return ",".join(names)
+
+    def open(self, path, start=0, agent="", referrer=""):
         self.path = path
         self.case = None
         self._forced = None
         self._mark = None
         self._generation += 1
+        self._start = start
+        self.original = False
         if self._context is None:
-            self._pending = (path, start)
+            self._pending = (path, start, agent, referrer)
             return
+        m, mine = self.mpv, self.store.file(path)
         self._set_decoder(policy.HARDWARE)
-        self.mpv.pause = False
-        self.mpv.speed = 1.0
-        self.mpv.loadfile(path, start=str(start))
+        m.pause = False
+        m.speed = mine.get("speed") or self.store.show(path).get("speed") or 1.0
+        m["ab-loop-a"] = m["ab-loop-b"] = m["loop-file"] = "no"
+        m["secondary-sid"] = "no"
+        m["sub-delay"], m["audio-delay"] = mine.get("sub_delay", 0) / 1000, mine.get("audio_delay", 0) / 1000
+        m["user-agent"], m["referrer"] = agent or "VibePlayer", referrer
+        self.set_aspect(mine.get("aspect", "fit"))
+        self.reset_zoom()
+        self._apply_picture()
+        m.loadfile(path, start=str(start))
 
     def stop(self):
         self._pending = None
@@ -82,10 +124,10 @@ class Player(Gtk.GLArea):
         if self.path and self.duration:
             self.mpv.seek(max(-self.position, min(seconds, self.duration - self.position)), "relative+exact")
 
-    def seek_to(self, seconds):
+    def seek_to(self, seconds, exact=True):
         self._mark = None
         if self.path and self.duration:
-            self.mpv.seek(max(0, min(seconds, self.duration)), "absolute")
+            self.mpv.seek(max(0, min(seconds, self.duration)), "absolute+exact" if exact else "absolute+keyframes")
 
     @property
     def position(self):
@@ -96,8 +138,139 @@ class Player(Gtk.GLArea):
         return self.mpv.duration or 0.0
 
     @property
+    def paused(self):
+        return bool(self.mpv.pause) or self.ended
+
+    @property
+    def speed(self):
+        return self.mpv.speed or 1.0
+
+    @property
     def ended(self):
         return bool(self.mpv.eof_reached)
+
+    @property
+    def tracks(self):
+        return self.mpv.track_list or []
+
+    @property
+    def chapters(self):
+        return self.mpv.chapter_list or []
+
+    @property
+    def chapter(self):
+        c = self.mpv.chapter
+        return -1 if c is None else c
+
+    def selected(self, kind):
+        """The id of the track in use, or "no"."""
+        return next((t["id"] for t in self.tracks if t.get("type") == kind and t.get("selected") and t.get("main-selection", 0) == 0), "no")
+
+    def second_subtitle(self):
+        return next((t["id"] for t in self.tracks if t.get("type") == "sub" and t.get("main-selection") == 1), "no")
+
+    def frame_step(self, forward):
+        self._mark = None
+        self.mpv.command("frame-step" if forward else "frame-back-step")
+
+    def cycle_ab(self):
+        m = self.mpv
+        a, b = self.ab
+        if a is None:
+            m["ab-loop-a"] = self.position
+        elif b is None and self.position > a + 0.5:
+            m["ab-loop-b"] = self.position
+        else:
+            m["ab-loop-a"] = m["ab-loop-b"] = "no"
+
+    @property
+    def ab(self):
+        return tuple(v if isinstance(v, (int, float)) else None for v in (self.mpv["ab-loop-a"], self.mpv["ab-loop-b"]))
+
+    @property
+    def looping(self):
+        return self.mpv["loop-file"] not in (False, "no", None, 0)
+
+    # Settings
+
+    def apply(self):
+        """Every setting that belongs to mpv; harmless while a video plays."""
+        s, m = self.store, self.mpv
+        m["af"] = sound.filters(s["night_mode"], s["eq_on"], s["eq_gains"])
+        m["sub-scale"], m["sub-pos"], m["sub-bold"] = s["sub_scale"], s["sub_pos"], s["sub_bold"]
+        m["sub-ass-override"] = "force" if s["sub_ass"] else "no"
+        m["sub-color"] = SUB_COLORS.get(s["sub_color"], SUB_COLORS["WHITE"])[1]
+        # The outline's names changed in mpv 0.39.
+        self._set_first(("sub-outline-size", "sub-border-size"), SUB_OUTLINES.get(s["sub_outline"], SUB_OUTLINES["NORMAL"])[1])
+        self._set_first(("sub-border-style",), "background-box" if s["sub_box"] else "outline-and-shadow")
+        m["sub-back-color"] = "#B0000000"
+        m["sub-file-paths"] = list(s["sub_folders"])
+        m["sub-codepage"] = s["sub_encoding"] or "auto"
+        if m.volume > s["volume_max"]:
+            m.volume = s["volume_max"]
+        self._apply_picture()
+
+    def _set_first(self, names, value):
+        for name in names:
+            try:
+                self.mpv[name] = value
+                return
+            except (AttributeError, ValueError, TypeError, RuntimeError, SystemError):
+                continue
+
+    def _apply_picture(self):
+        s, m = self.store, self.mpv
+        for name in ("brightness", "contrast", "saturation", "gamma"):
+            m[name] = s[name]
+        quality = s["quality"]
+        m.command("apply-profile", "high-quality" if quality and s["shader"] == "NONE" else "fast")
+        m["deband"] = quality and s["deband"]
+        folder = shader_folder()
+        files = [os.path.join(folder, f) for f in SHADERS.get(s["shader"], ())] if quality and not self.original else []
+        m["glsl-shaders"] = [f for f in files if os.path.exists(f)]
+
+    def compare(self, original):
+        self.original = original
+        self._apply_picture()
+
+    def set_quality(self, quality):
+        self.store["quality"] = quality
+        self._mark = None
+        self._apply_picture()
+        if self.path:
+            self._set_decoder(self.way)
+            self.emit("changed")
+
+    def set_aspect(self, aspect):
+        self.aspect = aspect if aspect in ASPECTS else "fit"
+        self.mpv["keepaspect"] = self.aspect != "stretch"
+        self.mpv["video-aspect-override"] = self.aspect if ":" in self.aspect else "no"
+        self.mpv["panscan"] = 1.0 if self.aspect == "crop" else 0.0
+
+    def set_zoom(self, zoom, x, y):
+        m = self.mpv
+        m["video-zoom"], m["video-pan-x"], m["video-pan-y"] = min(max(zoom, 0), 3), min(max(x, -1.5), 1.5), min(max(y, -1.5), 1.5)
+
+    def reset_zoom(self):
+        self.set_zoom(0, 0, 0)
+
+    @property
+    def zoom(self):
+        return self.mpv["video-zoom"] or 0.0, self.mpv["video-pan-x"] or 0.0, self.mpv["video-pan-y"] or 0.0
+
+    def suspend(self, suspended):
+        """Out of sight: only the sound goes on, or nothing (setting "Background audio")."""
+        if suspended == self._suspended:
+            return
+        self._suspended = suspended
+        self._mark = None
+        if self.path and suspended:
+            if self.store["background_audio"]:
+                self.mpv["vid"] = "no"
+            else:
+                self.mpv.pause = True
+        elif self.path:
+            self.mpv["vid"] = "auto"
 
     # Decoder
 
@@ -125,10 +298,13 @@ class Player(Gtk.GLArea):
     def _on_loaded(self, generation):
         if generation != self._generation or not self.path:
             return
+        aid, sid = tracks.select(self.tracks, self.store.file(self.path), self.store.show(self.path), self.store.settings)
+        self.mpv["aid"], self.mpv["sid"] = aid, sid
+        self.mpv["secondary-sid"] = tracks.second_subtitle(self.tracks, sid, self.store["sub_second"])
         track = self._video_track()
         if track and self._forced is None:
             codec, w, h = track.get("codec", ""), track.get("demux-w"), track.get("demux-h")
-            self.case = policy.case_key(codec, w, h, track.get("demux-fps"))
+            self.case = policy.case_key(codec, w, h, track.get("demux-fps")) + ("/q" if self.store["quality"] else "")
             way = policy.choose(self.case, self.store.samples, codec, w, h, self.decoders)
             if codec in self.store.software:
                 self.case = None
@@ -215,6 +391,8 @@ class Player(Gtk.GLArea):
         return True
 
     def shutdown(self):
+        self.path = None
+        self._generation += 1
         if self._context:
             self._on_unrealize(None)
         self.mpv.terminate()

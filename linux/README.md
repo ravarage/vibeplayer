@@ -1,14 +1,14 @@
 # Vibe Player for Linux phones
 
 A separate small app for postmarketOS, Mobian, Ubuntu Touch 24.04 and any other Linux with GTK 4: Python, GTK 4,
-libadwaita and libmpv. It shares the repository and the rules for choosing a decoder with the Android app, not its code
-(the Android app is Kotlin for Android 17). Nothing here is part of the Android build.
+libadwaita and libmpv. It has the same screens, texts, colors, icons and gestures as the
+Android app, but its own code. Nothing here is part of the Android build.
 
 **Tested only on a PC with a virtual screen, never on a phone.** Hardware decoding in particular is untested.
 
 ## Install
 
-- **postmarketOS**: `apk add python3 py3-gobject3 py3-mpv libadwaita mpv-libs make`, then `make install` in this folder. For a
+- **postmarketOS**: `apk add python3 py3-gobject3 py3-mpv libadwaita mpv-libs gvfs gvfs-fuse font-roboto make`, then `make install` in this folder. For a
   package use `packaging/alpine/APKBUILD`.
 - **Mobian, Debian 13, Ubuntu 24.04**: `make deb`, then `sudo apt install ./dist/vibeplayer_*_all.deb`.
 - **Ubuntu Touch**: experimental. GTK 4 apps start since 24.04-1.3. Its system is read-only, so install the `.deb` inside a
@@ -18,20 +18,37 @@ No compiling: the same files run on every processor.
 
 ## What it has
 
-Library of the Videos folder and folders you add, Continue watching, resume, next video, links (http, HLS, rtsp, smb),
-subtitle and audio tracks, speed, swipe to seek or change the volume, double tap for 10 seconds, screen stays on.
+Everything of the Android app but this:
 
-Not there, unlike Android: network servers, equalizer, bookmarks, shaders, picture-in-picture, lock-screen controls.
+- One renderer (OpenGL) and one frame rate: no renderer, HDR or refresh rate settings.
+- No Rotate button (the phone's shell turns the screen) and no vibration on gestures.
+- The mini player stays inside the app instead of floating over others.
+- SFTP, SMB, FTP and WebDAV go through GVfs (`gvfs-backends`, `gvfs-fuse`). The system asks for the password and can keep it in its
+  keyring; the app never sees it. After a restart, open the server under Network once before continuing one of its videos.
+- No Quick Settings tile. A backup from Android cannot be restored here, nor the other way round.
+- Brightness needs a backlight that systemd-logind can set; otherwise the video itself is darkened.
+
+Only here: Settings > Library and backup > Video folders, and keys (space, arrows, n, p, f, comma, period, Escape).
+
+## Code
+
+`window.py` library, `page.py` app bar and search, `settings.py`, `network.py`, `playerview.py` controls and gestures, `panels.py`,
+`widgets.py` and `theme.py` the Material look, `player.py` mpv, `net.py` server formats, `store.py` history and settings.
+When the Android app changes, change this one too. After a changed icon run `python3 tools/make_icons.py`.
 
 ## Hardware or software
 
 `vibeplayer --decoders` prints what the phone reports. The app asks the kernel (V4L2) which formats the video chip decodes and up to
 which size. Qualcomm phones on a mainline kernel use `v4l2m2m-copy`, chips with stateless decoders use `drm`, everything
 else is left to mpv (`auto-safe`), which ends in software when nothing fits. When the hardware drops more than 1% of the
-frames of a kind of video, the next one like it plays in software, and the better of the two stays. Settings has a switch
-for each format; the player's menu switches only the current video.
+frames of a kind of video, the next one like it plays in software, and the better of the two stays. Settings > Playback has a
+choice for each format; More > Video decoder in the player switches only the current video.
 
 ## Tests
 
-`make test` for the logic. The whole window: `xvfb-run -s "-screen 0 420x800x24" dbus-run-session python3 tests/smoke.py`
-(needs ffmpeg).
+`make test` for the logic and for differences from the Android app. The whole window, upright and on its side:
+
+    xvfb-run -s "-screen 0 393x873x24" dbus-run-session python3 tests/smoke.py [screenshot folder]
+    xvfb-run -s "-screen 0 873x393x24" dbus-run-session python3 tests/smoke.py
+
+(needs ffmpeg, and ImageMagick for screenshots).

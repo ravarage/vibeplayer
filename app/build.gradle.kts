@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         applicationId = "com.vibeplayer"
-        minSdk = 37
+        minSdk = 26
         targetSdk = 37
         versionCode = 8
         versionName = "0.10.0"

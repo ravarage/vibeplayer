@@ -10,7 +10,7 @@ Latest stable, looked up from official sources during P0 (AGENT_RULES.md, Depend
 | Component | Version used | Source checked | Notes (e.g. fell back from X) |
 |---|---|---|---|
 | Android Studio / JetBrains Runtime (build JDK) | 25.0.3 (build 25.0.3+-15898627-b508.16) | /home/rava/.local/share/JetBrains/Toolbox/apps/android-studio/jbr | Android Studio 2026.2.1 |
-| compileSdk / targetSdk | 37 / 37 | platforms;android-37.1 / build-tools 37.0.0 | Matches redwood device Android 17 (SDK 37) |
+| compileSdk / targetSdk | 37 / 37 (minSdk 26 since P17) | platforms;android-37.1 / build-tools 37.0.0 | Matches redwood device Android 17 (SDK 37) |
 | Android Gradle Plugin | 9.4.1 | https://dl.google.com/dl/android/maven2 | latest stable AGP release |
 | Gradle | 9.8.2 | https://services.gradle.org/distributions/ | latest stable Gradle release (2026-10-20; Gradle 10 not released) |
 | Kotlin | 2.4.21 | https://repo1.maven.org/maven2 | latest stable release (built-in AGP 9.4.1) |
@@ -178,6 +178,8 @@ Latest stable, looked up from official sources during P0 (AGENT_RULES.md, Depend
 | P15-04 | Network files in hardware | IN PROGRESS | CLAUDE-CLOUD | see git log (P15) | 2026-12-23, cloud, no phone: JVM tests only. Next: p13_http_link, one 4K network file. |
 | P15-05 | Every 64-bit processor in one APK | IN PROGRESS | CLAUDE-CLOUD | see git log (P16) | 2026-12-23, cloud, no phone: packing and choice tested, never loaded on a device. Next: tools/release.sh builds the generic set; log "Native libraries: tuned" on redwood; an older phone. |
 | P16-01 | Linux phone app | IN PROGRESS | CLAUDE-CLOUD | see git log (P16) | 2026-12-23, cloud: logic tests and linux/tests/smoke.py on a virtual screen. Next: a postmarketOS phone (hardware decoding), Ubuntu Touch. |
+| P17-01 | Android 8 and newer | IN PROGRESS | CLAUDE-CLOUD | see git log (P17) | 2026-12-23, cloud, no phone: lint, JVM tests, screens at SDK 26. Next: shower_check on redwood, then any phone with an older Android. |
+| P17-02 | Linux app with the Android app's screens | IN PROGRESS | CLAUDE-CLOUD | see git log (P17) | 2026-12-23, cloud: logic tests, smoke.py in both orientations, screenshots compared with Android's, WebDAV through GVfs. Next: a Linux phone. |
 | STAB-01 | Stability audit | DONE | CLAUDE-STAB | pending | Audit of lifecycle, threading, JNI, Room, DataStore, MediaStore, and lint. Hardened mpv_jni.c NULL/exception checks; verified Room migrations 1..5 in DatabaseMigrationTest; added DataStore corruption handler and catch for IOExceptions; added MediaStore SecurityException & missing column guards; moved container-fps read off mpv event thread; gated callbacks on !released; cancelled vulkan/gles checks and scope in PlayerEngine.release(); managed service observation coroutines in PlayerViewModel; resolved 42 lint errors (:app:lintDebug clean); noted ThumbnailEngine native extractor hr-seek=no keyframe limitation for reviewer. |
 
 

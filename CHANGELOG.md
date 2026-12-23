@@ -16,7 +16,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Hardware or software decoder**: per format in Settings > Playback > Video decoders, and for the current video in
   More > Video decoder.
 - **One APK for every 64-bit phone**: it carries fast and generic libraries and picks the right ones at start.
-- **Linux phones** (experimental): a separate GTK 4 app for postmarketOS, Mobian and Ubuntu Touch in `linux/`. Tested on a PC only.
+- **Android 8 and newer**: the app no longer needs Android 17. What needs a newer Android is used and shown only there.
+- **Linux phones** (experimental): a separate GTK 4 app for postmarketOS, Mobian and Ubuntu Touch in `linux/` with the same screens,
+  gestures and settings. Tested on a PC only.
 - **Play queue (P14-04)**: long-press a video > Play next or Add to queue; queued videos play before the next file
   of the folder. More > Queue in the player shows, reorders and clears it. It lasts until the app is closed.
 - **Second subtitle (P14-05)**: Subtitles > Second subtitle shows another track at the top along with the first;

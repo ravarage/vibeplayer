@@ -57,6 +57,7 @@ object VideoFormatDetector {
      * profile of HEVC (Main10, Main10 HDR10/HDR10+), VP9 (Profile 2/3) or AV1 (Main10 / HDR10 / HDR10+).
      * Pure, for host unit tests.
      */
+    @android.annotation.SuppressLint("InlinedApi") // plain numbers, compiled in
     fun isTenBit(mime: String?, profile: Int?, bitDepth: Int?): Boolean {
         if (bitDepth != null && bitDepth >= 10) return true
         if (profile == null || mime == null) return false
@@ -80,6 +81,12 @@ object VideoFormatDetector {
             else -> false
         }
     }
+
+    /** Stored as a whole number or a float; before Android 10 there is no call that takes both. */
+    private fun frameRate(format: MediaFormat): Double? =
+        try { format.getInteger(MediaFormat.KEY_FRAME_RATE).toDouble() } catch (_: ClassCastException) {
+            try { format.getFloat(MediaFormat.KEY_FRAME_RATE).toDouble() } catch (_: ClassCastException) { null }
+        }
 
     /**
      * Detects [VideoFormat] for the given file or content URI using [MediaExtractor].
@@ -138,7 +145,7 @@ object VideoFormatDetector {
 
                     val detected = parseFormat(mime, profile, bitDepth)
                     val fps = if (format.containsKey(MediaFormat.KEY_FRAME_RATE)) {
-                        try { format.getNumber(MediaFormat.KEY_FRAME_RATE)?.toDouble() } catch (_: Throwable) { null }
+                        frameRate(format)
                     } else null
                     val width = intOrNull(format, MediaFormat.KEY_WIDTH)
                     val height = intOrNull(format, MediaFormat.KEY_HEIGHT)

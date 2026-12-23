@@ -59,10 +59,10 @@ object DeviceProfiler {
         }
     }
 
-    private fun read(context: Context): DeviceProfile = DeviceProfile(
-        soc = Build.SOC_MODEL.takeUnless { it == Build.UNKNOWN }.orEmpty(),
+    internal fun read(context: Context): DeviceProfile = DeviceProfile(
+        soc = (if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else Build.BOARD).takeUnless { it == Build.UNKNOWN }.orEmpty(),
         gpu = glRenderer().orEmpty(),
-        vulkanApi = context.packageManager.systemAvailableFeatures
+        vulkanApi = context.packageManager.systemAvailableFeatures.orEmpty()
             .firstOrNull { it.name == PackageManager.FEATURE_VULKAN_HARDWARE_VERSION }?.version ?: 0,
         decoders = hardwareDecoders()
     )
@@ -71,13 +71,21 @@ object DeviceProfiler {
         VideoFormat.H264_8BIT to MediaFormat.MIMETYPE_VIDEO_AVC,
         VideoFormat.HEVC to MediaFormat.MIMETYPE_VIDEO_HEVC,
         VideoFormat.VP9 to MediaFormat.MIMETYPE_VIDEO_VP9,
-        VideoFormat.AV1 to MediaFormat.MIMETYPE_VIDEO_AV1
+        VideoFormat.AV1 to "video/av01" // MIMETYPE_VIDEO_AV1, since Android 10
     )
+
+    /** Before Android 10 only the name tells; the same rule as FFmpeg's MediaCodec wrapper. */
+    internal fun looksLikeHardware(name: String): Boolean {
+        val n = name.lowercase()
+        return !(n.startsWith("omx.google.") || n.startsWith("c2.android.") || n.startsWith("c2.google.") ||
+            n.startsWith("omx.ffmpeg.") || (n.startsWith("omx.sec.") && ".sw." in n) || n == "omx.qcom.video.decoder.hevcswvdec")
+    }
 
     private fun hardwareDecoders(): Map<VideoFormat, HwDecoder> {
         // The decoders FFmpeg may pick: REGULAR_CODECS leaves out secure and tunnelled ones.
         val hardware = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-            .filter { !it.isEncoder && it.isHardwareAccelerated && !it.isSoftwareOnly }
+            .filter { !it.isEncoder }
+            .filter { if (Build.VERSION.SDK_INT >= 29) it.isHardwareAccelerated && !it.isSoftwareOnly else looksLikeHardware(it.name) }
         return MIMES.mapNotNull { (format, mime) ->
             hardware.filter { info -> info.supportedTypes.any { it.equals(mime, ignoreCase = true) } }.mapNotNull { info ->
                 try {

@@ -20,7 +20,8 @@ object ProfilingController {
         Thread(runnable, "VP-Prof").apply { isDaemon = true }
     }
 
-    private val resultConsumer = Consumer<ProfilingResult> { result ->
+    @get:androidx.annotation.RequiresApi(36)
+    private val resultConsumer by lazy @androidx.annotation.RequiresApi(36) { Consumer<ProfilingResult> { result ->
         val logMsg = ProfilingManagerHelper.formatResultLog(
             filePath = result.resultFilePath,
             errorCode = result.errorCode,
@@ -29,13 +30,13 @@ object ProfilingController {
             triggerType = result.triggerType
         )
         Log.i(TAG, logMsg)
-    }
+    } }
 
     @Volatile
     private var isRegistered = false
 
     fun setCollectSystemProfilesEnabled(context: Context, enabled: Boolean) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        if (Build.VERSION.SDK_INT < 36) {
             return
         }
         val profilingManager = context.getSystemService(ProfilingManager::class.java)
@@ -77,8 +78,8 @@ object ProfilingController {
         tag: String = ProfilingManagerHelper.DEFAULT_TAG,
         onResult: ((ProfilingResult) -> Unit)? = null
     ): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            Log.w(TAG, "requestProfiling not supported on SDK < 35")
+        if (Build.VERSION.SDK_INT < 36) {
+            Log.w(TAG, "requestProfiling needs Android 16")
             return false
         }
         val profilingManager = context.getSystemService(ProfilingManager::class.java)

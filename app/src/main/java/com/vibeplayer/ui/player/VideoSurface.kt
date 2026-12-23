@@ -113,13 +113,18 @@ class VideoSurfaceFrameRateController {
     }
 
     private fun voteFrameRate(surface: Surface, fps: Float, reason: String) {
-        if (!surface.isValid) return
+        // Android 11 and newer match the screen's refresh rate to the video.
+        if (android.os.Build.VERSION.SDK_INT < 30 || !surface.isValid) return
         try {
-            surface.setFrameRate(
-                fps,
-                Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
-                Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS
-            )
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                surface.setFrameRate(
+                    fps,
+                    Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                    Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS
+                )
+            } else {
+                surface.setFrameRate(fps, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+            }
             lastVotedFps = fps
             Log.i("VP", "Surface.setFrameRate: $fps fps (compatibility=FIXED_SOURCE, strategy=SEAMLESS, reason=$reason)")
         } catch (e: Throwable) {

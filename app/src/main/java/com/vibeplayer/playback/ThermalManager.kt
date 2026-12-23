@@ -30,13 +30,16 @@ class ThermalManager(
     var highestTriggeredStatus: Int? = null
         private set
 
-    private val thermalListener = PowerManager.OnThermalStatusChangedListener { status ->
-        Log.i("VP", "onThermalStatusChanged: status=$status (${ThermalDecisionHelper.statusToString(status)})")
-        handleThermalStatus(status)
+    /** Android 10 and newer report heat; older phones play without the step-down. Lazy: the class is missing there. */
+    private val thermalListener by lazy @androidx.annotation.RequiresApi(29) {
+        PowerManager.OnThermalStatusChangedListener { status ->
+            Log.i("VP", "onThermalStatusChanged: status=$status (${ThermalDecisionHelper.statusToString(status)})")
+            handleThermalStatus(status)
+        }
     }
 
     fun onPlaybackStarted() {
-        if (!isRegistered && powerManager != null) {
+        if (android.os.Build.VERSION.SDK_INT >= 29 && !isRegistered && powerManager != null) {
             try {
                 powerManager.addThermalStatusListener(ContextCompat.getMainExecutor(context), thermalListener)
                 isRegistered = true
@@ -49,7 +52,7 @@ class ThermalManager(
     }
 
     fun onPlaybackStopped() {
-        if (isRegistered && powerManager != null) {
+        if (android.os.Build.VERSION.SDK_INT >= 29 && isRegistered && powerManager != null) {
             try {
                 powerManager.removeThermalStatusListener(thermalListener)
                 Log.i("VP", "ThermalManager: unregistered thermal listener")
@@ -73,7 +76,7 @@ class ThermalManager(
         highestTriggeredStatus = null
         val generation = ++fileGeneration
         mainHandler.postDelayed({
-            if (generation == fileGeneration && isRegistered && powerManager != null) {
+            if (android.os.Build.VERSION.SDK_INT >= 29 && generation == fileGeneration && isRegistered && powerManager != null) {
                 handleThermalStatus(powerManager.currentThermalStatus)
             }
         }, FILE_SETTLE_MS)

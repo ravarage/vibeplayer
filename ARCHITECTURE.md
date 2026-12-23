@@ -160,8 +160,14 @@ app's `DeviceProfiler`). With the `default` table, Efficient mode and renderer A
 list by the dropped frames `PlaybackTuner` counted earlier. With a driver hash that has its own rows nothing is
 tuned. `resolve(software = true)` replaces the decoder by the user's choice. docs/DEVICES.md has the rules.
 
-The Linux phone app in `linux/` (P16) is separate code with the same limits; `linux/tests/test_logic.py` compares them with
-`PlaybackTuning.kt` and the version with `app/build.gradle.kts`.
+The Linux phone app in `linux/` (P16, P17-02) is separate code (Python, GTK 4, libmpv) with the same screens. `linux/tests/test_logic.py`
+compares its limits, version, palette, icons, equalizer presets, shader chains, setting names and defaults with the Kotlin
+sources; icons come from the vector drawables through `linux/tools/make_icons.py`. linux/README.md has its modules.
+
+### Android versions (P17-01)
+minSdk 26, targetSdk 37. Calls above 26 sit behind `Build.VERSION.SDK_INT` tests or in classes marked `@RequiresApi` that are only
+made on a new enough version; lint's NewApi check covers both. `VibeTheme` uses `FallbackColors` below 31. The Linux app has the
+same palette. Screens are drawn again at SDK 26 by `OlderAndroidScreensTest`. The list by version: docs/DEVICES.md.
 
 ### Per-format best configuration table (P6-07, data since P6-06)
 The table was measured on one phone, OS, and GPU (Snapdragon 778G / Adreno 642L). The app identifies the video format cheaply before opening and selects the configuration measured as best.

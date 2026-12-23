@@ -7,6 +7,9 @@ SHARE = $(DESTDIR)$(PREFIX)/share
 install:
 	install -d $(DESTDIR)$(PREFIX)/bin $(SHARE)/vibeplayer/vibeplayer
 	install -m644 vibeplayer/*.py $(SHARE)/vibeplayer/vibeplayer/
+	cp -R vibeplayer/icons $(SHARE)/vibeplayer/vibeplayer/
+	install -d $(SHARE)/vibeplayer/vibeplayer/shaders
+	install -m644 ../app/src/main/assets/shaders/* $(SHARE)/vibeplayer/vibeplayer/shaders/
 	printf '#!/bin/sh\nPYTHONPATH=%s/share/vibeplayer exec python3 -m vibeplayer "$$@"\n' '$(PREFIX)' > $(DESTDIR)$(PREFIX)/bin/vibeplayer
 	chmod 755 $(DESTDIR)$(PREFIX)/bin/vibeplayer
 	install -Dm644 data/$(ID).desktop $(SHARE)/applications/$(ID).desktop

@@ -53,6 +53,26 @@ ARM processor. `NativeLibs` reads the processor's features before loading anythi
 has what it needs. Both sets keep the same names inside the files; Android's linker matches libraries that are already
 loaded by that name, so loading them in dependency order is enough. Untested on an older phone.
 
+## Older Android versions
+
+The app installs from Android 8 (SDK 26). Checked with lint, unit tests and all screens drawn on a simulated Android 8; never run on
+an older phone.
+
+| Feature | From |
+|---|---|
+| Video in hardware (direct) or copy-back, gestures, PiP, network, everything not listed below | Android 8 (26) |
+| Drawing behind the camera cutout | 9 (28) |
+| Slower settings when the phone gets hot; exact list of hardware decoders | 10 (29) |
+| Match refresh rate; Process exits; rename and delete without a storage permission | 11 (30) |
+| Colors from the wallpaper (older: Android's own blue); PiP by itself when leaving; exact chip name | 12 (31) |
+| Performance hints; the resume tile without an extra step | 14 (34) |
+| HDR brightness request; power-efficient hint | 15 (35) |
+| Collect profiles (debug builds) | 16 (36) |
+| Local network permission (older versions do not need it) | 17 (37) |
+
+Settings that cannot work on a version are not shown there. On Android 10 and older, rename and delete ask for the storage
+permission.
+
 ## Linux phones
 
-`linux/` is a separate app for postmarketOS, Mobian and Ubuntu Touch with the same rules: [linux/README.md](../linux/README.md).
+`linux/` is a separate app for postmarketOS, Mobian and Ubuntu Touch with the same screens and rules: [linux/README.md](../linux/README.md).

@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import android.app.Activity
+import android.os.Build
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -143,6 +144,45 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, hi
     // Saveable: the activity can be recreated while Android's consent dialog is up (rotation, low memory).
     var pending by rememberSaveable(stateSaver = PendingFileAction.Saver) { mutableStateOf<PendingFileAction?>(null) }
 
+    fun report(action: PendingFileAction, finalName: String?, deleted: Boolean) {
+        val message = when {
+            action.newName == null -> if (deleted) "Deleted ${action.displayName}" else "Could not delete ${action.displayName}"
+            finalName != null -> "Renamed to $finalName"
+            else -> "Could not rename ${action.displayName}"
+        }
+        Log.i("VP", "File action: $message")
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Android's dialog was accepted: a delete is done by then, a rename follows now. */
+    fun finish(action: PendingFileAction) = scope.launch {
+        val newName = action.newName
+        val finalName = withContext(Dispatchers.IO) {
+            if (newName == null) {
+                VideoFileActions.deleteHistory(db, action.path, action.sizeBytes)
+                null
+            } else {
+                val uri = android.net.Uri.parse(action.uri)
+                if (!VideoFileActions.rename(context.contentResolver, uri, newName)) return@withContext null
+                // MediaStore may adjust the name (a clash adds " (1)"): move the history to the name it kept.
+                val kept = VideoFileActions.displayName(context.contentResolver, uri) ?: newName
+                VideoFileActions.moveHistory(db, action.path, kept, action.sizeBytes)
+                kept
+            }
+        }
+        report(action, finalName, deleted = true)
+    }
+
+    fun change(action: PendingFileAction) = scope.launch {
+        val done = withContext(Dispatchers.IO) {
+            VideoFileActions.changeDirectly(context.contentResolver, android.net.Uri.parse(action.uri), action.path, action.newName).also { ok ->
+                if (ok && action.newName == null) VideoFileActions.deleteHistory(db, action.path, action.sizeBytes)
+                else if (ok) VideoFileActions.moveHistory(db, action.path, action.newName!!, action.sizeBytes)
+            }
+        }
+        report(action, action.newName.takeIf { done }, deleted = done)
+    }
+
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val action = pending
         pending = null
@@ -151,33 +191,24 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, hi
             Log.i("VP", "File action on ${action.displayName} not allowed by the user")
             return@rememberLauncherForActivityResult
         }
-        scope.launch {
-            val newName = action.newName
-            val finalName = withContext(Dispatchers.IO) {
-                if (newName == null) {
-                    // The delete request already deleted the file.
-                    VideoFileActions.deleteHistory(db, action.path, action.sizeBytes)
-                    null
-                } else {
-                    val uri = android.net.Uri.parse(action.uri)
-                    if (!VideoFileActions.rename(context.contentResolver, uri, newName)) return@withContext null
-                    // MediaStore may adjust the name (a clash adds " (1)"): move the history to the name it kept.
-                    val kept = VideoFileActions.displayName(context.contentResolver, uri) ?: newName
-                    VideoFileActions.moveHistory(db, action.path, kept, action.sizeBytes)
-                    kept
-                }
-            }
-            val message = when {
-                newName == null -> "Deleted ${action.displayName}"
-                finalName != null -> "Renamed to $finalName"
-                else -> "Could not rename ${action.displayName}"
-            }
-            Log.i("VP", "File action: $message")
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-        }
+        finish(action)
+    }
+
+    // Before Android 11: the plain storage permission instead of a dialog per file.
+    val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val action = pending
+        pending = null
+        if (action != null && granted) change(action)
+        else if (action != null) Toast.makeText(context, "Needs the storage permission", Toast.LENGTH_SHORT).show()
     }
 
     fun ask(video: VideoItem, newName: String?) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            pending = PendingFileAction(video.uri.toString(), video.path, video.sizeBytes, video.displayName, newName)
+            storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            onDone()
+            return
+        }
         try {
             val sender = if (newName == null) VideoFileActions.deleteRequest(context.contentResolver, video.uri)
             else VideoFileActions.writeRequest(context.contentResolver, video.uri)

@@ -1,0 +1,273 @@
+"""Network: open a link, saved sources, DLNA servers on this Wi-Fi, and browsing them (NetworkScreen.kt, RemoteBrowserScreen.kt)."""
+import os
+import threading
+from urllib.parse import urlsplit
+
+from gi.repository import Gio, GLib, GObject, Gtk
+
+from . import library, net
+from .net import Entry
+from .page import Page
+from .widgets import CENTER, H, V, Wrap, box, button, chip, empty_state, icon, icon_button, icon_tile, label, on_hold, pill, scroller, text_button
+
+
+def _in_thread(work, done):
+    """[done] gets (result, error text) on the main thread."""
+    def run():
+        try:
+            result = work(), None
+        except Exception as e:  # whatever a server sends must end as a message, not as a spinner that never stops
+            result = None, str(getattr(e, "reason", None) or getattr(e, "strerror", None) or e) or type(e).__name__
+        GLib.idle_add(lambda: done(*result) and False)
+    threading.Thread(target=run, daemon=True).start()
+
+
+def _heading(text, *actions):
+    return box(H, label(text, "body-m", "semi", "accent", hexpand=True, margin_start=16, margin_top=16, margin_bottom=6), *actions, margin_end=8)
+
+
+def source_row(symbol, title, subtitle, action, hold=None):
+    texts = box(V, label(title, "body-l"), label(subtitle, "body-s", "muted") if subtitle else None, hexpand=True, valign=CENTER)
+    row = button(box(H, icon_tile(symbol), texts, spacing=14, margin_start=16, margin_end=16, margin_top=10, margin_bottom=10), action or (lambda: None), tip=title, sensitive=bool(action))
+    return on_hold(row, hold) if hold else row
+
+
+class NetworkPage(Page):
+    def __init__(self, window):
+        super().__init__(window, "Network")
+        self.servers = None
+        self.searching = False
+        self.refresh()
+
+    def refresh(self):
+        s = self.window.store
+        self.link = Gtk.Entry(placeholder_text="Video, .m3u8, .m3u or rtsp:// link", input_purpose=Gtk.InputPurpose.URL, hexpand=True)
+        self.link.connect("activate", lambda *_: self._open(self.link.get_text()))
+        content = box(V, margin_bottom=24)
+        if not Gio.NetworkMonitor.get_default().get_network_available():
+            content.append(box(H, icon("wifi-off"), box(V, label("No network connection", "body-m", "semi"),
+                                                        label("Nothing here can open until the phone is back online.", "body-s", wrap=True)),
+                               css=("warning",), spacing=14, margin_start=16, margin_end=16, margin_top=8, margin_bottom=8))
+        content.append(_heading("Open a link"))
+        content.append(box(H, self.link, pill("Open", lambda: self._open(self.link.get_text())), spacing=8, margin_start=16, margin_end=16))
+        for link in s.links:
+            row = button(box(H, icon("history", 18, "muted"), label(link, "t13", hexpand=True), spacing=12, margin_start=16, height_request=44), lambda u=link: self._open(u), tip=link, hexpand=True)
+            content.append(box(H, row, icon_button("close", "Remove this link", lambda u=link: self._forget(u), 18, "muted"), margin_end=4))
+        add = button(box(H, icon("add", 18), label("Add", "medium"), spacing=4), lambda: self._edit(None), "text-button", tip="Add a source", valign=CENTER)
+        content.append(_heading("Saved", add))
+        if not s.sources:
+            content.append(label("No saved sources. Add an SFTP or SMB server, FTP, WebDAV (Nextcloud), a web folder, a DLNA server or an IPTV playlist.", "body-s", wrap=True,
+                                 margin_start=16, margin_end=16))
+        for source in sorted(s.sources, key=lambda x: x["name"].casefold()):
+            subtitle = f"{net.TYPES[source['type']]} · {source['host']} {source.get('path') or ''}".strip()
+            content.append(source_row(net.ICONS[source["type"]], source["name"], subtitle, lambda x=source: self._browse(x), lambda x=source: self._actions(x)))
+        search = text_button("Searching…" if self.searching else "Search", self._discover)
+        search.set_sensitive(not self.searching)
+        content.append(_heading("Media servers on this Wi-Fi (DLNA)", search))
+        if self.searching:
+            content.append(Gtk.Spinner(spinning=True, width_request=40, height_request=40, margin_top=16))
+        elif self.servers == []:
+            content.append(label("None answered. Is DLNA sharing on in Jellyfin, Plex, Kodi, MiniDLNA or Windows media streaming, on the same Wi-Fi?", "body-s", wrap=True,
+                                 margin_start=16, margin_end=16))
+        for title, place in self.servers or ():
+            source = {"type": "DLNA", "name": title, "host": place}
+            content.append(source_row("cell-tower", title, place, lambda x=source: self._browse(x), lambda x=source: self._edit(x)))
+        self.show(scroller(content))
+
+    def _browse(self, source):
+        self.window.nav.push(RemotePage(self.window, source))
+
+    def _open(self, text):
+        url = text.strip()
+        if not url:
+            return
+        if not net.is_link(url):
+            self.window.toast("This is not a video link")
+            return
+        links = self.window.store.links
+        if url in links:
+            links.remove(url)
+        links.insert(0, url)
+        del links[10:]
+        self.window.store.save()
+        self.refresh()
+        last = urlsplit(url).path.rsplit("/", 1)[-1]
+        if last.lower().endswith(".m3u"):
+            self._browse({"type": "M3U", "name": last, "host": url})
+        elif url.endswith("/") and url.startswith("http"):
+            self._browse({"type": "HTTP", "name": url, "host": url})
+        else:
+            self.window.play(url)
+
+    def _forget(self, link):
+        self.window.store.links.remove(link)
+        self.window.store.save()
+        self.refresh()
+
+    def _discover(self):
+        def done(found, _error):
+            self.searching, self.servers = False, found or []
+            self.refresh()
+        self.searching = True
+        self.refresh()
+        _in_thread(net.discover, done)
+
+    def _actions(self, source):
+        def delete():
+            self.window.store.sources.remove(source)
+            self.window.store.save()
+            self.refresh()
+        self.window.dialog(source["name"], f"{net.TYPES[source['type']]}\n{source['host']}", [("Delete", delete, "error"), ("Edit", lambda: self._edit(source))])
+
+    def _edit(self, source):
+        SourceDialog(self.window, source, self.refresh)
+
+
+class SourceDialog:
+    HINTS = {"WEBDAV": "https://cloud.example/remote.php/dav/files/me/", "HTTP": "http://192.168.1.10:8000/movies/", "DLNA": "Device description URL (Search finds it)",
+             "M3U": "Playlist URL (or pick a file)"}
+
+    def __init__(self, window, source, saved):
+        self.window, self.source, self.saved = window, source, saved
+        self.kind = source["type"] if source else "SFTP"
+        old = source or {}
+        self.fields = {key: Gtk.Entry(text=str(old.get(key) or "")) for key in ("name", "host", "port", "path", "user")}
+        self.body = box(V, spacing=8)
+        self._fill()
+        stored = source in window.store.sources
+        window.dialog("Edit source" if stored else "Add a source", self.body, [("Cancel", None), ("Save", self._save)])
+
+    def _fill(self):
+        while child := self.body.get_first_child():
+            self.body.remove(child)
+        self.body.append(Wrap([chip(text, lambda k=kind: self._choose(k), kind == self.kind, net.ICONS[kind]) for kind, text in net.TYPES.items()]))
+        f, web, share = self.fields, self.kind in net.URL_TYPES, self.kind == "SMB"
+        hints = {"name": "Name", "host": self.HINTS[self.kind] if web else "Server name or address", "port": f"Port (empty = {net.PORTS.get(self.kind)})",
+                 "path": "Share and folder, e.g. /Movies" if share else "Start folder (optional)", "user": "User (DOMAIN\\user; empty = guest)" if share else "User (optional)"}
+        used = ["name", "host"] + ([] if web else ["port", "path"]) + (["user"] if self.kind in ("SFTP", "SMB", "FTP", "WEBDAV") else [])
+        for key in used:
+            f[key].set_placeholder_text(hints[key])
+            self.body.append(f[key])
+        if self.kind == "M3U":
+            self.body.append(pill("Pick an .m3u file", self._pick, "tonal"))
+        if "user" in used:
+            self.body.append(label("The password is asked for when it opens, and can be kept in the phone's keyring.", "t11", "muted", wrap=True))
+
+    def _choose(self, kind):
+        self.kind = kind
+        self._fill()
+
+    def _pick(self):
+        def done(dialog, result):
+            try:
+                self.fields["host"].set_text(dialog.open_finish(result).get_path() or "")
+            except GLib.Error:
+                pass
+        Gtk.FileDialog(title="Pick a playlist").open(self.window, None, done)
+
+    def _save(self):
+        values = {key: field.get_text().strip() for key, field in self.fields.items()}
+        host = values["host"]
+        if not host or self.kind in ("HTTP", "WEBDAV", "DLNA") and not host.startswith(("http://", "https://")) or self.kind == "SMB" and not values["path"].strip("/"):
+            self.window.toast("The address is not complete")
+            return
+        new = {**values, "type": self.kind, "name": values["name"] or host.split("://")[-1].split("/")[0], "port": int(values["port"]) if values["port"].isdecimal() else 0}
+        sources = self.window.store.sources
+        if self.source in sources:
+            sources[sources.index(self.source)] = new
+        else:
+            sources.append(new)
+        self.window.store.save()
+        self.saved()
+
+
+class _Item(GObject.Object):
+    def __init__(self, entry):
+        super().__init__()
+        self.entry = entry
+
+
+class RemotePage(Page):
+    """A folder of a source. SFTP, SMB, FTP and WebDAV are mounted by GVfs, the desktop's own way to servers."""
+
+    def __init__(self, window, source, path=None, title=None, trail=()):
+        super().__init__(window, title or source["name"])
+        self.source, self.path, self.trail = source, path, trail
+        self.bar.set_subtitle(" › ".join(trail))
+        self.entries = []
+        self.load()
+
+    def load(self):
+        self.show(Gtk.Spinner(spinning=True, halign=CENTER, valign=CENTER, vexpand=True, width_request=48, height_request=48))
+        if self.source["type"] in ("HTTP", "DLNA", "M3U"):
+            _in_thread(lambda: net.browse(self.source, self.path), self._loaded)
+            return
+        folder = Gio.File.new_for_uri(self.path or net.gio_uri(self.source))
+
+        def mounted(f, result):
+            try:
+                f.mount_enclosing_volume_finish(result)
+            except GLib.Error as e:
+                if not e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.ALREADY_MOUNTED):
+                    self._loaded(None, "This phone has no support for it: install gvfs-backends" if e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_SUPPORTED) else e.message)
+                    return
+            _in_thread(lambda: self._list(f), self._loaded)
+        if self.path:
+            _in_thread(lambda: self._list(folder), self._loaded)
+        else:
+            folder.mount_enclosing_volume(Gio.MountMountFlags.NONE, Gtk.MountOperation(parent=self.window), None, mounted)
+
+    @staticmethod
+    def _list(folder):
+        out = []
+        for info in folder.enumerate_children("standard::name,standard::display-name,standard::type,standard::size,standard::is-hidden", Gio.FileQueryInfoFlags.NONE, None):
+            name, child = info.get_display_name(), folder.get_child(info.get_name())
+            directory = info.get_file_type() in (Gio.FileType.DIRECTORY, Gio.FileType.SHORTCUT, Gio.FileType.MOUNTABLE)
+            if name.startswith(".") or not directory and os.path.splitext(name)[1].lower() not in library.VIDEO:
+                continue
+            # The FUSE path plays with everything mpv can do; FTP also works as an address.
+            out.append(Entry(name, child.get_uri(), directory, "" if directory else child.get_path() or (child.get_uri() if child.get_uri_scheme() == "ftp" else ""), info.get_attribute_uint64("standard::size")))
+        return net.in_order(out)
+
+    def _loaded(self, entries, error):
+        if error is not None:
+            self.show(box(V, label(error, "body-m", wrap=True, xalign=0.5), box(H, pill("Retry", self.load), halign=CENTER), spacing=12, valign=CENTER, vexpand=True,
+                          margin_start=24, margin_end=24))
+            return
+        self.entries = entries
+        if not entries:
+            self.show(empty_state("folder-open", "Nothing to play here"))
+            return
+        rows = Gtk.ListView(model=Gtk.NoSelection(model=self._model(entries)), factory=self._factory())
+        if len(entries) > 12:
+            field = Gtk.Entry(placeholder_text=f"Search {len(entries)} items", margin_start=16, margin_end=16, margin_top=8, margin_bottom=8)
+            field.connect("changed", lambda f: rows.set_model(Gtk.NoSelection(model=self._model([e for e in entries if f.get_text().strip().casefold() in e.name.casefold()]))))
+            self.show(box(V, field, scroller(rows)))
+        else:
+            self.show(scroller(rows))
+
+    @staticmethod
+    def _model(entries):
+        model = Gio.ListStore()
+        model.splice(0, 0, [_Item(e) for e in entries])
+        return model
+
+    def _factory(self):
+        factory = Gtk.SignalListItemFactory()
+        factory.connect("bind", lambda _, item: item.set_child(self._row(item.get_item().entry)))
+        return factory
+
+    def _row(self, e):
+        symbol = "folder" if e.folder else "live-tv" if e.live else "movie" if e.play or os.path.splitext(e.name)[1].lower() in library.VIDEO else "subtitles"
+        details = " · ".join(filter(None, (e.group, library.file_size(e.size) if e.size > 0 else None, "live" if e.live else None)))
+        playable = e.play and os.path.splitext(e.name)[1].lower() not in library.SUBTITLE
+        return source_row(symbol, e.name, details, (lambda: self._enter(e)) if e.folder or playable else None)
+
+    def _enter(self, e):
+        w = self.window
+        if e.folder:
+            w.nav.push(RemotePage(w, self.source, e.path, e.name, (*self.trail, e.name)))
+        elif e.play.lower().split("?")[0].endswith(".m3u"):
+            w.nav.push(RemotePage(w, {"type": "M3U", "name": e.name, "host": e.play}))
+        else:
+            w.play(e.play, title=e.name, entry=e, playlist=[x.play for x in self.entries if x.play and not x.folder])

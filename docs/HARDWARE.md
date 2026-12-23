@@ -63,14 +63,13 @@ Details and methods in [BENCHMARK.md](BENCHMARK.md).
 
 ## Best OS
 
-Android 17 (SDK 37) is the only version tested, and the only one the current build installs on
-(`minSdk = targetSdk = compileSdk = 37`).
+Android 17 (SDK 37) is the only version tested on a phone. The build installs from Android 8 (SDK 26); what older
+versions lack is in [DEVICES.md](DEVICES.md).
 
-## Likely to work if rebuilt with a lower minSdk (untested)
+## Likely to work (untested)
 
 Other arm64-v8a phones with OpenGL ES 3.x: Snapdragon, Dimensity, Tensor and Exynos. Nothing in the code
-was deliberately limited to the reference device, but the app uses recent Android APIs and was never run
-on anything else, so lowering `minSdk` will need code changes and testing. What changes per chip:
+is limited to the reference device, but the app was never run on anything else. What changes per chip:
 
 - Hardware AV1 decode on newer SoCs: MediaCodec would be used instead of dav1d, if the hwdec list allows it
   (untested).
@@ -85,7 +84,7 @@ on anything else, so lowering `minSdk` will need code changes and testing. What 
 
 - Anything that is not arm64-v8a: 32-bit ARM phones, x86 / x86_64 emulators, and Chromebooks or PCs without
   ARM translation. The native libraries are built for arm64-v8a only.
-- Android below 17 with the published build (minSdk 37).
+- Android 7 and older; 0.9.0 and older builds need Android 17.
 - Devices without OpenGL ES 3.x.
 - The Vulkan renderer on Vulkan below 1.2 (including the stock driver of the reference phone). It falls back
   to OpenGL ES; playback itself still works.
