@@ -128,13 +128,15 @@ def sync(view):
 
 def chapters(view):
     p = view.player
-    return "Chapters", [], [track_row(tracks.chapter_title(p.chapters, i), clock(c.get("time", 0)), i == p.chapter,
-                                      lambda i=i: (view.go_to_chapter(i), view.close_panel())) for i, c in enumerate(p.chapters)]
+    chapters = p.chapters
+    return "Chapters", [], [track_row(tracks.chapter_title(chapters, i), clock(c.get("time", 0)), i == p.chapter,
+                                      lambda i=i: (view.go_to_chapter(i), view.close_panel())) for i, c in enumerate(chapters)]
 
 
 def _chapter_at(player, seconds):
-    i = max((i for i, c in enumerate(player.chapters) if c.get("time", 0) <= seconds), default=None)
-    return "" if i is None else tracks.chapter_title(player.chapters, i)
+    chapters = player.chapters
+    i = max((i for i, c in enumerate(chapters) if c.get("time", 0) <= seconds), default=None)
+    return "" if i is None else tracks.chapter_title(chapters, i)
 
 
 def bookmarks(view):

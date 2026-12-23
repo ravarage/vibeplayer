@@ -69,11 +69,10 @@ Source of truth for task status is `PROGRESS.md` and `TASKS.md`; this is a summa
 
 With the phone at hand, after the checks above:
 
-- **Newer video engine**: FFmpeg 9.0.3 (fixes only) first, then mpv 0.42 with libplacebo 7.387. mpv 0.42 brings a new network backend
-  (libcurl), checks https certificates by default and changed its display timing, so network sources, 4K HEVC and the start stall (B-08)
-  need a full device run. Pins in `native/patches/0001-bump-native-versions.patch`; `tools/release.sh` rebuilds only the generic libraries
-  by itself, the default ones need `native/fetch.sh` and `native/build.sh`.
-- **Android SDK 37.1** as compileSdk, then the newest Compose (its Slider changed, `PlayerPanel.kt`), and AGP 9.6 with Kotlin 2.5.
+- **Check the new video engine** (P26-01, tools/shower_check.sh): mpv 0.42, FFmpeg 9.1 and libplacebo 7.387 are in the code and have
+  only been built, not played, on a phone. To look at first: 4K HEVC drops, the start stall (B-08), https and IPTV addresses, battery.
+- **Certificate check for https videos**: mpv 0.42 can do it, but needs a list of certificate authorities in the app. Until then the
+  video stream itself is not checked, as in every version before; listings, sign-ins and downloads are (Android does that).
 - Left out on purpose: thumbnails over the seek bar (the video itself follows the finger, and a second decoder
   costs performance) and dragging subtitles (it collides with the volume and brightness swipes; the style panel
   has a height slider).
@@ -102,7 +101,7 @@ Hardware techniques looked at 2026-12-23 and left out:
 
 - Vulkan Video decoding (FFmpeg's `vulkan` hwdec): needs FFmpeg built with Vulkan and a driver with the video extensions, which the
   reference phone's does not promise. MediaCodec reaches the same decoder block on every phone.
-- Zero-copy MediaCodec frames on Vulkan: mpv 0.41 has the AImageReader path for OpenGL ES only.
+- Zero-copy MediaCodec frames on Vulkan: mpv 0.42 has the AImageReader path for OpenGL ES only.
 - MediaCodec for VP8, MPEG-2, MPEG-4 and VC-1: small, old formats that software decodes with a few percent of the CPU, and their
   hardware decoders are often missing or faulty.
 - `mediacodec_embed` (the display hardware shows the frames, the GPU sleeps): saves power but cannot draw subtitles.

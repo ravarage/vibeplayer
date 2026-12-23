@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,4 +107,13 @@ fun ActionRow(@DrawableRes icon: Int, label: String, tag: String, danger: Boolea
         VibeIcon(icon, size = 22.dp, tint = color)
         Text(label, style = MaterialTheme.typography.bodyLarge, color = color)
     }
+}
+
+/** The state of a slider whose position is [value], kept by the caller. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun sliderState(value: Float, range: ClosedFloatingPointRange<Float> = 0f..1f, steps: Int = 0): SliderState {
+    val state = remember(range, steps) { SliderState(value, steps, range) }
+    state.value = value
+    return state
 }

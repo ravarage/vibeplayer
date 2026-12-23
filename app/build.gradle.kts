@@ -8,7 +8,9 @@ plugins {
 
 android {
     namespace = "com.vibeplayer"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     ndkVersion = "30.0.16248370"
 
     defaultConfig {

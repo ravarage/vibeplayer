@@ -114,7 +114,7 @@ adb shell am broadcast -a com.vibeplayer.BENCHMARK -n com.vibeplayer/.BenchmarkR
 
 `mpv_opts` (debug builds only, also accepted by `PlayerActivity` directly and by `run_matrix.py --mpv-opts`)
 adds mpv options after the normal option table, for A/B tests; `;` separates entries, the first `=` splits
-name and value, and only the names in `DebugMpvOptions.ALLOWED` (checked against the mpv 0.41 and FFmpeg
+name and value, and only the names in `DebugMpvOptions.ALLOWED` (checked against the mpv 0.42 and FFmpeg
 sources in `native/`) are applied, others are logged as rejected. The CSV `profile` column then reads
 `<profile>+<options>` (commas shown as `|`). Through `adb shell` keep the inner single quotes: the remote
 shell would otherwise split the list at `;`.

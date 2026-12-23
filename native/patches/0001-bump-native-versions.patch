@@ -1,31 +1,25 @@
 diff --git a/buildscripts/include/depinfo.sh b/buildscripts/include/depinfo.sh
-index 02b3d5e..8900894 100755
+index 509846e..6272a4d 100755
 --- a/buildscripts/include/depinfo.sh
 +++ b/buildscripts/include/depinfo.sh
-@@ -6,12 +6,12 @@
+@@ -6,7 +6,7 @@
  v_sdk=11076708_latest
  v_ndk=r30
  v_ndk_n=30.0.16248370
 -v_sdk_platform=36
-+v_sdk_platform=37.0
++v_sdk_platform=37.2
  v_sdk_build_tools=36.0.0
  
  v_lua=5.2.4
- v_unibreak=8.0
--v_harfbuzz=14.5.0
-+v_harfbuzz=14.6.0
- v_fribidi=1.0.17
- v_freetype=2.14.3
- v_mbedtls=3.6.7
 @@ -19,6 +19,12 @@ v_libxml2=2.15.4
- v_fontconfig=2.18.3
- v_curl=8.22.0
+ v_fontconfig=2.18.4
+ v_curl=8.23.0
  
-+v_dav1d=1.5.4
-+v_ffmpeg=n9.0.2
++v_dav1d=1.5.5
++v_ffmpeg=n9.1
 +v_libass=0.17.5
-+v_libplacebo=v7.360.1
-+v_mpv=v0.41.0
++v_libplacebo=v7.387.0
++v_mpv=v0.42.0
 +
  
  ## Dependency tree
@@ -76,7 +70,7 @@ index b20e9d6..336def4 100755
  
  cd ..
 diff --git a/buildscripts/include/download-sdk.sh b/buildscripts/include/download-sdk.sh
-index 7b59b8d..3e44aaf 100755
+index 3be8c30..d28b742 100755
 --- a/buildscripts/include/download-sdk.sh
 +++ b/buildscripts/include/download-sdk.sh
 @@ -61,7 +61,7 @@ sdkmanager () {

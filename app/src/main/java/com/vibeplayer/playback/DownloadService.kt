@@ -24,6 +24,7 @@ import com.vibeplayer.net.HttpFile
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.RandomReader
 import com.vibeplayer.net.ReadableFs
+import com.vibeplayer.player.quietly
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -115,7 +116,7 @@ class DownloadService : Service() {
             Log.i("VP-Net", "Download saved: ${reader.size} bytes")
             downloads.change(item.id) { it.copy(state = Downloads.State.DONE, done = reader.size) }
         } finally {
-            runCatching { reader.close() }
+            quietly { reader.close() }
         }
     }
 
@@ -127,7 +128,7 @@ class DownloadService : Service() {
         val repo = NetRepository(this)
         val source = repo.get(item.sourceId) ?: throw IOException("this source was removed")
         val fs = repo.connect(source) as? ReadableFs ?: throw IOException("this source has no files")
-        return try { fs.open(e.path) } finally { runCatching { fs.close() } }
+        return try { fs.open(e.path) } finally { quietly { fs.close() } }
     }
 
     private fun progress(id: Long, done: Long) {

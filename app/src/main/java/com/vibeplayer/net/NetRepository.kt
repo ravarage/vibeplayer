@@ -5,6 +5,7 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.util.Log
 import com.vibeplayer.data.db.AppDatabase
+import com.vibeplayer.player.quietly
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -119,7 +120,7 @@ class NetRepository(private val context: Context, private val connector: ((NetSo
                 }
             }
         } finally {
-            runCatching { lock?.release() }
+            quietly { lock?.release() }
         }
         return locations.mapNotNull { loc ->
             try {

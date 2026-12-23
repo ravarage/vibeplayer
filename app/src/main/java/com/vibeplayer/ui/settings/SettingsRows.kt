@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.vibeplayer.R
 import com.vibeplayer.ui.common.IconTile
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.ui.common.sliderState
 
 /** The settings search text; null outside a search. Rows that do not match it leave themselves out. */
 internal val LocalSettingsQuery = compositionLocalOf<String?> { null }
@@ -143,14 +144,12 @@ fun SettingsSliderRow(
             Text(label(dragging), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
         }
         Slider(
-            value = dragging,
+            state = sliderState(dragging, valueRange, steps),
             onValueChange = {
                 dragging = it
                 onChange(it)
             },
-            onValueChangeFinished = { onCommit(dragging) },
-            valueRange = valueRange,
-            steps = steps
+            onValueChangeFinished = { onCommit(dragging) }
         )
     }
 }

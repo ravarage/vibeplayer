@@ -8,7 +8,7 @@
 - A JDK 17 or newer with `javac` (the project used Android Studio's JetBrains Runtime 25). `native/build.sh`
   uses `$JAVA_HOME` if set, otherwise the Android Studio JBR under `~/.local/share/JetBrains/Toolbox`,
   otherwise the `javac` on `PATH`. Gradle needs a JDK too.
-- The Android SDK (platform 37) and NDK r30 (30.0.16248370). The native build scripts download the NDK and the
+- The Android SDK (platform 37.2) and NDK r30 (30.0.16248370). The native build scripts download the NDK and the
   dependency sources themselves; the NDK lands next to the SDK, not inside it, so Gradle needs both paths in
   `local.properties` in the project root:
 
@@ -17,7 +17,7 @@
   ndk.dir=<repo>/native/mpv-android/buildscripts/sdk/android-ndk-r30
   ```
 
-  The scripts install SDK platform 37.0 (`platforms;android-37.0`; sdkmanager has no `android-37`). Gradle may still
+  The scripts install SDK platform 37.2 (`platforms;android-37.2`; sdkmanager has no `android-37`). Gradle may still
   download platform-tools or build-tools on the first build.
 - Disk space and time: the first native build downloads and compiles all dependencies.
 
@@ -38,7 +38,8 @@ required before the app build. Variants:
 | `VULKAN=0 native/build.sh` | default flags, OpenGL ES only | `native/out/tuned-gles/arm64-v8a` |
 | `TUNED=0 VULKAN=0 native/build.sh` | plain `-O2`, OpenGL ES only | `native/out/gles/arm64-v8a` |
 
-Each build cleans the shared prefix first. All of them download the pinned dependencies on the first run.
+Each build cleans the shared prefix first. All of them download the pinned dependencies on the first run and again after
+`native/` changed (new versions or patches). `native/out/<variant>/SOURCES` says what a set was built from.
 
 ## The app
 
@@ -49,10 +50,11 @@ Each build cleans the shared prefix first. All of them download the pinned depen
 
 The APK can carry a second set of libraries for processors older than Cortex-A76 (Snapdragon 845 and older): run
 `TUNED=0 native/build.sh` once, and every later build includes them as `libX_generic.so` (`native/pack_generic.sh`).
-`NativeLibs` picks the set at start. `tools/release.sh` builds them when they are missing or `native/` changed. A build
+`NativeLibs` picks the set at start. `native/build.sh update` builds a set only when it is missing or `native/`
+changed; `tools/release.sh` and the phone checks call it, so an APK never mixes two versions of the engine. A build
 without them works on Snapdragon 855 and newer only and says so elsewhere.
 
-compileSdk and targetSdk are 37, minSdk is 26, and the ABI filter is arm64-v8a, so the APK installs on 64-bit ARM
+compileSdk is 37.2, targetSdk 37, minSdk 26, and the ABI filter is arm64-v8a, so the APK installs on 64-bit ARM
 phones with Android 8 and newer. `:app:lintDebug` fails the check when a call needs a newer Android without a version test.
 
 ## Signing

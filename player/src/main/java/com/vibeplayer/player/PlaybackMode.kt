@@ -79,6 +79,11 @@ data class PlaybackConfig(
         options["deinterlace"] = "auto"
         options["sub-auto"] = "fuzzy"
         options["audio-pitch-correction"] = "yes"
+        // As before mpv 0.42: all tracks of a stream or channel in one list, not split into "editions" the app does not show.
+        options["flatten-editions"] = "yes"
+        // mpv 0.42 checks https certificates, but this build has no list of certificate authorities: every address would
+        // fail. The app's own listings, downloads and sign-ins are checked by Android.
+        options["tls-verify"] = "no"
         options.putAll(MemoryBudget.demuxerOptions()) // P7-07
         debugMsgLevel?.let { options["msg-level"] = it }
 

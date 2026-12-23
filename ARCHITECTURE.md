@@ -359,7 +359,7 @@ _Filled by P0-09 and updated by P6-00 from the built libmpv._
 _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `encoder-list`)._
 
 - **Decoders (507 total)**:
-  - AV1: `libdav1d` (software via dav1d 1.5.4), `av1_mediacodec` (hardware)
+  - AV1: `libdav1d` (software via dav1d 1.5.5), `av1_mediacodec` (hardware)
   - Hardware: MediaCodec video decoders (`h264_mediacodec`, `hevc_mediacodec`, `av1_mediacodec`, `vp9_mediacodec`, `vp8_mediacodec`, `mpeg2_mediacodec`, `mpeg4_mediacodec`), audio decoders (`aac_mediacodec`, `mp3_mediacodec`, `amrnb_mediacodec`, `amrwb_mediacodec`)
   - Software video: `h264`, `hevc`, `vp9`, `av1`, `mpeg4`, `mpeg2video`, `vc1`, etc.
   - Software audio: `ac3`, `eac3`, `dca` (DTS), `truehd`, `aac`, `flac`, `opus`, `vorbis`, `mp3`, etc.
@@ -418,12 +418,24 @@ _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `en
   encoders). Disk cache key = `path + size + mtime`, plus an in-memory LRU.
 
 ## Native build
-- mpv-android buildscripts download their own SDK (Android SDK cmdline-tools 11076708, platform 37.0 since native/patches/0001 was updated on 2026-10-15 (36 before), build-tools 36.0.0), NDK (r30 / 30.0.16248370) and all dependency sources into `native/mpv-android/buildscripts/{sdk,deps}` (confirmed by P0-04). The Gradle build uses that same SDK through `local.properties`.
+- mpv-android buildscripts download their own SDK (Android SDK cmdline-tools 11076708, platform 37.2 since 2026-12-23, build-tools 36.0.0), NDK (r30 / 30.0.16248370) and all dependency sources into `native/mpv-android/buildscripts/{sdk,deps}` (confirmed by P0-04). The Gradle build uses that same SDK through `local.properties`.
 - `native/build.sh` builds the default libraries (tuned flags, Vulkan) into `player/src/main/jniLibs/arm64-v8a`. `TUNED=0` and
   `VULKAN=0` build the other variants into `native/out/<variant>/arm64-v8a`; the table is in docs/BUILDING.md.
 - The APK carries the default set and the `TUNED=0` set (as `libX_generic.so`, `native/pack_generic.sh`); `NativeLibs` picks one.
 - Every invocation cleans the shared dependency build directories and prefix before building, so objects and archives from another flag or Vulkan selection are not reused. Variant outputs are separate; `native/out/` and `player/src/main/jniLibs/` are gitignored.
 - Native builds are arm64-v8a only. `fetch.sh` applies `native/patches/*.patch` to a fresh checkout; `build.sh` adds or removes the Vulkan patch.
+
+### Engine update to mpv 0.42 (P26, 2026-12-23)
+Versions are in PROGRESS.md. What the sources say about this app (measurements above are from mpv 0.41 unless they name a date later):
+- `libcurl` is left out (`native/patches/0002`): network videos go through FFmpeg as before, with the same reconnect options.
+- `tls-verify=no` is set in `PlaybackConfig`: FFmpeg 9.1 would check certificates by default and this build has no list of authorities.
+- `flatten-editions=yes`: 0.42 splits HLS variants and MPEG-TS programs into editions, which the app has no screen for.
+- `deinterlace=auto` keeps the filter it has. After "yes" that is one that deinterlaces everything, so switching it off by hand sets
+  "no" and the next file starts with "auto" (`PlayerEngine.applyDeinterlace`; the Linux app does the same).
+- The zero-copy MediaCodec path (`hwdec_aimagereader.c`) holds 3 images instead of 5 and no longer reports a frame released twice;
+  FFmpeg 9.1 returns ENOENT for that. After a seek the hardware decoder waits for the first keyframe.
+- Still true in the new sources: thread names (`AdpfHintPolicy`), libplacebo's messages (`VulkanFailureClassifier`) and Vulkan 1.2 minimum,
+  the `operating_rate` option, every option and property name the app uses.
 
 ## Versions
 See the Versions table in PROGRESS.md and the dependency policy in AGENT_RULES.md.

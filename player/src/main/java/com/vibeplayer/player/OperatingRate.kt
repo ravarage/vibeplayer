@@ -59,8 +59,8 @@ object OperatingRate {
     /** True for the hwdec values that decode with MediaCodec (zero-copy and copy-back). */
     fun isMediaCodec(hwdec: String?): Boolean = hwdec == "mediacodec" || hwdec == "mediacodec-copy"
 
-    /** mpv's default `hwdec-codecs` (mpv 0.41 `video/decode/vd_lavc.c`, `hwdec_conf` defaults). */
-    const val MPV_DEFAULT_HWDEC_CODECS = "h264,vc1,hevc,vp8,vp9,av1,prores,prores_raw,ffv1,dpx"
+    /** mpv's default `hwdec-codecs` (mpv 0.42 `video/decode/vd_lavc.c`, `hwdec_conf` defaults). */
+    const val MPV_DEFAULT_HWDEC_CODECS = "h264,vc1,hevc,vp8,vp9,av1,prores,prores_raw,ffv1,dpx,apv"
 
     /**
      * The mpv codec name of [format] for which FFmpeg has a `<codec>_mediacodec` decoder that can decode

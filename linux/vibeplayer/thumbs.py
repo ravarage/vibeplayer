@@ -157,7 +157,7 @@ def helper():
         while changed.wait(0.05):
             changed.clear()
         state.clear()
-        m.loadfile(path)
+        m.command("loadfile", path)  # see player.py
         changed.wait(15)
         track = next((t for t in m.track_list or [] if t.get("type") == "video"), None)
         if state.get("ok") and track:

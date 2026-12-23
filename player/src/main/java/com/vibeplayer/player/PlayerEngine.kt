@@ -2098,12 +2098,16 @@ class PlayerEngine(
             assertCommandThread()
             if (handle == 0L) return@executeCommand
             _state.update { it.copy(deinterlace = on) }
-            applyDeinterlace()
+            applyDeinterlace(whenOff = "no")
             Log.i("VP", "Deinterlace: $on (hwdec=$handleHwdec)")
         }
     }
 
-    private fun applyDeinterlace() {
+    /**
+     * [whenOff]: "auto" for a new file. Not for one that plays: mpv 0.42 keeps a deinterlacer that is there when it goes
+     * from "yes" to "auto", and that one doubles the frames of every video. "no" removes it.
+     */
+    private fun applyDeinterlace(whenOff: String = "auto") {
         val on = _state.value.deinterlace
         val zeroCopy = DecodeMode.MEDIACODEC_ZERO_COPY.hwdec
         val hwdec = when {
@@ -2116,7 +2120,7 @@ class PlayerEngine(
             handleHwdec = hwdec
             copiedForDeinterlace = on
         }
-        MpvNative.setPropertyString(handle, "deinterlace", if (on) "yes" else "auto")
+        MpvNative.setPropertyString(handle, "deinterlace", if (on) "yes" else whenOff)
     }
 
     /**

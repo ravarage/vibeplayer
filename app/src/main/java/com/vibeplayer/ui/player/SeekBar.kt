@@ -38,6 +38,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.sp
 import com.vibeplayer.player.Chapter
 import com.vibeplayer.player.Chapters
+import com.vibeplayer.ui.common.sliderState
 import kotlinx.coroutines.flow.StateFlow
 
 @Composable
@@ -149,7 +150,7 @@ fun VideoSeekBar(
 
             Box(modifier = Modifier.fillMaxWidth()) {
             Slider(
-                value = currentProgress,
+                state = sliderState(currentProgress),
                 onValueChange = { progress ->
                     isDragging = true
                     dragProgress = progress

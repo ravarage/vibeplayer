@@ -4,7 +4,7 @@ package com.vibeplayer.player
  * Pure decisions for the ADPF performance hint session (P10-06). The Android side lives in the app's
  * `PerformanceHintController`; everything here is plain logic so it can be unit tested.
  *
- * Thread names (checked in the mpv 0.41, dav1d and FFmpeg sources of this build, 2026-10-15; Linux keeps
+ * Thread names (checked in the mpv 0.42, dav1d and FFmpeg sources of this build, 2026-12-23; Linux keeps
  * at most 15 characters in /proc/self/task/<tid>/comm):
  * - mpv (`mp_thread_set_name`, HAVE_GLIBC_THREAD_NAME=1 on Android): `vo` (video output and rendering),
  *   `core` (playloop), `demux`, `dec/video`, `dec/audio`, `ao/audiotrack`, `worker` (thread pool),

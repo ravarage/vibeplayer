@@ -1,5 +1,6 @@
 package com.vibeplayer.net
 
+import com.vibeplayer.player.quietly
 import java.io.Closeable
 import java.io.EOFException
 import java.io.IOException
@@ -67,7 +68,7 @@ abstract class ReopeningReader : RandomReader {
     }
 
     private fun dropStream() {
-        stream?.let { runCatching { closeStream(it) } }
+        stream?.let { quietly { closeStream(it) } }
         stream = null
         position = -1L
     }

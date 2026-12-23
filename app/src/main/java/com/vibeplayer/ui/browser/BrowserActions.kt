@@ -1,6 +1,8 @@
 package com.vibeplayer.ui.browser
 
 import android.net.Uri
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import com.vibeplayer.ui.common.ActionRow
 import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.data.media.Library
@@ -10,7 +12,6 @@ import com.vibeplayer.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.verticalScroll
@@ -71,7 +72,7 @@ private fun videoInfo(video: VideoItem): String = buildList {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ActionSheet(title: String, subtitle: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))

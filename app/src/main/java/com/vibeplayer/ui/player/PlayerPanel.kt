@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibeplayer.R
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.ui.common.sliderState
 
 /** Colours shared by the player panels. */
 internal object PanelColors {
@@ -288,10 +289,9 @@ fun PanelSlider(
         inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
     )
     Slider(
-        value = value,
+        state = sliderState(value, valueRange),
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,
-        valueRange = valueRange,
         interactionSource = interaction,
         colors = colors,
         thumb = {

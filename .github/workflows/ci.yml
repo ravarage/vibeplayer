@@ -27,10 +27,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Android SDK (platform 37.0, build-tools 37.0.0)
+      - name: Android SDK (platform 37.2, build-tools 37.0.0)
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
           echo "sdk.dir=$ANDROID_HOME" > local.properties
 
       - name: Compile and run unit tests

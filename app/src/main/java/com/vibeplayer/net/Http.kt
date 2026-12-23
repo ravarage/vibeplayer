@@ -1,5 +1,6 @@
 package com.vibeplayer.net
 
+import com.vibeplayer.player.quietly
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -104,7 +105,7 @@ object Http {
                     s.sslParameters = params
                     s.startHandshake()
                 } catch (e: Exception) {
-                    runCatching { s.close() }
+                    quietly { s.close() }
                     throw e
                 }
             }

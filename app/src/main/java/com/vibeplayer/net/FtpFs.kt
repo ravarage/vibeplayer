@@ -1,5 +1,6 @@
 package com.vibeplayer.net
 
+import com.vibeplayer.player.quietly
 import java.io.InputStream
 import java.time.Duration
 import org.apache.commons.net.ftp.FTP
@@ -36,7 +37,7 @@ class FtpFs(
             c.setFileType(FTP.BINARY_FILE_TYPE)
             return c
         } catch (e: Exception) {
-            runCatching { c.disconnect() }
+            quietly { c.disconnect() }
             throw e
         }
     }
@@ -64,7 +65,7 @@ class FtpFs(
                 ?: c.getSize(path)?.trim()?.toLongOrNull()
                 ?: throw IOException("FTP: the server does not tell the size of $path")
         } catch (e: Exception) {
-            runCatching { c.disconnect() }
+            quietly { c.disconnect() }
             throw e
         }
 
@@ -77,26 +78,26 @@ class FtpFs(
             s.close()
             // The aborted transfer ends with an error reply; read it (bounded by the timeouts) so the next
             // command lines up.
-            runCatching { c.completePendingCommand() }
+            quietly { c.completePendingCommand() }
         }
 
         override fun reconnect() {
-            runCatching { c.disconnect() }
+            quietly { c.disconnect() }
             c = connect()
         }
 
         override fun close() {
             super.close()
-            runCatching { c.logout() }
-            runCatching { c.disconnect() }
+            quietly { c.logout() }
+            quietly { c.disconnect() }
         }
     }
 
     @Synchronized
     override fun close() {
         client?.let { c ->
-            runCatching { c.logout() }
-            runCatching { c.disconnect() }
+            quietly { c.logout() }
+            quietly { c.disconnect() }
         }
         client = null
     }

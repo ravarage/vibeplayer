@@ -1,5 +1,6 @@
 package com.vibeplayer.net
 
+import com.vibeplayer.player.quietly
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -37,7 +38,7 @@ class RemoteSession(private val repo: NetRepository, private val source: NetSour
     }
 
     private fun drop() {
-        fs?.let { runCatching { it.close() } }
+        fs?.let { quietly { it.close() } }
         fs = null
     }
 
