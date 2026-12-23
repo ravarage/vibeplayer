@@ -14,6 +14,8 @@ from public information, which is why the app checks it on the phone.
 - The graphics chip (`GL_RENDERER`), the chip model (`Build.SOC_MODEL`) and the Vulkan version the ROM states.
   That version can be older than the driver on a custom ROM, so it only orders the attempts.
 
+- The Vulkan driver's file (Adreno, Mali, Xclipse, PowerVR, or named after the processor), to notice a new driver and measure again.
+
 ## 2. Where it starts (`DevicePolicy`)
 
 | Video | First | Then, if it stutters or fails |

@@ -117,6 +117,20 @@ def decoders(paths=None):
     return best
 
 
+def ffmpeg_reads_frames(configuration=None):
+    """Whether the FFmpeg in use has the stateless decoders. The normal one does not (2026); some distributions add them."""
+    if configuration is None:
+        try:
+            with open("/proc/self/maps") as f:  # the library mpv has loaded, not just any on this system
+                path = next(line.split(None, 5)[5].strip() for line in f if "/libavcodec.so" in line)
+            ask = ctypes.CDLL(path).avcodec_configuration
+            ask.restype = ctypes.c_char_p
+            configuration = ask().decode(errors="replace")
+        except (OSError, StopIteration, AttributeError):
+            return True  # not known: try it, mpv falls back to software
+    return "--enable-v4l2-request" in configuration.split()
+
+
 def phone_name():
     for path in ("/proc/device-tree/model", "/sys/class/dmi/id/product_name"):
         try:

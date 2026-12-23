@@ -1399,15 +1399,8 @@ class PlaybackService : Service() {
             playerEngine.awaitInitialised()
             if (generation != loadGeneration || currentVideoPath != path) return@launch
 
-            if (playerEngine.playbackConfig.mode != targetConfig.mode ||
-                playerEngine.playbackConfig.renderer != targetConfig.renderer ||
-                playerEngine.playbackConfig.vo != targetConfig.vo ||
-                playerEngine.playbackConfig.hwdecOverride != targetConfig.hwdecOverride ||
-                playerEngine.playbackConfig.debugMpvOptions != targetConfig.debugMpvOptions
-            ) {
-                // The new file is loaded below: do not reload the leaving one on the new handle.
-                playerEngine.reconfigure(targetConfig, reloadCurrentFile = false)
-            }
+            // The new file is loaded below: the leaving one is not loaded again.
+            playerEngine.prepareFor(targetConfig)
 
             val effectivePreset = shaderPreset ?: mapShaderPreset(appSettings.shaderPreset)
             if (effectivePreset != ShaderPreset.NONE) shaderExtraction.await()

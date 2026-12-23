@@ -265,6 +265,11 @@ if half != "library":
     shot("failed")
     view.play(path, start=at)
     wait("the next video plays without the message", lambda: player.position > at + 0.5 and not view.failure.get_visible() and not player.waiting)
+    player.guard.careful = True
+    view.play(path, start=at)
+    wait("after a crash a video starts in software and changes to hardware", lambda: player.position > at + 0.5 and player.way == "hw" and player.guard._starting)
+    wait("the note goes when the decoder runs", lambda: not player.guard._starting)
+    player.guard.careful = False
     view.set_locked(True)
     shot("locked")
     view.set_locked(False)

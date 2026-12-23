@@ -42,10 +42,22 @@ When the Android app changes, change this one too. After a changed icon run `pyt
 ## Hardware or software
 
 `vibeplayer --decoders` prints what the phone reports. The app asks the kernel (V4L2) which formats the video chip decodes and up to
-which size. Qualcomm phones on a mainline kernel use `v4l2m2m-copy`, chips with stateless decoders use `drm`, everything
-else is left to mpv (`auto-safe`), which ends in software when nothing fits. When the hardware drops more than 1% of the
-frames of a kind of video, the next one like it plays in software, and the better of the two stays. Settings > Playback has a
-choice for each format (Hardware, Hardware copied, Software); More > Video decoder in the player switches only the current video.
+which size, so there is no list of phones. When nothing fits, mpv (`auto-safe`) ends in software.
+
+| Chip | Decoder in the kernel | What it needs |
+|---|---|---|
+| Qualcomm (Venus, Iris) | complete streams | nothing more: `v4l2m2m-copy` |
+| Rockchip, Allwinner, NXP i.MX 8M, MediaTek | parsed frames ("stateless") | an FFmpeg built with `--enable-v4l2-request`: `v4l2request` or `drm`. The normal FFmpeg does not have it yet (2026) |
+| Any other with a decoder for complete streams | complete streams | `v4l2m2m-copy`, as with Qualcomm |
+| Intel, AMD | VA-API | the system's VA-API driver |
+
+Without that FFmpeg the app plays in software and says so in Settings > Playback and in `--decoders`.
+
+When the hardware drops more than 1% of the frames of a kind of video, the next one like it plays in software, and the better of
+the two stays. Settings > Playback has a choice for each format (Hardware, Hardware copied, Software); More > Video decoder in the player switches only the current video.
+
+If the app itself closes while a hardware decoder starts, it notices at the next start (`~/.local/state/vibeplayer/decoder.json`). From
+then on videos start in software and change to hardware a moment later; a format that closes the app again is set to Software.
 
 ## Tests
 

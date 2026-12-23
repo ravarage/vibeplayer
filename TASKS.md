@@ -1009,3 +1009,14 @@ played. *Accept*: a slow address shows the ring until the picture comes; a dead 
 
 **P28-05 Headset buttons and one skip length** — earbuds' next and previous can skip in the video; notification and mini player use the
 double-tap length. *Accept*: with the setting on, the earbuds skip and the lock screen still changes the video; with it off, as before.
+
+**P29-01 Engine in parts** — zoom, chapters and sound leave `PlayerEngine`; each file's format reaches the engine also when the setup stays.
+*Accept*: tools/devcheck p11_chapters, p11_skip and the night mode, zoom and volume boost checks pass on the phone as before; ducking for a
+notification sound works, also right after switching the decoder.
+
+**P29-02 Linux: crashing decoder** — a format whose hardware decoder closes the app twice is set to Software. *Accept*: on a phone with a
+V4L2 decoder, videos play and `decoder.json` says `"starting": null` afterwards; killing the app while a video starts, twice, has the effect.
+
+**P29-03 All chip makers** — Vulkan driver file of every maker; Linux stateless decoders as `v4l2request` too, and a message when FFmpeg lacks
+them. *Accept*: on a Mali, Xclipse or PowerVR phone a driver update starts the measurements over; a Linux phone with a stateless decoder
+plays in hardware with a patched FFmpeg, and Settings > Playback explains the software decoding with a normal one.

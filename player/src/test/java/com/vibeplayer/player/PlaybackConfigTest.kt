@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class DebugMpvOptionsTest {
+class PlaybackConfigTest {
 
     @Test
     fun `parses semicolon list and keeps commas inside values`() {
@@ -64,5 +64,15 @@ class DebugMpvOptionsTest {
         assertFalse(picked(found(VideoFormat.HEVC)).isOutdatedBy(found(VideoFormat.OTHER)))
         assertFalse("chosen by hand", unknown.copy(voOverride = "mediacodec_embed").isOutdatedBy(found(VideoFormat.HEVC)))
         assertFalse(PlaybackConfig(mode = PlaybackMode.QUALITY).isOutdatedBy(found(VideoFormat.HEVC)))
+    }
+
+    @Test
+    fun `only a different setup needs a new engine, not a different format`() {
+        val a = PlaybackConfig(mode = PlaybackMode.EFFICIENT, renderer = Renderer.GLES, voOverride = "gpu", hwdecOverride = "mediacodec")
+        val hevc = FormatProfileTable.resolve(VideoFormat.HEVC, PlaybackMode.EFFICIENT, RendererSetting.AUTO, isVulkanAvailableForFormat = false)
+        assertTrue(a.sameSetup(a.copy(formatProfile = hevc)))
+        assertFalse(a.sameSetup(a.copy(hwdecOverride = "no")))
+        assertFalse(a.sameSetup(a.copy(voOverride = "gpu-next")))
+        assertFalse(a.sameSetup(a.copy(renderer = Renderer.VULKAN)))
     }
 }

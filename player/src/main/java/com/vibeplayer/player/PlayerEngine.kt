@@ -109,6 +109,12 @@ class PlayerEngine(
         }
     }
 
+    /** On the command thread, while there is an mpv handle. */
+    private fun onMpv(block: (Mpv) -> Unit) = executeCommand {
+        assertCommandThread()
+        if (handle != 0L) block(NativeMpv(handle))
+    }
+
     @Volatile private var handle: Long = 0L
     /** P3-09 temporary speed (hold to fast-forward). Never part of [PlayerState.speed], never persisted. */
     @Volatile private var speedOverride: Double? = null
@@ -640,11 +646,9 @@ class PlayerEngine(
                     executeCommand { evaluateHdr() }
                 }
                 "chapter" -> {
-                    val chapter = (value as? Number)?.toInt() ?: -1
-                    _state.update { it.copy(currentChapter = chapter) }
-                    executeCommand { maybeAutoSkipChapter() }
+                    chapterControl.onChapter((value as? Number)?.toInt() ?: -1)
                 }
-                "chapter-list/count" -> updateChapters()
+                "chapter-list/count" -> chapterControl.update()
                 // Not an mpv property: mpv_jni.c reports a file that could not be opened or read this way.
                 "end-file-error" -> {
                     Log.w("VP", "Playback failed: $value")
@@ -708,7 +712,7 @@ class PlayerEngine(
                     executeCommand { restoreVideoAfterLoad() }
                     executeCommand { switchForDolbyVision() }
                     updateTracks(allowPendingSelection = true)
-                    updateChapters()
+                    chapterControl.update()
                     // After the remembered-track selection (queued just above): a pending external subtitle
                     // added with "select" then wins over a stale remembered sid, and one added without
                     // selection leaves that choice alone.
@@ -849,9 +853,6 @@ class PlayerEngine(
                 // Like reconfigure: a hold ends with the handle, an audio-focus duck carries over.
                 speedOverride = null
                 if (!initHandle()) return@execute
-                if (isDucked && handle != 0L) {
-                    MpvNative.setPropertyDouble(handle, "volume", (preDuckVolume ?: boostVolume) * 0.3)
-                }
                 Log.w("VP", "$why: new mpv handle (${if (handle != 0L) "ok" else "failed"}) with ${playbackConfig.mode}/${playbackConfig.renderer}; asking the UI for a fresh surface")
                 // The old Surface still belongs to the abandoned handle's video output.
                 _surfaceEpoch.update { it + 1 }
@@ -1065,29 +1066,11 @@ class PlayerEngine(
         }
     }
 
-    init {
-        scope.launch {
-            awaitInitialConfig()
-            try {
-                initHandle()
-            } finally {
-                initialisedSignal.complete(Unit)
-            }
-            PerfLog.mark("engine-initialised")
-        }
-        checkScope.launch {
-            firstFrameReady.first { it }
-            emitCheckLog(force = true)
-            // On every change, and every two seconds while playing; a paused player wakes nothing up.
-            combine(_state, _isInPip) { state, _ -> state }.collectLatest { state ->
-                emitCheckLog()
-                while (!state.paused && !state.eof) {
-                    delay(CHECK_LOG_PERIOD_MS)
-                    emitCheckLog()
-                }
-            }
-        }
-    }
+    private val chapterControl = ChapterControl(
+        state = _state, onMpv = ::onMpv, isStale = ::isStaleCommandThread,
+        onSeek = { lastPlaybackRestartMs = System.currentTimeMillis() }, say = { _onScreenMessage.tryEmit(it) }
+    )
+    private val videoZoom = VideoZoom(::onMpv, SystemClock::uptimeMillis)
 
     fun assertCommandThread() {
         check(Looper.myLooper() != Looper.getMainLooper()) {
@@ -1186,8 +1169,7 @@ class PlayerEngine(
 
         // Volume boost: mpv may go above 100 %; a new handle starts at the current boost.
         MpvNative.setPropertyLong(handle, "volume-max", VolumeBoost.MPV_VOLUME_MAX.toLong())
-        MpvNative.setPropertyDouble(handle, "volume", boostVolume)
-        if (nightMode || equalizer.isActive) MpvNative.setPropertyString(handle, "af", AudioFilters.chain(nightMode, equalizer))
+        sound.applyTo(NativeMpv(handle))
         if (audioSessionId > 0) MpvNative.setPropertyString(handle, "audiotrack-session-id", audioSessionId.toString())
         if (!pictureAdjust.isDefault) pictureAdjust.mpvProperties().forEach { (k, v) -> MpvNative.setPropertyString(handle, k, v) }
         if (deband) MpvNative.setPropertyString(handle, "deband", "yes")
@@ -1374,7 +1356,7 @@ class PlayerEngine(
         loadInternalCount++
         currentFilePath = path
         if (identity != currentFileIdentity) {
-            autoSkippedChapters.clear()
+            chapterControl.onNewFile()
             if (shaderCompare) {
                 // A new file starts with its shaders on (the compare is for the file it was turned on in).
                 shaderCompare = false
@@ -1397,9 +1379,7 @@ class PlayerEngine(
         hwdecNoSinceMs = 0L
         fallbackCheckJob?.cancel()
         fallbackCheckJob = null
-        _zoomState.value = 0.0
-        currentPanX = 0.0
-        currentPanY = 0.0
+        videoZoom.forget()
         val clipFps = clip?.fps?.takeIf { SurfaceFrameRateHelper.isValidFps(it) }
         _state.update {
             it.copy(
@@ -1757,6 +1737,18 @@ class PlayerEngine(
      * old file is then not reloaded on the new handle (a wasted loadfile whose pause state would
      * carry over to the next file).
      */
+    /**
+     * Before the next file is loaded: a new mpv handle only when its setup differs. Otherwise the engine still takes over what the
+     * setup was picked for, or a later recovery, Vulkan failure or overheating would be judged by the previous file's format.
+     */
+    fun prepareFor(next: PlaybackConfig) {
+        val latest = latestRequestedConfig
+        if (!latest.sameSetup(next)) return reconfigure(next, reloadCurrentFile = false)
+        if (latest.formatProfile == next.formatProfile) return
+        requestedConfig = latest.copy(formatProfile = next.formatProfile)
+        executeCommand { playbackConfig = playbackConfig.copy(formatProfile = next.formatProfile) }
+    }
+
     fun reconfigure(newConfig: PlaybackConfig, reloadCurrentFile: Boolean = true) {
         requestedConfig = newConfig
         executeCommand {
@@ -1815,10 +1807,6 @@ class PlayerEngine(
             if (surface != null && handle != 0L) {
                 MpvNative.attachSurface(handle, surface)
                 savedVid = null
-            }
-            // P5-03: the new handle starts at full volume; keep an audio-focus duck in progress.
-            if (isDucked && handle != 0L) {
-                MpvNative.setPropertyDouble(handle, "volume", (preDuckVolume ?: boostVolume) * 0.3)
             }
 
             if (curPath.isNotEmpty() && reloadCurrentFile) {
@@ -2374,94 +2362,12 @@ class PlayerEngine(
         _state.update { it.copy(secondSubTrackId = now) }
     }
 
-    /** P4-15: reads mpv's chapter-list into [PlayerState.chapters] (command thread, like [updateTracks]). */
-    fun updateChapters() {
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            val count = MpvNative.getPropertyLong(handle, "chapter-list/count") ?: 0L
-            val chapters = Chapters.build(
-                count,
-                titleAt = { MpvNative.getPropertyString(handle, "chapter-list/$it/title") },
-                timeSecondsAt = { MpvNative.getPropertyDouble(handle, "chapter-list/$it/time") }
-            )
-            val current = MpvNative.getPropertyLong(handle, "chapter")?.toInt() ?: -1
-            if (isStaleCommandThread()) return@executeCommand
-            _state.update { it.copy(chapters = chapters, currentChapter = current) }
-            Log.i("VP", "Updated chapters (${chapters.size}): current=$current")
-            maybeAutoSkipChapter()
-        }
-    }
+    var autoSkipChapters: Boolean by chapterControl::autoSkip
 
-    /** Skip openings and endings by chapter title as soon as one starts (setting, default off). */
-    @Volatile var autoSkipChapters: Boolean = false
-
-    /** Chapters auto-skipped in the current file: each at most once, so seeking back into one plays it. */
-    private val autoSkippedChapters = HashSet<Int>()
-
-    private fun maybeAutoSkipChapter() {
-        assertCommandThread()
-        if (!autoSkipChapters || handle == 0L) return
-        val st = _state.value
-        val chapter = ChapterSkip.skippableCurrent(st.chapters, st.currentChapter) ?: return
-        if (!autoSkippedChapters.add(chapter.index)) return
-        val kind = ChapterSkip.kindOf(chapter.title)
-        Log.i("VP", "Auto-skip chapter ${chapter.index} (${chapter.title}, $kind)")
-        skipChapterInternal(st.chapters, chapter)
-        _onScreenMessage.tryEmit(if (kind == ChapterKind.ENDING) "Skipped ending" else "Skipped opening")
-    }
-
-    /** Skip button: jumps past chapter [index] (the start of the next one, or the end of the file). */
-    fun skipChapter(index: Int) {
-        lastPlaybackRestartMs = System.currentTimeMillis()
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            val chapters = _state.value.chapters
-            val chapter = chapters.firstOrNull { it.index == index } ?: return@executeCommand
-            skipChapterInternal(chapters, chapter)
-        }
-    }
-
-    private fun skipChapterInternal(chapters: List<Chapter>, chapter: Chapter) {
-        val target = ChapterSkip.skipTargetMs(chapters, chapter)
-        val res = if (target != null) {
-            MpvNative.command(handle, arrayOf("seek", AbLoop.seconds(target), "absolute+exact"))
-        } else {
-            // The last chapter: to the end, so auto-play next (or keep-open) takes over.
-            MpvNative.command(handle, arrayOf("seek", "100", "absolute-percent+exact"))
-        }
-        Log.i("VP", "skipChapter ${chapter.index} -> ${target ?: "end"} res=$res")
-    }
-
-    /** P4-15: jumps to the start of chapter [index] (mpv index). */
-    fun seekToChapter(index: Int) {
-        lastPlaybackRestartMs = System.currentTimeMillis()
-        executeCommand {
-            assertCommandThread()
-            if (handle != 0L) {
-                val res = MpvNative.setPropertyLong(handle, "chapter", index.toLong())
-                Log.i("VP", "seekToChapter $index res=$res")
-            }
-        }
-    }
-
-    /** P4-15: next chapter (`add chapter 1`). */
-    fun nextChapter() = addChapter(1)
-
-    /** P4-15: previous chapter; mpv first goes to the start of the current one when past it. */
-    fun previousChapter() = addChapter(-1)
-
-    private fun addChapter(delta: Int) {
-        lastPlaybackRestartMs = System.currentTimeMillis()
-        executeCommand {
-            assertCommandThread()
-            if (handle != 0L) {
-                val res = MpvNative.command(handle, arrayOf("add", "chapter", delta.toString()))
-                Log.i("VP", "add chapter $delta res=$res")
-            }
-        }
-    }
+    fun skipChapter(index: Int) = chapterControl.skip(index)
+    fun seekToChapter(index: Int) = chapterControl.goTo(index)
+    fun nextChapter() = chapterControl.step(1)
+    fun previousChapter() = chapterControl.step(-1)
 
     fun setAudioTrack(trackId: Int?) {
         executeCommand {
@@ -2624,9 +2530,6 @@ class PlayerEngine(
         }
     }
 
-    @Volatile private var isDucked = false
-    @Volatile private var preDuckVolume: Double? = null
-
     /**
      * The audio session mpv's AudioTrack uses (`audiotrack-session-id`), announced to effect apps by
      * the service; 0 lets Android pick a new one for every AudioTrack, which no effect app can find.
@@ -2681,146 +2584,26 @@ class PlayerEngine(
         }
     }
 
-    fun setNightMode(on: Boolean) {
-        if (on == nightMode) return
-        nightMode = on
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            val res = MpvNative.setPropertyString(handle, "af", AudioFilters.chain(on, equalizer))
-            Log.i("VP", "setNightMode $on res=$res")
-        }
-    }
+    private val sound = SoundControl(::onMpv)
+    val boostVolume: Double get() = sound.boost
 
-    /** The 10-band equalizer, kept for every file and new handle (in the same af chain as night mode). */
-    @Volatile var equalizer: Equalizer = Equalizer()
-        private set
+    fun setNightMode(on: Boolean) = sound.setNightMode(on)
+    fun setEqualizer(eq: Equalizer) = sound.setEqualizer(eq)
 
-    fun setEqualizer(eq: Equalizer) {
-        val e = eq.normalized()
-        if (e == equalizer) return
-        equalizer = e
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            val res = MpvNative.setPropertyString(handle, "af", AudioFilters.chain(nightMode, e))
-            Log.i("VP", "setEqualizer enabled=${e.enabled} gains=${e.gains} res=$res")
-        }
-    }
+    /** mpv's own volume (100..[VolumeBoost.MPV_VOLUME_MAX]), on top of the phone's. */
+    fun setBoostVolume(percent: Double) = sound.setBoost(percent)
 
-    /** mpv volume in percent: 100, or more while the volume is boosted above the media maximum. */
-    @Volatile var boostVolume: Double = VolumeBoost.NONE.toDouble()
-        private set
-
-    /** Sets mpv's own volume (100..[VolumeBoost.MPV_VOLUME_MAX]); an audio-focus duck in progress stays ducked. */
-    fun setBoostVolume(percent: Double) {
-        val v = percent.coerceIn(VolumeBoost.NONE.toDouble(), VolumeBoost.MPV_VOLUME_MAX.toDouble())
-        if (v == boostVolume) return
-        boostVolume = v
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            if (isDucked) {
-                preDuckVolume = v
-                MpvNative.setPropertyDouble(handle, "volume", v * 0.3)
-            } else {
-                MpvNative.setPropertyDouble(handle, "volume", v)
-            }
-            Log.i("VP", "setBoostVolume $v (ducked=$isDucked)")
-        }
-    }
-
-    /**
-     * Lowers mpv volume to 30% of its current value on transient audio focus loss (CAN_DUCK),
-     * and restores it when focus is regained.
-     */
-    fun setDuck(duck: Boolean) {
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            if (duck) {
-                if (isDucked) return@executeCommand
-                val cur = MpvNative.getPropertyDouble(handle, "volume") ?: boostVolume
-                preDuckVolume = cur
-                isDucked = true
-                val ducked = cur * 0.3
-                MpvNative.setPropertyDouble(handle, "volume", ducked)
-                Log.i("VP", "PlayerEngine ducking audio: volume $cur -> $ducked")
-            } else {
-                if (!isDucked) return@executeCommand
-                val restore = preDuckVolume ?: boostVolume
-                MpvNative.setPropertyDouble(handle, "volume", restore)
-                Log.i("VP", "PlayerEngine unducking audio: volume restored to $restore")
-                preDuckVolume = null
-                isDucked = false
-            }
-        }
-    }
+    /** Quieter while another app plays a short sound (CAN_DUCK), and back. */
+    fun setDuck(duck: Boolean) = sound.duck(duck)
 
     @Volatile
     private var lastKeyframeSeekTime: Long = 0L
 
-    private val _zoomState = MutableStateFlow(0.0)
-    val zoomState: StateFlow<Double> = _zoomState.asStateFlow()
+    val zoomState: StateFlow<Double> get() = videoZoom.zoom
 
-    @Volatile private var currentPanX = 0.0
-    @Volatile private var currentPanY = 0.0
-
-    @Volatile
-    private var lastZoomUpdateTime = 0L
-
-    fun setVideoZoom(zoom: Double, commit: Boolean = false) {
-        val clampedZoom = zoom.coerceIn(0.0, 3.0)
-        _zoomState.value = clampedZoom
-        val now = SystemClock.uptimeMillis()
-        if (!commit && now - lastZoomUpdateTime < 25L) {
-            return
-        }
-        lastZoomUpdateTime = now
-        scope.launch {
-            assertCommandThread()
-            if (handle != 0L) {
-                MpvNative.setPropertyDouble(handle, "video-zoom", clampedZoom)
-                Log.i("VP", "video-zoom set to $clampedZoom (commit=$commit)")
-            }
-        }
-    }
-
-    @Volatile
-    private var lastPanUpdateTime = 0L
-
-    fun setVideoPan(panX: Double, panY: Double, commit: Boolean = false) {
-        currentPanX = panX.coerceIn(-1.5, 1.5)
-        currentPanY = panY.coerceIn(-1.5, 1.5)
-        val now = SystemClock.uptimeMillis()
-        if (!commit && now - lastPanUpdateTime < 25L) {
-            return
-        }
-        lastPanUpdateTime = now
-        scope.launch {
-            assertCommandThread()
-            if (handle != 0L) {
-                MpvNative.setPropertyDouble(handle, "video-pan-x", currentPanX)
-                MpvNative.setPropertyDouble(handle, "video-pan-y", currentPanY)
-                Log.i("VP", "video-pan set to $currentPanX, $currentPanY (commit=$commit)")
-            }
-        }
-    }
-
-    fun resetZoomAndPan() {
-        _zoomState.value = 0.0
-        currentPanX = 0.0
-        currentPanY = 0.0
-        scope.launch {
-            assertCommandThread()
-            if (handle != 0L) {
-                MpvNative.setPropertyDouble(handle, "video-zoom", 0.0)
-                MpvNative.setPropertyDouble(handle, "video-pan-x", 0.0)
-                MpvNative.setPropertyDouble(handle, "video-pan-y", 0.0)
-                Log.i("VP", "resetZoomAndPan executed")
-            }
-        }
-    }
+    fun setVideoZoom(zoom: Double, commit: Boolean = false) = videoZoom.zoomTo(zoom, commit)
+    fun setVideoPan(panX: Double, panY: Double, commit: Boolean = false) = videoZoom.panTo(panX, panY, commit)
+    fun resetZoomAndPan() = videoZoom.reset()
 
     fun seekTo(positionMs: Long, exact: Boolean = false) {
         lastPlaybackRestartMs = System.currentTimeMillis()
@@ -2896,8 +2679,6 @@ class PlayerEngine(
         }
         speedOverride = null
         savedVid = null
-        isDucked = false
-        preDuckVolume = null
         pendingSubtitle.getAndSet(null)?.let { closeFdPath(it.fdPath) }
         watchdog.shutdownNow()
         vulkanCheckJob?.cancel()
@@ -2935,6 +2716,31 @@ class PlayerEngine(
             // sync release behind a blocked command thread: do not throw at the caller; the destroy stays queued.
             Log.w("VP", "release: handle destroy did not finish within 5 s")
             executor.shutdown()
+        }
+    }
+
+    // Last in the class: the command thread uses everything above as soon as it runs.
+    init {
+        scope.launch {
+            awaitInitialConfig()
+            try {
+                initHandle()
+            } finally {
+                initialisedSignal.complete(Unit)
+            }
+            PerfLog.mark("engine-initialised")
+        }
+        checkScope.launch {
+            firstFrameReady.first { it }
+            emitCheckLog(force = true)
+            // On every change, and every two seconds while playing; a paused player wakes nothing up.
+            combine(_state, _isInPip) { state, _ -> state }.collectLatest { state ->
+                emitCheckLog()
+                while (!state.paused && !state.eof) {
+                    delay(CHECK_LOG_PERIOD_MS)
+                    emitCheckLog()
+                }
+            }
         }
     }
 }

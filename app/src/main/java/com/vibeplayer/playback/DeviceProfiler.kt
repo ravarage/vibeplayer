@@ -59,8 +59,10 @@ object DeviceProfiler {
         }
     }
 
+    fun socModel(): String = (if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else Build.BOARD).takeUnless { it == Build.UNKNOWN }.orEmpty()
+
     internal fun read(context: Context): DeviceProfile = DeviceProfile(
-        soc = (if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else Build.BOARD).takeUnless { it == Build.UNKNOWN }.orEmpty(),
+        soc = socModel(),
         gpu = glRenderer().orEmpty(),
         vulkanApi = context.packageManager.systemAvailableFeatures.orEmpty()
             .firstOrNull { it.name == PackageManager.FEATURE_VULKAN_HARDWARE_VERSION }?.version ?: 0,
