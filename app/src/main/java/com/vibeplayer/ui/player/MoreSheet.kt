@@ -99,7 +99,10 @@ fun MoreSheet(
     onOpenQueue: () -> Unit = {},
     folderShow: FolderShowControls? = null,
     shaders: ShaderControls? = null,
-    decoder: DecoderControls? = null
+    decoder: DecoderControls? = null,
+    deinterlace: Boolean = false,
+    onSetDeinterlace: ((Boolean) -> Unit)? = null,
+    onSaveFrame: (() -> Unit)? = null
 ) {
     TrackRecomposition("MoreSheet")
     // The countdown in the sleep row ticks once a second while the panel is open.
@@ -184,6 +187,21 @@ fun MoreSheet(
                 }
             )
         }
+        if (onSaveFrame != null) {
+            item {
+                TrackRow(
+                    title = "Save this frame",
+                    subtitle = "As a picture, with the subtitles on it",
+                    isSelected = false,
+                    onClick = onSaveFrame,
+                    icon = R.drawable.ic_photo_camera,
+                    modifier = Modifier.semantics {
+                        contentDescription = "save_frame"
+                        testTag = "save_frame"
+                    }
+                )
+            }
+        }
         if (onOpenBookmarks != null) {
             item {
                 TrackRow(
@@ -192,7 +210,7 @@ fun MoreSheet(
                     isSelected = false,
                     onClick = onOpenBookmarks,
                     icon = R.drawable.ic_bookmarks,
-                modifier = Modifier.semantics {
+                    modifier = Modifier.semantics {
                         contentDescription = "bookmarks"
                         testTag = "bookmarks"
                     }
@@ -225,6 +243,21 @@ fun MoreSheet(
                     modifier = Modifier.semantics {
                         contentDescription = "video_decoder"
                         testTag = "video_decoder"
+                    }
+                )
+            }
+        }
+        if (onSetDeinterlace != null) {
+            item {
+                TrackRow(
+                    title = "Deinterlace",
+                    subtitle = if (deinterlace) "On: for TV recordings and channels" else "Automatic: turn on if you see comb lines",
+                    isSelected = deinterlace,
+                    onClick = { onSetDeinterlace(!deinterlace) },
+                    icon = R.drawable.ic_live_tv,
+                    modifier = Modifier.semantics {
+                        contentDescription = "deinterlace"
+                        testTag = "deinterlace"
                     }
                 )
             }

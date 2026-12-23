@@ -1,9 +1,13 @@
 package com.vibeplayer.player
 
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
+import android.view.PixelCopy
 import android.view.Surface
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -11,6 +15,7 @@ import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeoutException
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -36,6 +41,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 class PlayerEngine(
     initialConfig: PlaybackConfig = PlaybackConfig(),
@@ -207,6 +213,8 @@ class PlayerEngine(
     private var handleHwdecCodecs: String? = null // command thread
     /** [leaveCopyBackForLargeVideo] changed this handle's decoder for the current file only. Command thread. */
     private var movedToZeroCopy = false
+    /** The deinterlacer needs frames in memory: hwdec went from zero-copy to copy-back for this file. */
+    private var copiedForDeinterlace = false
     private val watchdog: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "VP-Watchdog").apply { isDaemon = true }
     }
@@ -1111,6 +1119,7 @@ class PlayerEngine(
         handleHwdec = optionTable["hwdec"]
         handleHwdecCodecs = optionTable["hwdec-codecs"]
         movedToZeroCopy = false
+        copiedForDeinterlace = false
         if (playbackConfig.debugMpvOptions.isNotEmpty()) {
             Log.i("VP", "Debug mpv_opts applied at init: ${playbackConfig.debugMpvOptions}")
         }
@@ -1338,7 +1347,7 @@ class PlayerEngine(
                 shaderCompare = false
                 _shaderUi.value = ShaderUi(currentShaderPreset, false)
             }
-            _state.update { it.copy(abLoopAMs = null, abLoopBMs = null, loopFile = false) }
+            _state.update { it.copy(abLoopAMs = null, abLoopBMs = null, loopFile = false, deinterlace = false) }
         }
         currentFileIdentity = identity
         externalSubSources.removeAll { it.fileIdentity != identity }
@@ -1472,8 +1481,9 @@ class PlayerEngine(
 
             applyShaderPresetInternal()
 
-            if (movedToZeroCopy) {
+            if (movedToZeroCopy || copiedForDeinterlace) {
                 movedToZeroCopy = false
+                copiedForDeinterlace = false
                 playbackConfig.getOptionTable()["hwdec"]?.let {
                     MpvNative.setPropertyString(handle, "hwdec", it)
                     handleHwdec = it
@@ -1491,6 +1501,10 @@ class PlayerEngine(
                     handleHwdec = it
                 }
                 hwdecForcedSoftware = false
+            }
+            applyDeinterlace()
+            if (currentResolvedConfig?.let { it.profile.light && it.decodeMode == DecodeMode.SOFTWARE } == true) {
+                options.add("vd-lavc-skiploopfilter=nonref")
             }
 
             // P6-08 fix: MediaCodec clock hint, per file (after the B-08 decision: never for software), only
@@ -2073,6 +2087,58 @@ class PlayerEngine(
             MpvNative.setPropertyString(handle, "ab-loop-b", "no")
             _state.update { it.copy(abLoopAMs = null, abLoopBMs = null) }
         }
+    }
+
+    /** Deinterlacing for this file, for what the automatic does not see: hardware decoding, or a file that does not say it. */
+    fun setDeinterlace(on: Boolean) {
+        executeCommand {
+            assertCommandThread()
+            if (handle == 0L) return@executeCommand
+            _state.update { it.copy(deinterlace = on) }
+            applyDeinterlace()
+            Log.i("VP", "Deinterlace: $on (hwdec=$handleHwdec)")
+        }
+    }
+
+    private fun applyDeinterlace() {
+        val on = _state.value.deinterlace
+        val zeroCopy = DecodeMode.MEDIACODEC_ZERO_COPY.hwdec
+        val hwdec = when {
+            on && handleHwdec == zeroCopy -> DecodeMode.MEDIACODEC_COPY.hwdec
+            !on && copiedForDeinterlace -> zeroCopy
+            else -> null
+        }
+        if (hwdec != null) {
+            MpvNative.setPropertyString(handle, "hwdec", hwdec)
+            handleHwdec = hwdec
+            copiedForDeinterlace = on
+        }
+        MpvNative.setPropertyString(handle, "deinterlace", if (on) "yes" else "auto")
+    }
+
+    /**
+     * The picture as it is on the screen, subtitles and shaders included, without black bars. Null when there is
+     * nothing to copy (no surface, no frame yet).
+     */
+    suspend fun copyFrame(): Bitmap? {
+        val surface = attachedSurface?.takeIf { it.isValid } ?: return null
+        val area = BoundedCall.onExecutor(commandExecutor, POSITION_READ_TIMEOUT_MS) {
+            if (released || handle == 0L) return@onExecutor null
+            fun size(name: String) = MpvNative.getPropertyLong(handle, "osd-dimensions/$name")?.toInt() ?: 0
+            FrameArea.of(size("w"), size("h"), size("ml"), size("mt"), size("mr"), size("mb"))
+        } ?: return null
+        val bitmap = Bitmap.createBitmap(area.width, area.height, Bitmap.Config.ARGB_8888)
+        val rect = Rect(area.left, area.top, area.left + area.width, area.top + area.height)
+        val result = suspendCancellableCoroutine { done ->
+            try {
+                PixelCopy.request(surface, rect, bitmap, { done.resume(it) }, Handler(Looper.getMainLooper()))
+            } catch (e: IllegalArgumentException) { // the surface went away meanwhile
+                Log.w("VP", "copyFrame: ${e.message}")
+                done.resume(PixelCopy.ERROR_SOURCE_INVALID)
+            }
+        }
+        if (result != PixelCopy.SUCCESS) Log.w("VP", "copyFrame failed: $result")
+        return bitmap.takeIf { result == PixelCopy.SUCCESS }
     }
 
     fun setLoopFile(on: Boolean) {

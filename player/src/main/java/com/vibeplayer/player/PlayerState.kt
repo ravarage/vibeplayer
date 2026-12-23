@@ -95,8 +95,7 @@ data class PlayerState(
     val abLoopAMs: Long? = null,
     val abLoopBMs: Long? = null,
     /** Repeat the current file (mpv loop-file); cleared by a new file. */
-    val loopFile: Boolean = false
+    val loopFile: Boolean = false,
+    /** Deinterlacing switched on by hand; cleared by a new file. */
+    val deinterlace: Boolean = false
 )
-
-
-

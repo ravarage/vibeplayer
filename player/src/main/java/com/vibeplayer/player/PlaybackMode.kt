@@ -75,6 +75,8 @@ data class PlaybackConfig(
         options["keep-open"] = "yes"
         options["vd-lavc-threads"] = "0"
         options["hwdec-codecs"] = allowedHwdecCodecs().joinToString(",")
+        // Frames that say they are interlaced (software decoding only, MediaCodec never says so).
+        options["deinterlace"] = "auto"
         options["sub-auto"] = "fuzzy"
         options["audio-pitch-correction"] = "yes"
         options.putAll(MemoryBudget.demuxerOptions()) // P7-07

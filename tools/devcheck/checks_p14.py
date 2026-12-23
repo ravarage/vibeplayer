@@ -151,7 +151,42 @@ def p15_decoder(ctx):
     return "hardware -> software -> hardware on the same file"
 
 
+@check("p19_deinterlace", "More > Deinterlace switches on and off while the picture keeps moving (P19)")
+def p19_deinterlace(ctx):
+    _play(ctx, EP1)
+    for wanted in ("true", "false"):
+        _open_panel(ctx, "more", "More", "more_panel")
+        row = _find_desc_scroll(ctx, "deinterlace")
+        need(row, "no 'Deinterlace' row in More")
+        m = ctx.log.mark()
+        ctx.phone.tap(*uix.center(row))
+        need(ctx.log.wait(rf"Deinterlace: {wanted} ", 8, since=m, tag="VP"), f"deinterlacing did not change to {wanted}")
+        _close_panel(ctx)
+        ctx.sleep(2)
+        need(ctx.log.wait(r"state=playing", 10, since=ctx.log.mark(), tag="VP-Check"), "the video does not play on")
+    return "on and off, plays on"
+
+
+@check("p19_save_frame", "More > Save this frame puts a picture into Pictures/Vibe Player (P19; leaves one small picture there)")
+def p19_save_frame(ctx):
+    _play(ctx, EP1)
+    _open_panel(ctx, "more", "More", "more_panel")
+    row = _find_desc_scroll(ctx, "save_frame")
+    need(row, "no 'Save this frame' row in More")
+    m = ctx.log.mark()
+    ctx.phone.tap(*uix.center(row))
+    hit = ctx.log.wait(r"Save frame: saved=(\w+) (\d+)x(\d+)", 10, since=m, tag="VP")
+    _close_panel(ctx)
+    need(hit and hit[1].group(1) == "true", "the frame was not saved")
+    return f"saved, {hit[1].group(2)}x{hit[1].group(3)}"
+
+
 MANUAL.extend([
+    ("p19_keys", "Keyboard or gamepad (P19)",
+     "Connect a Bluetooth keyboard while a video plays: it plays on without a restart. Space pauses, arrows seek and change the volume, "
+     "[ and ] change the speed, c saves the frame. With a gamepad the arrows walk through the buttons while they show."),
+    ("p19_interlaced", "A real interlaced video (P19)",
+     "Play a TV recording or a 1080i channel with comb lines, More > Deinterlace: the lines go away and motion gets smoother."),
     ("p15_devices", "Decoder choice on another phone (P15)",
      "Install on a phone with another chip. Settings > Playback > Video decoders names the chip and lists its decoders. Play an "
      "AV1, HEVC and H.264 file for a minute each: logcat VP 'Device:' and the debug overlay show the choice, few dropped frames."),

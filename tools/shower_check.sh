@@ -99,8 +99,8 @@ for f in p12_ep01.mkv p12_ep02.mkv p12_portrait.mp4 "$FRESH"; do
 done
 echo "fresh copy: $FRESH"
 
-say "Device checks (P12, P14, P15)"
-ONLY=p12_rotated_clip,p12_resume_chip,p12_up_next,p12_sub_line,p12_bookmarks,p12_shader_switch,p12_folder_speed,p12_folder_lang,p14_library,p14_second_sub,p14_sub_style,p14_time_left,p14_queue,p15_decoder,settings_version,browser,no_fatal
+say "Device checks (P12, P14, P15, P19)"
+ONLY=p12_rotated_clip,p12_resume_chip,p12_up_next,p12_sub_line,p12_bookmarks,p12_shader_switch,p12_folder_speed,p12_folder_lang,p14_library,p14_second_sub,p14_sub_style,p14_time_left,p14_queue,p15_decoder,p19_deinterlace,p19_save_frame,settings_version,browser,no_fatal
 set +e
 python3 tools/devcheck/run.py --only "$ONLY" --out "$OUT/p12" 2>&1 | tee "$OUT/p12.log"
 RC=${PIPESTATUS[0]}

@@ -58,6 +58,7 @@ class Player(Gtk.GLArea):
         self._suspended = False
         self.aspect = "fit"
         self.original = False    # "Compare": the picture without shaders
+        self.deinterlace = False # switched on by hand, for this file
         self._context = None
         self._pending = None     # (path, start) until there is a GL context
         self._mark = None        # (clock, position, drops) of the last look at the counters
@@ -69,6 +70,9 @@ class Player(Gtk.GLArea):
             log_handler=lambda level, prefix, text: print(f"mpv {prefix}: {text.strip()}"), loglevel="warn")
         for name in ("pause", "duration", "track-list", "hwdec-current", "speed", "chapter", "chapter-list", "ab-loop-a", "ab-loop-b", "loop-file"):
             self.mpv.observe_property(name, self._queue_change)
+        self._knows_auto = "auto" in (self.mpv.option_info("deinterlace") or {}).get("choices", ())
+        if not self._knows_auto:
+            self.mpv.observe_property("video-frame-info/interlaced", self._interlaced)
         self.mpv.observe_property("eof-reached", lambda _, v: v and GLib.idle_add(self._emit_once, "ended", self._generation))
         self.mpv.event_callback("file-loaded")(lambda _: GLib.idle_add(self._on_loaded, self._generation))
         self.mpv.event_callback("end-file")(self._on_end_file)
@@ -82,9 +86,9 @@ class Player(Gtk.GLArea):
 
     @property
     def hwdec(self):
-        """Quality mode copies the picture back, so filters and shaders get at it."""
+        """Quality mode and the deinterlacer copy the picture back, so shaders and filters get at it."""
         names = policy.hwdec_option(self.decoders).split(",")
-        if self.store["quality"]:
+        if self.store["quality"] or self.deinterlace:
             names = list(dict.fromkeys("auto-copy-safe" if n == "auto-safe" else n if n.endswith("-copy") else n + "-copy" for n in names))
         return ",".join(names)
 
@@ -96,11 +100,13 @@ class Player(Gtk.GLArea):
         self._generation += 1
         self._start = start
         self.original = False
+        self.deinterlace = False
         if self._context is None:
             self._pending = (path, start, agent, referrer)
             return
         m, mine = self.mpv, self.store.file(path)
         self._set_decoder(policy.HARDWARE)
+        self._apply_deinterlace()
         m.pause = False
         m.speed = mine.get("speed") or self.store.show(path).get("speed") or 1.0
         m["ab-loop-a"] = m["ab-loop-b"] = m["loop-file"] = "no"
@@ -233,6 +239,26 @@ class Player(Gtk.GLArea):
         self.original = original
         self._apply_picture()
 
+    def set_deinterlace(self, on):
+        """For what the automatic does not see: hardware decoding, or a file that does not say it is interlaced."""
+        self.deinterlace = on
+        self._mark = None
+        if self.way != policy.SOFTWARE:
+            self.mpv.hwdec = self.hwdec
+        self._apply_deinterlace()
+
+    def _apply_deinterlace(self):
+        self.mpv["deinterlace"] = "yes" if self.deinterlace else "auto" if self._knows_auto else "no"
+
+    def _interlaced(self, _, interlaced):
+        """mpv before 0.38 has no deinterlace=auto: the first frame that says it is interlaced switches it on."""
+        if interlaced:
+            GLib.idle_add(lambda path: path == self.path and self.mpv.__setitem__("deinterlace", "yes"), self.path)
+
+    def save_frame(self, path):
+        """The current frame with its subtitles, as a PNG."""
+        self.mpv.command("screenshot-to-file", path, "subtitles")
+
     def set_quality(self, quality):
         self.store["quality"] = quality
         self._mark = None
@@ -316,7 +342,7 @@ class Player(Gtk.GLArea):
 
     def _measure(self):
         """Every ten seconds: dropped frames of the setup in use."""
-        if not self.path or not self.case or self._forced is not None or self.mpv.pause or self.ended:
+        if not self.path or not self.case or self._forced is not None or self.deinterlace or self.mpv.pause or self.ended:
             self._mark = None
             return True
         drops = (self.mpv.frame_drop_count or 0) + (self.mpv.decoder_frame_drop_count or 0)

@@ -22,13 +22,14 @@ Everything of the Android app but this:
 
 - One renderer (OpenGL) and one frame rate: no renderer, HDR or refresh rate settings.
 - No Rotate button (the phone's shell turns the screen) and no vibration on gestures.
+- A saved frame has the size of the video and no shaders on it; Android saves what the screen shows.
 - The mini player stays inside the app instead of floating over others.
 - SFTP, SMB, FTP and WebDAV go through GVfs (`gvfs-backends`, `gvfs-fuse`). The system asks for the password and can keep it in its
   keyring; the app never sees it. After a restart, open the server under Network once before continuing one of its videos.
 - No Quick Settings tile. A backup from Android cannot be restored here, nor the other way round.
 - Brightness needs a backlight that systemd-logind can set; otherwise the video itself is darkened.
 
-Only here: Settings > Library and backup > Video folders, and keys (space, arrows, n, p, f, comma, period, Escape).
+Only here: Settings > Library and backup > Video folders, and f for full screen.
 
 ## Code
 

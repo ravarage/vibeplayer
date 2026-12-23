@@ -83,6 +83,21 @@ class DevicePolicyTest {
     }
 
     @Test
+    fun `light software decoding comes last and never for av1`() {
+        val tried = mutableListOf<FormatProfile>()
+        repeat(4) {
+            val r = resolve(dimensity, VideoFormat.H264_10BIT)
+            tried += r.profile
+            PlaybackTuning.record(r.tuning!!.case, r.tuning!!.candidate, 2000, 400)
+        }
+        assertEquals(listOf(false, false, false, true), tried.map { it.light })
+        assertEquals(tried.first().copy(light = true, reason = tried.last().reason), tried.last())
+        val none = gen2.copy(decoders = threeCodecs)
+        val fhdAv1 = DevicePolicy.candidates(none, VideoFormat.AV1, fhd, tried.first(), vulkanAvailable = true, software = false)
+        assertFalse(fhdAv1.any { it.light })
+    }
+
+    @Test
     fun `h264 zero-copy is never tried on the chip where it stalls`() {
         repeat(4) {
             val r = resolve(redwood, VideoFormat.H264_8BIT)

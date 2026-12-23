@@ -59,6 +59,8 @@ Source of truth for task status is `PROGRESS.md` and `TASKS.md`; this is a summa
 - P15-01..05 best setup for each phone, hardware AV1, hardware / software choice, one APK for every 64-bit processor
   (0.10.0): needs the POCO and, for most of it, a phone with another chip.
 - P16-01, P17-02 app for Linux phones with the Android app's screens (0.10.0): run on a PC only.
+- P19-01..04 deinterlacing, saved frames, keys, lighter decoding (0.10.0): tools/shower_check.sh, and by hand a keyboard and a
+  real interlaced video.
 - P17-01 Android 8 and newer (0.10.0): needs shower_check on the POCO and a phone with an older Android.
 
 ## Planned
@@ -91,6 +93,15 @@ After the checks above, in this order if wanted:
 - The release is signed with a debug key (see README).
 
 ## Ideas
+
+Hardware techniques looked at 2026-12-23 and left out:
+
+- Vulkan Video decoding (FFmpeg's `vulkan` hwdec): needs FFmpeg built with Vulkan and a driver with the video extensions, which the
+  reference phone's does not promise. MediaCodec reaches the same decoder block on every phone.
+- Zero-copy MediaCodec frames on Vulkan: mpv 0.41 has the AImageReader path for OpenGL ES only.
+- MediaCodec for VP8, MPEG-2, MPEG-4 and VC-1: small, old formats that software decodes with a few percent of the CPU, and their
+  hardware decoders are often missing or faulty.
+- `mediacodec_embed` (the display hardware shows the frames, the GPU sleeps): saves power but cannot draw subtitles.
 
 Network playback (links, SFTP, SMB, FTP, WebDAV, DLNA as a client, M3U / IPTV) is in scope since 2026-10-21 (P13).
 Casting (Chromecast, DLNA send-to-TV) stays a non-goal (SPEC.md), decided with the owner 2026-10-20: on a TV the TV decodes

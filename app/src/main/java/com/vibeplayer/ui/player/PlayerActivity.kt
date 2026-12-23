@@ -1,6 +1,7 @@
 package com.vibeplayer.ui.player
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Rect
@@ -130,6 +131,12 @@ class PlayerActivity : ComponentActivity() {
     @Volatile private var currentVideoPath: String = "/sdcard/Movies/vibeplayer-test/ichiban.mp4"
     // State: a content:// title is resolved off the main thread after the first composition.
     private var currentVideoTitle: String by mutableStateOf("ichiban.mp4")
+
+    private var controlsVisible by mutableStateOf(true)
+    private var isLocked by mutableStateOf(false)
+    private var panelOpen = false
+    private var aspectIndicatorText by mutableStateOf("")
+    private var aspectIndicatorTrigger by mutableStateOf(0L)
     /** P7-02: content:// URI whose display name / fd are resolved on IO (see resolveContentOnIo). */
     @Volatile private var pendingContentUri: Uri? = null
 
@@ -202,6 +209,79 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    /** Before the views see it: Compose would take the arrows and the space bar to walk through the buttons. */
+    @SuppressLint("RestrictedApi") // Activity.dispatchKeyEvent is public; only AndroidX's override of it is marked.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val letters = event.device?.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC
+        val key = if (isLocked || panelOpen || isInPictureInPictureMode || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed) null
+        else PlayerKey.of(event.keyCode, letters, controlsVisible)
+        if (key == null) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && (event.repeatCount == 0 || key.repeats)) onPlayerKey(key)
+        return true
+    }
+
+    private fun onPlayerKey(key: PlayerKey) {
+        fun volume(steps: Int) {
+            applyVolumeLevel(currentVolumeLevel() + steps)
+            _triggerVolumeIndicatorFlow.value = System.currentTimeMillis()
+        }
+        val step = viewModel.skipSeconds.value.toDouble()
+        when (key) {
+            PlayerKey.PLAY_PAUSE -> playerEngine.togglePause()
+            PlayerKey.BACK_STEP -> playerEngine.seekRelative(-step, exact = true)
+            PlayerKey.FORWARD_STEP -> playerEngine.seekRelative(step, exact = true)
+            PlayerKey.NEXT -> viewModel.skipToNeighbour(forward = true)
+            PlayerKey.PREVIOUS -> viewModel.skipToNeighbour(forward = false)
+            PlayerKey.FRAME_BACK -> playerEngine.frameStep(false)
+            PlayerKey.FRAME_FORWARD -> playerEngine.frameStep(true)
+            PlayerKey.VOLUME_UP -> volume(1)
+            PlayerKey.VOLUME_DOWN -> volume(-1)
+            PlayerKey.SLOWER, PlayerKey.FASTER -> {
+                val speed = (playerEngine.state.value.speed + if (key == PlayerKey.FASTER) 0.25 else -0.25).coerceIn(0.25, 4.0)
+                viewModel.setSpeed(speed)
+                viewModel.persistSpeed(speed)
+                playerEngine.showOnScreenMessage("Speed ${HoldGesture.label(speed)}")
+            }
+            PlayerKey.ASPECT -> cycleAspect()
+            PlayerKey.SAVE_FRAME -> saveFrame()
+            PlayerKey.CONTROLS -> controlsVisible = !controlsVisible
+        }
+    }
+
+    private fun cycleAspect() {
+        val modes = listOf("fit", "crop", "stretch", "16:9", "4:3")
+        val next = modes[(modes.indexOf(playerEngine.state.value.aspect ?: "fit").coerceAtLeast(0) + 1) % modes.size]
+        viewModel.setAspect(next)
+        aspectIndicatorText = next
+        aspectIndicatorTrigger = System.currentTimeMillis()
+    }
+
+    private val requestStorageForFrame = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) saveFrame() }
+
+    private fun saveFrame() {
+        // Before Android 10 an app needs a permission to add a picture.
+        val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
+        if (Build.VERSION.SDK_INT < 29 && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            requestStorageForFrame.launch(permission)
+            return
+        }
+        lifecycleScope.launch {
+            val name = FrameSaver.fileName(currentVideoTitle, playerEngine.currentPositionMs())
+            val frame = playerEngine.copyFrame()
+            val saved = frame != null && withContext(Dispatchers.IO) {
+                try {
+                    FrameSaver.save(applicationContext, frame, name)
+                    true
+                } catch (e: Exception) { // IOException, or whatever a ROM's media provider throws
+                    Log.w("VP", "Frame not saved: ${e.message}")
+                    false
+                }
+            }
+            Log.i("VP", "Save frame: saved=$saved ${frame?.width}x${frame?.height}")
+            playerEngine.showOnScreenMessage(if (saved) "Saved to Pictures/Vibe Player" else "The frame could not be saved")
+        }
     }
 
     /** Media volume plus the mpv boost as one level (0..[VolumeBoost.totalLevels]). */
@@ -568,8 +648,6 @@ class PlayerActivity : ComponentActivity() {
                 intent.getStringExtra("debug_overlay")?.toBooleanStrictOrNull() == true
             )
             var showDebugOverlay by remember { mutableStateOf(initialDebugOverlay) }
-            var controlsVisible by remember { mutableStateOf(true) }
-            var isLocked by remember { mutableStateOf(false) }
             val pinControls by pinControlsFlow.collectAsState()
             LaunchedEffect(pinControls) {
                 if (pinControls) controlsVisible = true
@@ -579,9 +657,7 @@ class PlayerActivity : ComponentActivity() {
             LaunchedEffect(playerState.paused) {
                 if (playerState.paused && !isLocked) controlsVisible = true
             }
-            var aspectIndicatorText by remember { mutableStateOf("") }
             var showAspectIndicator by remember { mutableStateOf(false) }
-            var aspectIndicatorTrigger by remember { mutableStateOf(0L) }
 
             LaunchedEffect(aspectIndicatorTrigger) {
                 if (aspectIndicatorTrigger > 0L) {
@@ -681,6 +757,8 @@ class PlayerActivity : ComponentActivity() {
                                 onSetSubDelay = { viewModel.setSubDelay(it) },
                                 onSetAudioDelay = { viewModel.setAudioDelay(it) },
                                 onToggleMode = { viewModel.togglePlaybackMode() },
+                                onSaveFrame = { saveFrame() },
+                                onPanelOpen = { panelOpen = it },
                                 onSetSoftwareDecoding = { viewModel.setSoftwareDecoding(it) },
                                 nightMode = nightMode,
                                 onToggleNightMode = { viewModel.setNightMode(!nightMode) },
@@ -711,15 +789,7 @@ class PlayerActivity : ComponentActivity() {
                                     onSetSpeed = { viewModel.setFolderSpeed(it) },
                                     onSetAutoSkip = { viewModel.setFolderAutoSkip(it) }
                                 ),
-                                onCycleAspect = {
-                                    val modes = listOf("fit", "crop", "stretch", "16:9", "4:3")
-                                    val current = playerState.aspect ?: "fit"
-                                    val currentIndex = modes.indexOf(current).let { if (it >= 0) it else 0 }
-                                    val nextMode = modes[(currentIndex + 1) % modes.size]
-                                    viewModel.setAspect(nextMode)
-                                    aspectIndicatorText = nextMode
-                                    aspectIndicatorTrigger = System.currentTimeMillis()
-                                },
+                                onCycleAspect = { cycleAspect() },
                                 onLoadSubtitle = {
                                     try {
                                         openSubtitleLauncher.launch(SubtitleCommands.OPEN_DOCUMENT_MIME_TYPES)

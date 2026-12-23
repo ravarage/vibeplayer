@@ -44,6 +44,7 @@ Everything new in 0.10.0 (marked **new**) has not run on a phone yet; other open
 - Gestures: brightness and volume (vertical swipes), seek (horizontal swipe), double-tap skip, pinch zoom and pan, hold for fast
   playback, lock, haptics
 - Speed 0.25x to 4x with pitch correction; aspect modes (fit, crop, stretch, 16:9, 4:3); frame step, A-B repeat, loop, rotate, sleep timer
+- Keyboard, gamepad and remote control; save a frame as a picture (**new**)
 - Next file with an "Up next" countdown, and a play queue (**new**)
 - Chapters with skip opening / ending (also automatic), resume with Start over, bookmarks
 - Position, tracks, speed, aspect and delays remembered per file; tracks, speed and auto-skip per folder
@@ -55,6 +56,7 @@ Everything new in 0.10.0 (marked **new**) has not run on a phone yet; other open
   software can be chosen per format and per video (**new**)
 - Efficient mode, and Quality mode with shaders: Anime4K (A, B, C), FSRCNNX, RAVU and Snapdragon GSR, switchable while watching and
   comparable with the original
+- Deinterlacing for TV recordings and channels (**new**)
 - Brightness, contrast, saturation and gamma; experimental HDR output on Vulkan
 - Renderer: Auto, OpenGL ES or Vulkan (experimental), with a Vulkan -> OpenGL ES -> software fallback
 

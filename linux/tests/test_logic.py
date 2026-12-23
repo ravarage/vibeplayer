@@ -165,6 +165,11 @@ class Library(unittest.TestCase):
         self.assertEqual((library.count(1), library.count(23)), ("1 video", "23 videos"))
         self.assertEqual((library.resolution(1920, 1080), library.file_size(512 << 20)), ("1080p", "512.0 MB"))
 
+    def test_frame_name(self):
+        self.assertEqual(library.frame_name("A/B: C.mkv", 3723.9), "A_B_ C 01-02-03.png")
+        self.assertEqual(library.frame_name("Show S01.E02", -1), "Show S01.E02 00-00-00.png")
+        self.assertEqual(library.frame_name("", 0), "Video 00-00-00.png")
+
     def test_search_and_sort(self):
         videos = [library.Video("/a/[Group] Frieren_Ep.10.mkv", 5, 1), library.Video("/a/Frieren Ep 2.mkv", 9, 3)]
         self.assertEqual(len(library.search(videos, "frieren ep")), 2)

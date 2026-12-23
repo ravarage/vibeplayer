@@ -60,7 +60,7 @@ object PlaybackTuning {
         return "${format.formatKey}/$size/$rate/${if (clip?.tenBit == true) 10 else 8}${if (software) "/sw" else ""}"
     }
 
-    fun candidateId(p: FormatProfile): String = "${p.decodeMode.hwdec}+${p.preferredRenderer.name.lowercase()}+${p.vo}"
+    fun candidateId(p: FormatProfile): String = "${p.decodeMode.hwdec}+${p.preferredRenderer.name.lowercase()}+${p.vo}${if (p.light) "+light" else ""}"
 
     private fun sampleKey(case: String, candidate: String) = "$case|$candidate"
 

@@ -78,6 +78,8 @@ streams, pipes/redirects) raises `Refused` and the check FAILs.
 | p14_time_left | Tapping the length at the seek bar shows the time left (P14) |
 | p14_queue | A video queued from the library plays before the next file of the folder (P14) |
 | p15_decoder | More > Video decoder switches the playing file to software and back (P15) |
+| p19_deinterlace | More > Deinterlace switches on and off while the picture keeps moving (P19) |
+| p19_save_frame | More > Save this frame puts a picture into Pictures/Vibe Player (P19; leaves one small picture there) |
 | no_fatal | no `FATAL EXCEPTION` / `ANR in com.vibeplayer` / native crash seen in logcat or the crash buffer (scanned before every logcat clear and after each check) |
 
 Manual (printed in summary.md, never faked): pinch zoom, haptics, audio quality.

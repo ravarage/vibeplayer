@@ -48,7 +48,9 @@ data class FormatProfile(
     val glesVo: String? = null,
     val glesReason: String? = null,
     /** MediaCodec clock hint policy (format_table.json "operatingRate", see [OperatingRate]). */
-    val operatingRate: OperatingRatePolicy = OperatingRatePolicy.AUTO
+    val operatingRate: OperatingRatePolicy = OperatingRatePolicy.AUTO,
+    /** Software decoding that leaves out the loop filter on frames no other frame is built from: less work, slightly blockier. */
+    val light: Boolean = false
 )
 
 /** The case and the candidate that dropped frames are counted for. */
