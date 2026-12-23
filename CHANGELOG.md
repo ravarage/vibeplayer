@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Built in a cloud session without the phone; `tools/shower_check.sh` runs the device checks.
 
 ### Added
+- **Best settings for each phone (P15)**: the app reads the phone's video decoders and graphics chip, starts with what
+  suits them, counts dropped frames and changes the setup for the next video when it stutters.
+- **AV1 in hardware** on phones that have a decoder for it.
+- **Hardware or software decoder**: per format in Settings > Playback > Video decoders, and for the current video in
+  More > Video decoder.
+- **Compat APK** for processors older than Snapdragon 855; the standard APK says so there instead of crashing.
 - **Play queue (P14-04)**: long-press a video > Play next or Add to queue; queued videos play before the next file
   of the folder. More > Queue in the player shows, reorders and clears it. It lasts until the app is closed.
 - **Second subtitle (P14-05)**: Subtitles > Second subtitle shows another track at the top along with the first;
@@ -29,6 +35,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- Network videos were always decoded in software; they now use the hardware decoder.
+- Less work while playing: the media session is not rebuilt for every frame while the controls show, and a paused
+  player no longer wakes up twice a second.
 - Two settings changed quickly after each other could undo the first one; so could a position save and a track,
   speed, aspect or delay choice at the same moment.
 - Refresh in a folder scanned a fixed test folder instead of the open one.

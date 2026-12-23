@@ -45,9 +45,9 @@
         "vo": "gpu"
       },
       "other": {
-        "hwdec": "no",
+        "hwdec": "mediacodec-copy",
         "operatingRate": "off",
-        "reason": "safe default",
+        "reason": "format not known before opening: hardware decoder if there is one",
         "renderer": "gles",
         "vo": "gpu"
       },
@@ -110,9 +110,9 @@
           "vo": "gpu"
         },
         "other": {
-          "hwdec": "no",
+          "hwdec": "mediacodec-copy",
           "operatingRate": "off",
-          "reason": "safe default",
+          "reason": "format not known before opening: hardware decoder if there is one",
           "renderer": "gles",
           "vo": "gpu"
         },

@@ -3,7 +3,7 @@ may need tuning. The clips are the P12 ones (tools/shower_check.sh pushes them; 
 from . import uix
 from .checks import check, MANUAL, _scroll_find
 from .checks_p11 import _tap_desc, _open_panel, _close_panel
-from .checks_p12 import EP1, PORTRAIT, _find_desc, _need, _play
+from .checks_p12 import EP1, PORTRAIT, _find_desc, _find_desc_scroll, _need, _play
 from .ctx import need
 
 
@@ -133,7 +133,28 @@ def p14_queue(ctx):
     return f"{PORTRAIT} queued from the library, Next played it instead of p12_ep02"
 
 
+@check("p15_decoder", "More > Video decoder switches the playing file to software and back (P15)")
+def p15_decoder(ctx):
+    _play(ctx, EP1)
+    start = ctx.log.wait(r"hwdec=(\S+)", 8, since=ctx.log.mark(), tag="VP-Check")
+    need(start and start[1].group(1).startswith("mediacodec"), "the clip did not start on the hardware decoder")
+    for wanted in ("no", "mediacodec"):
+        _open_panel(ctx, "more", "More", "more_panel")
+        row = _find_desc_scroll(ctx, "video_decoder")
+        need(row, "no 'Video decoder' row in More")
+        m = ctx.log.mark()
+        ctx.phone.tap(*uix.center(row))
+        need(ctx.log.wait(rf"hwdec={wanted}\S* vo=", 15, since=m, tag="VP-Check"), f"decoder did not change to {wanted}")
+        ctx.sleep(2)
+        ctx.shot(f"decoder_{wanted}")
+        _close_panel(ctx)
+    return "hardware -> software -> hardware on the same file"
+
+
 MANUAL.extend([
+    ("p15_devices", "Decoder choice on another phone (P15)",
+     "Install on a phone with another chip. Settings > Playback > Video decoders names the chip and lists its decoders. Play an "
+     "AV1, HEVC and H.264 file for a minute each: logcat VP 'Device:' and the debug overlay show the choice, few dropped frames."),
     ("p14_resume_shortcut", "Resume last video from the launcher and Quick Settings (P14)",
      "Long-press the app icon > Resume last: the last half-watched video opens where it stopped. Edit Quick Settings, add "
      "'Resume video', tap it: the same. With nothing half-watched it says 'Nothing to resume' and opens the library."),

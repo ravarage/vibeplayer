@@ -40,7 +40,9 @@ android {
 
     sourceSets {
         getByName("main") {
-            jniLibs.directories.add("src/main/jniLibs")
+            // The compat APK (tools/release.sh) carries the libraries of `TUNED=0 native/build.sh`.
+            val generic = project.findProperty("nativeLibs") == "generic"
+            jniLibs.directories.add(if (generic) "../native/out/generic" else "src/main/jniLibs")
         }
     }
 }

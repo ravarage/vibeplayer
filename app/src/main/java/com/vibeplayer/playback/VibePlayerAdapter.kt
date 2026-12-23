@@ -26,6 +26,20 @@ class VibePlayerAdapter(
         invalidateState()
     }
 
+    /** Position, clock and rate of the last published state; Media3 extrapolates from there itself. */
+    private var publishedMs = 0L
+    private var publishedAt = 0L
+    private var publishedRate = 0.0
+
+    /**
+     * mpv reports the position with every frame while the controls show. Rebuilding the session state for each
+     * one kept the main thread busy for nothing, so only a jump (seek, stall, stale start) is published.
+     */
+    fun notifyPosition(positionMs: Long) {
+        val elapsed = android.os.SystemClock.elapsedRealtime() - publishedAt
+        if (isPositionJump(positionMs, publishedMs, elapsed, publishedRate)) invalidateState()
+    }
+
     override fun getState(): State {
         val state = engine.state.value
         val path = service.currentPath.value
@@ -84,6 +98,10 @@ class VibePlayerAdapter(
 
         val currentPos = engine.position.value.coerceAtLeast(0L)
 
+        publishedMs = currentPos
+        publishedAt = android.os.SystemClock.elapsedRealtime()
+        publishedRate = if (state.paused || playbackState != Player.STATE_READY) 0.0 else state.speed
+
         return State.Builder()
             .setAvailableCommands(commands)
             .setPlayWhenReady(!state.paused, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
@@ -103,9 +121,13 @@ class VibePlayerAdapter(
             .setIsSeekable(false)
             .build()
 
-    private companion object {
-        const val PREVIOUS_UID = "vibeplayer_previous"
-        const val NEXT_UID = "vibeplayer_next"
+    internal companion object {
+        private const val PREVIOUS_UID = "vibeplayer_previous"
+        private const val NEXT_UID = "vibeplayer_next"
+        private const val JUMP_MS = 500L
+
+        fun isPositionJump(positionMs: Long, publishedMs: Long, elapsedMs: Long, rate: Double): Boolean =
+            kotlin.math.abs(positionMs - (publishedMs + elapsedMs * rate)) > JUMP_MS
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {

@@ -1,0 +1,196 @@
+package com.vibeplayer.player
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class DevicePolicyTest {
+    private val fourK = HwDecoder(tenBit = true, maxWidth = 4096, maxHeight = 2176)
+    private val threeCodecs = mapOf(VideoFormat.H264_8BIT to fourK.copy(tenBit = false), VideoFormat.HEVC to fourK, VideoFormat.VP9 to fourK)
+    private val withAv1 = threeCodecs + (VideoFormat.AV1 to HwDecoder(true, 8192, 4320))
+
+    private val redwood = DeviceProfile("SM7325", "Adreno (TM) 642L", (1 shl 22) or (1 shl 12), threeCodecs)
+    private val gen2 = DeviceProfile("SM8550", "Adreno (TM) 740", (1 shl 22) or (3 shl 12), withAv1)
+    private val dimensity = DeviceProfile("MT6893Z/CZA", "Mali-G77 MC9", (1 shl 22) or (3 shl 12), withAv1)
+    private val sd845 = DeviceProfile("SDM845", "Adreno (TM) 630", (1 shl 22) or (1 shl 12), threeCodecs)
+
+    private val fhd = ClipInfo(VideoFormat.AV1, 24.0, 1920, 1080)
+    private val uhd = ClipInfo(VideoFormat.HEVC, 60.0, 3840, 2160, tenBit = true)
+
+    private val shipped = java.io.File("src/main/assets/format_table.json").readText()
+
+    @Before
+    fun defaultTable() {
+        FormatProfileTable.install(shipped, "another-driver")
+    }
+
+    @After
+    fun reset() {
+        PlaybackTuning.install(null, emptyMap())
+        FormatProfileTable.resetToBuiltIn()
+    }
+
+    private fun resolve(
+        device: DeviceProfile, format: VideoFormat, clip: ClipInfo? = fhd.copy(format = format), software: Boolean = false,
+        mode: PlaybackMode = PlaybackMode.EFFICIENT, renderer: RendererSetting = RendererSetting.AUTO, vulkan: Boolean = true
+    ): ResolvedConfiguration {
+        PlaybackTuning.install(device, PlaybackTuning.samples)
+        return FormatProfileTable.resolve(format, mode, renderer, vulkan, clip, software)
+    }
+
+    private fun ResolvedConfiguration.setup() = Triple(decodeMode, renderer, vo)
+
+    private val direct = Triple(DecodeMode.MEDIACODEC_ZERO_COPY, Renderer.GLES, "gpu")
+
+    @Test
+    fun `av1 uses the hardware decoder where the phone has one`() {
+        assertEquals(direct, resolve(gen2, VideoFormat.AV1).setup())
+        assertEquals("h264,hevc,vp9,av1", PlaybackConfig().getOptionTable()["hwdec-codecs"])
+        assertEquals(direct, resolve(dimensity, VideoFormat.AV1).setup())
+    }
+
+    @Test
+    fun `av1 stays on dav1d where the phone has no decoder`() {
+        assertEquals(Triple(DecodeMode.SOFTWARE, Renderer.VULKAN, "gpu"), resolve(redwood, VideoFormat.AV1).setup())
+        assertEquals("h264,hevc,vp9", PlaybackConfig().getOptionTable()["hwdec-codecs"])
+        // Vulkan 1.1 is stated: OpenGL ES first, Vulkan only if that stutters (the driver may be newer).
+        assertEquals(Triple(DecodeMode.SOFTWARE, Renderer.GLES, "gpu"), resolve(sd845, VideoFormat.AV1).setup())
+    }
+
+    @Test
+    fun `a clip beyond the hardware decoder is decoded in software`() {
+        val eightBitOnly = gen2.copy(decoders = mapOf(VideoFormat.HEVC to HwDecoder(false, 1920, 1088)))
+        assertEquals(DecodeMode.SOFTWARE, resolve(eightBitOnly, VideoFormat.HEVC, fhd.copy(format = VideoFormat.HEVC, tenBit = true)).decodeMode)
+        assertEquals(DecodeMode.SOFTWARE, resolve(eightBitOnly, VideoFormat.HEVC, uhd.copy(tenBit = false)).decodeMode)
+        val upright = ClipInfo(VideoFormat.HEVC, 30.0, 1080, 1920)
+        assertEquals(DecodeMode.MEDIACODEC_ZERO_COPY, resolve(eightBitOnly, VideoFormat.HEVC, upright).decodeMode)
+    }
+
+    @Test
+    fun `the measured chip keeps every measured row`() {
+        val clip = ClipInfo(VideoFormat.OTHER, 24.0, 1920, 1080)
+        for (format in VideoFormat.entries) for (vulkan in listOf(true, false)) for (mode in PlaybackMode.entries) for (setting in RendererSetting.entries) {
+            for (size in listOf(clip, clip.copy(width = 3840, height = 2160))) {
+                PlaybackTuning.install(null, emptyMap())
+                val before = FormatProfileTable.resolve(format, mode, setting, vulkan, size.copy(format = format))
+                assertEquals("$format $vulkan $mode $setting", before.setup(), resolve(redwood, format, size.copy(format = format), mode = mode, renderer = setting, vulkan = vulkan).setup())
+            }
+        }
+    }
+
+    @Test
+    fun `h264 zero-copy is never tried on the chip where it stalls`() {
+        repeat(4) {
+            val r = resolve(redwood, VideoFormat.H264_8BIT)
+            assertEquals(DecodeMode.MEDIACODEC_COPY, r.decodeMode)
+            PlaybackTuning.recordFailure(r.tuning!!.case, r.tuning!!.candidate)
+        }
+    }
+
+    @Test
+    fun `no trials with a measured driver, in quality mode or with a chosen renderer`() {
+        assertTrue(resolve(gen2, VideoFormat.HEVC).tuning != null)
+        assertNull(resolve(gen2, VideoFormat.HEVC, mode = PlaybackMode.QUALITY).tuning)
+        assertNull(resolve(gen2, VideoFormat.HEVC, renderer = RendererSetting.GLES).tuning)
+        FormatProfileTable.install(shipped, "c0b92d25178c8b21")
+        assertNull(resolve(redwood, VideoFormat.AV1).tuning)
+    }
+
+    @Test
+    fun `software can be chosen for every format`() {
+        for (device in listOf(redwood, gen2, dimensity, sd845)) for (format in DevicePolicy.HARDWARE_FORMATS + VideoFormat.OTHER) {
+            for (mode in PlaybackMode.entries) {
+                val r = resolve(device, format, software = true, mode = mode)
+                assertEquals(DecodeMode.SOFTWARE, r.decodeMode)
+                assertTrue(r.softwareChosen)
+            }
+        }
+    }
+
+    @Test
+    fun `a software choice also holds for files whose format is found out later`() {
+        PlaybackTuning.install(gen2, emptyMap())
+        PlaybackConfig.softwareForUnknown = setOf(VideoFormat.H264_8BIT, VideoFormat.AV1)
+        try {
+            assertEquals("hevc,vp9", PlaybackConfig().getOptionTable()["hwdec-codecs"])
+        } finally {
+            PlaybackConfig.softwareForUnknown = emptySet()
+        }
+        assertEquals("h264,hevc,vp9,av1", PlaybackConfig().getOptionTable()["hwdec-codecs"])
+    }
+
+    @Test
+    fun `quality mode decodes av1 in hardware too`() {
+        val r = resolve(gen2, VideoFormat.AV1, mode = PlaybackMode.QUALITY)
+        assertEquals(Triple(DecodeMode.MEDIACODEC_COPY, Renderer.VULKAN, "gpu-next"), r.setup())
+    }
+
+    @Test
+    fun `a stuttering setup is replaced and the best one stays when all stutter`() {
+        val order = mutableListOf<String>()
+        val rates = listOf(300L, 100L, 200L)
+        for (drops in rates) {
+            val key = resolve(gen2, VideoFormat.H264_8BIT).tuning!!
+            order += key.candidate
+            PlaybackTuning.record(key.case, key.candidate, 500, drops / 3)
+            assertEquals("not judged on a few seconds", key, resolve(gen2, VideoFormat.H264_8BIT).tuning)
+            PlaybackTuning.record(key.case, key.candidate, 1_000, drops)
+        }
+        assertEquals(listOf("mediacodec+gles+gpu", "mediacodec-copy+gles+gpu", "mediacodec-copy+vulkan+gpu-next"), order)
+        assertEquals(order[1], resolve(gen2, VideoFormat.H264_8BIT).tuning!!.candidate)
+        // Another size is another case.
+        assertEquals(order[0], resolve(gen2, VideoFormat.H264_8BIT, ClipInfo(VideoFormat.H264_8BIT, 24.0, 1280, 720)).tuning!!.candidate)
+    }
+
+    @Test
+    fun `a smooth setup stays and a failed one is left at once`() {
+        val key = resolve(dimensity, VideoFormat.VP9).tuning!!
+        PlaybackTuning.record(key.case, key.candidate, 5_000, 10)
+        assertEquals(key, resolve(dimensity, VideoFormat.VP9).tuning)
+        PlaybackTuning.recordFailure(key.case, key.candidate)
+        assertEquals("mediacodec-copy+gles+gpu", resolve(dimensity, VideoFormat.VP9).tuning!!.candidate)
+        val large = resolve(dimensity, VideoFormat.HEVC, uhd).tuning!!
+        PlaybackTuning.recordFailure(large.case, large.candidate)
+        assertEquals("4K never goes to copy-back", DecodeMode.SOFTWARE, resolve(dimensity, VideoFormat.HEVC, uhd).decodeMode)
+    }
+
+    @Test
+    fun `windows that say nothing are left out`() {
+        fun w(elapsed: Long = 10_000, moved: Long = 10_000, before: Long = 5, now: Long = 8, fps: Double = 24.0, speed: Double = 1.0) =
+            PlaybackTuning.window(elapsed, moved, before, now, fps, speed, 120.0)
+        assertEquals(240L to 3L, w())
+        assertNull("seek", w(moved = 95_000))
+        assertNull("buffering", w(moved = 4_000))
+        assertNull("new handle", w(now = 0))
+        assertNull("speed", w(speed = 1.5))
+        assertNull("unknown rate", w(fps = 0.0))
+        assertNull("more frames than the screen shows", w(fps = 240.0))
+    }
+
+    @Test
+    fun `gpu families`() {
+        assertEquals(GpuFamily.ADRENO, GpuFamily.of("Adreno (TM) 642L"))
+        assertEquals(GpuFamily.ADRENO_OLD, GpuFamily.of("Adreno (TM) 540"))
+        assertEquals(GpuFamily.ADRENO, GpuFamily.of("ANGLE (Qualcomm, Vulkan 1.3.128 (Adreno (TM) 740 (0x43050A01)), Qualcomm Driver)"))
+        assertEquals(GpuFamily.MALI, GpuFamily.of("Immortalis-G715 MC11"))
+        assertEquals(GpuFamily.XCLIPSE, GpuFamily.of("ANGLE (Samsung Xclipse 940) on Vulkan 1.3.264"))
+        assertEquals(GpuFamily.POWERVR, GpuFamily.of("PowerVR Rogue GE8320"))
+        assertEquals(GpuFamily.OTHER, GpuFamily.of(null))
+    }
+
+    @Test
+    fun `profile and measurements survive storage`() {
+        assertEquals(gen2, DeviceProfile.decode(gen2.encode()))
+        assertNull(DeviceProfile.decode("soc=x"))
+        assertNull(DeviceProfile.decode(gen2.encode().replace("8192", "many")))
+        assertEquals("Vulkan 1.3", gen2.vulkanText)
+        val samples = mapOf("av1/fhd/30/8|no+gles+gpu" to TuningSample(2_000, 40), "x|y" to TuningSample(failed = true))
+        assertEquals(samples, PlaybackTuning.decode(PlaybackTuning.encode(samples)))
+        assertTrue(PlaybackTuning.decode("junk\n=1\na=b").isEmpty())
+        assertFalse(TuningSample(29_000, 29_000).plus(2_000, 0).frames > TuningSample.FADE_FRAMES)
+    }
+}

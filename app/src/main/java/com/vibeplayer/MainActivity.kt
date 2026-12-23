@@ -38,6 +38,7 @@ import com.vibeplayer.ui.browser.BrowserRoot
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (CpuCheck.closeIfUnsupported(this)) return
         setContent {
             com.vibeplayer.ui.theme.VibeTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {

@@ -49,6 +49,10 @@ The tuned variants are experimental (P9 is not finished). `native/build.sh` is a
 ./gradlew :app:assembleDebug
 ```
 
+For processors older than Cortex-A76 (Snapdragon 845 and older), run `TUNED=0 native/build.sh` once and add
+`-PnativeLibs=generic`. `tools/release.sh` builds this second APK (`-arm64-compat`) by itself when
+`native/out/generic/arm64-v8a` exists.
+
 compileSdk, targetSdk and minSdk are all 37, and the ABI filter is arm64-v8a, so the APK installs only on
 Android 17 arm64 devices.
 

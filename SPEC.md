@@ -9,7 +9,7 @@ device: **POCO X5 Pro 5G (redwood)**, Snapdragon 778G, Adreno GPU, Android 17, a
 - libmpv engine built from mpv-android buildscripts, **arm64-v8a only**.
 - FFmpeg with libdav1d for AV1; dav1d uses all CPU cores.
 - Two playback modes, both with automatic software fallback:
-  - **Efficient**: direct MediaCodec hardware path for H.264/HEVC/VP9, lowest battery, no shaders.
+  - **Efficient**: direct MediaCodec hardware path for H.264/HEVC/VP9 (and AV1 where the phone has a decoder), lowest battery, no shaders.
   - **Quality**: GPU renderer with copy-back hardware decoding so shaders apply.
 - Both Vulkan (gpu-next) and OpenGL ES output supported; the default is chosen by on-device benchmark
   (P6), with a setting to switch.
@@ -70,7 +70,7 @@ Added at the owner's request on 2026-10-21; it was a non-goal until then.
 - No crash or ANR in the flows a task touches (rotate, home and return, screen off and on).
 - Efficient mode: H.264/HEVC/VP9 test clips decode in hardware with 0 dropped frames in 60 s of
   steady playback.
-- AV1 1080p plays in software (dav1d) without sustained drops.
+- AV1 1080p plays in software (dav1d) on the reference phone without sustained drops.
 - `anime_ass.mkv` renders styled ASS (fonts, positioning, karaoke) correctly.
 - From P7 on: tap to first frame under 1 s on a local 1080p file, measured on a release build.
 

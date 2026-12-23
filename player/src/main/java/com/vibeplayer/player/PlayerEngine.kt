@@ -9,6 +9,8 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
@@ -193,6 +195,9 @@ class PlayerEngine(
      * requested config ([setHwdec] changes the handle only).
      */
     @Volatile private var handleHwdec: String? = null
+    private var handleHwdecCodecs: String? = null // command thread
+    /** [leaveCopyBackForLargeVideo] changed this handle's decoder for the current file only. Command thread. */
+    private var movedToZeroCopy = false
     private val watchdog: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "VP-Watchdog").apply { isDaemon = true }
     }
@@ -208,6 +213,7 @@ class PlayerEngine(
 
     private val _position = MutableStateFlow(0L)
     val position: StateFlow<Long> = _position.asStateFlow()
+    val isSurfaceAttached: Boolean get() = attachedSurface != null
 
     private val _stats = MutableStateFlow(PlayerStats())
     val stats: StateFlow<PlayerStats> = _stats.asStateFlow()
@@ -341,7 +347,7 @@ class PlayerEngine(
         val stateSnapshot = "$stateStr|$dur|$hwdec|$vo|$speed|$aspect|$aid|$sid|$path|$pip|$renderer"
         val now = System.currentTimeMillis()
         val stateChanged = stateSnapshot != lastCheckSnapshot
-        val timeDue = (now - lastCheckLogTimeMs) >= 2000L
+        val timeDue = (now - lastCheckLogTimeMs) >= CHECK_LOG_PERIOD_MS
 
         if (force || stateChanged || (stateStr == "playing" && timeDue)) {
             lastCheckSnapshot = stateSnapshot
@@ -374,6 +380,7 @@ class PlayerEngine(
         private const val DETACH_TIMEOUT_MS = 1500L
         private const val INITIAL_CONFIG_WAIT_MS = 600L
         /** Position reads for skip/save: a stalled core never answers. */
+        private const val CHECK_LOG_PERIOD_MS = 2_000L
         const val POSITION_READ_TIMEOUT_MS = 1_000L
         /** hwdec-current must read "no" this long, and playback must have restarted this long ago, to count. */
         const val FALLBACK_GRACE_PERIOD_MS = 1500L
@@ -406,7 +413,7 @@ class PlayerEngine(
             if (!hasFilePath || durationMs <= 0 || codec.isNullOrEmpty()) {
                 return false
             }
-            val hwdecCodecs = setOf("h264", "hevc", "vp9")
+            val hwdecCodecs = PlaybackConfig.allowedHwdecCodecs()
             val isHwdecCodec = hwdecCodecs.any { codec.lowercase().contains(it) }
             if (!isHwdecCodec) return false
             val isNo = hwdec == "no" || hwdec.isEmpty()
@@ -925,7 +932,7 @@ class PlayerEngine(
     private fun scheduleFallbackCheck() {
         val current = _state.value
         val codec = current.videoCodec
-        if (codec == null || !setOf("h264", "hevc", "vp9").any { codec.lowercase().contains(it) }) {
+        if (codec == null || !PlaybackConfig.allowedHwdecCodecs().any { codec.lowercase().contains(it) }) {
             return
         }
         fallbackCheckJob?.cancel()
@@ -1038,9 +1045,13 @@ class PlayerEngine(
         checkScope.launch {
             firstFrameReady.first { it }
             emitCheckLog(force = true)
-            while (isActive) {
-                delay(500)
+            // On every change, and every two seconds while playing; a paused player wakes nothing up.
+            combine(_state, _isInPip) { state, _ -> state }.collectLatest { state ->
                 emitCheckLog()
+                while (!state.paused && !state.eof) {
+                    delay(CHECK_LOG_PERIOD_MS)
+                    emitCheckLog()
+                }
             }
         }
     }
@@ -1089,6 +1100,8 @@ class PlayerEngine(
             MpvNative.setOptionString(handle, key, value)
         }
         handleHwdec = optionTable["hwdec"]
+        handleHwdecCodecs = optionTable["hwdec-codecs"]
+        movedToZeroCopy = false
         if (playbackConfig.debugMpvOptions.isNotEmpty()) {
             Log.i("VP", "Debug mpv_opts applied at init: ${playbackConfig.debugMpvOptions}")
         }
@@ -1450,6 +1463,13 @@ class PlayerEngine(
 
             applyShaderPresetInternal()
 
+            if (movedToZeroCopy) {
+                movedToZeroCopy = false
+                playbackConfig.getOptionTable()["hwdec"]?.let {
+                    MpvNative.setPropertyString(handle, "hwdec", it)
+                    handleHwdec = it
+                }
+            }
             val software = StallPolicy.softwareAfterStall(softwareRecoveryIdentity, identity)
             if (software && !hwdecForcedSoftware) {
                 MpvNative.setPropertyString(handle, "hwdec", "no")
@@ -1469,8 +1489,16 @@ class PlayerEngine(
             // other decoder rejects the AVOption ("AVOption 'operating_rate' not found").
             val hwdecForFile = if (hwdecForcedSoftware) "no" else handleHwdec
             val handleOptions = playbackConfig.getOptionTable()
+            // A handle built before this phone's decoders were known (first start) still has the default list.
+            handleOptions["hwdec-codecs"]?.takeIf { it != handleHwdecCodecs }?.let {
+                MpvNative.setPropertyString(handle, "hwdec-codecs", it)
+                handleHwdecCodecs = it
+            }
             val clipFormat = clip?.format
-            val ratePolicy = if (clipFormat != null) FormatProfileTable.getProfile(clipFormat).operatingRate else OperatingRatePolicy.OFF
+            val ratePolicy = when {
+                clipFormat == null -> OperatingRatePolicy.OFF
+                else -> (currentResolvedConfig?.profile?.takeIf { it.format == clipFormat } ?: FormatProfileTable.getProfile(clipFormat)).operatingRate
+            }
             val rate = OperatingRate.hint(ratePolicy, hwdecForFile, clip, handleOptions["hwdec-codecs"], handleOptions["gpu-api"])
             val rateOption = OperatingRate.loadOption(rate, playbackConfig.debugMpvOptions)
             if (rateOption != null) {
@@ -1650,6 +1678,23 @@ class PlayerEngine(
     private fun publishVideoSize() {
         val (w, h) = VideoRotation.displaySize(rawVideoWidth, rawVideoHeight, videoRotate)
         _state.update { if (it.videoWidth == w && it.videoHeight == h) it else it.copy(videoWidth = w, videoHeight = h) }
+        if (FormatProfileTable.isAboveCopyBackLimit(ClipInfo(VideoFormat.OTHER, width = w, height = h))) leaveCopyBackForLargeVideo()
+    }
+
+    /**
+     * A network file's size is only known once it plays. Copy-back cannot carry 4K (FormatProfileTable rule 7),
+     * so such a file moves to zero-copy then; local files got the right decoder before opening.
+     */
+    private fun leaveCopyBackForLargeVideo() {
+        executeCommand {
+            assertCommandThread()
+            if (handle == 0L || currentFormat != VideoFormat.OTHER || playbackConfig.renderer != Renderer.GLES) return@executeCommand
+            if (handleHwdec != DecodeMode.MEDIACODEC_COPY.hwdec || hwdecForcedSoftware) return@executeCommand
+            Log.i("VP", "Large video of unknown format: copy-back -> zero-copy")
+            MpvNative.setPropertyString(handle, "hwdec", DecodeMode.MEDIACODEC_ZERO_COPY.hwdec)
+            handleHwdec = DecodeMode.MEDIACODEC_ZERO_COPY.hwdec
+            movedToZeroCopy = true
+        }
     }
 
     /** Last file/renderer/preset the "Anime4K needs Vulkan" notice was shown for. */
@@ -1859,7 +1904,8 @@ class PlayerEngine(
         val fromTable = current.formatProfile?.takeIf { it.vo == current.voOverride && it.renderer == current.renderer }
             ?: return current.copy(renderer = Renderer.GLES)
         val resolved = FormatProfileTable.resolve(
-            fromTable.format, current.mode, RendererSetting.AUTO, isVulkanAvailableForFormat = false, clip = lastLoad?.clip
+            fromTable.format, current.mode, RendererSetting.AUTO, isVulkanAvailableForFormat = false, clip = lastLoad?.clip,
+            software = fromTable.softwareChosen
         )
         setCurrentFormatProfile(resolved)
         return current.copy(
@@ -1926,11 +1972,30 @@ class PlayerEngine(
     fun togglePlaybackMode(
         userRendererSetting: RendererSetting = RendererSetting.AUTO,
         isVulkanAvailableForFormat: Boolean? = null
+    ) = resolveAgain(userRendererSetting, isVulkanAvailableForFormat) { mode, software ->
+        (if (mode == PlaybackMode.QUALITY) PlaybackMode.EFFICIENT else PlaybackMode.QUALITY) to software
+    }
+
+    /** Hardware or software decoding for the current file; the next file follows the settings again. */
+    fun setSoftwareDecoding(
+        software: Boolean,
+        userRendererSetting: RendererSetting = RendererSetting.AUTO,
+        isVulkanAvailableForFormat: Boolean? = null
+    ) = resolveAgain(userRendererSetting, isVulkanAvailableForFormat) { mode, _ ->
+        PlaybackConfig.softwareForUnknown = emptySet()
+        mode to software
+    }
+
+    /** Resolves the current file's configuration again with another mode or decoder and rebuilds the handle. */
+    private fun resolveAgain(
+        userRendererSetting: RendererSetting,
+        isVulkanAvailableForFormat: Boolean?,
+        change: (mode: PlaybackMode, software: Boolean) -> Pair<PlaybackMode, Boolean>
     ) {
         executeCommand {
             assertCommandThread()
             val current = playbackConfig
-            val newMode = if (current.mode == PlaybackMode.QUALITY) PlaybackMode.EFFICIENT else PlaybackMode.QUALITY
+            val (newMode, software) = change(current.mode, currentResolvedConfig?.softwareChosen == true)
             val isVulkanAvailable = (isVulkanAvailableForFormat
                 ?: availableGpuApis.any { it.equals("vulkan", ignoreCase = true) }) && !sessionVulkanFailed
             val resolved = FormatProfileTable.resolve(
@@ -1938,14 +2003,16 @@ class PlayerEngine(
                 mode = newMode,
                 rendererSetting = userRendererSetting,
                 isVulkanAvailableForFormat = isVulkanAvailable,
-                clip = lastLoad?.clip
+                clip = lastLoad?.clip,
+                software = software
             )
             setCurrentFormatProfile(resolved)
             val newConfig = current.copy(
                 mode = newMode,
                 renderer = resolved.renderer,
                 voOverride = resolved.vo,
-                hwdecOverride = resolved.decodeMode.hwdec
+                hwdecOverride = resolved.decodeMode.hwdec,
+                formatProfile = resolved
             )
             reconfigure(newConfig)
         }

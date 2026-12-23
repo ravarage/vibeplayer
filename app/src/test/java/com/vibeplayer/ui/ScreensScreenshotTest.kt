@@ -110,7 +110,19 @@ class ScreensScreenshotTest {
     }
 
     @Test fun settingsStart() = shot("settings_start", settings(null))
-    @Test fun settingsPlayback() = shot("settings_playback", settings(SettingsPage.PLAYBACK))
+    @Test fun settingsPlayback() {
+        val fourK = com.vibeplayer.player.HwDecoder(true, 4096, 2304)
+        val phone = com.vibeplayer.player.DeviceProfile(
+            "SM7325", "Adreno (TM) 642L", (1 shl 22) or (3 shl 12),
+            com.vibeplayer.player.DevicePolicy.HARDWARE_FORMATS.dropLast(1).associateWith { fourK }
+        )
+        com.vibeplayer.player.PlaybackTuning.install(phone, emptyMap())
+        try {
+            shot("settings_playback", settings(SettingsPage.PLAYBACK))
+        } finally {
+            com.vibeplayer.player.PlaybackTuning.install(null, emptyMap())
+        }
+    }
     @Test fun settingsSubtitles() = shot("settings_subtitles", settings(SettingsPage.SUBTITLES))
     @Test fun settingsPicture() = shot("settings_picture", settings(SettingsPage.PICTURE))
     @Test fun settingsControls() = shot("settings_controls", settings(SettingsPage.CONTROLS))

@@ -73,8 +73,11 @@ Features marked **beta** are merged but their device check is not finished (see 
 
 ### Format and renderer table
 
+Other phones: the app reads their decoders and graphics chip and corrects its choice by the dropped frames it
+counts ([docs/DEVICES.md](docs/DEVICES.md)).
+
 What Auto picks on the reference phone (`player/src/main/assets/format_table.json`, Vulkan driver
-`c0b92d25178c8b21`; the same rows apply for an unknown driver). Numbers are from 60 s runs on battery
+`c0b92d25178c8b21`; on another driver of the same chip they are the starting point). Numbers are from 60 s runs on battery
 ([docs/BENCHMARK.md](docs/BENCHMARK.md), "Power comparison").
 
 | Format | Renderer | `vo` | Decoder | Without Vulkan | Why |
@@ -84,7 +87,7 @@ What Auto picks on the reference phone (`player/src/main/assets/format_table.jso
 | VP9 | OpenGL ES | `gpu` | MediaCodec zero-copy | (same) | 0 drops, 339 mA vs 794-1026 mA |
 | AV1 | Vulkan | `gpu` | Software (dav1d) | OpenGL ES `gpu`, software | 362 drops vs 385 (`gpu-next`) and 918 (OpenGL ES) on 4K |
 | H.264 10-bit (Hi10P) | Vulkan | `gpu` | Software | OpenGL ES `gpu`, software | no hardware decoder on the 778G |
-| Other | OpenGL ES | `gpu` | Software | (same) | safe default |
+| Other, network | OpenGL ES | `gpu` | MediaCodec copy-back (zero-copy above 1440p) | (same) | format not known before opening; not measured |
 
 **Fallback chain**: if Vulkan fails to start or fails at runtime, playback continues on OpenGL ES; if the
 hardware decoder fails on OpenGL ES, it continues with software decoding. The position is kept and a short

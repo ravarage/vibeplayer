@@ -52,6 +52,20 @@ data class ShaderControls(
     val onSwitchToQuality: (() -> Unit)? = null
 )
 
+/** Hardware or software decoding of the current video. */
+data class DecoderControls(val software: Boolean, val onSet: (Boolean) -> Unit) {
+    companion object {
+        /** Null when there is no choice: this phone decodes the format in software only. */
+        fun of(
+            hardwareActive: Boolean, softwareChosen: Boolean, format: com.vibeplayer.player.VideoFormat,
+            device: com.vibeplayer.player.DeviceProfile?, onSet: (Boolean) -> Unit
+        ): DecoderControls? {
+            if (!hardwareActive && !softwareChosen && device?.decoders?.containsKey(format) != true) return null
+            return DecoderControls(software = !hardwareActive, onSet = onSet)
+        }
+    }
+}
+
 /** A button that moves into the More panel when the top bar is narrow (portrait). */
 data class QuickAction(val label: String, val tag: String, val selected: Boolean = false, val onClick: () -> Unit)
 
@@ -78,7 +92,8 @@ fun MoreSheet(
     queueSize: Int = 0,
     onOpenQueue: () -> Unit = {},
     folderShow: FolderShowControls? = null,
-    shaders: ShaderControls? = null
+    shaders: ShaderControls? = null,
+    decoder: DecoderControls? = null
 ) {
     TrackRecomposition("MoreSheet")
     // The countdown in the sleep row ticks once a second while the panel is open.
@@ -189,6 +204,21 @@ fun MoreSheet(
                     modifier = Modifier.semantics {
                         contentDescription = "queue"
                         testTag = "queue"
+                    }
+                )
+            }
+        }
+        if (decoder != null) {
+            item {
+                TrackRow(
+                    title = "Video decoder",
+                    subtitle = if (decoder.software) "Software: tap for hardware" else "Hardware: tap for software",
+                    isSelected = decoder.software,
+                    onClick = { decoder.onSet(!decoder.software) },
+                    icon = com.vibeplayer.R.drawable.ic_video_settings,
+                    modifier = Modifier.semantics {
+                        contentDescription = "video_decoder"
+                        testTag = "video_decoder"
                     }
                 )
             }

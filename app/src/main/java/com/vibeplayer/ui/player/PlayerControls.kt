@@ -93,6 +93,7 @@ fun PlayerControls(
     onSetAudioDelay: ((Int) -> Unit)? = null,
     onCycleAspect: (() -> Unit)? = null,
     onToggleMode: (() -> Unit)? = null,
+    onSetSoftwareDecoding: ((Boolean) -> Unit)? = null,
     onLoadSubtitle: (() -> Unit)? = null,
     nightMode: Boolean = false,
     onToggleNightMode: (() -> Unit)? = null,
@@ -519,6 +520,15 @@ fun PlayerControls(
                     queueSize = queue.size,
                     onOpenQueue = { panel = Panel.QUEUE },
                     folderShow = folderShow,
+                    decoder = onSetSoftwareDecoding?.let { set ->
+                        DecoderControls.of(
+                            hardwareActive = playerState.hwdecCurrent.let { it.isNotEmpty() && it != "no" },
+                            softwareChosen = playerEngine.currentResolvedConfig?.softwareChosen == true,
+                            format = playerEngine.currentFormat,
+                            device = com.vibeplayer.player.PlaybackTuning.device,
+                            onSet = set
+                        )
+                    },
                     shaders = onSelectShader?.let { select ->
                         ShaderControls(
                             ui = shaderUi,
