@@ -926,5 +926,11 @@ setup is left after a minute of video; no tuning line in the log with driver `c0
 **P15-04 Network files in hardware** — unknown formats use copy-back, zero-copy above 1440p. *Accept*: `p13_http_link`
 shows a mediacodec decoder; a 4K network file plays without heavy drops.
 
-**P15-05 Compat APK and CPU check** — `-PnativeLibs=generic`. *Accept*: starts on a Snapdragon 845 class phone; the
-standard APK shows the notice there.
+**P15-05 Every 64-bit processor in one APK** — tuned and generic libraries, chosen by `NativeLibs`. *Accept*: log
+`Native libraries: tuned` on the reference phone; plays on a Snapdragon 845 class phone with `generic`.
+
+## Phase 16: Linux phones (user request 2026-12-23)
+
+**P16-01 Linux app** — `linux/`: GTK 4, libadwaita, libmpv, Python; V4L2 decoder detection, hardware / software choice and
+self-correction as on Android; `.deb` and APKBUILD. Independent of the Android build. *Accept*: installs and plays on a
+postmarketOS phone, `vibeplayer --decoders` lists its decoders and mpv uses one; the same on Ubuntu Touch in software.

@@ -4,15 +4,7 @@ import android.view.Surface
 
 object MpvNative {
     init {
-        System.loadLibrary("c++_shared")
-        System.loadLibrary("avutil")
-        System.loadLibrary("swresample")
-        System.loadLibrary("swscale")
-        System.loadLibrary("avcodec")
-        System.loadLibrary("avformat")
-        System.loadLibrary("avfilter")
-        System.loadLibrary("mpv")
-        System.loadLibrary("player_jni")
+        NativeLibs.load()
     }
 
     interface EventCallback {

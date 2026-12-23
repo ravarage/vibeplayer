@@ -93,6 +93,11 @@ What Auto picks on the reference phone (`player/src/main/assets/format_table.jso
 hardware decoder fails on OpenGL ES, it continues with software decoding. The position is kept and a short
 notice is shown.
 
+## Linux phones
+
+[linux/](linux/README.md) has a separate, smaller app for postmarketOS, Mobian and Ubuntu Touch (GTK 4 and libmpv). Experimental,
+never run on a phone yet.
+
 ## Requirements and compatibility
 
 Android 17 (minSdk 37) on an arm64-v8a device; OpenGL ES 3.x. The Vulkan renderer needs Vulkan 1.2 or newer

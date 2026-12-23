@@ -1,0 +1,11 @@
+Package: vibeplayer
+Version: @VERSION@
+Architecture: all
+Maintainer: ravarage <ravarage@users.noreply.github.com>
+Section: video
+Priority: optional
+Depends: python3 (>= 3.10), python3-gi, python3-mpv, gir1.2-gtk-4.0 (>= 4.10), gir1.2-adw-1 (>= 1.4), libmpv2 (>= 0.36), libegl1
+Homepage: https://github.com/ravarage/vibeplayer
+Description: Video player for phones with mpv
+ Touch video player for Linux phones. Finds out what the phone decodes in
+ hardware and falls back to software where that plays more smoothly.

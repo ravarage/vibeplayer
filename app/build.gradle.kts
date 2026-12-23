@@ -17,8 +17,6 @@ android {
         targetSdk = 37
         versionCode = 8
         versionName = "0.10.0"
-        // -PnativeLibs=generic: libraries for every arm64 processor instead of the tuned ones (player module).
-        buildConfigField("boolean", "NATIVE_TUNED", "${findProperty("nativeLibs") != "generic"}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

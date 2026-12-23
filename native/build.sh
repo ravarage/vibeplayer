@@ -6,6 +6,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 MPV_ANDROID_DIR="$REPO_ROOT/native/mpv-android"
 BUILDSCRIPTS_DIR="$MPV_ANDROID_DIR/buildscripts"
 
+# What the libraries are built from; tools/release.sh compares it to know when the generic set is out of date.
+native_sources() {
+	(cd "$SCRIPT_DIR" && find fetch.sh patches -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)
+}
+if [[ "${1:-}" == sources ]]; then native_sources; exit 0; fi
+
 # JDK: $JAVA_HOME if set, else the developer's Android Studio JBR, else the javac on PATH.
 if [[ -z "${JAVA_HOME:-}" ]]; then
 	if [[ -d "$HOME/.local/share/JetBrains/Toolbox/apps/android-studio/jbr" ]]; then
@@ -44,7 +50,7 @@ if [[ "$action" == download ]]; then
 	download_deps
 	exit 0
 elif [[ "$action" != build ]]; then
-	echo "Usage: $0 [download|build]" >&2
+	echo "Usage: $0 [download|build|sources]" >&2
 	exit 1
 fi
 
@@ -85,3 +91,7 @@ fi
 mkdir -p "$out_dir"
 cp -v "$BUILDSCRIPTS_DIR/prefix/arm64/lib"/*.so "$out_dir/"
 echo "Native $variant build complete: $out_dir"
+if [[ "$variant" == generic ]]; then
+	"$REPO_ROOT/native/pack_generic.sh"
+	native_sources > "$REPO_ROOT/native/out/generic/SOURCES"
+fi

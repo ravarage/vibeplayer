@@ -45,6 +45,7 @@ jobs:
           python -m pip install --quiet pillow
           python -m unittest discover tools/devcheck/tests
           python -m unittest discover -s tools/bench -p 'test_*.py'
+          python linux/tests/test_logic.py
 
       - name: Test reports
         if: failure()

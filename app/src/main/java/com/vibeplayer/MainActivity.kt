@@ -38,7 +38,11 @@ import com.vibeplayer.ui.browser.BrowserRoot
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (CpuCheck.closeIfUnsupported(this)) return
+        if (!com.vibeplayer.player.NativeLibs.canRun) {
+            android.widget.Toast.makeText(this, "This build of Vibe Player does not run on this processor", android.widget.Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         setContent {
             com.vibeplayer.ui.theme.VibeTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {

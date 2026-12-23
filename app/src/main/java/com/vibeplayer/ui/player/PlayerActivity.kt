@@ -415,7 +415,11 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (com.vibeplayer.CpuCheck.closeIfUnsupported(this)) return
+        if (!com.vibeplayer.player.NativeLibs.canRun) {
+            android.widget.Toast.makeText(this, "This build of Vibe Player does not run on this processor", android.widget.Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         Log.i("VP", "PlayerActivity onCreate")
         // Before the ViewModel exists: it decides whether the service may post a notification.
         PlaybackService.benchmarkRun = intent.getBooleanExtra("benchmark", false)

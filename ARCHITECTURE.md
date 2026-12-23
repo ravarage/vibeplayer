@@ -160,6 +160,9 @@ app's `DeviceProfiler`). With the `default` table, Efficient mode and renderer A
 list by the dropped frames `PlaybackTuner` counted earlier. With a driver hash that has its own rows nothing is
 tuned. `resolve(software = true)` replaces the decoder by the user's choice. docs/DEVICES.md has the rules.
 
+The Linux phone app in `linux/` (P16) is separate code with the same limits; `linux/tests/test_logic.py` compares them with
+`PlaybackTuning.kt` and the version with `app/build.gradle.kts`.
+
 ### Per-format best configuration table (P6-07, data since P6-06)
 The table was measured on one phone, OS, and GPU (Snapdragon 778G / Adreno 642L). The app identifies the video format cheaply before opening and selects the configuration measured as best.
 

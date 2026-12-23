@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.android.library)
 }
 
+val hasGenericLibs = file("../native/out/generic-apk/arm64-v8a/libmpv_generic.so").exists()
+
 android {
     namespace = "com.vibeplayer.player"
     compileSdk = 37
@@ -9,6 +11,7 @@ android {
 
     defaultConfig {
         minSdk = 37
+        buildConfigField("boolean", "HAS_GENERIC_LIBS", "$hasGenericLibs")
 
         consumerProguardFiles("consumer-rules.pro")
 
@@ -40,9 +43,9 @@ android {
 
     sourceSets {
         getByName("main") {
-            // The compat APK (tools/release.sh) carries the libraries of `TUNED=0 native/build.sh`.
-            val generic = project.findProperty("nativeLibs") == "generic"
-            jniLibs.directories.add(if (generic) "../native/out/generic" else "src/main/jniLibs")
+            jniLibs.directories.add("src/main/jniLibs")
+            // libX_generic.so for processors the tuned libraries cannot run on (native/pack_generic.sh).
+            if (hasGenericLibs) jniLibs.directories.add("../native/out/generic-apk")
         }
     }
 }
