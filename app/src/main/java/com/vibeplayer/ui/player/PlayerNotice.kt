@@ -31,10 +31,10 @@ private const val WAIT_SHOWN_AFTER_MS = 800L
 
 /** A ring around the play button while a video opens or buffers; why it cannot be played, until the next one opens. */
 @Composable
-fun PlayerNotice(waiting: Boolean, error: String?, modifier: Modifier = Modifier, afterMs: Long = WAIT_SHOWN_AFTER_MS) {
-    var ring by remember { mutableStateOf(waiting && afterMs == 0L) }
+fun PlayerNotice(waiting: Boolean, error: String?, modifier: Modifier = Modifier) {
+    var ring by remember { mutableStateOf(false) }
     LaunchedEffect(waiting) {
-        if (waiting) delay(afterMs)
+        if (waiting) delay(WAIT_SHOWN_AFTER_MS)
         ring = waiting
     }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
