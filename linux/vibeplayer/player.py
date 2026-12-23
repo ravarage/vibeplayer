@@ -7,7 +7,7 @@ import time
 import mpv
 from gi.repository import GLib, GObject, Gtk
 
-from . import policy, sound, tracks
+from . import jellyfin, policy, sound, tracks
 
 _GL_DRAW_FRAMEBUFFER_BINDING = 0x8CA6
 _SETTLE_S = 5
@@ -113,6 +113,7 @@ class Player(Gtk.GLArea):
         m["secondary-sid"] = "no"
         m["sub-delay"], m["audio-delay"] = mine.get("sub_delay", 0) / 1000, mine.get("audio_delay", 0) / 1000
         m["user-agent"], m["referrer"] = agent or "VibePlayer", referrer
+        m["http-header-fields"] = [f"{k}: {v}" for k, v in jellyfin.headers_for(path).items()]
         self.set_aspect(mine.get("aspect", "fit"))
         self.reset_zoom()
         self._apply_picture()

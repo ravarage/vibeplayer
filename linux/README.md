@@ -8,7 +8,7 @@ Android app, but its own code. Nothing here is part of the Android build.
 
 ## Install
 
-- **postmarketOS**: `apk add python3 py3-gobject3 py3-mpv libadwaita mpv-libs gvfs gvfs-fuse font-roboto make`, then `make install` in this folder. For a
+- **postmarketOS**: `apk add python3 py3-gobject3 py3-mpv libadwaita mpv-libs gvfs gvfs-fuse libsecret font-roboto make`, then `make install` in this folder. For a
   package use `packaging/alpine/APKBUILD`.
 - **Mobian, Debian 13, Ubuntu 24.04**: `make deb`, then `sudo apt install ./dist/vibeplayer_*_all.deb`.
 - **Ubuntu Touch**: experimental. GTK 4 apps start since 24.04-1.3. Its system is read-only, so install the `.deb` inside a
@@ -26,6 +26,8 @@ Everything of the Android app but this:
 - The mini player stays inside the app instead of floating over others.
 - SFTP, SMB, FTP and WebDAV go through GVfs (`gvfs-backends`, `gvfs-fuse`). The system asks for the password and can keep it in its
   keyring; the app never sees it. After a restart, open the server under Network once before continuing one of its videos.
+- The Jellyfin password goes into the keyring through libsecret (`gir1.2-secret-1`, on postmarketOS `libsecret`); without it the app asks
+  each time it starts.
 - No Quick Settings tile. A backup from Android cannot be restored here, nor the other way round.
 - Brightness needs a backlight that systemd-logind can set; otherwise the video itself is darkened.
 
@@ -34,7 +36,7 @@ Only here: Settings > Library and backup > Video folders, and f for full screen.
 ## Code
 
 `window.py` library, `page.py` app bar and search, `settings.py`, `network.py`, `playerview.py` controls and gestures, `panels.py`,
-`widgets.py` and `theme.py` the Material look, `player.py` mpv, `net.py` server formats, `store.py` history and settings.
+`widgets.py` and `theme.py` the Material look, `player.py` mpv, `net.py` server formats, `jellyfin.py`, `downloads.py`, `store.py` history and settings.
 When the Android app changes, change this one too. After a changed icon run `python3 tools/make_icons.py`.
 
 ## Hardware or software

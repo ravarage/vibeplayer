@@ -9,6 +9,7 @@ import urllib.request
 from os.path import splitext
 from urllib.parse import urlsplit
 
+from . import jellyfin
 from .library import SUBTITLE, VIDEO
 
 FOLDER = "Vibe Player"
@@ -51,6 +52,7 @@ def free_name(folder, name):
 def open_web(entry, offset):
     """(stream, size of the whole file)"""
     headers = {"User-Agent": entry.agent or "VibePlayer", "Range": f"bytes={offset}-", "Accept-Encoding": "identity"}
+    headers.update(jellyfin.headers_for(entry.play))
     if entry.referrer:
         headers["Referer"] = entry.referrer
     reply = urllib.request.urlopen(urllib.request.Request(entry.play, headers=headers), timeout=15)

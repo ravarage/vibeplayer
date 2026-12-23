@@ -60,7 +60,7 @@ object NetLauncher {
         val id = sourceId(context, identity)
         val entry = if (id != null) {
             RemoteEntry(name = title, path = NetFileProvider.parse(Uri.parse(identity))?.second ?: identity, isDir = false)
-        } else {
+        } else withContext(Dispatchers.IO) { runCatching { NetRepository(context).jellyfinEntry(identity) }.getOrNull() } ?: run {
             val headers = withContext(Dispatchers.IO) { runCatching { NetRepository(context).headersFor(identity) }.getOrDefault(emptyList()) }
             RemoteEntry(name = title, path = identity, isDir = false, playUrl = identity, headers = headers)
         }

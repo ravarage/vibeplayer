@@ -4,6 +4,7 @@ import android.net.Uri
 import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.db.HistoryKey
 import com.vibeplayer.data.db.WatchProgress
+import com.vibeplayer.net.Jellyfin
 import com.vibeplayer.ui.browser.ContinueWatchingItem
 import com.vibeplayer.ui.normalizeMediaPath
 import java.io.File
@@ -106,6 +107,7 @@ data class Library(
 
         /** The file name in a network address ("content://app.netfiles/3/%2FTV%2FEp%201.mkv" is "Ep 1.mkv"). */
         fun networkTitle(address: String): String {
+            Jellyfin.title(address)?.let { return it }
             val last = Uri.parse(address).lastPathSegment?.trimEnd('/')?.substringAfterLast('/')
             return last?.ifBlank { null } ?: address
         }

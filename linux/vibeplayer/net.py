@@ -12,13 +12,22 @@ from .library import SUBTITLE, VIDEO, natural
 
 LIMIT = 20 << 20
 TYPES = {"SFTP": "SFTP (SSH)", "SMB": "SMB / Windows share", "FTP": "FTP", "WEBDAV": "WebDAV (Nextcloud, NAS)", "HTTP": "Web folder (HTTP listing)",
-         "DLNA": "DLNA / UPnP media server", "M3U": "M3U playlist (IPTV)"}
-ICONS = {"SFTP": "security", "SMB": "computer", "FTP": "folder-open", "WEBDAV": "cloud", "HTTP": "language", "DLNA": "cell-tower", "M3U": "live-tv"}
-URL_TYPES = ("WEBDAV", "HTTP", "DLNA", "M3U")
+         "DLNA": "DLNA / UPnP media server", "M3U": "M3U playlist (IPTV)", "JELLYFIN": "Jellyfin"}
+ICONS = {"SFTP": "security", "SMB": "computer", "FTP": "folder-open", "WEBDAV": "cloud", "HTTP": "language", "DLNA": "cell-tower", "M3U": "live-tv", "JELLYFIN": "movie"}
+URL_TYPES = ("WEBDAV", "HTTP", "DLNA", "M3U", "JELLYFIN")
 PORTS = {"SFTP": 22, "SMB": 445, "FTP": 21}
 # mpv also has schemes that run or read local things: only network addresses are opened from a link or a list.
 SCHEMES = ("http", "https", "rtsp", "rtsps", "rtmp", "rtmps", "rtp", "udp", "srt", "mms", "ftp", "ftps")
 CONTENT_DIRECTORY = "urn:schemas-upnp-org:service:ContentDirectory:"
+
+
+@dataclass(frozen=True)
+class Watch:
+    """What a server knows about how far a video was watched, in seconds; [at] says whether that is newer than this phone's own note."""
+    position: float
+    duration: float
+    played: bool
+    at: float
 
 
 @dataclass(frozen=True)
@@ -32,16 +41,21 @@ class Entry:
     live: bool = False
     agent: str = ""
     referrer: str = ""
+    label: str = ""              # a shorter name for the list it is in (an episode without its show)
+    detail: str = ""
+    picture: str = ""
+    poster: bool = False         # the picture is an upright one
+    watch: Watch = None
 
 
 def is_link(text):
     return "://" in text and text.split("://")[0].lower() in SCHEMES
 
 
-def fetch(url, data=None, headers=None):
+def fetch(url, data=None, headers=None, method=None):
     if urlsplit(url).scheme not in ("http", "https"):
         raise ValueError("only http and https addresses work here")
-    request = urllib.request.Request(url, data=data, headers={"User-Agent": "VibePlayer", **(headers or {})})
+    request = urllib.request.Request(url, data=data, headers={"User-Agent": "VibePlayer", **(headers or {})}, method=method)
     with urllib.request.urlopen(request, timeout=15) as reply:
         body = reply.read(LIMIT + 1)
         if len(body) > LIMIT:

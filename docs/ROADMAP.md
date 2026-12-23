@@ -61,6 +61,7 @@ Source of truth for task status is `PROGRESS.md` and `TASKS.md`; this is a summa
 - P16-01, P17-02 app for Linux phones with the Android app's screens (0.10.0): run on a PC only.
 - P19-01..04 deinterlacing, saved frames, keys, lighter decoding (0.10.0): tools/shower_check.sh, and by hand a keyboard and a
   real interlaced video.
+- P23-01, P24-01 Jellyfin and pictures in network folders (0.10.0): by hand with a real server and an SMB or SFTP folder.
 - P22-01, P22-02 saving network videos, remembered deinterlacing (0.10.0): by hand from an SMB or SFTP source and a web address.
 - P17-01 Android 8 and newer (0.10.0): needs shower_check on the POCO and a phone with an older Android.
 
@@ -68,8 +69,6 @@ Source of truth for task status is `PROGRESS.md` and `TASKS.md`; this is a summa
 
 After the checks above, in this order if wanted:
 
-- Jellyfin as a saved source (its own API: posters, watched state both ways).
-- Thumbnails for network folders (costs a partial download per file, so only on Wi-Fi and on request).
 - Left out on purpose: thumbnails over the seek bar (the video itself follows the finger, and a second decoder
   costs performance) and dragging subtitles (it collides with the volume and brightness swipes; the style panel
   has a height slider).

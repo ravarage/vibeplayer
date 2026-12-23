@@ -16,7 +16,8 @@ enum class NetType(val label: String, val defaultPort: Int, val usesUrl: Boolean
     WEBDAV("WebDAV (Nextcloud, NAS)", 0, true),
     HTTP("Web folder (HTTP listing)", 0, true),
     DLNA("DLNA / UPnP media server", 0, true),
-    M3U("M3U playlist (IPTV)", 0, true);
+    M3U("M3U playlist (IPTV)", 0, true),
+    JELLYFIN("Jellyfin", 0, true);
 
     companion object {
         fun of(name: String): NetType? = entries.firstOrNull { it.name == name }
@@ -25,7 +26,7 @@ enum class NetType(val label: String, val defaultPort: Int, val usesUrl: Boolean
 
 /**
  * A saved network source. [host] is the server name or address, or the URL for the URL types (WebDAV,
- * HTTP, DLNA description, M3U playlist; an M3U may also be a content:// file). [path] is the start folder
+ * HTTP, DLNA description, M3U playlist, Jellyfin; an M3U may also be a content:// file). [path] is the start folder
  * (SMB: "/Share/folder"). [secret] is the password encrypted with [Secrets] (Android Keystore), never plain.
  */
 @Entity(tableName = "network_sources")

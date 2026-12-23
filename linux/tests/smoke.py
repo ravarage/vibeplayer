@@ -167,6 +167,41 @@ if half != "player":
     wait("a network video plays", lambda: player.path and player.path.startswith("http") and player.position > 0.5)
     wait("the next one of the network folder is known", lambda: "Ep%2010" in (view.next_path() or ""))
     view.leave()
+    wait("pictures are offered for a folder without any", lambda: remote.pictures.get_visible())
+    remote._switch_frames()
+    wait("a frame of a network video is its picture", lambda: win.thumbs.get(library.Video(remote.entries[0].play), lambda _: None))
+    shot("remote_pictures")
+
+    # Jellyfin
+    from fake_jellyfin import FakeJellyfin
+    from vibeplayer import jellyfin
+    poster = home + "/poster.jpg"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "mandelbrot=s=240x360", "-frames:v", "1", poster], check=True)
+    with open(videos + "/Ep 2.mkv", "rb") as clip, open(poster, "rb") as image:
+        jf = FakeJellyfin(clip.read(), image.read(), seconds=60)
+    source = {"type": "JELLYFIN", "name": "Living room", "host": jf.address, "port": 0, "path": "", "user": "me"}
+    store.sources.append(source)
+    page = RemotePage(win, source)
+    win.nav.push(page)
+    wait("the password is asked for", lambda: win.layers.close_top())
+    jellyfin._passwords[jf.address, "me"] = "right"
+    page.load()
+    wait("libraries", lambda: [e.name for e in page.entries][2:] == ["Shows", "Films"])
+    page._enter(page.entries[3])
+    films = win.nav.get_visible_page()
+    wait("films", lambda: len(films.entries) == 3)
+    wait("posters", lambda: win.thumbs.get(library.Video(films.entries[0].picture), lambda _: None))
+    shot("jellyfin_films")
+    films._actions(films.entries[1])
+    shot("jellyfin_actions")
+    win.layers.close_top()
+    page._enter(page.entries[0])
+    resume = win.nav.get_visible_page()
+    wait("started elsewhere", lambda: len(resume.entries) == 1)
+    resume._enter(resume.entries[0])
+    wait("it goes on where the other device stopped", lambda: player.path == resume.entries[0].play and player.position > 30)
+    view.leave()
+    wait("the server knows how far", lambda: any(b["PositionTicks"] > 300_000_000 for _, _, b in jf.said("/Sessions/Playing/Stopped")))
     back_home()
 
 if half != "library":

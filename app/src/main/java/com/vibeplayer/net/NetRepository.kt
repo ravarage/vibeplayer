@@ -5,6 +5,8 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.util.Log
 import com.vibeplayer.data.db.AppDatabase
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.IOException
 import java.net.ConnectException
@@ -16,7 +18,7 @@ import java.net.URI
 import java.net.UnknownHostException
 
 /** P13: saved sources, connecting to them, and DLNA discovery. Blocking calls run on IO. */
-class NetRepository(private val context: Context) {
+class NetRepository(private val context: Context, private val connector: ((NetSource) -> RemoteFs)? = null) {
     private val dao = AppDatabase.getInstance(context).netSourceDao()
 
     fun observe() = dao.observeAll()
@@ -33,6 +35,7 @@ class NetRepository(private val context: Context) {
 
     /** Connects (blocking, network). The caller closes it. */
     fun connect(s: NetSource): RemoteFs {
+        connector?.let { return it(s) } // tests
         val pw = Secrets.decrypt(s.secret)
         return when (s.netType) {
             NetType.SFTP -> SftpFs(s.host, s.port, s.username, pw, File(context.filesDir, "net/known_hosts"), s.path)
@@ -42,6 +45,7 @@ class NetRepository(private val context: Context) {
             NetType.HTTP -> HttpIndexFs(s.host, s.username, pw)
             NetType.DLNA -> DlnaFs(s.host)
             NetType.M3U -> M3uFs(s.host) { readText(it, s.username, pw) }
+            NetType.JELLYFIN -> JellyfinFs(Jellyfin.session(s, pw))
             null -> throw IOException("unknown source type ${s.type}")
         }
     }
@@ -50,6 +54,32 @@ class NetRepository(private val context: Context) {
     suspend fun headersFor(url: String): List<String> =
         dao.all().firstOrNull { it.username.isNotEmpty() && it.netType in setOf(NetType.WEBDAV, NetType.HTTP) && sameOrigin(it.host, url) }
             ?.let { listOfNotNull(Http.basicAuth(it.username, Secrets.decrypt(it.secret))) } ?: emptyList()
+
+    /** The saved Jellyfin source a video address belongs to, signed in when needed, and the video's id there. Network. */
+    private suspend fun jellyfin(url: String): Pair<Jellyfin.Session, String>? {
+        val (base, id) = Jellyfin.video(url) ?: return null
+        return dao.all().filter { it.netType == NetType.JELLYFIN }.sortedByDescending { it.id == NetPlaylist.item(url)?.sourceId }.map { Jellyfin.session(it, Secrets.decrypt(it.secret)) }
+            .firstOrNull { it.base == base }?.let { it to id }
+    }
+
+    /** A Jellyfin video again from its address, with what the server knows about it now; null for any other address. */
+    suspend fun jellyfinEntry(url: String): RemoteEntry? = jellyfin(url)?.let { (session, id) -> session.item(id)?.copy(playUrl = url) }
+
+    /** Tells the server how far [url] was watched; other addresses are left alone. One at a time, so the last word is the newest. */
+    suspend fun reportWatched(url: String, positionMs: Long, paused: Boolean, stopped: Boolean) {
+        if (Jellyfin.video(url) == null) return
+        reports.withLock {
+            try {
+                jellyfin(url)?.let { (session, id) -> session.report(id, positionMs, paused, stopped) }
+            } catch (e: Exception) {
+                Log.i("VP-Net", "Jellyfin was not told the position: ${e.message}")
+            }
+        }
+    }
+
+    suspend fun setJellyfinWatched(url: String, watched: Boolean) {
+        jellyfin(url)?.let { (session, id) -> session.setWatched(id, watched) }
+    }
 
     /** A playlist's text from http(s) or a content:// file chosen with the system picker. */
     fun readText(location: String, user: String = "", password: String = ""): String =
@@ -103,6 +133,8 @@ class NetRepository(private val context: Context) {
     }
 
     companion object {
+        private val reports = Mutex()
+
         /** Same scheme, host and port: a password never goes to another server. */
         fun sameOrigin(a: String, b: String): Boolean {
             fun origin(u: String) = runCatching {

@@ -195,6 +195,11 @@ MANUAL.extend([
     ("p19_keys", "Keyboard or gamepad (P19)",
      "Connect a Bluetooth keyboard while a video plays: it plays on without a restart. Space pauses, arrows seek and change the volume, "
      "page up and page down change the chapter, [ and ] change the speed, c saves the frame. With a gamepad the arrows walk through the buttons while they show."),
+    ("p23_jellyfin", "Jellyfin (P23)",
+     "Network > Add > Jellyfin with a server on this Wi-Fi: libraries and posters show. Play a film for a minute, leave: the position shows on the "
+     "server's own page. Move it there, open the library here again: it goes on from there. Long-press > Mark as watched shows on both."),
+    ("p24_pictures", "Pictures in a network folder (P24)",
+     "Network > an SMB or SFTP folder with videos, tap the picture button at the top: the rows get pictures. On mobile data it only says why not."),
     ("p22_save", "Save a network video (P22)",
      "Network > a saved SMB or SFTP source, long-press a large video > Save to this phone. Close the app, switch Wi-Fi off for 20 seconds and on "
      "again: the notification goes on to 100 %. The video is in the library under Vibe Player and plays. Cancel another one half way."),

@@ -5,7 +5,7 @@ import time
 
 from gi.repository import Gdk, GLib, Gtk
 
-from . import library, tracks
+from . import jellyfin, library, tracks
 from .library import clock, frame_name, title_of
 from .panels import Panel, times
 from .player import ASPECTS, Player
@@ -180,7 +180,8 @@ class PlayerView(Gtk.Overlay):
     # Opening and leaving
 
     def play(self, path, title=None, playlist=None, entry=None, start=None):
-        self.save_position()
+        self.save_position(stopped=True)
+        jellyfin.adopt(path, self.store)
         self.playlist = playlist
         self._cancel_next()
         self._skipped.clear()
@@ -227,7 +228,7 @@ class PlayerView(Gtk.Overlay):
         self.window.player_shown(False)
 
     def leave(self):
-        self.save_position()
+        self.save_position(stopped=True)
         self.close_panel()
         self._cancel_next()
         self.player.stop()
@@ -258,10 +259,11 @@ class PlayerView(Gtk.Overlay):
         self.resume_card.set_visible(False)
         self.player.seek_to(0)
 
-    def save_position(self):
+    def save_position(self, stopped=False):
         p = self.player
         if p.path and p.duration:
             self.store.set_position(p.path, p.duration if p.ended else p.position, p.duration)
+            jellyfin.report(p.path, p.duration if p.ended else p.position, p.mpv.pause, stopped)
             if not p.mpv.pause:
                 self.store.save()
         return True
