@@ -36,11 +36,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vibeplayer.R
+import com.vibeplayer.net.Downloads
 import com.vibeplayer.net.MediaNames
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.NetSource
 import com.vibeplayer.net.RemoteEntry
 import com.vibeplayer.net.RemoteSession
+import com.vibeplayer.ui.browser.ActionSheet
+import com.vibeplayer.ui.common.ActionRow
 import com.vibeplayer.ui.common.EmptyState
 import com.vibeplayer.ui.common.IconAction
 import java.util.concurrent.CancellationException
@@ -61,6 +64,8 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
     // Bumped on every folder change; the stack itself is also filled from the loading coroutine.
     var nav by remember { mutableIntStateOf(0) }
     var filter by remember { mutableStateOf("") }
+    var actionsFor by remember { mutableStateOf<RemoteEntry?>(null) }
+    val save = rememberSaveToPhone(source.id)
 
     DisposableEffect(session) {
         onDispose { session.close() }
@@ -78,6 +83,19 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
         } catch (e: Exception) {
             Log.w("VP-Net", "Listing ${source.name} failed: ${e.message}")
             error = NetRepository.explain(e)
+        }
+    }
+
+    actionsFor?.let { e ->
+        ActionSheet(title = e.name, subtitle = sizeText(e.size), onDismiss = { actionsFor = null }) {
+            ActionRow(R.drawable.ic_play_arrow, "Play", "net_play") {
+                actionsFor = null
+                NetLauncher.play(context, source.id, e, entries.orEmpty())
+            }
+            ActionRow(R.drawable.ic_download, "Save to this phone", "net_save") {
+                actionsFor = null
+                save(e)
+            }
         }
     }
 
@@ -159,7 +177,8 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
                                         }
                                         playable -> NetLauncher.play(context, source.id, e, list)
                                     }
-                                }
+                                },
+                                onLongClick = if (playable && Downloads.canSave(e)) ({ actionsFor = e }) else null
                             )
                         }
                     }

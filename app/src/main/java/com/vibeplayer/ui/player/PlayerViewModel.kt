@@ -367,6 +367,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         (service ?: PlaybackService.currentInstance)?.setAudioDelay(ms)
     }
 
+    fun setDeinterlace(on: Boolean) {
+        (service ?: PlaybackService.currentInstance)?.setDeinterlace(on)
+    }
+
     fun setAspect(aspect: String?) {
         (service ?: PlaybackService.currentInstance)?.setAspect(aspect)
     }

@@ -215,6 +215,8 @@ class PlayerEngine(
     private var movedToZeroCopy = false
     /** The deinterlacer needs frames in memory: hwdec went from zero-copy to copy-back for this file. */
     private var copiedForDeinterlace = false
+    /** [load]'s choice for the file it opens. Command thread. */
+    private var rememberedDeinterlace = false
     private val watchdog: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "VP-Watchdog").apply { isDaemon = true }
     }
@@ -1276,7 +1278,9 @@ class PlayerEngine(
         /** What the format detection learned about the video track; null when unknown. */
         clip: ClipInfo? = null,
         /** P13: network options for this file (cache, reconnect, sign-in headers). */
-        netOptions: List<String> = emptyList()
+        netOptions: List<String> = emptyList(),
+        /** The remembered choice for this file. */
+        deinterlace: Boolean = false
     ) {
         val fileIdentity = identity ?: path
         val hadOverride = speedOverride != null
@@ -1295,6 +1299,7 @@ class PlayerEngine(
             // A reconfigure queued before this open reloads the previous file when it runs and sets
             // lastLoad to it; the newest open takes it back so a stall recovery or a save uses this file.
             if (latestOpenSerial == serial && !isStaleCommandThread()) lastLoad = request
+            rememberedDeinterlace = deinterlace
             loadInternal(
                 path = path,
                 startPositionMs = startPositionMs,
@@ -1345,7 +1350,7 @@ class PlayerEngine(
                 shaderCompare = false
                 _shaderUi.value = ShaderUi(currentShaderPreset, false)
             }
-            _state.update { it.copy(abLoopAMs = null, abLoopBMs = null, loopFile = false, deinterlace = false) }
+            _state.update { it.copy(abLoopAMs = null, abLoopBMs = null, loopFile = false, deinterlace = rememberedDeinterlace) }
         }
         currentFileIdentity = identity
         externalSubSources.removeAll { it.fileIdentity != identity }

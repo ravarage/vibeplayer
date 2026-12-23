@@ -1,0 +1,90 @@
+package com.vibeplayer.data.media
+
+import android.content.ContentValues
+import android.content.Context
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.StatFs
+import android.provider.MediaStore
+import android.webkit.MimeTypeMap
+import java.io.File
+import java.io.IOException
+import java.io.OutputStream
+
+/** A new video in Movies/Vibe Player: write to [out], then [commit] or [discard]. Until then no app shows it. */
+class VideoTarget private constructor(val out: OutputStream, private val onCommit: () -> Unit, private val onDiscard: () -> Unit) {
+    fun commit() {
+        out.close()
+        onCommit()
+    }
+
+    fun discard() {
+        runCatching { out.close() }
+        runCatching { onDiscard() }
+    }
+
+    companion object {
+        const val FOLDER = "Vibe Player"
+        /** Stays free, so that a download does not fill the phone. */
+        private const val RESERVE = 300L shl 20
+
+        @Throws(IOException::class)
+        fun create(context: Context, name: String, size: Long): VideoTarget {
+            @Suppress("DEPRECATION") // the volume MediaStore's primary collection is on
+            val free = StatFs(Environment.getExternalStorageDirectory().path).availableBytes
+            if (size + RESERVE > free) throw IOException("not enough space: ${size shr 20} MB needed, ${free shr 20} MB free")
+            return if (Build.VERSION.SDK_INT >= 29) inMediaStore(context, name) else asFile(context, name)
+        }
+
+        private fun inMediaStore(context: Context, name: String): VideoTarget {
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, name)
+                MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.').lowercase())
+                    ?.takeIf { it.startsWith("video/") }?.let { put(MediaStore.Video.Media.MIME_TYPE, it) }
+                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/$FOLDER")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+            val uri: Uri = try {
+                resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+            } catch (e: IllegalArgumentException) { // a type this Android does not take as a video
+                throw IOException("Android does not store this kind of file as a video", e)
+            } ?: throw IOException("no entry for $name")
+            val out = try {
+                resolver.openOutputStream(uri) ?: throw IOException("cannot write $uri")
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+            return VideoTarget(
+                out,
+                onCommit = { resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null) },
+                onDiscard = { resolver.delete(uri, null, null) }
+            )
+        }
+
+        private fun asFile(context: Context, name: String): VideoTarget {
+            @Suppress("DEPRECATION")
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), FOLDER)
+            if (!dir.isDirectory && !dir.mkdirs()) throw IOException("cannot create $dir")
+            val part = File(dir, ".$name.part")
+            return VideoTarget(
+                part.outputStream(),
+                onCommit = {
+                    val target = freeName(dir, name)
+                    if (!part.renameTo(target)) throw IOException("cannot rename to $target")
+                    MediaScannerConnection.scanFile(context, arrayOf(target.path), null, null)
+                },
+                onDiscard = { part.delete() }
+            )
+        }
+
+        /** "Movie.mkv", or "Movie (1).mkv" when that exists. MediaStore does the same by itself. */
+        internal fun freeName(dir: File, name: String): File =
+            generateSequence(0) { it + 1 }.map { n ->
+                File(dir, if (n == 0) name else "${name.substringBeforeLast('.')} ($n).${name.substringAfterLast('.')}")
+            }.first { !it.exists() }
+    }
+}

@@ -21,6 +21,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
   gestures and settings. Tested on a PC only.
 - **Deinterlacing (P19)**: TV recordings and channels without comb lines. Automatic when decoded in software, More > Deinterlace for
   the rest.
+- **Save network videos to the phone**: long-press a video in a network folder > Save to this phone. It goes on with the app closed,
+  continues after a dropped connection, and lands in Movies/Vibe Player. Progress and cancel are in the notification and on the
+  Network screen.
 - **Save this frame**: More > Save this frame puts the picture, subtitles included, into Pictures/Vibe Player, as a
   small AVIF file (PNG before Android 14, or by choice in Settings > Picture).
 - **Keyboard, gamepad and remote** in the player: space, arrows, j k l, n, p, page up and down

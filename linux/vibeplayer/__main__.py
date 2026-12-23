@@ -29,7 +29,7 @@ class App(Adw.Application):
     def window(self):
         from .store import Store
         from .window import Window
-        return self.props.active_window or Window(self, Store())
+        return next(iter(self.get_windows()), None) or Window(self, Store())
 
     def do_activate(self):
         self.window().present()

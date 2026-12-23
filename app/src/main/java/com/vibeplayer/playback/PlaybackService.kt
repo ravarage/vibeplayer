@@ -1431,7 +1431,8 @@ class PlaybackService : Service() {
                 audioDelayMs = audioDelayMs,
                 identity = identityKey ?: path,
                 clip = detectedClip,
-                netOptions = netOptions
+                netOptions = netOptions,
+                deinterlace = fileSettings?.deinterlace == true
             )
             if (externalSub != null) {
                 val (subFdPath, subTitle) = externalSub
@@ -1642,16 +1643,21 @@ class PlaybackService : Service() {
     fun setSubDelay(ms: Int) {
         val v = SyncDelay.clamp(ms)
         playerEngine.setSubDelay(v)
-        persistDelays { it.copy(subDelayMs = v) }
+        persist { it.copy(subDelayMs = v) }
     }
 
     fun setAudioDelay(ms: Int) {
         val v = SyncDelay.clamp(ms)
         playerEngine.setAudioDelay(v)
-        persistDelays { it.copy(audioDelayMs = v) }
+        persist { it.copy(audioDelayMs = v) }
     }
 
-    private fun persistDelays(change: (FileSettings) -> FileSettings) {
+    fun setDeinterlace(on: Boolean) {
+        playerEngine.setDeinterlace(on)
+        persist { it.copy(deinterlace = on) }
+    }
+
+    private fun persist(change: (FileSettings) -> FileSettings) {
         if (benchmarkRun) return
         val key = currentKey ?: return
         serviceScope.launch(Dispatchers.IO) {

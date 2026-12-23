@@ -58,7 +58,7 @@ class Player(Gtk.GLArea):
         self._suspended = False
         self.aspect = "fit"
         self.original = False    # "Compare": the picture without shaders
-        self.deinterlace = False # switched on by hand, for this file
+        self.deinterlace = False # switched on by hand, remembered for this file
         self._context = None
         self._pending = None     # (path, start) until there is a GL context
         self._mark = None        # (clock, position, drops) of the last look at the counters
@@ -100,7 +100,7 @@ class Player(Gtk.GLArea):
         self._generation += 1
         self._start = start
         self.original = False
-        self.deinterlace = False
+        self.deinterlace = bool(self.store.file(path).get("deinterlace"))
         if self._context is None:
             self._pending = (path, start, agent, referrer)
             return

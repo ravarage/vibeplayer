@@ -378,6 +378,13 @@ _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `en
   `FrameSaver` writes it through MediaStore: AVIF from the AV1 encoder of the phone (`AvifFile`, androidx.heifwriter, Android 14 and
   newer; the file is read back before it counts), else PNG. Linux: mpv writes it with the AV1 encoder of FFmpeg, else PNG.
 
+## Saving network videos (P22)
+- `Downloads.shared` holds the list; `DownloadService` (foreground, `dataSync`) copies one after the other and stops when none waits.
+  Taking an item off the list cancels it. The list lives in memory: a killed app forgets it, and MediaStore drops the pending file.
+- Bytes come through `RandomReader`: the same readers as playback for SFTP, SMB and FTP, `HttpFile` for addresses (Range requests).
+  `Downloads.copy` tries again where it stopped; a server without ranges or without a size fails rather than leave a wrong file.
+- `VideoTarget` writes to Movies/Vibe Player (MediaStore, a hidden `.part` file before Android 10). Linux: `downloads.py`.
+
 ## Data layer
 - **MediaStore** (`data.media`): query `MediaStore.Video.Media` (id, data path, bucket id/name,
   duration, size, date modified, resolution). Folders are buckets. A `ContentObserver` refreshes.

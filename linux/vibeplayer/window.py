@@ -6,13 +6,14 @@ import time
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 from . import hardware, library
+from .downloads import FOLDER, Downloads
 from .library import Video, clock, count, file_size
 from .network import NetworkPage
 from .page import Page
 from .playerview import PlayerView
 from .settings import SettingsPage
 from .thumbs import Thumbs
-from .widgets import (CENTER, END, H, START, V, Layers, Ratio, box, button, empty_state, icon, label, name, on_hold, pill, scroller)
+from .widgets import (CENTER, END, H, START, V, Layers, Ratio, box, button, empty_state, icon, label, name, idle, on_hold, pill, scroller)
 
 
 class Thumb(Gtk.Overlay):
@@ -302,6 +303,9 @@ class Window(Adw.ApplicationWindow):
         self.phone = hardware.phone_name()
         self.folders = None       # [(folder, [Video])] once the first scan is done
         self.thumbs = Thumbs(GLib.idle_add, Gdk.Texture.new_from_filename)
+        videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or os.path.expanduser("~/Videos")
+        self.downloads = Downloads(os.path.join(videos, FOLDER), lambda: idle(self._downloads_changed), lambda: idle(self.reload))
+        self._awake = 0          # keeps the phone from sleeping while a video is being saved
         self.nav = Adw.NavigationView()
         self.home = Home(self)
         self.nav.add(self.home)
@@ -472,7 +476,24 @@ class Window(Adw.ApplicationWindow):
     def toast(self, text):
         self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=3))
 
+    def _downloads_changed(self):
+        busy = self.downloads.busy
+        if busy and not self._awake:
+            self._awake = self.get_application().inhibit(self, Gtk.ApplicationInhibitFlags.SUSPEND, "Saving a video")
+        elif not busy and self._awake:
+            self.get_application().uninhibit(self._awake)
+            self._awake = 0
+        page = self.nav.get_visible_page()
+        if isinstance(page, NetworkPage):
+            page.show_downloads()
+        if not busy and not self.get_visible():
+            self.close()
+
     def _on_close(self, *_):
+        if self.downloads.busy:  # goes on out of sight, and closes when it is done
+            self.view.leave()
+            self.set_visible(False)
+            return True
         self.view.save_position()
         self.view.close()
         self.store.save()
