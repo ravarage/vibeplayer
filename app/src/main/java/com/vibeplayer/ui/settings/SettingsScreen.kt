@@ -319,7 +319,7 @@ private fun ControlsPage(settings: AppSettings, onUpdate: Update) {
         )
         SettingsChoiceRow(
             title = "Double tap skips", options = listOf(5, 10, 15, 30), selected = settings.skipSeconds,
-            label = { "$it seconds" }, description = "How far a double tap on the left or right side jumps",
+            label = { "$it seconds" }, description = "How far a double tap at the side and the buttons of the notification and the mini player jump",
             onSelect = { v -> onUpdate { it.copy(skipSeconds = v) } }
         )
         SettingsChoiceRow(
