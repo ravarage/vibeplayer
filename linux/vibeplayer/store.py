@@ -1,16 +1,33 @@
-"""Settings, positions and measurements in one small JSON file under $XDG_STATE_HOME."""
+"""Settings, history and measurements in one JSON file under $XDG_STATE_HOME."""
 import json
 import os
 import tempfile
+import time
 
+from . import sound
 from .policy import Sample
 
-MAX_POSITIONS = 500
+MAX_FILES = 1000
+WATCHED = 0.95
+# Same names, choices and defaults as the Android app (AppSettings.kt).
+DEFAULTS = {
+    "quality": False, "background_audio": False, "auto_next": True, "countdown": 5, "auto_skip": False,
+    "gestures": True, "skip_seconds": 10, "hold_speed": 2.0, "show_remaining": False,
+    "audio_languages": ["en"], "night_mode": False, "volume_max": 100, "eq_on": False, "eq_gains": sound.FLAT,
+    "subtitle_languages": ["en"], "subtitle_mode": "FORCED_ONLY", "sub_scale": 1.0, "sub_pos": 100, "sub_color": "WHITE", "sub_outline": "NORMAL",
+    "sub_box": False, "sub_bold": False, "sub_ass": False, "sub_folders": [], "sub_encoding": "", "sub_second": "",
+    "shader": "NONE", "deband": False, "brightness": 0, "contrast": 0, "saturation": 0, "gamma": 0,
+    "grid_home": True, "grid_folder": False, "sort": "DATE_DESC",
+}
 
 
 def state_path():
     base = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
     return os.path.join(base, "vibeplayer", "state.json")
+
+
+def _is(value, kind):
+    return value if isinstance(value, kind) else kind()
 
 
 class Store:
@@ -28,38 +45,118 @@ class Store:
                 os.replace(self.path, self.path + ".bad")
             except OSError:
                 pass
-        if not isinstance(data, dict):
-            data = {}
-        self.positions = dict(data.get("positions") or {})  # path -> [position, duration]
-        self.software = set(data.get("software") or [])
-        self.folders = list(data.get("folders") or [])
-        self.samples = {k: Sample(int(v[0]), int(v[1])) for k, v in (data.get("samples") or {}).items()}
+        self.load(_is(data, dict))
+
+    def load(self, data):
+        saved = _is(data.get("settings"), dict)
+        self.settings = {k: saved[k] if type(saved.get(k)) is type(v) or isinstance(v, float) and isinstance(saved.get(k), int) else
+                         (list(v) if isinstance(v, list) else v) for k, v in DEFAULTS.items()}
+        if len(self.settings["eq_gains"]) != len(sound.BANDS):
+            self.settings["eq_gains"] = list(sound.FLAT)
+        # path -> {"position", "duration", "at", and what was chosen for this file}; the oldest first.
+        self.files = {k: v for k, v in _is(data.get("files"), dict).items() if isinstance(v, dict)}
+        self.shows = _is(data.get("shows"), dict)          # folder -> its tracks, speed and skipping
+        self.bookmarks = _is(data.get("bookmarks"), dict)  # path -> [seconds]
+        self.hidden = _is(data.get("hidden"), list)
+        self.links = _is(data.get("links"), list)
+        self.sources = _is(data.get("sources"), list)
+        self.software = set(_is(data.get("software"), list))
+        self.folders = _is(data.get("folders"), list)
+        self.samples = {k: Sample(int(v[0]), int(v[1])) for k, v in _is(data.get("samples"), dict).items()}
+
+    def dump(self):
+        return {"version": 1, "settings": self.settings, "files": self.files, "shows": self.shows, "bookmarks": self.bookmarks, "hidden": self.hidden,
+                "links": self.links, "sources": self.sources, "software": sorted(self.software), "folders": self.folders,
+                "samples": {k: [s.frames, s.drops] for k, s in self.samples.items()}}
 
     def save(self):
         folder = os.path.dirname(self.path)
         os.makedirs(folder, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=folder)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"positions": self.positions, "software": sorted(self.software), "folders": self.folders,
-                       "samples": {k: [s.frames, s.drops] for k, s in self.samples.items()}}, f)
+            json.dump(self.dump(), f, ensure_ascii=False)
         os.replace(tmp, self.path)
+
+    def restore(self, data):
+        """Takes over a backup; ValueError when it is something else."""
+        if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("settings"), dict):
+            raise ValueError("this is not a Vibe Player backup")
+        # Measurements belong to this phone.
+        self.load({**data, "samples": self.dump()["samples"]})
+        self.save()
+
+    def __getitem__(self, key):
+        return self.settings[key]
+
+    def __setitem__(self, key, value):
+        self.settings[key] = value
+
+    # Files
+
+    def file(self, path):
+        return self.files.get(path, {})
 
     def set_position(self, path, position, duration):
         if not duration:
             return
-        self.positions.pop(path, None)
-        self.positions[path] = [round(position, 1), round(duration, 1)]
-        while len(self.positions) > MAX_POSITIONS:
-            del self.positions[next(iter(self.positions))]
+        entry = self.files.pop(path, {})
+        entry.update(position=round(position, 1), duration=round(duration, 1), at=int(time.time()))
+        self.files[path] = entry
+        while len(self.files) > MAX_FILES:
+            del self.files[next(iter(self.files))]
+
+    def choose(self, path, **values):
+        """Something chosen for this file only; None forgets it."""
+        entry = self.files.setdefault(path, {})
+        for key, value in values.items():
+            if value is None:
+                entry.pop(key, None)
+            else:
+                entry[key] = value
+
+    def show(self, path):
+        return self.shows.get(os.path.dirname(path), {}) if "://" not in path else {}
+
+    def choose_show(self, path, **values):
+        if "://" in path:
+            return
+        entry = self.shows.setdefault(os.path.dirname(path), {})
+        for key, value in values.items():
+            if value is None:
+                entry.pop(key, None)
+            else:
+                entry[key] = value
+
+    def forget(self, path):
+        self.files.pop(path, None)
+        self.bookmarks.pop(path, None)
+
+    def renamed(self, old, new):
+        for table in (self.files, self.bookmarks):
+            if old in table:
+                table[new] = table.pop(old)
+
+    def watched(self, path):
+        f = self.file(path)
+        return bool(f.get("duration")) and f.get("position", 0) >= f["duration"] * WATCHED
 
     def resume_at(self, path):
         """Seconds to start at; 0 for a new or finished video."""
-        position, duration = self.positions.get(path, (0, 0))
-        return position if position > 10 and position < duration * 0.95 else 0
+        return 0 if self.watched(path) else self.file(path).get("position", 0)
 
     def progress(self, path):
-        position, duration = self.positions.get(path, (0, 0))
-        return min(position / duration, 1.0) if duration else 0.0
+        f = self.file(path)
+        return min(f.get("position", 0) / f["duration"], 1.0) if f.get("duration") else 0.0
+
+    def continue_watching(self):
+        """Paths started and not finished, the latest first."""
+        return [p for p, f in reversed(list(self.files.items())) if f.get("position", 0) > 0 and f.get("duration") and not self.watched(p)
+                and os.path.dirname(p) not in self.hidden and ("://" in p or os.path.exists(p))]
+
+    def toggle_bookmark(self, path, seconds):
+        marks = self.bookmarks.setdefault(path, [])
+        marks.remove(seconds) if seconds in marks else marks.append(seconds)
+        marks.sort()
 
     def record(self, case, way, frames, drops):
         key = f"{case}|{way}"

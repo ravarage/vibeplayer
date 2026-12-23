@@ -61,6 +61,8 @@ object ExitDiagnostics {
     }
 
     fun checkAndLog(context: Context) {
+        // Android 11 and newer keep a record of how the app ended.
+        if (android.os.Build.VERSION.SDK_INT < 30) return
         val appContext = context.applicationContext
         val am = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return
         val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

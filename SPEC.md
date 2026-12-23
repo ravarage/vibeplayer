@@ -43,6 +43,15 @@ device: **POCO X5 Pro 5G (redwood)**, Snapdragon 778G, Adreno GPU, Android 17, a
 | P10 to P12 | Android 17 integration, player extras, watching series (TASKS.md) |
 | P13 | Network playback (owner's decision 2026-10-21, see "Network playback" below) |
 | P14 | New library, settings and player look; play queue, second subtitle, resume shortcut (TASKS.md) |
+| P15 to P17 | Other phones, Linux phones, older Android versions (TASKS.md) |
+
+## Android versions (owner's decision 2026-12-23)
+minSdk is 26 (Android 8); compileSdk and targetSdk stay the latest. It was 37 until then. A feature that needs a newer
+Android is shown and used only there (list in docs/DEVICES.md); nothing is taken away from Android 17 for older versions.
+
+## Linux phones (owner's decision 2026-12-23)
+`linux/` may use its own code but must look and work like the Android app: same screens, texts, colors, icons, gestures
+and defaults. A change to one is made in the other too; `linux/tests/test_logic.py` compares what can be compared.
 
 ## Network playback (P13)
 Added at the owner's request on 2026-10-21; it was a non-goal until then.

@@ -934,3 +934,13 @@ shows a mediacodec decoder; a 4K network file plays without heavy drops.
 **P16-01 Linux app** — `linux/`: GTK 4, libadwaita, libmpv, Python; V4L2 decoder detection, hardware / software choice and
 self-correction as on Android; `.deb` and APKBUILD. Independent of the Android build. *Accept*: installs and plays on a
 postmarketOS phone, `vibeplayer --decoders` lists its decoders and mpv uses one; the same on Ubuntu Touch in software.
+
+## Phase 17: older Android and the same look on Linux (user request 2026-12-23)
+
+**P17-01 Android 8 and newer** — minSdk 26; what needs a newer Android is used and shown only there; Android 17 behaves as
+before. *Accept*: `tools/shower_check.sh` passes on the reference phone; on a phone with an older Android the library, playback,
+PiP, background audio, rename and delete work.
+
+**P17-02 Linux app with the Android app's screens** — library, folders, search, settings, network, player, panels, gestures and
+indicators as on Android. *Accept*: `linux/tests/smoke.py` passes in both orientations; side by side on a Linux phone the two apps
+look and work alike.

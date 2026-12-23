@@ -12,6 +12,18 @@ import java.io.File
  * UTF-8 copy in the cache) and finding the ones next to a video in a folder the user granted.
  * IO only.
  */
+/** InputStream.readNBytes, which Android has since 13. */
+internal fun java.io.InputStream.readUpTo(limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val chunk = ByteArray(16 * 1024)
+    while (out.size() < limit) {
+        val n = read(chunk, 0, minOf(chunk.size, limit - out.size()))
+        if (n < 0) break
+        out.write(chunk, 0, n)
+    }
+    return out.toByteArray()
+}
+
 class SubtitleFiles(private val context: Context) {
 
     /** Code page for files that are not UTF-8 (from the settings). */
@@ -24,7 +36,7 @@ class SubtitleFiles(private val context: Context) {
         val resolver = context.contentResolver
         return try {
             val bytes = resolver.openInputStream(uri)?.use { input ->
-                val buf = input.readNBytes(MAX_BYTES + 1)
+                val buf = input.readUpTo(MAX_BYTES + 1)
                 if (buf.size > MAX_BYTES) null else buf
             }
             val converted = bytes?.let { SubtitleCharset.toUtf8OrNull(it, encoding) }

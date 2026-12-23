@@ -1,96 +1,242 @@
-"""Runs the real window with a generated clip: play, seek, pause, decoder switch, next video, resume.
+"""Runs the real window with generated clips: library, settings, playing, gestures, panels, the next video, resuming.
 
-    xvfb-run -s "-screen 0 420x800x24" dbus-run-session python3 linux/tests/smoke.py [screenshot-dir]
+    xvfb-run -s "-screen 0 393x873x24" dbus-run-session python3 linux/tests/smoke.py [screenshot-dir]
 
-Needs ffmpeg for the clips; with a directory it also saves screenshots (ImageMagick `import`)."""
+Needs ffmpeg for the clips; with a directory it also saves screenshots (ImageMagick `import`).
+A second word, library or player, runs only that half."""
+import http.server
 import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 shots = sys.argv[1] if len(sys.argv) > 1 else None
+half = sys.argv[2] if len(sys.argv) > 2 else None
 home = tempfile.mkdtemp()
-os.environ.update(XDG_STATE_HOME=home + "/state", XDG_CONFIG_HOME=home + "/config", HOME=home)
-videos = home + "/Videos"
-os.makedirs(videos)
-os.makedirs(home + "/config")
+os.environ.update(XDG_STATE_HOME=home + "/state", XDG_CONFIG_HOME=home + "/config", XDG_CACHE_HOME=home + "/cache", HOME=home)
+videos, movies = home + "/Videos/Anime", home + "/Videos/Movies"
+for folder in (videos, movies, home + "/config"):
+    os.makedirs(folder)
 with open(home + "/config/user-dirs.dirs", "w") as f:
     f.write('XDG_VIDEOS_DIR="$HOME/Videos"\n')
 with open(home + "/ep.srt", "w") as f:
-    f.write("1\n00:00:00,000 --> 00:01:00,000\nSubtitle line\n")
-for n in (2, 10):
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=24:d=60", "-f", "lavfi", "-i", "sine=d=60", "-i", home + "/ep.srt",
-                    "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-shortest", f"{videos}/Ep {n}.mkv"], check=True)
+    f.write("1\n00:00:00,000 --> 00:00:59,000\nSubtitle line\n")
+with open(home + "/meta", "w") as f:
+    f.write(";FFMETADATA1\n")
+    for start, end, title in ((0, 10, "Opening"), (10, 40, "Part A"), (40, 60, "Part B")):
+        f.write(f"[CHAPTER]\nTIMEBASE=1/1\nSTART={start}\nEND={end}\ntitle={title}\n")
+for n, name in enumerate((f"{videos}/Ep 2", f"{videos}/Ep 10", f"{movies}/A Film")):
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"testsrc2=s=640x360:r=24:d=60,hue=h={n * 70}", "-f", "lavfi", "-i", "sine=d=60", "-i", home + "/ep.srt",
+                    "-i", home + "/ep.srt", "-i", home + "/meta", "-map", "0:v", "-map", "1:a", "-map", "2:s", "-map", "3:s", "-map_metadata", "4", "-c:v", "libx264",
+                    "-preset", "ultrafast", "-c:a", "aac", "-metadata:s:a:0", "language=jpn", "-metadata:s:s:0", "language=eng", "-metadata:s:s:0", "title=Full",
+                    "-metadata:s:s:1", "language=ger", "-t", "60", name + ".mkv"], check=True)
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from vibeplayer.__main__ import App, GLib  # noqa: E402
+from gi.repository import Gtk  # noqa: E402
+from vibeplayer import library  # noqa: E402
+from vibeplayer.network import NetworkPage, RemotePage  # noqa: E402
+from vibeplayer.settings import PAGES, SettingsPage  # noqa: E402
+from vibeplayer.window import FolderPage  # noqa: E402
 
 app = App()
 app.register(None)
+Gtk.Settings.get_default().set_property("gtk-decoration-layout", "appmenu:")  # like a phone shell: no window buttons
 app.activate()
 win = app.props.active_window
-player = win.player
+view, player, store = win.view, win.player, win.store
+player.mpv["ao"] = "null"  # test machines have no sound card
+screen = win.get_display().get_monitors()[0].get_geometry()
+win.remove_css_class("csd"), win.remove_css_class("solid-csd")  # the shadow around a window nobody manages
+win.set_default_size(screen.width, screen.height)
 context = GLib.MainContext.default()
+errors = []
+sys.excepthook = lambda kind, e, trace: (errors.append(e), sys.__excepthook__(kind, e, trace))
 
 
 def wait(what, condition, seconds=15):
     end = time.monotonic() + seconds
     while not condition():
+        if errors:
+            sys.exit(f"FAILED: an error before: {what}")
         if time.monotonic() > end:
             sys.exit(f"FAILED: {what}")
         while context.pending():
             context.iteration(False)
-        time.sleep(0.01)
+        time.sleep(0.005)
     print("ok:", what)
 
 
 def pause_for(seconds):
     end = time.monotonic() + seconds
-    wait(f"{seconds} s", lambda: time.monotonic() > end)
+    while time.monotonic() < end:
+        while context.pending():
+            context.iteration(False)
+        time.sleep(0.005)
 
 
-def shot(name):
+def shot(name, settle=0.6):
     if shots:
-        pause_for(0.7)
-        subprocess.run(["import", "-window", "root", os.path.join(shots, name + ".png")], check=True)
+        pause_for(settle)
+        subprocess.run(["import", "-window", "root", os.path.join(shots, f"linux_{name}.png")], check=True)
 
 
-wait("library shows the folder", lambda: getattr(win, "folders", None) and len(win.folders[0][1]) == 2)
-shot("linux_library")
-settings = win._settings()
-shot("linux_settings")
-settings.close()
-first, second = win.folders[0][1]
-win.play(first)
-wait("plays", lambda: player.position > 1)
-wait("a frame is drawn", lambda: (player.mpv.estimated_frame_number or 0) > 20)
-shot("linux_player")
-win._fill_menu(win.more)
-win.more.popup()
-shot("linux_menu")
-win.more.popdown()
-player.seek_to(30)
-wait("seeks", lambda: 29 < player.position < 33)
-player.set_software(True)
-wait("software chosen", lambda: player.mpv.hwdec in ("no", ["no"]) and not player.in_hardware)
-player.set_software(False)
-at = player.position
-wait("plays on after the switch", lambda: player.position > at + 1)
-win._toggle_pause()
-wait("pauses", lambda: player.mpv.pause)
-win._play_neighbour(1)
-wait("next video plays", lambda: player.path == second and 0.5 < player.position < 20 and not player.mpv.pause)
-player.seek_to(58)
-wait("reaches the end", lambda: player.ended, 20)
-win.play(first)
-wait("resumes where it stopped", lambda: player.path == first and 28 < player.position < 45)
-win.nav.pop()
-wait("back in the library", lambda: player.path is None)
-shot("linux_library_after")
-win.play(videos + "/missing.mkv")
-pause_for(1)
-win.play(first)
-wait("plays after a file that does not exist", lambda: 28 < player.position < 50)
+def back_home():
+    win.nav.pop_to_page(win.home)
+    pause_for(0.4)
+
+
+wait("library shows the folders", lambda: win.folders and [len(v) for _, v in win.folders] == [2, 1])
+first, second = (v.path for v in library.sort(dict(win.folders)[videos], "NAME_ASC"))
+store.set_position(first, 20, 60)
+
+if half != "player":
+    # Library
+    win.home.refresh()
+    wait("thumbnails are made", lambda: win.thumbs.get(win.video(first), lambda _: None), 30)
+    shot("home_grid", 2)
+    win.home._switch()
+    shot("home_list")
+    win.home._switch()
+    win.home.bar.start_search()
+    win.home.bar.field.set_text("ep")
+    shot("search")
+    win.home.go_back()
+    win.nav.push(FolderPage(win, videos))
+    shot("videos_list", 1)
+    menu = win.nav.get_visible_page()._sort_menu()
+    shot("sort")
+    menu.popdown()
+    pause_for(0.1)
+    win.nav.get_visible_page()._switch()
+    shot("videos_grid")
+    win.nav.get_visible_page()._switch()
+    win.video_actions(win.video(first))
+    shot("actions")
+    win.layers.close_top()
+    back_home()
+
+    # Settings
+    win.nav.push(SettingsPage(win))
+    shot("settings_start")
+    for kind in PAGES:
+        win.nav.push(SettingsPage(win, kind))
+        shot(f"settings_{kind}")
+        win.nav.pop()
+    page = win.nav.get_visible_page()
+    page.bar.start_search()
+    page.bar.field.set_text("subtitle")
+    shot("settings_search")
+    back_home()
+
+    # Network: a web folder served from here
+    handler = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *_: None, "__init__": lambda self, *a: http.server.SimpleHTTPRequestHandler.__init__(
+        self, *a, directory=videos)})
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = f"http://127.0.0.1:{server.server_port}/"
+    store.sources.append({"type": "HTTP", "name": "Test folder", "host": address, "port": 0, "path": "", "user": ""})
+    win.nav.push(NetworkPage(win))
+    shot("network")
+    win.nav.get_visible_page()._edit(None)
+    shot("network_add")
+    win.layers.close_top()
+    remote = RemotePage(win, store.sources[0])
+    win.nav.push(remote)
+    wait("a web folder is listed", lambda: [e.name for e in remote.entries] == ["Ep 2.mkv", "Ep 10.mkv"])
+    shot("remote")
+    remote._enter(remote.entries[0])
+    wait("a network video plays", lambda: player.path and player.path.startswith("http") and player.position > 0.5)
+    wait("the next one of the network folder is known", lambda: "Ep%2010" in (view.next_path() or ""))
+    view.leave()
+    back_home()
+
+if half != "library":
+    # Player
+    win.play(first)
+    wait("resumes and plays", lambda: player.path == first and player.position > 21)
+    wait("a frame is drawn", lambda: (player.mpv.estimated_frame_number or 0) > 20)
+    wait("the preferred tracks are on", lambda: player.selected("sub") == 1 and player.selected("audio") == 1)
+    shot("player")
+    player.mpv.pause = True
+    for kind in ("subtitles", "audio", "speed", "sync", "chapters", "bookmarks", "queue", "equalizer", "style", "more"):
+        view.open_panel(kind)
+        shot(f"panel_{kind}")
+    view.close_panel()
+    player.mpv.pause = False
+    view.choose_subtitle(2)
+    wait("the other subtitle is on", lambda: player.selected("sub") == 2)
+    player.seek_to(30)
+    wait("seeks", lambda: 29 < player.position < 33)
+    view.show_controls(False)
+    width = view.size[0]
+    for _ in range(2):
+        view._tapped(None, 2, width - 20, 200)
+    wait("double tap skips and adds up", lambda: "20" in view.sides["right"][1].get_label() and 49 < player.position < 54)
+    player.seek_to(20)
+    wait("seeks back", lambda: 19 < player.position < 23)
+    view._held(type("G", (), {"set_state": lambda *_: None}), width - 20, 300)
+    wait("holding plays faster", lambda: player.speed == store["hold_speed"])
+    view._released()
+    wait("letting go plays at the old speed", lambda: player.speed == 1.0)
+    view.set("night_mode", True)
+    view.set("eq_on", True)
+    wait("the equalizer and night mode are heard", lambda: player.mpv.af)
+    view.set("sub_encoding", "windows-1256")
+    view.set("sub_encoding", "")
+    view.set("night_mode", False)
+    view.set("eq_on", False)
+    view.toggle_quality()
+    view.set("shader", "SNAPDRAGON_GSR")
+    wait("a shader runs in Quality mode", lambda: player.mpv.glsl_shaders)
+    at = player.position
+    wait("plays on with it", lambda: player.position > at + 0.5)
+    view.toggle_quality()
+    wait("no shader in Efficient mode", lambda: not player.mpv.glsl_shaders)
+    view.choose_decoder(True)
+    wait("software chosen", lambda: player.mpv.hwdec in ("no", ["no"]) and not player.in_hardware)
+    view.choose_decoder(False)
+    at = player.position
+    wait("plays on after the switch", lambda: player.position > at + 1)
+    view.set_locked(True)
+    shot("locked")
+    view.set_locked(False)
+    view.shrink()
+    shot("mini")
+    at = player.position
+    wait("plays on in the mini player", lambda: player.position > at + 0.5)
+    view.expand()
+    view.toggle_pause()
+    wait("pauses", lambda: player.mpv.pause)
+    shot("paused")
+    view.toggle_pause()
+    player.seek_to(2)
+    wait("the skip button shows in an opening", view.skip_button.get_visible)
+    view._skip_chapter()
+    wait("skips the opening", lambda: 9.9 < player.position < 13)
+    player.seek_to(57)
+    wait("offers the next video at the end", lambda: view.next_card.get_visible(), 20)
+    shot("up_next")
+    wait("plays it by itself", lambda: player.path == second and 0.3 < player.position < 20, 20)
+    view.queue.append(movies + "/A Film.mkv")
+    view.go(1)
+    wait("the queue comes before the folder", lambda: player.path.endswith("A Film.mkv") and player.position > 0.3 and not view.queue)
+    view.leave()
+    wait("back in the library", lambda: player.path is None and not view.get_visible())
+    shot("home_after")
+    wait("a finished video is watched", lambda: store.watched(first))
+    win.play(videos + "/missing.mkv")
+    pause_for(1)
+    win.play(first)
+    wait("plays after a file that does not exist", lambda: player.path == first and player.position > 0.3)
+
+backup = store.dump()
+win.restore(backup)
+wait("a backup restores", lambda: store.dump() == backup and win.folders)
 win.close()
+pause_for(0.3)
+if errors:
+    sys.exit("FAILED: errors were printed above")
 print("smoke test passed")

@@ -444,10 +444,11 @@ class PlayerActivity : ComponentActivity() {
         reconcileVolumeBoost()
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val lp = window.attributes
             lp.layoutInDisplayCutoutMode =
-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             window.attributes = lp
         }
         hideSystemBars()
@@ -1131,8 +1132,13 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    private fun windowBounds(): android.graphics.Rect =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) windowManager.currentWindowMetrics.bounds
+        else android.graphics.Rect(0, 0, window.decorView.width, window.decorView.height)
+
     fun enterPip() {
-        val bounds = windowManager.currentWindowMetrics.bounds
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        val bounds = windowBounds()
         val state = playerEngine.state.value
         val params = PipHelper.buildPipParams(
             context = this,
@@ -1238,7 +1244,7 @@ class PlayerActivity : ComponentActivity() {
     } else null
 
     private fun updatePipParams(state: PipState) {
-        val bounds = windowManager.currentWindowMetrics.bounds
+        val bounds = windowBounds()
         val rectHint = PipHelper.calculateSourceRectHint(bounds.width(), bounds.height(), state.videoWidth, state.videoHeight)
         val params = PipHelper.buildPipParams(
             context = this,
@@ -1279,7 +1285,7 @@ class PlayerActivity : ComponentActivity() {
         newConfig: Configuration
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        val bounds = windowManager.currentWindowMetrics.bounds
+        val bounds = windowBounds()
         val boundsStr = "${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}"
         Log.i("VP", "onPictureInPictureModeChanged: isInPictureInPictureMode=$isInPictureInPictureMode bounds=$boundsStr")
         _isInPipFlow.value = isInPictureInPictureMode
@@ -1348,8 +1354,8 @@ class PlayerActivity : ComponentActivity() {
     private fun applyHdrWindowMode(hdr: Boolean) {
         try {
             window.colorMode = if (hdr) ActivityInfo.COLOR_MODE_HDR else ActivityInfo.COLOR_MODE_DEFAULT
-            window.desiredHdrHeadroom = if (hdr) HdrOutputPolicy.DESIRED_HEADROOM else 0f
-            Log.i("VP-HDR", "window colorMode=${window.colorMode} headroom=${window.desiredHdrHeadroom}")
+            if (Build.VERSION.SDK_INT >= 35) window.desiredHdrHeadroom = if (hdr) HdrOutputPolicy.DESIRED_HEADROOM else 0f
+            Log.i("VP-HDR", "window colorMode=${window.colorMode}")
         } catch (e: Throwable) {
             Log.w("VP-HDR", "window HDR mode not applied: ${e.message}")
         }

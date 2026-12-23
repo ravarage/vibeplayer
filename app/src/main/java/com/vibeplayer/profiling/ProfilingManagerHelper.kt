@@ -8,6 +8,8 @@ import android.os.ProfilingTrigger
 /**
  * Pure helper and constants for Android 17 (API 37) ProfilingManager integration (P10-07).
  */
+// The trigger numbers are compiled in; the ones Android does not know yet are ignored there.
+@android.annotation.SuppressLint("InlinedApi")
 object ProfilingManagerHelper {
     const val TAG = "VP-Prof"
 
@@ -83,6 +85,7 @@ object ProfilingManagerHelper {
         return if (collectEnabled) DEFAULT_TRIGGER_TYPES else emptyList()
     }
 
+    @androidx.annotation.RequiresApi(36)
     fun buildTriggers(
         triggerTypes: List<Int> = DEFAULT_TRIGGER_TYPES,
         rateLimitingPeriodHours: Int? = null

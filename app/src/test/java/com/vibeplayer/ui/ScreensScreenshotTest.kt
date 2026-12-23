@@ -42,7 +42,10 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [37], qualifiers = "w393dp-h873dp-port-xhdpi")
-class ScreensScreenshotTest {
+open class ScreensScreenshotTest {
+    /** The same screens on an older Android (OlderAndroidScreensTest). */
+    protected open val prefix = ""
+
     @get:Rule
     val compose = createComposeRule()
 
@@ -79,7 +82,7 @@ class ScreensScreenshotTest {
 
     private fun save(name: String) {
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$prefix$name.png")
     }
 
     private fun home(grid: Boolean, lib: Library = library, f: List<VideoFolder> = folders): @Composable () -> Unit = {

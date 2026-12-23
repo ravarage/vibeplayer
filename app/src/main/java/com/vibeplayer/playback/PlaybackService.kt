@@ -396,10 +396,12 @@ class PlaybackService : Service() {
 
         // P10-06: ADPF hint session while a file plays (setting, default off). Runs on IO; the session
         // closes when the service scope is cancelled in onDestroy.
-        PerformanceHintController(
-            this, playerEngine,
-            appSettingsRepository.appSettingsFlow.map { it.performanceHints }
-        ).start(serviceScope)
+        if (Build.VERSION.SDK_INT >= 34) {
+            PerformanceHintController(
+                this, playerEngine,
+                appSettingsRepository.appSettingsFlow.map { it.performanceHints }
+            ).start(serviceScope)
+        }
 
         PlaybackTuner(applicationContext, playerEngine).start(serviceScope)
 

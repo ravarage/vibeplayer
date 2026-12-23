@@ -1,5 +1,6 @@
 package com.vibeplayer.ui.settings
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -196,7 +197,7 @@ private fun PlaybackPage(settings: AppSettings, onUpdate: Update) {
             label = { it.displayName }, description = settings.renderer.description, optionDescription = { it.description },
             onSelect = { v -> onUpdate { it.copy(renderer = v) } }
         )
-        SettingsSwitchRow(
+        if (Build.VERSION.SDK_INT >= 34) SettingsSwitchRow(
             title = "Performance hints (experimental)",
             description = "Tell Android how much time each frame needs (ADPF) while a video plays",
             checked = settings.performanceHints,
@@ -512,7 +513,7 @@ private fun PicturePage(settings: AppSettings, onUpdate: Update) {
         )
     }
     SettingsGroup("Display") {
-        SettingsSwitchRow(
+        if (Build.VERSION.SDK_INT >= 30) SettingsSwitchRow(
             title = "Match display refresh rate",
             description = "Switch the screen to a refresh rate that fits the video",
             checked = settings.matchDisplayRefreshRate,
@@ -619,7 +620,8 @@ private fun LibraryPage(hiddenFolders: List<HiddenFolder>, onUnhideFolder: (Hidd
 @Composable
 private fun DeveloperPage(settings: AppSettings, onUpdate: Update) {
     val exits by ExitDiagnostics.recentExits.collectAsState()
-    SettingsGroup {
+    // What the phone's Android cannot do is left out, here and on the other pages.
+    if (Build.VERSION.SDK_INT >= 36) SettingsGroup {
         SettingsSwitchRow(
             title = "Collect system profiles",
             description = "Register system profiling triggers (ANR, anomaly, app-fully-drawn) via ProfilingManager",
@@ -627,7 +629,7 @@ private fun DeveloperPage(settings: AppSettings, onUpdate: Update) {
             onCheckedChange = { v -> onUpdate { it.copy(collectSystemProfiles = v) } }
         )
     }
-    SettingsGroup("Process exits") {
+    if (Build.VERSION.SDK_INT >= 30) SettingsGroup("Process exits") {
         if (exits.isEmpty()) SettingsClickableRow(title = "No earlier exits recorded", enabled = false, onClick = {})
         exits.take(5).forEach { exit ->
             val date = remember(exit.timestampMs) {

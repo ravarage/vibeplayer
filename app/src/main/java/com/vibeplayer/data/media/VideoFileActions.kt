@@ -17,9 +17,37 @@ import java.io.File
  */
 object VideoFileActions {
 
+    /**
+     * Before Android 11 there is no consent dialog: with the storage permission the app does it itself. True when the
+     * file has the new name, or is gone when [newName] is null.
+     */
+    fun changeDirectly(resolver: ContentResolver, uri: Uri, path: String, newName: String?): Boolean = try {
+        val file = File(path)
+        if (newName == null) {
+            // MediaStore deletes the file with its row; a row that is left over goes with the file.
+            (resolver.delete(uri, null, null) > 0 && !file.exists()) || file.delete()
+        } else {
+            val target = File(file.parentFile, newName)
+            if (target.exists() || !file.renameTo(target)) false
+            else {
+                resolver.update(uri, ContentValues().apply {
+                    @Suppress("DEPRECATION")
+                    put(MediaStore.MediaColumns.DATA, target.path)
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, newName)
+                }, null, null)
+                true
+            }
+        }
+    } catch (e: Exception) {
+        Log.w("VP", "Changing $path failed: ${e.message}")
+        false
+    }
+
+    @androidx.annotation.RequiresApi(30)
     fun deleteRequest(resolver: ContentResolver, uri: Uri): IntentSender =
         MediaStore.createDeleteRequest(resolver, listOf(uri)).intentSender
 
+    @androidx.annotation.RequiresApi(30)
     fun writeRequest(resolver: ContentResolver, uri: Uri): IntentSender =
         MediaStore.createWriteRequest(resolver, listOf(uri)).intentSender
 

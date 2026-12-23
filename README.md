@@ -4,7 +4,7 @@
 
 <p align="center">
   <img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue">
-  <img alt="Platform: Android 17 arm64" src="https://img.shields.io/badge/platform-Android%2017%20%7C%20arm64--v8a-green">
+  <img alt="Platform: Android 8 and newer, arm64" src="https://img.shields.io/badge/platform-Android%208%2B%20%7C%20arm64--v8a-green">
   <img alt="Version 0.10.0" src="https://img.shields.io/badge/version-0.10.0-orange">
 </p>
 
@@ -59,7 +59,7 @@ Features marked **beta** are merged but their device check is not finished (see 
 - Renderer setting: Auto, OpenGL ES, or Vulkan (experimental: needs the owner's driver port)
 - Quality mode (`gpu-next`, MediaCodec copy-back) next to the Efficient mode (**beta**)
 - Anime4K (A, B, C) and Snapdragon GSR shader presets in Quality mode (**beta**)
-- Platform integration (Android 17):
+- Platform integration (Android 8 and newer; what needs a newer version is in [docs/DEVICES.md](docs/DEVICES.md)):
   - Display refresh rate adaptation via `Surface.setFrameRate` matching video container framerate
   - Thermal throttling adaptation (`PowerManager` monitoring with automatic quality step-down) (**beta**)
   - Edge-to-edge layout with display cutout support (`LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS`)
@@ -95,13 +95,14 @@ notice is shown.
 
 ## Linux phones
 
-[linux/](linux/README.md) has a separate, smaller app for postmarketOS, Mobian and Ubuntu Touch (GTK 4 and libmpv). Experimental,
-never run on a phone yet.
+[linux/](linux/README.md) has a separate app for postmarketOS, Mobian and Ubuntu Touch (GTK 4 and libmpv) with the same
+screens, gestures and settings. Experimental, never run on a phone yet.
 
 ## Requirements and compatibility
 
-Android 17 (minSdk 37) on an arm64-v8a device; OpenGL ES 3.x. The Vulkan renderer needs Vulkan 1.2 or newer
-(libplacebo); otherwise the app uses OpenGL ES. Tested on one phone only (POCO X5 Pro 5G, Snapdragon 778G). See
+Android 8 (SDK 26) or newer on an arm64-v8a device; OpenGL ES 3.x. The Vulkan renderer needs Vulkan 1.2 or newer
+(libplacebo); otherwise the app uses OpenGL ES. Tested on one phone only (POCO X5 Pro 5G, Snapdragon 778G, Android 17); older versions were
+checked with simulated screens, not on a phone. See
 [docs/HARDWARE.md](docs/HARDWARE.md) for the reference device, measured numbers, what might work elsewhere and
 what will not.
 
@@ -132,7 +133,7 @@ Releases and pre-built APKs are available on the [GitHub Releases](https://githu
    adb install -r VibePlayer-<version>-arm64.apk
    ```
 
-Requirements: Android 17 (arm64-v8a) on the reference device (POCO X5 Pro 5G). The APK is signed with the developer's debug key, so it updates in place only over builds signed with the same key; builds from source signed with your own key must be uninstalled first (this deletes app data).
+Requirements: Android 8 or newer, arm64-v8a. The APK is signed with the developer's debug key, so it updates in place only over builds signed with the same key; builds from source signed with your own key must be uninstalled first (this deletes app data).
 
 ## Building from source
 

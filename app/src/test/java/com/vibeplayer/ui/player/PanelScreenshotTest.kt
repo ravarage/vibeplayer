@@ -31,7 +31,10 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [37], qualifiers = "w873dp-h393dp-land-xxhdpi")
-class PanelScreenshotTest {
+open class PanelScreenshotTest {
+    /** The same screens on an older Android (OlderAndroidScreensTest). */
+    protected open val prefix = ""
+
 
     @get:Rule
     val compose = createComposeRule()
@@ -63,7 +66,7 @@ class PanelScreenshotTest {
             }
         } }
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$prefix$name.png")
     }
 
     @Test

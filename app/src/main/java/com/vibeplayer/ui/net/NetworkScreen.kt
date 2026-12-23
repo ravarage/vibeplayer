@@ -108,10 +108,10 @@ fun NetworkScreen(
 
     // Android 17: the home network (NAS, PC, DLNA) needs the local network permission.
     var localAllowed by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED)
+        mutableStateOf(android.os.Build.VERSION.SDK_INT < 37 || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED)
     }
     val askLocal = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { localAllowed = it }
-    LaunchedEffect(Unit) { if (!localAllowed) askLocal.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
+    LaunchedEffect(Unit) { if (android.os.Build.VERSION.SDK_INT >= 37 && !localAllowed) askLocal.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
 
     val network = rememberNetworkState()
     val openAppSettings = {
