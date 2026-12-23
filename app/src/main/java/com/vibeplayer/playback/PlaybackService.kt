@@ -1382,14 +1382,16 @@ class PlaybackService : Service() {
 
             Log.i("VP", "Picked configuration for ${detectedFormat.label}: ${resolvedConfig.chosenRowDescription} (table: ${resolvedConfig.tableSource}, reason: ${resolvedConfig.reason})")
 
-            val targetConfig = if (playbackConfig?.voOverride != null) {
+            val outdated = playbackConfig?.isOutdatedBy(resolvedConfig) == true
+            if (outdated) Log.i("VP", "The first look at the file said ${playbackConfig?.formatProfile?.format?.label}: using what was found now")
+            val targetConfig = if (playbackConfig?.voOverride != null && !outdated) {
                 playbackConfig
             } else {
                 (playbackConfig ?: playerEngine.playbackConfig).copy(
                     mode = targetMode,
                     renderer = resolvedConfig.renderer,
                     voOverride = resolvedConfig.vo,
-                    hwdecOverride = playbackConfig?.hwdecOverride ?: resolvedConfig.decodeMode.hwdec,
+                    hwdecOverride = playbackConfig?.hwdecOverride?.takeUnless { outdated } ?: resolvedConfig.decodeMode.hwdec,
                     formatProfile = resolvedConfig
                 )
             }

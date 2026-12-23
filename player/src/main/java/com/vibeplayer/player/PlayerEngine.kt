@@ -1885,7 +1885,7 @@ class PlayerEngine(
     private fun switchForDolbyVision() {
         assertCommandThread()
         val load = lastLoad ?: return
-        if (handle == 0L || load.clip?.needsDolbyReshaping == true || playbackConfig.debugMpvOptions.isNotEmpty()) return
+        if (handle == 0L || playbackConfig.formatProfile?.needsSoftware == true || playbackConfig.debugMpvOptions.isNotEmpty()) return
         // The next video may be waiting already: lastLoad is that one then.
         if (MpvNative.getPropertyString(handle, "path") != load.path) return
         val count = MpvNative.getPropertyLong(handle, "track-list/count") ?: 0L

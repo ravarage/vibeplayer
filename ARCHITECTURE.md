@@ -452,6 +452,9 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
   trials; dropped frames cannot show that a picture is green.
 - `PlaybackConfig.voList` gives mpv `gpu-next,gpu` on OpenGL ES, so a driver that refuses the first still shows a picture. Vulkan keeps
   its own check (`checkVulkanVoInitialization`), which changes the renderer.
+- `PlaybackConfig.isOutdatedBy`: `PlayerActivity` picks a setup before the service has looked at the file. The service keeps that one unless
+  its own look found a known format where the first found none or another, or Dolby Vision that needs software.
+- `ThermalDecisionHelper` never steps down the output of a video with `needsSoftware`.
 - `HeadsetButtons` takes next and previous from media button events when `headsetSkips` is on; lock screen and notification buttons reach
   the player as session commands and are not touched. On Linux MPRIS cannot tell them apart, so the setting covers both.
 - `ClipInfo.needsDolbyReshaping` (profile 5) comes before every table row, mode and choice: software with `gpu-next`. Local files say it in

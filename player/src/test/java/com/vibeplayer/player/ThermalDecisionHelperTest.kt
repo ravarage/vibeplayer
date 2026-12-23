@@ -121,4 +121,13 @@ class ThermalDecisionHelperTest {
         assertEquals("shutdown", ThermalDecisionHelper.statusToString(6))
         assertEquals("unknown(99)", ThermalDecisionHelper.statusToString(99))
     }
+
+    @Test
+    fun `an output the video needs is kept when hot`() {
+        fun decide(needed: Boolean) = ThermalDecisionHelper.decideAction(
+            currentStatus = 3, highestTriggeredStatus = 0, currentShaderPreset = ShaderPreset.NONE, currentVo = "gpu-next", voNeeded = needed
+        )
+        assertTrue((decide(false) as ThermalDecisionHelper.Action.StepDown).stepDownVoToGpu)
+        assertFalse((decide(true) as? ThermalDecisionHelper.Action.StepDown)?.stepDownVoToGpu ?: false)
+    }
 }

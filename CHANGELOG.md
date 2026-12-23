@@ -61,6 +61,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - An https video that needs a sign-in is played only from a server with a valid certificate.
 - The list of subtitle fonts is kept instead of being built again on every start.
 - **Black picture with sound** when Vulkan does not start on a phone: the player now switches to OpenGL as intended.
+- **A file that could not be read at the first look** (slow start, busy phone) now plays with the setup found a moment later, instead of
+  the general one. A hot phone no longer switches a Dolby Vision 5 film to the output that shows it green and purple.
 - **Phones whose OpenGL driver refuses the newer renderer** (`gpu-next`) use the older one instead of playing sound only.
 - **After a stuck video is restarted by the player**, the picture comes back by itself (it could stay black until a touch, or for the
   whole video) and the old sound no longer plays along.

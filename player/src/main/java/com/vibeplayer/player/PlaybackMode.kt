@@ -67,6 +67,16 @@ data class PlaybackConfig(
             PlaybackMode.QUALITY -> "gpu-next"
         }
 
+    /**
+     * This was picked for a file that could not be read at first (or whose Dolby Vision was not seen), and [found] knows more.
+     * Values that did not come from the format table (debug probes, launch options) stay.
+     */
+    fun isOutdatedBy(found: ResolvedConfiguration): Boolean {
+        val guess = formatProfile ?: return false
+        if (voOverride != guess.vo || hwdecOverride != guess.decodeMode.hwdec) return false
+        return (found.format != VideoFormat.OTHER && found.format != guess.format) || (found.needsSoftware && !guess.needsSoftware)
+    }
+
     /** What mpv tries in order: a driver that refuses gpu-next on OpenGL ES still gets a picture. Vulkan has its own check. */
     val voList: String
         get() = if (vo == "gpu-next" && renderer == Renderer.GLES) "gpu-next,gpu" else vo
