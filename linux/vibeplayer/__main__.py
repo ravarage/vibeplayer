@@ -1,0 +1,63 @@
+import locale
+import sys
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+from . import APP_ID, VERSION  # noqa: E402
+
+CSS = """
+.player { background: black; }
+.controls { background: rgba(0,0,0,.55); color: white; padding: 8px; }
+.controls button { min-width: 44px; min-height: 44px; }
+.osd-text { background: rgba(0,0,0,.6); color: white; font-size: 20px; padding: 10px 18px; border-radius: 12px; }
+"""
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        # libmpv refuses to start when numbers are written with a comma.
+        locale.setlocale(locale.LC_NUMERIC, "C")
+        css = Gtk.CssProvider()
+        css.load_from_data(CSS, -1)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    def window(self):
+        from .store import Store
+        from .window import Window
+        return self.props.active_window or Window(self, Store())
+
+    def do_activate(self):
+        self.window().present()
+
+    def do_open(self, files, _count, _hint):
+        window = self.window()
+        window.present()
+        window.play(files[0].get_path() or files[0].get_uri())
+
+
+def main():
+    if "--version" in sys.argv:
+        print(VERSION)
+        return 0
+    if "--decoders" in sys.argv:
+        from . import hardware, policy
+        found = hardware.decoders()
+        print(hardware.phone_name())
+        for codec, name in hardware.CODECS.items():
+            print(f"{name}: {found.get(codec, 'software')}")
+        print(f"mpv hwdec={policy.hwdec_option(found)}")
+        return 0
+    GLib.set_application_name("Vibe Player")
+    return App().run(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

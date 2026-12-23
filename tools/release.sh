@@ -34,23 +34,28 @@ if git ls-remote --exit-code --tags origin "v$VERSION" >/dev/null 2>&1; then
   echo "v$VERSION is already released"; exit 1
 fi
 
+# The APK carries a second set of libraries for older processors. Built once, and again when native/ changes.
+if [ "$(cat native/out/generic/SOURCES 2>/dev/null)" != "$(native/build.sh sources)" ]; then
+  echo "== Build the libraries for older processors (once, takes a while)"
+  TUNED=0 native/build.sh
+else
+  native/pack_generic.sh
+fi
+
 echo "== Build $VERSION (release)"
 ./gradlew :app:assembleRelease 2>&1 | tail -3
 mkdir -p "$OUT"
 cp app/build/outputs/apk/release/app-release.apk "$OUT/$APK"
+LIBS=$(unzip -l "$OUT/$APK")
+for lib in libmpv.so libmpv_generic.so; do
+  grep -q "/$lib$" <<<"$LIBS" || { echo "$lib is missing from the APK"; exit 1; }
+done
 
-FILES=("$OUT/$APK")
-# Second APK for processors older than Cortex-A76, from the generic libraries (TUNED=0 native/build.sh).
-if [ -f native/out/generic/arm64-v8a/libmpv.so ]; then
-  COMPAT="VibePlayer-$VERSION-arm64-compat.apk"
-  echo "== Build $VERSION compat (older processors)"
-  ./gradlew :app:assembleRelease -PnativeLibs=generic 2>&1 | tail -3
-  cp app/build/outputs/apk/release/app-release.apk "$OUT/$COMPAT"
-  FILES+=("$OUT/$COMPAT")
-else
-  echo "== No compat APK (Snapdragon 845 and older): run TUNED=0 native/build.sh once to include it"
-fi
-(cd "$OUT" && sha256sum -- $(basename -a "${FILES[@]}") > SHA256SUMS && cat SHA256SUMS)
+echo "== Package the Linux phone app"
+make -s -C linux deb
+DEB="vibeplayer_${VERSION}_all.deb"
+cp "linux/dist/$DEB" "$OUT/$DEB"
+(cd "$OUT" && sha256sum "$APK" "$DEB" > SHA256SUMS && cat SHA256SUMS)
 
 if [ "$INSTALL" = 1 ]; then
   echo "== Install on the phone (keeps history and settings)"
@@ -58,5 +63,5 @@ if [ "$INSTALL" = 1 ]; then
 fi
 
 echo "== Publish v$VERSION"
-gh release create "v$VERSION" "${FILES[@]}" "$OUT/SHA256SUMS" \
+gh release create "v$VERSION" "$OUT/$APK" "$OUT/$DEB" "$OUT/SHA256SUMS" \
   --target "$(git rev-parse HEAD)" --title "Vibe Player $VERSION" --notes-file "$NOTES"

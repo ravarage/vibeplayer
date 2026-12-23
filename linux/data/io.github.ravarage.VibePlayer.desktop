@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Vibe Player
+Comment=Play videos
+Exec=vibeplayer %U
+Icon=io.github.ravarage.VibePlayer
+Categories=AudioVideo;Video;Player;GTK;
+MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mp2t;video/mpeg;video/ogg;video/3gpp;video/x-flv;
+StartupNotify=true
+X-Purism-FormFactor=Workstation;Mobile;
+X-Lomiri-Touch=true

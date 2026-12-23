@@ -46,8 +46,13 @@ Exynos 2100 / 2200 and newer, and Tensor. Published lists disagree about the mid
 Settings > Playback > Video decoders has Hardware / Software for each format the phone decodes in hardware. More >
 Video decoder in the player switches only the current video.
 
-## Older processors
+## Every 64-bit processor in one APK
 
-The standard APK is compiled for ARMv8.2 cores (Cortex-A76, Snapdragon 855 and newer). On an older processor
-it says that the compat APK is needed instead of crashing (`CpuCheck`). That APK is built by `tools/release.sh`
-when the generic libraries exist (`TUNED=0 native/build.sh`, see BUILDING.md).
+The APK carries mpv and FFmpeg twice: compiled for ARMv8.2 cores (Cortex-A76, Snapdragon 855 and newer) and for every 64-bit
+ARM processor. `NativeLibs` reads the processor's features before loading anything and takes the fast set only when every core
+has what it needs. Both sets keep the same names inside the files; Android's linker matches libraries that are already
+loaded by that name, so loading them in dependency order is enough. Untested on an older phone.
+
+## Linux phones
+
+`linux/` is a separate app for postmarketOS, Mobian and Ubuntu Touch with the same rules: [linux/README.md](../linux/README.md).

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.ravarage.VibePlayer</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Vibe Player</name>
+  <summary>Play videos on a phone</summary>
+  <description>
+    <p>Touch video player built on mpv. It finds out what the phone decodes in hardware and uses software where that plays more smoothly.</p>
+  </description>
+  <developer id="io.github.ravarage"><name>ravarage</name></developer>
+  <launchable type="desktop-id">io.github.ravarage.VibePlayer.desktop</launchable>
+  <url type="homepage">https://github.com/ravarage/vibeplayer</url>
+  <content_rating type="oars-1.1"/>
+  <requires><display_length compare="ge">360</display_length></requires>
+  <supports><control>touch</control><control>pointing</control><control>keyboard</control></supports>
+</component>
