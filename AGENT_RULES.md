@@ -59,7 +59,7 @@ the remaining time reviewing the code you touched and its neighbours for bugs, a
   set the task to `BLOCKED` and stop.
 - Never edit acceptance criteria to make a task pass. Never mark a task DONE that was not run on the device.
 - Never paste long build logs into files. Summarise errors in a few lines.
-- No `-O3` or `-Ofast`. Tuning flags only in P9.
+- No `-O3` or `-Ofast`; the native flags are fixed in SPEC.md.
 - Do not add dependencies beyond what the task needs; note every new one in the PROGRESS.md note.
 - Needs sudo or a missing device: add a BLOCKERS.md entry and stop. A design decision: the user
   is away, so pick the option that best fits SPEC.md, record it as a non-blocking BLOCKERS entry for
@@ -101,7 +101,8 @@ Filled in and kept current by the tasks that create them (P0-06, P0-07).
 | Run benchmark matrix (P6-03) | `python3 tools/bench/run_matrix.py [--matrix short\|av1_attribution\|stability\|shaders] [--allow-charging]` |
 | Is video really visible? | `tools/check_video.py` (exit 0 = visible, 1 = black/frozen) |
 | P4-15 / P11 / P8-02 device checks in one go (owner, no agent needed; `--full`, `--no-build`) | `tools/phone_check.sh` |
-| P12 and P13 device checks in one go, about 15 min (owner; `--no-build`, `--no-network`) | `tools/shower_check.sh` |
+| P12 and later device checks in one go, about 25 min (owner; `--no-build`, `--no-network`) | `tools/shower_check.sh` |
+| Linux app logic tests (no phone, no GTK) | `python3 linux/tests/test_logic.py` |
 | P13 network checks with a PC test server via adb reverse, about 5 min (owner; `--no-build`) | `tools/network_check.sh` |
 | Long runs overnight, phone charging: P6-05, P8-04, full regression (owner; `--no-build`) | `tools/overnight.sh` |
 | Publish a release from main (owner's PC, signing key) | `tools/release.sh` |

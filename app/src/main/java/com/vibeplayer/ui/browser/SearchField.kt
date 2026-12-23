@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.vibeplayer.R
+import com.vibeplayer.ui.common.IconAction
 
 /** Search box for a top bar title slot; focused (keyboard up) when it appears. */
 @Composable
@@ -36,7 +38,7 @@ fun SearchField(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         trailingIcon = {
             if (query.isNotEmpty()) {
-                com.vibeplayer.ui.common.IconAction(com.vibeplayer.R.drawable.ic_close, "clear_search", { onQueryChange("") }, size = 20.dp)
+                IconAction(R.drawable.ic_close, "clear_search", { onQueryChange("") }, size = 20.dp)
             }
         },
         colors = TextFieldDefaults.colors(

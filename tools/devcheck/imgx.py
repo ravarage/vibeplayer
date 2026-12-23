@@ -1,5 +1,5 @@
 """Image metrics (Pillow only). Images are downscaled before sampling so checks stay fast."""
-from PIL import Image, ImageChops
+from PIL import ImageChops
 
 
 def _small(img, max_w=360):
@@ -53,10 +53,6 @@ def luma_stats(img):
     mean = sum(px) / n
     var = sum((p - mean) ** 2 for p in px) / n
     return mean, var ** 0.5
-
-
-def is_picture(img, min_nonblack=0.03):
-    return nonblack_ratio(img) > min_nonblack
 
 
 def is_moving(a, b, min_changed=0.002):

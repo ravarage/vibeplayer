@@ -6,7 +6,6 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
-import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -53,7 +52,4 @@ interface FileSettingsDao {
 
     @Query("DELETE FROM file_settings WHERE `key` = :key")
     suspend fun deleteByKey(key: String)
-
-    @Query("DELETE FROM file_settings")
-    suspend fun clearAll()
 }

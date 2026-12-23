@@ -32,6 +32,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -45,21 +49,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vibeplayer.R
+import com.vibeplayer.ui.common.VibeIcon
 
 /** Colours shared by the player panels. */
 internal object PanelColors {
     /** The ROM's dark surface (Material You tints it with the theme), nearly opaque over the video. */
     val background: Color @Composable get() =
-        androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f)
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f)
     /** The system accent (Material You, so the ROM's theme colour). */
-    val accent: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    val accent: Color @Composable get() = MaterialTheme.colorScheme.primary
     val accentSoft: Color @Composable get() = accent.copy(alpha = 0.15f)
     /** Text on the accent. */
-    val onAccent: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
-    val chip: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-    val secondaryText: Color @Composable get() = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+    val onAccent: Color @Composable get() = MaterialTheme.colorScheme.onPrimary
+    val chip: Color @Composable get() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+    val secondaryText: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
     val scrim = Color(0x55000000)
 }
 
@@ -115,7 +122,7 @@ fun PlayerPanel(
                         text = title,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -139,7 +146,7 @@ fun PlayerPanel(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_close, size = 18.dp, tint = PanelColors.secondaryText)
+                        VibeIcon(R.drawable.ic_close, size = 18.dp, tint = PanelColors.secondaryText)
                     }
                 }
                 LazyColumn(
@@ -178,7 +185,7 @@ fun TrackRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
-            com.vibeplayer.ui.common.VibeIcon(icon, size = 20.dp, tint = if (isSelected) PanelColors.accent else PanelColors.secondaryText)
+            VibeIcon(icon, size = 20.dp, tint = if (isSelected) PanelColors.accent else PanelColors.secondaryText)
             Spacer(modifier = Modifier.width(12.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -186,7 +193,7 @@ fun TrackRow(
                 text = title,
                 fontSize = 14.sp,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (isSelected) PanelColors.accent else androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                color = if (isSelected) PanelColors.accent else MaterialTheme.colorScheme.onSurface,
                 maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis
             )
@@ -201,8 +208,8 @@ fun TrackRow(
             }
         }
         if (isSelected) {
-            com.vibeplayer.ui.common.VibeIcon(
-                com.vibeplayer.R.drawable.ic_check,
+            VibeIcon(
+                R.drawable.ic_check,
                 size = 18.dp,
                 tint = PanelColors.accent
             )
@@ -236,9 +243,9 @@ fun PanelChip(
             .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        val color = if (selected) PanelColors.onAccent else androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+        val color = if (selected) PanelColors.onAccent else MaterialTheme.colorScheme.onSurface
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (icon != null && !iconAtEnd) com.vibeplayer.ui.common.VibeIcon(icon, size = 15.dp, tint = color)
+            if (icon != null && !iconAtEnd) VibeIcon(icon, size = 15.dp, tint = color)
             Text(
                 text = text,
                 fontSize = 12.sp,
@@ -246,7 +253,7 @@ fun PanelChip(
                 color = color,
                 maxLines = 1
             )
-            if (icon != null && iconAtEnd) com.vibeplayer.ui.common.VibeIcon(icon, size = 15.dp, tint = color)
+            if (icon != null && iconAtEnd) VibeIcon(icon, size = 15.dp, tint = color)
         }
     }
 }
@@ -264,7 +271,7 @@ fun PanelSectionLabel(text: String, modifier: Modifier = Modifier) {
 }
 
 /** A slim slider for panels: 4 dp track, small thumb, 32 dp tall. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PanelSlider(
     value: Float,
@@ -274,12 +281,12 @@ fun PanelSlider(
     onValueChangeFinished: (() -> Unit)? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val colors = androidx.compose.material3.SliderDefaults.colors(
+    val colors = SliderDefaults.colors(
         thumbColor = PanelColors.accent,
         activeTrackColor = PanelColors.accent,
-        inactiveTrackColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
+        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
     )
-    androidx.compose.material3.Slider(
+    Slider(
         value = value,
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,
@@ -287,14 +294,14 @@ fun PanelSlider(
         interactionSource = interaction,
         colors = colors,
         thumb = {
-            androidx.compose.material3.SliderDefaults.Thumb(
+            SliderDefaults.Thumb(
                 interactionSource = interaction,
                 colors = colors,
-                thumbSize = androidx.compose.ui.unit.DpSize(4.dp, 18.dp)
+                thumbSize = DpSize(4.dp, 18.dp)
             )
         },
         track = { state ->
-            androidx.compose.material3.SliderDefaults.Track(
+            SliderDefaults.Track(
                 sliderState = state,
                 colors = colors,
                 modifier = Modifier.heightIn(max = 4.dp),

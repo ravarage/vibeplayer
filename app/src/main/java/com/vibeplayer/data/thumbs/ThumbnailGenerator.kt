@@ -1,11 +1,14 @@
 package com.vibeplayer.data.thumbs
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -105,13 +108,13 @@ class MpvFallbackFrameExtractor : FrameExtractor {
         targetWidth: Int,
         targetHeight: Int
     ): Bitmap? {
-        val started = android.os.SystemClock.elapsedRealtime()
+        val started = SystemClock.elapsedRealtime()
         return try {
             var bitmap: Bitmap? = null
             var bestDetail = 0
             for (percent in listOf(10, 25, 50, 75)) {
                 // Each attempt opens the file again under a process-wide lock: bound the total.
-                if (android.os.SystemClock.elapsedRealtime() - started > BUDGET_MS) break
+                if (SystemClock.elapsedRealtime() - started > BUDGET_MS) break
                 val frame = engine.extract(path, targetWidth, targetHeight, percent) ?: continue
                 val detail = thumbnailDetail(frame)
                 if (detail >= USABLE_DETAIL) {
@@ -127,7 +130,7 @@ class MpvFallbackFrameExtractor : FrameExtractor {
                 } else frame.recycle()
             }
             bitmap.also { bitmap ->
-                val elapsed = android.os.SystemClock.elapsedRealtime() - started
+                val elapsed = SystemClock.elapsedRealtime() - started
                 Log.i("VP-Perf", "software thumbnail path=$path elapsedMs=$elapsed success=${bitmap != null}")
             }
         } catch (e: CancellationException) {
@@ -161,8 +164,8 @@ internal fun thumbnailDetail(bitmap: Bitmap): Int {
                 ((column + 0.5f) * bitmap.width / columns).toInt().coerceIn(0, bitmap.width - 1),
                 ((row + 0.5f) * bitmap.height / rows).toInt().coerceIn(0, bitmap.height - 1)
             )
-            val luminance = ((android.graphics.Color.red(color) * 299 +
-                android.graphics.Color.green(color) * 587 + android.graphics.Color.blue(color) * 114) / 1000)
+            val luminance = ((Color.red(color) * 299 +
+                Color.green(color) * 587 + Color.blue(color) * 114) / 1000)
             if (luminance > 18) visible++
         }
     }
@@ -176,7 +179,7 @@ internal fun isUsableThumbnail(bitmap: Bitmap): Boolean = thumbnailDetail(bitmap
  * mpv start-up for CPU, IO and the media codecs. Extractions already running are not interrupted.
  */
 object ThumbnailPause {
-    private val paused = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val paused = MutableStateFlow(false)
     fun setPaused(value: Boolean) { paused.value = value }
     suspend fun awaitResumed() { if (paused.value) paused.first { !it } }
 }

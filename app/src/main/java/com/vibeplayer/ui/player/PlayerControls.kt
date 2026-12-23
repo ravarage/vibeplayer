@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
@@ -30,8 +29,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,20 +43,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibeplayer.R
+import com.vibeplayer.data.db.Bookmark
+import com.vibeplayer.playback.PlayQueue
+import com.vibeplayer.playback.SleepTimer
 import com.vibeplayer.player.Chapter
 import com.vibeplayer.player.Chapters
+import com.vibeplayer.player.Equalizer
+import com.vibeplayer.player.PictureAdjust
+import com.vibeplayer.player.PlaybackMode
+import com.vibeplayer.player.PlaybackTuning
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.PlayerState
+import com.vibeplayer.player.Renderer
+import com.vibeplayer.player.ShaderPreset
+import com.vibeplayer.player.SubtitleStyle
+import com.vibeplayer.player.Track
+import com.vibeplayer.ui.common.VibeIcon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import java.io.File
 
 import androidx.compose.runtime.collectAsState
@@ -97,28 +107,28 @@ fun PlayerControls(
     onLoadSubtitle: (() -> Unit)? = null,
     nightMode: Boolean = false,
     onToggleNightMode: (() -> Unit)? = null,
-    sleepTimer: com.vibeplayer.playback.SleepTimer? = null,
-    onSetSleepTimer: (com.vibeplayer.playback.SleepTimer?) -> Unit = {},
+    sleepTimer: SleepTimer? = null,
+    onSetSleepTimer: (SleepTimer?) -> Unit = {},
     rotationMode: RotationMode = RotationMode.AUTO,
     onCycleRotation: () -> Unit = {},
-    pictureAdjust: com.vibeplayer.player.PictureAdjust = com.vibeplayer.player.PictureAdjust(),
-    onPreviewPicture: (com.vibeplayer.player.PictureAdjust) -> Unit = {},
-    onSavePicture: (com.vibeplayer.player.PictureAdjust) -> Unit = {},
-    equalizer: com.vibeplayer.player.Equalizer = com.vibeplayer.player.Equalizer(),
-    onPreviewEqualizer: (com.vibeplayer.player.Equalizer) -> Unit = {},
-    onSaveEqualizer: (com.vibeplayer.player.Equalizer) -> Unit = {},
-    bookmarks: List<com.vibeplayer.data.db.Bookmark> = emptyList(),
+    pictureAdjust: PictureAdjust = PictureAdjust(),
+    onPreviewPicture: (PictureAdjust) -> Unit = {},
+    onSavePicture: (PictureAdjust) -> Unit = {},
+    equalizer: Equalizer = Equalizer(),
+    onPreviewEqualizer: (Equalizer) -> Unit = {},
+    onSaveEqualizer: (Equalizer) -> Unit = {},
+    bookmarks: List<Bookmark> = emptyList(),
     onAddBookmark: (() -> Unit)? = null,
-    onDeleteBookmark: (com.vibeplayer.data.db.Bookmark) -> Unit = {},
+    onDeleteBookmark: (Bookmark) -> Unit = {},
     folderShow: FolderShowControls? = null,
-    onSelectShader: ((com.vibeplayer.player.ShaderPreset) -> Unit)? = null,
+    onSelectShader: ((ShaderPreset) -> Unit)? = null,
     showRemainingTime: Boolean = false,
     onToggleRemainingTime: () -> Unit = {},
-    subtitleStyle: com.vibeplayer.player.SubtitleStyle = com.vibeplayer.player.SubtitleStyle(),
-    onSaveSubtitleStyle: ((com.vibeplayer.player.SubtitleStyle) -> Unit)? = null,
-    onSelectSecondSub: ((com.vibeplayer.player.Track?) -> Unit)? = null,
-    queue: List<com.vibeplayer.playback.PlayQueue.Item> = emptyList(),
-    onPlayQueued: (com.vibeplayer.playback.PlayQueue.Item) -> Unit = {},
+    subtitleStyle: SubtitleStyle = SubtitleStyle(),
+    onSaveSubtitleStyle: ((SubtitleStyle) -> Unit)? = null,
+    onSelectSecondSub: ((Track?) -> Unit)? = null,
+    queue: List<PlayQueue.Item> = emptyList(),
+    onPlayQueued: (PlayQueue.Item) -> Unit = {},
     modifier: Modifier = Modifier.windowInsetsPadding(WindowInsets.displayCutout)
 ) {
     TrackRecomposition("PlayerControls")
@@ -170,7 +180,7 @@ fun PlayerControls(
     val durationMs = playerState.durationMs
     // Portrait (narrow): mode, speed, chapters, aspect and mini player move to the More panel so the
     // bar keeps back, title, audio, subtitles, More and lock.
-    val compactBar = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    val compactBar = LocalConfiguration.current.screenWidthDp < 600
     val chapters = playerState.chapters
     val currentChapterTitle = remember(chapters, playerState.currentChapter) {
         chapters.firstOrNull { it.index == playerState.currentChapter }?.let { Chapters.displayTitle(it) }
@@ -216,7 +226,7 @@ fun PlayerControls(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        com.vibeplayer.ui.common.VibeIcon(R.drawable.ic_lock, size = 22.dp, tint = Color.White)
+                        VibeIcon(R.drawable.ic_lock, size = 22.dp, tint = Color.White)
                         Text(
                             text = "Unlock",
                             color = Color.White,
@@ -308,7 +318,7 @@ fun PlayerControls(
                         }
 
                         val accent = MaterialTheme.colorScheme.primary
-                        val quality = playerEngine.playbackConfig.mode == com.vibeplayer.player.PlaybackMode.QUALITY
+                        val quality = playerEngine.playbackConfig.mode == PlaybackMode.QUALITY
                         if (!compactBar) {
                             Spacer(modifier = Modifier.width(8.dp))
                             BarChip(if (quality) "QUALITY" else "EFFICIENT", "quality_mode", selected = quality) {
@@ -369,7 +379,7 @@ fun PlayerControls(
                                 testTag = "prev"
                             }
                     ) {
-                        com.vibeplayer.ui.common.VibeIcon(R.drawable.ic_previous, size = 34.dp, tint = Color.White.copy(alpha = if (canSkipPrevious) 1f else 0.35f))
+                        VibeIcon(R.drawable.ic_previous, size = 34.dp, tint = Color.White.copy(alpha = if (canSkipPrevious) 1f else 0.35f))
                     }
 
                     Box(
@@ -387,7 +397,7 @@ fun PlayerControls(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        com.vibeplayer.ui.common.VibeIcon(
+                        VibeIcon(
                             if (playerState.paused) R.drawable.ic_play_arrow else R.drawable.ic_pause,
                             size = 46.dp,
                             tint = Color.White
@@ -408,7 +418,7 @@ fun PlayerControls(
                                 testTag = "next"
                             }
                     ) {
-                        com.vibeplayer.ui.common.VibeIcon(R.drawable.ic_next, size = 34.dp, tint = Color.White.copy(alpha = if (canSkipNext) 1f else 0.35f))
+                        VibeIcon(R.drawable.ic_next, size = 34.dp, tint = Color.White.copy(alpha = if (canSkipNext) 1f else 0.35f))
                     }
                 }
 
@@ -500,7 +510,7 @@ fun PlayerControls(
                 onDismiss = closePanel
             )
             Panel.MORE -> {
-                val quality = playerEngine.playbackConfig.mode == com.vibeplayer.player.PlaybackMode.QUALITY
+                val quality = playerEngine.playbackConfig.mode == PlaybackMode.QUALITY
                 MoreSheet(
                     sleepTimer = sleepTimer,
                     onSetSleepTimer = onSetSleepTimer,
@@ -525,7 +535,7 @@ fun PlayerControls(
                             hardwareActive = playerState.hwdecCurrent.let { it.isNotEmpty() && it != "no" },
                             softwareChosen = playerEngine.currentResolvedConfig?.softwareChosen == true,
                             format = playerEngine.currentFormat,
-                            device = com.vibeplayer.player.PlaybackTuning.device,
+                            device = PlaybackTuning.device,
                             onSet = set
                         )
                     },
@@ -533,7 +543,7 @@ fun PlayerControls(
                         ShaderControls(
                             ui = shaderUi,
                             qualityMode = quality,
-                            vulkan = playerEngine.playbackConfig.renderer == com.vibeplayer.player.Renderer.VULKAN,
+                            vulkan = playerEngine.playbackConfig.renderer == Renderer.VULKAN,
                             onSelect = select,
                             onCompare = { playerEngine.setShaderCompare(it) },
                             onSwitchToQuality = onToggleMode
@@ -567,7 +577,7 @@ private fun BarIcon(
     @androidx.annotation.DrawableRes icon: Int,
     tag: String,
     onClick: () -> Unit,
-    size: androidx.compose.ui.unit.Dp = 24.dp,
+    size: Dp = 24.dp,
     tint: Color = Color.White
 ) {
     IconButton(
@@ -576,7 +586,7 @@ private fun BarIcon(
             contentDescription = tag
             testTag = tag
         }
-    ) { com.vibeplayer.ui.common.VibeIcon(icon, size = size, tint = tint) }
+    ) { VibeIcon(icon, size = size, tint = tint) }
 }
 
 /** A text button of the player's top bar, in the accent colour when it is not at its default. */
@@ -621,7 +631,7 @@ private fun formatTimeSeconds(totalSeconds: Long): String {
 
 @Composable
 private fun SeekControls(
-    positionFlow: kotlinx.coroutines.flow.StateFlow<Long>,
+    positionFlow: StateFlow<Long>,
     durationMs: Long,
     showRemaining: Boolean,
     onToggleRemaining: () -> Unit,
@@ -721,6 +731,6 @@ private fun FrameStepButton(@androidx.annotation.DrawableRes icon: Int, tag: Str
             .padding(horizontal = 14.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        com.vibeplayer.ui.common.VibeIcon(icon, size = 20.dp, tint = Color.White)
+        VibeIcon(icon, size = 20.dp, tint = Color.White)
     }
 }

@@ -56,7 +56,7 @@ def _check_shell(s):
         lex.whitespace_split = True
         tokens = list(lex)
     except ValueError as e:
-        raise Refused(f"unparsable shell command: {e}")
+        raise Refused(f"unparsable shell command: {e}") from e
     segments, cur = [], []
     for t in tokens:
         if t and all(c in "();<>|&" for c in t):

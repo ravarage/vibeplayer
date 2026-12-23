@@ -1,8 +1,10 @@
 package com.vibeplayer.ui
 
 import android.net.Uri
+import android.os.Environment
 import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -15,14 +17,23 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.media.Library
 import com.vibeplayer.data.media.MediaRepository
 import com.vibeplayer.data.media.VideoItem
+import com.vibeplayer.data.prefs.AppSettingsRepository
 import com.vibeplayer.data.prefs.BrowserPreferences
+import com.vibeplayer.data.prefs.HiddenFolder
 import com.vibeplayer.data.prefs.VideoSortOrder
+import com.vibeplayer.data.thumbs.ThumbnailCache
+import com.vibeplayer.net.NetRepository
+import com.vibeplayer.net.NetSource
 import com.vibeplayer.ui.browser.FolderListScreen
 import com.vibeplayer.ui.browser.VideoListScreen
 import com.vibeplayer.ui.net.NetLauncher
+import com.vibeplayer.ui.net.NetworkScreen
+import com.vibeplayer.ui.net.RemoteBrowserScreen
+import com.vibeplayer.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -32,7 +43,6 @@ import java.io.File
 object NavRoutes {
     const val FOLDERS = "folders"
     const val VIDEOS = "videos/{bucketId}/{bucketName}"
-    const val PLAYER = "player/{videoPath}"
     const val SETTINGS = "settings"
     const val NETWORK = "network"
     const val REMOTE = "remote/{sourceId}"
@@ -42,16 +52,11 @@ object NavRoutes {
     fun remote(sourceId: Long) = "remote/$sourceId"
 
     /** The unsaved source the next REMOTE_TEMP screen shows (a URL survives no round trip through a route). */
-    @Volatile var tempSource: com.vibeplayer.net.NetSource? = null
+    @Volatile var tempSource: NetSource? = null
 
     fun videos(bucketId: String, bucketName: String): String {
         val encodedName = Uri.encode(bucketName)
         return "videos/$bucketId/$encodedName"
-    }
-
-    fun player(videoPath: String): String {
-        val encodedPath = Uri.encode(videoPath)
-        return "player/$encodedPath"
     }
 }
 
@@ -63,9 +68,9 @@ internal fun normalizeMediaPath(path: String): String =
 fun BrowserNavGraph(
     repository: MediaRepository,
     preferences: BrowserPreferences,
-    settingsRepository: com.vibeplayer.data.prefs.AppSettingsRepository,
-    db: com.vibeplayer.data.db.AppDatabase,
-    thumbnailCache: com.vibeplayer.data.thumbs.ThumbnailCache,
+    settingsRepository: AppSettingsRepository,
+    db: AppDatabase,
+    thumbnailCache: ThumbnailCache,
     onPlayVideo: (VideoItem) -> Unit,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
@@ -116,12 +121,12 @@ fun BrowserNavGraph(
                     grid = asGrid,
                     onGridChange = { coroutineScope.launch { preferences.setFolderGrid(it) } },
                     onRescan = {
-                        coroutineScope.launch { repository.scanFolder(android.os.Environment.getExternalStorageDirectory().absolutePath) }
+                        coroutineScope.launch { repository.scanFolder(Environment.getExternalStorageDirectory().absolutePath) }
                     },
                     onHideFolder = { folder ->
                         coroutineScope.launch {
                             Log.i("VP", "Hiding folder ${folder.name} (${folder.bucketId})")
-                            preferences.setFolderHidden(com.vibeplayer.data.prefs.HiddenFolder(folder.bucketId, folder.name), hidden = true)
+                            preferences.setFolderHidden(HiddenFolder(folder.bucketId, folder.name), hidden = true)
                         }
                     },
                     onRemoveContinue = { item ->
@@ -150,8 +155,8 @@ fun BrowserNavGraph(
         }
 
         composable(NavRoutes.NETWORK) {
-            val netRepo = remember { com.vibeplayer.net.NetRepository(context.applicationContext) }
-            com.vibeplayer.ui.net.NetworkScreen(
+            val netRepo = remember { NetRepository(context.applicationContext) }
+            NetworkScreen(
                 repo = netRepo,
                 preferences = preferences,
                 onBack = { navController.popBackStack() },
@@ -169,17 +174,17 @@ fun BrowserNavGraph(
             route = NavRoutes.REMOTE,
             arguments = listOf(navArgument("sourceId") { type = NavType.LongType })
         ) { entry ->
-            val netRepo = remember { com.vibeplayer.net.NetRepository(context.applicationContext) }
+            val netRepo = remember { NetRepository(context.applicationContext) }
             val id = entry.arguments?.getLong("sourceId") ?: 0L
-            val source by androidx.compose.runtime.produceState<com.vibeplayer.net.NetSource?>(null, id) { value = netRepo.get(id) }
-            source?.let { s -> com.vibeplayer.ui.net.RemoteBrowserScreen(netRepo, s, onBack = { navController.popBackStack() }) }
+            val source by androidx.compose.runtime.produceState<NetSource?>(null, id) { value = netRepo.get(id) }
+            source?.let { s -> RemoteBrowserScreen(netRepo, s, onBack = { navController.popBackStack() }) }
         }
 
         composable(NavRoutes.REMOTE_TEMP) { entry ->
-            val netRepo = remember { com.vibeplayer.net.NetRepository(context.applicationContext) }
+            val netRepo = remember { NetRepository(context.applicationContext) }
             val s = remember(entry) { NavRoutes.tempSource }
-            if (s != null) com.vibeplayer.ui.net.RemoteBrowserScreen(netRepo, s, onBack = { navController.popBackStack() })
-            else androidx.compose.runtime.LaunchedEffect(Unit) { navController.popBackStack() }
+            if (s != null) RemoteBrowserScreen(netRepo, s, onBack = { navController.popBackStack() })
+            else LaunchedEffect(Unit) { navController.popBackStack() }
         }
 
         composable(NavRoutes.SETTINGS) {
@@ -187,7 +192,7 @@ fun BrowserNavGraph(
             val currentSettings by settingsRepository.appSettingsFlow.collectAsStateWithLifecycle(initialValue = null)
 
             currentSettings?.let { settings ->
-                com.vibeplayer.ui.settings.SettingsScreen(
+                SettingsScreen(
                     settings = settings,
                     hiddenFolders = hiddenFolders,
                     onUnhideFolder = { folder ->

@@ -1,12 +1,23 @@
 package com.vibeplayer.player
 
 import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -17,10 +28,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.atomic.AtomicInteger
@@ -39,7 +48,7 @@ class PlayerEngine(
 ) {
 
     private fun newCommandExecutor(): CommandExecutor =
-        CommandExecutor("VP-Command") { android.os.SystemClock.elapsedRealtime() }
+        CommandExecutor("VP-Command") { SystemClock.elapsedRealtime() }
 
     // Replaced as a set when a stuck handle is abandoned (B-08): the old thread never returns
     // from its blocked mpv call, so it cannot be reused.
@@ -49,10 +58,10 @@ class PlayerEngine(
     @Volatile private var released = false
     @Volatile private var timePosObserved = true
 
-    private val initialConfigLatch = java.util.concurrent.CountDownLatch(1)
+    private val initialConfigLatch = CountDownLatch(1)
     private var initialConfigOverride: PlaybackConfig? = null
     private var initStarted = false
-    private val initialisedSignal = kotlinx.coroutines.CompletableDeferred<Unit>()
+    private val initialisedSignal = CompletableDeferred<Unit>()
     private val _firstFrameReady = MutableStateFlow(false)
     /** True after the first playback-restart of this engine (first frame is up); never reset. */
     val firstFrameReady: StateFlow<Boolean> = _firstFrameReady.asStateFlow()
@@ -154,7 +163,7 @@ class PlayerEngine(
      * descriptor is gone, so they are reopened through [pathReopener] at that reload's file-loaded.
      */
     private data class ExternalSubSource(val fileIdentity: String, val uri: String, val title: String, val select: Boolean)
-    private val externalSubSources = java.util.concurrent.CopyOnWriteArrayList<ExternalSubSource>()
+    private val externalSubSources = CopyOnWriteArrayList<ExternalSubSource>()
     /** The reload (load serial) whose file-loaded re-adds the external subtitles, and whether each (by URI) is selected. */
     private class SubRestore(val serial: Int, val selectByUri: Map<String, Boolean>)
     @Volatile private var subRestore: SubRestore? = null
@@ -218,8 +227,8 @@ class PlayerEngine(
     private val _stats = MutableStateFlow(PlayerStats())
     val stats: StateFlow<PlayerStats> = _stats.asStateFlow()
 
-    private val _onScreenMessage = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 8)
-    val onScreenMessage: kotlinx.coroutines.flow.SharedFlow<String> = _onScreenMessage
+    private val _onScreenMessage = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val onScreenMessage: SharedFlow<String> = _onScreenMessage
 
     fun showOnScreenMessage(message: String) {
         _onScreenMessage.tryEmit(message)
@@ -436,7 +445,7 @@ class PlayerEngine(
         fun closeFdPath(path: String) {
             val fd = ReloadPolicy.fdOf(path) ?: return
             try {
-                android.os.ParcelFileDescriptor.adoptFd(fd).close()
+                ParcelFileDescriptor.adoptFd(fd).close()
             } catch (e: Exception) {
                 Log.w("VP", "closing $path failed: ${e.message}")
             }
@@ -728,7 +737,7 @@ class PlayerEngine(
 
     private fun armStallWatchdog() {
         val serial = loadSerial.get()
-        val armedAt = android.os.SystemClock.elapsedRealtime()
+        val armedAt = SystemClock.elapsedRealtime()
         scheduleStallCheck(serial, armedAt, StallPolicy.FIRST_CHECK_MS)
     }
 
@@ -748,7 +757,7 @@ class PlayerEngine(
             playbackRestartSeen = restartSeenSerial == serial,
             surfaceAttached = attachedSurface != null,
             alreadyRecovered = StallPolicy.softwareAfterStall(softwareRecoveryIdentity, lastLoad?.identity),
-            elapsedSinceFileLoadedMs = android.os.SystemClock.elapsedRealtime() - armedAt,
+            elapsedSinceFileLoadedMs = SystemClock.elapsedRealtime() - armedAt,
             vid = if (savedVid != null || attachedSurface == null) "no" else null
         )
         if (StallPolicy.onTimer(facts) != StallPolicy.Action.PROBE) return
@@ -761,7 +770,7 @@ class PlayerEngine(
             }
             probe.get(StallPolicy.PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             true
-        } catch (_: java.util.concurrent.TimeoutException) {
+        } catch (_: TimeoutException) {
             false
         } catch (_: Exception) {
             return
@@ -851,7 +860,7 @@ class PlayerEngine(
             issued = loadIssuedSerial >= serial,
             alreadyAbandoned = abandonedForSerial == serial,
             commandBusyMs = busyMs,
-            waitedMs = android.os.SystemClock.elapsedRealtime() - queuedAt
+            waitedMs = SystemClock.elapsedRealtime() - queuedAt
         ))
         when (action) {
             StallPolicy.PendingLoadAction.NONE -> return
@@ -1228,7 +1237,7 @@ class PlayerEngine(
             // stuck behind a blocked mpv core, an unbounded wait is an ANR. On timeout the task
             // stays queued, so the surface reference is dropped only when the detach really runs.
             future.get(DETACH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-        } catch (e: java.util.concurrent.TimeoutException) {
+        } catch (e: TimeoutException) {
             Log.e("VP", "detachSurface timed out after $DETACH_TIMEOUT_MS ms (command thread busy); detach stays queued")
         } catch (e: Exception) {
             Log.e("VP", "detachSurface failed: ${e.message}", e)
@@ -1273,7 +1282,7 @@ class PlayerEngine(
         latestOpenSerial = serial
         // B-08: if the command thread is stuck in a stalled decoder, this load never runs; the
         // watchdog then abandons the stuck handle (next/previous during a stall).
-        schedulePendingLoadCheck(serial, android.os.SystemClock.elapsedRealtime(), StallPolicy.LOAD_START_CHECK_MS)
+        schedulePendingLoadCheck(serial, SystemClock.elapsedRealtime(), StallPolicy.LOAD_START_CHECK_MS)
         scope.launch {
             if (hadOverride && handle != 0L) MpvNative.setPropertyDouble(handle, "speed", 1.0)
             // A reconfigure queued before this open reloads the previous file when it runs and sets
@@ -1371,7 +1380,7 @@ class PlayerEngine(
                 savedVid = null
             }
             if (startPositionMs > 0L) {
-                val sec = String.format(java.util.Locale.US, "%.3f", startPositionMs / 1000.0)
+                val sec = String.format(Locale.US, "%.3f", startPositionMs / 1000.0)
                 options.add("start=$sec")
             }
             if (!audioEnabled) {
@@ -1388,7 +1397,7 @@ class PlayerEngine(
 
             // Always written: setSpeed() changes mpv's global speed, so a file without its own
             // speed (1.0) would otherwise inherit the previous file's.
-            options.add("speed=" + String.format(java.util.Locale.US, "%.2f", speed))
+            options.add("speed=" + String.format(Locale.US, "%.2f", speed))
 
             // A-B repeat and loop are global mpv options: written on every load so a new file starts
             // without them and a reload of the same file (reconfigure, fallback) keeps them.
@@ -1953,8 +1962,8 @@ class PlayerEngine(
     private fun dumpMpvLogSince(sinceWallMs: Long): List<String> {
         val lines = mutableListOf<String>()
         try {
-            val since = java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", java.util.Locale.US)
-                .format(java.util.Date(if (sinceWallMs > 0L) sinceWallMs else System.currentTimeMillis()))
+            val since = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
+                .format(Date(if (sinceWallMs > 0L) sinceWallMs else System.currentTimeMillis()))
             val process = Runtime.getRuntime().exec(arrayOf(
                 "logcat", "-d", "-v", "brief", "--pid=${android.os.Process.myPid()}", "-t", since, "-s", "mpv"
             ))
@@ -2689,7 +2698,7 @@ class PlayerEngine(
     fun setVideoZoom(zoom: Double, commit: Boolean = false) {
         val clampedZoom = zoom.coerceIn(0.0, 3.0)
         _zoomState.value = clampedZoom
-        val now = android.os.SystemClock.uptimeMillis()
+        val now = SystemClock.uptimeMillis()
         if (!commit && now - lastZoomUpdateTime < 25L) {
             return
         }
@@ -2709,7 +2718,7 @@ class PlayerEngine(
     fun setVideoPan(panX: Double, panY: Double, commit: Boolean = false) {
         currentPanX = panX.coerceIn(-1.5, 1.5)
         currentPanY = panY.coerceIn(-1.5, 1.5)
-        val now = android.os.SystemClock.uptimeMillis()
+        val now = SystemClock.uptimeMillis()
         if (!commit && now - lastPanUpdateTime < 25L) {
             return
         }
@@ -2742,7 +2751,7 @@ class PlayerEngine(
     fun seekTo(positionMs: Long, exact: Boolean = false) {
         lastPlaybackRestartMs = System.currentTimeMillis()
         if (!exact) {
-            val now = android.os.SystemClock.uptimeMillis()
+            val now = SystemClock.uptimeMillis()
             if (now - lastKeyframeSeekTime < 50) {
                 return
             }
@@ -2795,7 +2804,7 @@ class PlayerEngine(
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
-                val sec = String.format(java.util.Locale.US, "%.3f", deltaSeconds)
+                val sec = String.format(Locale.US, "%.3f", deltaSeconds)
                 val flag = if (exact) "relative+exact" else "relative"
                 MpvNative.command(handle, arrayOf("seek", sec, flag))
                 Log.i("VP", "seekRelative $sec s ($flag)")
@@ -2848,7 +2857,7 @@ class PlayerEngine(
             }
         } catch (e: RejectedExecutionException) {
             Log.w("VP", "Command executor already stopped during release: ${e.message}")
-        } catch (e: java.util.concurrent.TimeoutException) {
+        } catch (e: TimeoutException) {
             // sync release behind a blocked command thread: do not throw at the caller; the destroy stays queued.
             Log.w("VP", "release: handle destroy did not finish within 5 s")
             executor.shutdown()

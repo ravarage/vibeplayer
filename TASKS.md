@@ -944,3 +944,7 @@ PiP, background audio, rename and delete work.
 **P17-02 Linux app with the Android app's screens** — library, folders, search, settings, network, player, panels, gestures and
 indicators as on Android. *Accept*: `linux/tests/smoke.py` passes in both orientations; side by side on a Linux phone the two apps
 look and work alike.
+
+## Phase 18: cleanup (user request 2026-12-23)
+**P18-01 Docs, code and packaging tidy** — every Markdown file matches the code; unused code, imports and leftovers removed; no
+change in behavior on Android 12 and newer. *Accept*: all checks pass; `tools/shower_check.sh` shows no difference on the phone.

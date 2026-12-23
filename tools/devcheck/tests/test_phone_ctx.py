@@ -1,7 +1,7 @@
 import unittest
 from _path import *  # noqa
 from devcheck.phone import Phone
-from devcheck.ctx import folder_order, natural_cmp, file_uri, Ctx, Fail, need
+from devcheck.ctx import folder_order, natural_cmp, file_uri, Fail, need
 from devcheck.safety import Refused
 
 

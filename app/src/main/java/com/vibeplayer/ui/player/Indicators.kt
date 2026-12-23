@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.mutableStateOf
@@ -39,8 +40,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
+import com.vibeplayer.R
+import com.vibeplayer.ui.common.VibeIcon
+import java.util.Locale
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.StateFlow
 
 /** Slim vertical level pill shared by the brightness and volume swipes. */
 @Composable
@@ -50,7 +55,7 @@ private fun LevelIndicator(
     percent: Int,
     fraction: Float,
     modifier: Modifier = Modifier,
-    barColor: Color = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    barColor: Color = MaterialTheme.colorScheme.primary
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -66,7 +71,7 @@ private fun LevelIndicator(
                 .padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            com.vibeplayer.ui.common.VibeIcon(icon, size = 20.dp, tint = Color.White)
+            VibeIcon(icon, size = 20.dp, tint = Color.White)
             Spacer(modifier = Modifier.height(8.dp))
             Box(
                 modifier = Modifier
@@ -103,7 +108,7 @@ fun BrightnessIndicator(
 ) {
     LevelIndicator(
         visible = visible,
-        icon = com.vibeplayer.R.drawable.ic_brightness_medium,
+        icon = R.drawable.ic_brightness_medium,
         percent = (brightness * 100f).roundToInt().coerceIn(0, 100),
         fraction = brightness,
         modifier = modifier
@@ -124,15 +129,15 @@ fun VolumeIndicator(
     LevelIndicator(
         visible = visible,
         icon = when {
-            volume <= 0 -> com.vibeplayer.R.drawable.ic_volume_off
-            fraction < 0.5f -> com.vibeplayer.R.drawable.ic_volume_down
-            else -> com.vibeplayer.R.drawable.ic_volume_up
+            volume <= 0 -> R.drawable.ic_volume_off
+            fraction < 0.5f -> R.drawable.ic_volume_down
+            else -> R.drawable.ic_volume_up
         },
         percent = shownPercent,
         fraction = fraction,
         modifier = modifier,
         // Orange above 100 % (volume boost).
-        barColor = if (shownPercent > 100) Color(0xFFFFB74D) else androidx.compose.material3.MaterialTheme.colorScheme.primary
+        barColor = if (shownPercent > 100) Color(0xFFFFB74D) else MaterialTheme.colorScheme.primary
     )
 }
 
@@ -152,7 +157,7 @@ fun SwipeSeekIndicator(
     ) {
         val sign = if (deltaSeconds >= 0) "+" else "-"
         val absSec = kotlin.math.abs(deltaSeconds)
-        val deltaFormatted = String.format(java.util.Locale.US, "%s%02d:%02d", sign, absSec / 60, absSec % 60)
+        val deltaFormatted = String.format(Locale.US, "%s%02d:%02d", sign, absSec / 60, absSec % 60)
         val targetFormatted = formatTime(targetPositionMs)
 
         Box(
@@ -233,8 +238,8 @@ fun DoubleTapSkipIndicator(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                com.vibeplayer.ui.common.VibeIcon(
-                    if (isLeft) com.vibeplayer.R.drawable.ic_fast_rewind else com.vibeplayer.R.drawable.ic_forward,
+                VibeIcon(
+                    if (isLeft) R.drawable.ic_fast_rewind else R.drawable.ic_forward,
                     size = 34.dp,
                     tint = Color.White
                 )
@@ -253,7 +258,7 @@ fun DoubleTapSkipIndicator(
 
 @Composable
 fun ResetZoomButton(
-    zoomState: kotlinx.coroutines.flow.StateFlow<Double>,
+    zoomState: StateFlow<Double>,
     onReset: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -278,7 +283,7 @@ fun ResetZoomButton(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_zoom_in, size = 16.dp, tint = Color.White)
+                VibeIcon(R.drawable.ic_zoom_in, size = 16.dp, tint = Color.White)
                 Text(
                     text = "Reset Zoom ($percent%)",
                     color = Color.White,
@@ -308,7 +313,7 @@ fun AspectIndicator(
             "stretch" -> "Stretch"
             "16:9" -> "16:9"
             "4:3" -> "4:3"
-            else -> aspect.replaceFirstChar { if (it.isLowerCase()) it.titlecase(java.util.Locale.ROOT) else it.toString() }
+            else -> aspect.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
         }
         Box(
             modifier = Modifier
@@ -349,7 +354,7 @@ fun HoldSpeedIndicator(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                painter = painterResource(com.vibeplayer.R.drawable.ic_fast_forward),
+                painter = painterResource(R.drawable.ic_fast_forward),
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(18.dp)

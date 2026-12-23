@@ -6,7 +6,6 @@ import android.database.ContentObserver
 import android.database.Cursor
 import android.media.MediaScannerConnection
 import android.net.Uri
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
@@ -27,7 +26,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -137,10 +135,6 @@ class MediaRepository(private val context: Context) {
         videos
     }
 
-    suspend fun getFolders(): List<VideoFolder> = withContext(Dispatchers.IO) {
-        foldersFromVideos(queryVideos())
-    }
-
     private fun foldersFromVideos(videos: List<VideoItem>): List<VideoFolder> {
         val grouped = videos.groupBy { it.bucketId }
         val folders = grouped.map { (bucketId, list) ->
@@ -161,10 +155,6 @@ class MediaRepository(private val context: Context) {
         }
 
         return folders
-    }
-
-    suspend fun getVideosInBucket(bucketId: String): List<VideoItem> = withContext(Dispatchers.IO) {
-        queryVideos(bucketId)
     }
 
     fun observeFolders(): Flow<List<VideoFolder>> = allVideoSnapshots

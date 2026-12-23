@@ -220,9 +220,10 @@ if half != "library":
     wait("offers the next video at the end", lambda: view.next_card.get_visible(), 20)
     shot("up_next")
     wait("plays it by itself", lambda: player.path == second and 0.3 < player.position < 20, 20)
-    view.queue.append(movies + "/A Film.mkv")
+    view.queue += [videos + "/deleted.mkv", movies + "/Old name.mkv"]
+    view.renamed(movies + "/Old name.mkv", movies + "/A Film.mkv")
     view.go(1)
-    wait("the queue comes before the folder", lambda: player.path.endswith("A Film.mkv") and player.position > 0.3 and not view.queue)
+    wait("the queue comes before the folder, without files that are gone", lambda: player.path.endswith("A Film.mkv") and player.position > 0.3 and not view.queue)
     view.leave()
     wait("back in the library", lambda: player.path is None and not view.get_visible())
     shot("home_after")

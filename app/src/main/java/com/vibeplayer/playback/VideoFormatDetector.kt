@@ -9,9 +9,9 @@ import android.os.SystemClock
 import android.util.Log
 import com.vibeplayer.player.ClipInfo
 import com.vibeplayer.player.HdrOutputPolicy
+import com.vibeplayer.player.NetOptions
 import com.vibeplayer.player.OperatingRate
 import com.vibeplayer.player.VideoFormat
-import java.io.File
 
 /**
  * Fast video format detection via Android MediaExtractor (MIME, profile, bit depth).
@@ -103,7 +103,7 @@ object VideoFormatDetector {
         // P13: never probe over the network. MediaExtractor on a stream URL blocks for up to ~30 s
         // (NuCachedSource2 retries) before the player may open it, and a provider file would connect to its
         // server once more; mpv finds the format itself and the default configuration row applies.
-        if (com.vibeplayer.player.NetOptions.isUrl(pathOrUri) || identityKey?.let { com.vibeplayer.player.NetOptions.isUrl(it) } == true ||
+        if (NetOptions.isUrl(pathOrUri) || identityKey?.let { NetOptions.isUrl(it) } == true ||
             identityKey?.startsWith("content://${context.packageName}.netfiles/") == true
         ) {
             Log.i("VP-Perf", "Format detection skipped for a network file")

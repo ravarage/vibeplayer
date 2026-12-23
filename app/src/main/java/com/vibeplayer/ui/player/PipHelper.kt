@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.graphics.drawable.Icon
+import android.os.Build
 import android.util.Rational
 import com.vibeplayer.R
 
@@ -128,7 +129,7 @@ object PipHelper {
             .setActions(listOf(rewindAction, playPauseAction, forwardAction))
 
         // Before Android 12 the activity enters the mini player itself (onUserLeaveHint).
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
+        if (Build.VERSION.SDK_INT >= 31) {
             builder.setSeamlessResizeEnabled(true).setAutoEnterEnabled(!isPaused && hasDuration)
         }
 

@@ -3,6 +3,7 @@ package com.vibeplayer
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -17,6 +18,7 @@ import com.vibeplayer.net.NetRepository
 import com.vibeplayer.ui.browser.ContinueWatchingItem
 import com.vibeplayer.ui.net.NetLauncher
 import com.vibeplayer.ui.player.PlayerActivity
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -68,7 +70,7 @@ class ResumeActivity : ComponentActivity() {
     }
 
     /** MediaStore's BUCKET_ID of a file: the hash of its folder's path in lower case. */
-    private fun bucketId(path: String): String = File(com.vibeplayer.ui.normalizeMediaPath(path)).parent.orEmpty().lowercase(java.util.Locale.ROOT).hashCode().toString()
+    private fun bucketId(path: String): String = File(com.vibeplayer.ui.normalizeMediaPath(path)).parent.orEmpty().lowercase(Locale.ROOT).hashCode().toString()
 }
 
 /** The Quick Settings tile "Resume video". */
@@ -83,7 +85,7 @@ class ResumeTileService : TileService() {
     override fun onClick() {
         val open = {
             val intent = Intent(this, ResumeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (android.os.Build.VERSION.SDK_INT >= 34) {
+            if (Build.VERSION.SDK_INT >= 34) {
                 startActivityAndCollapse(
                     PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 )

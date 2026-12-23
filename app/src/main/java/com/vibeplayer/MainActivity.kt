@@ -1,6 +1,7 @@
 package com.vibeplayer
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -17,10 +18,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,25 +32,28 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.vibeplayer.data.media.VideoItem
+import com.vibeplayer.player.NativeLibs
 import com.vibeplayer.ui.browser.BrowserRoot
+import com.vibeplayer.ui.theme.VibeTheme
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!com.vibeplayer.player.NativeLibs.canRun) {
-            android.widget.Toast.makeText(this, "This build of Vibe Player does not run on this processor", android.widget.Toast.LENGTH_LONG).show()
+        if (!NativeLibs.canRun) {
+            Toast.makeText(this, "This build of Vibe Player does not run on this processor", Toast.LENGTH_LONG).show()
             finish()
             return
         }
         setContent {
-            com.vibeplayer.ui.theme.VibeTheme {
+            VibeTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     BrowserPermissionWrapper {
                         BrowserRoot(
                             onPlayVideo = { item: VideoItem ->
-                                val uri = android.net.Uri.fromFile(java.io.File(item.path))
+                                val uri = android.net.Uri.fromFile(File(item.path))
                                 Log.i("VP", "Starting ACTION_VIEW intent for Uri: $uri")
-                                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                                val intent = Intent(Intent.ACTION_VIEW).apply {
                                     setDataAndType(uri, "video/*")
                                     setClassName(packageName, "com.vibeplayer.ui.player.PlayerActivity")
                                 }

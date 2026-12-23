@@ -169,11 +169,6 @@ object VulkanDriverCache {
             .apply()
     }
 
-    fun getFormatFailures(context: Context): Set<String> {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getStringSet(KEY_FORMAT_FAILURES, emptySet()) ?: emptySet()
-    }
-
     fun clearCache(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().clear().apply()

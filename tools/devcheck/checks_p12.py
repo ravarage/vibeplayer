@@ -8,7 +8,7 @@ import re
 from . import uix
 from .checks import check, MANUAL
 from .checks_p11 import _tap_desc, _open_panel, _close_panel, _pause_for_ui
-from .ctx import Fail, Skip, need, PLAYER, file_uri
+from .ctx import Skip, need, PLAYER, file_uri
 
 P12_DIR = "/sdcard/Movies/vibeplayer-p12"
 EP1 = "p12_ep01.mkv"      # 60 s, audio eng (default) + jpn, two embedded SRTs (eng, jpn; a line every 5 s), chapters

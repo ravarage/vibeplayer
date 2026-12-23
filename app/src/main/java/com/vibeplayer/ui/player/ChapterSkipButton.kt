@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -15,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -24,8 +27,10 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vibeplayer.R
 import com.vibeplayer.player.Chapter
 import com.vibeplayer.player.ChapterSkip
+import com.vibeplayer.ui.common.VibeIcon
 import kotlinx.coroutines.delay
 
 /** How long the skip button stays up on its own after a skippable chapter starts (controls hidden). */
@@ -59,9 +64,9 @@ fun ChapterSkipButton(
         modifier = modifier
     ) {
         val label = chapter?.let { ChapterSkip.kindOf(it.title).skipLabel } ?: ""
-        androidx.compose.foundation.layout.Row(
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
                 .background(Color(0xB3000000))
@@ -74,7 +79,7 @@ fun ChapterSkipButton(
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             Text(text = label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_next, size = 18.dp, tint = Color.White)
+            VibeIcon(R.drawable.ic_next, size = 18.dp, tint = Color.White)
         }
     }
 }

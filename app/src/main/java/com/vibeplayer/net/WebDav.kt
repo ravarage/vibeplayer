@@ -1,5 +1,7 @@
 package com.vibeplayer.net
 
+import java.net.URLDecoder
+
 /** P13: WebDAV PROPFIND (Depth: 1) replies, as Nextcloud, Apache mod_dav, nginx-dav and rclone serve write them. */
 object WebDav {
     const val PROPFIND_BODY = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:displayname/><d:resourcetype/><d:getcontentlength/></d:prop></d:propfind>"""
@@ -33,6 +35,6 @@ object WebDav {
     /** The path part of an href, %-decoded (hrefs may be absolute URLs). */
     fun decodePath(href: String): String {
         val path = if (href.contains("://")) href.substringAfter("://").let { "/" + it.substringAfter('/', "") } else href
-        return try { java.net.URLDecoder.decode(path.replace("+", "%2B"), "UTF-8") } catch (e: Exception) { path }
+        return try { URLDecoder.decode(path.replace("+", "%2B"), "UTF-8") } catch (e: Exception) { path }
     }
 }

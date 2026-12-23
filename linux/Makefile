@@ -23,6 +23,7 @@ test:
 deb:
 	rm -rf build && mkdir -p build/root build/control
 	$(MAKE) install PREFIX=/usr DESTDIR=build/root
+	install -Dm644 packaging/copyright build/root/usr/share/doc/vibeplayer/copyright
 	sed 's/@VERSION@/$(VERSION)/' packaging/control > build/control/control
 	tar --owner=0 --group=0 -C build/root -cJf build/data.tar.xz ./usr
 	tar --owner=0 --group=0 -C build/control -cJf build/control.tar.xz ./control

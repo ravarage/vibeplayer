@@ -1,5 +1,8 @@
 package com.vibeplayer.ui.player
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -9,6 +12,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import com.vibeplayer.R
 import com.vibeplayer.player.Track
 
 @Composable
@@ -30,12 +34,12 @@ fun AudioTrackSheet(
         onDismiss = onDismiss,
         headerActions = {
             if (onOpenEqualizer != null) {
-                PanelChip(text = "EQ", icon = com.vibeplayer.R.drawable.ic_equalizer, onClick = onOpenEqualizer, selected = equalizerOn, tag = "equalizer")
+                PanelChip(text = "EQ", icon = R.drawable.ic_equalizer, onClick = onOpenEqualizer, selected = equalizerOn, tag = "equalizer")
             }
             if (onToggleNightMode != null) {
                 PanelChip(
                     text = if (nightMode) "Night on" else "Night",
-                    icon = com.vibeplayer.R.drawable.ic_nightlight,
+                    icon = R.drawable.ic_nightlight,
                     onClick = onToggleNightMode,
                     selected = nightMode,
                     tag = "night_mode"
@@ -113,15 +117,15 @@ fun SubtitleTrackSheet(
         onDismiss = onDismiss,
         headerActions = {
             if (onOpenStyle != null) {
-                PanelChip(text = "Style", icon = com.vibeplayer.R.drawable.ic_palette, onClick = onOpenStyle, tag = "subtitle_style")
+                PanelChip(text = "Style", icon = R.drawable.ic_palette, onClick = onOpenStyle, tag = "subtitle_style")
             }
             if (onOpenSync != null) {
-                PanelChip(text = "Sync", icon = com.vibeplayer.R.drawable.ic_timer, onClick = onOpenSync, tag = "subtitle_sync")
+                PanelChip(text = "Sync", icon = R.drawable.ic_timer, onClick = onOpenSync, tag = "subtitle_sync")
             }
             if (onLoadSubtitle != null) {
                 PanelChip(
                     text = "Load",
-                    icon = com.vibeplayer.R.drawable.ic_folder_open,
+                    icon = R.drawable.ic_folder_open,
                     onClick = {
                         onLoadSubtitle()
                         onDismiss()
@@ -133,12 +137,12 @@ fun SubtitleTrackSheet(
     ) {
         if (onSubSeek != null && selectedTrackId != null) {
             item {
-                androidx.compose.foundation.layout.Row(
+                Row(
                     modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 4.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    PanelChip(text = "Previous line", icon = com.vibeplayer.R.drawable.ic_previous, onClick = { onSubSeek(false) }, tag = "sub_line_prev")
-                    PanelChip(text = "Next line", icon = com.vibeplayer.R.drawable.ic_next, iconAtEnd = true, onClick = { onSubSeek(true) }, tag = "sub_line_next")
+                    PanelChip(text = "Previous line", icon = R.drawable.ic_previous, onClick = { onSubSeek(false) }, tag = "sub_line_prev")
+                    PanelChip(text = "Next line", icon = R.drawable.ic_next, iconAtEnd = true, onClick = { onSubSeek(true) }, tag = "sub_line_next")
                 }
             }
         }
@@ -197,10 +201,10 @@ fun SubtitleTrackSheet(
         if (onSelectSecond != null && selectedTrackId != null && others.isNotEmpty()) {
             item { PanelSectionLabel("Second subtitle, at the top") }
             item {
-                androidx.compose.foundation.layout.FlowRow(
+                FlowRow(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     PanelChip(text = "Off", selected = secondTrackId == null, onClick = { onSelectSecond(null) }, tag = "second_sub_off")
                     others.forEach { t ->

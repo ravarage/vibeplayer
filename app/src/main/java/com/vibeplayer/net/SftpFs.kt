@@ -5,6 +5,8 @@ import com.jcraft.jsch.JSch
 import com.jcraft.jsch.Session
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.util.Vector
 
 /**
  * P13: SFTP over SSH (JSch). Password sign-in. A server's host key is trusted on first use and remembered
@@ -56,7 +58,7 @@ class SftpFs(
         val dir = if (path.isBlank() || path == ".") ch.pwd() else path
         val out = ArrayList<RemoteEntry>()
         @Suppress("UNCHECKED_CAST")
-        val items = ch.ls(dir) as java.util.Vector<ChannelSftp.LsEntry>
+        val items = ch.ls(dir) as Vector<ChannelSftp.LsEntry>
         for (e in items) {
             val name = e.filename
             if (name == "." || name == ".." || name.startsWith(".")) continue
@@ -100,7 +102,7 @@ class SftpFs(
             return (session.openChannel("sftp") as ChannelSftp).also { it.connect(Http.TIMEOUT_MS); ch = it }
         }
 
-        override fun openAt(offset: Long): java.io.InputStream = (ch ?: reconnectChannel()).get(path, null, offset)
+        override fun openAt(offset: Long): InputStream = (ch ?: reconnectChannel()).get(path, null, offset)
 
         override fun reconnect() {
             reconnectChannel()

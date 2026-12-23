@@ -1,5 +1,7 @@
 package com.vibeplayer.player
 
+import java.io.File
+
 enum class EfficientPath {
     PATH_A, // mediacodec_embed (direct MediaCodec to surface)
     PATH_B  // gpu + mediacodec zero-copy (default)
@@ -81,7 +83,7 @@ data class PlaybackConfig(
         val cacheDir = shaderCacheDir ?: defaultShaderCacheDir
         if (!cacheDir.isNullOrBlank()) {
             try {
-                java.io.File(cacheDir).mkdirs()
+                File(cacheDir).mkdirs()
             } catch (_: Throwable) {}
             options["gpu-shader-cache-dir"] = cacheDir
         }

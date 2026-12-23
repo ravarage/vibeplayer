@@ -9,17 +9,16 @@
   uses `$JAVA_HOME` if set, otherwise the Android Studio JBR under `~/.local/share/JetBrains/Toolbox`,
   otherwise the `javac` on `PATH`. Gradle needs a JDK too.
 - The Android SDK (platform 37) and NDK r30 (30.0.16248370). The native build scripts download the NDK and the
-  dependency sources themselves; the NDK lands next to the SDK, not inside it,
-  so Gradle needs both paths in `local.properties` in the project root:
+  dependency sources themselves; the NDK lands next to the SDK, not inside it, so Gradle needs both paths in
+  `local.properties` in the project root:
 
   ```properties
   sdk.dir=<repo>/native/mpv-android/buildscripts/sdk/android-sdk-linux
   ndk.dir=<repo>/native/mpv-android/buildscripts/sdk/android-ndk-r30
   ```
 
-  The scripts install SDK platform 37.0 (`platforms;android-37.0`, the package `compileSdk = 37` uses; sdkmanager has no
-  `android-37`), so Gradle does not download the platform itself (it may still fetch platform-tools or build-tools on the first build). An SDK installed before this change (2026-10-15) has only
-  platform 36; there Gradle downloads platform 37 on its first build (network needed).
+  The scripts install SDK platform 37.0 (`platforms;android-37.0`; sdkmanager has no `android-37`). Gradle may still
+  download platform-tools or build-tools on the first build.
 - Disk space and time: the first native build downloads and compiles all dependencies.
 
 ## Native libraries
@@ -29,18 +28,17 @@ native/fetch.sh     # clones mpv-android, checks out the pinned commit, applies 
 native/build.sh     # downloads the dependencies, builds arm64-v8a, writes player/src/main/jniLibs/arm64-v8a
 ```
 
-The built libraries are not committed (`player/src/main/jniLibs/` and `native/out/` are gitignored), so this step is required before the app build.
-Variants (see `ARCHITECTURE.md`):
+The built libraries are not committed (`player/src/main/jniLibs/` and `native/out/` are gitignored), so this step is
+required before the app build. Variants:
 
 | Command | Result | Output |
 |---|---|---|
-| `native/build.sh` | default: Vulkan-enabled (libplacebo + shaderc), `-O2` | `player/src/main/jniLibs/arm64-v8a` |
-| `VULKAN=0 native/build.sh` | OpenGL ES only | `native/out/gles/arm64-v8a` |
-| `native/build.sh` (default since 2026-10-15) | tuned `-O2 -mcpu=cortex-a78 -flto=thin` plus Vulkan | `player/src/main/jniLibs/arm64-v8a` |
-| `TUNED=0 native/build.sh` | generic `-O2` plus Vulkan | `native/out/generic/arm64-v8a` |
-| `TUNED=1 VULKAN=0 native/build.sh` | tuned, OpenGL ES only | `native/out/tuned-gles/arm64-v8a` |
+| `native/build.sh` | default: `-O2 -mcpu=cortex-a78 -flto=thin` with Vulkan (libplacebo and shaderc) | `player/src/main/jniLibs/arm64-v8a` |
+| `TUNED=0 native/build.sh` | plain `-O2` for older processors, with Vulkan | `native/out/generic/arm64-v8a` |
+| `VULKAN=0 native/build.sh` | default flags, OpenGL ES only | `native/out/tuned-gles/arm64-v8a` |
+| `TUNED=0 VULKAN=0 native/build.sh` | plain `-O2`, OpenGL ES only | `native/out/gles/arm64-v8a` |
 
-The tuned variants are experimental (P9 is not finished). `native/build.sh` is authoritative for output paths (ARCHITECTURE.md lists older names). Each build cleans the shared prefix first.
+Each build cleans the shared prefix first. All of them download the pinned dependencies on the first run.
 
 ## The app
 
@@ -73,6 +71,7 @@ Requires adb and a connected device with the test clips in `/sdcard/Movies/vibep
   (non-black and changed percentages).
 - `tools/devcheck/`: on-device regression suite (`python3 tools/devcheck/run.py`, see its `README.md`).
 - `tools/bench/run_matrix.py`: benchmark matrices for renderer and shader comparisons (see `docs/BENCHMARK.md`).
-- Unit tests: `./gradlew :app:testDebugUnitTest` (JVM tests, no device).
+- Unit tests (no device): `./gradlew :player:testDebugUnitTest :app:testDebugUnitTest`, `python3 linux/tests/test_logic.py`,
+  `python3 -m unittest discover tools/devcheck/tests`.
 
 The agent rules for contributors (human or AI) are in `AGENT_RULES.md`.

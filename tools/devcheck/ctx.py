@@ -1,13 +1,11 @@
 """Check context: launching clips, waiting on logs, screenshots, UI taps, folder ordering."""
 import functools
 import os
-import re
 import time
 import urllib.parse
 
 from . import imgx, uix
 from .logs import LogView, scan_crashes
-from .safety import PKG
 
 TEST_DIR = "/sdcard/Movies/vibeplayer-test"
 PLAYER = ".ui.player.PlayerActivity"
@@ -309,12 +307,6 @@ class Ctx:
                 return "ui"
             self.tap_ctrl(w // 2 + self.dpx(78) * (-1 if which == "prev" else 1), h // 2)
             return "fixed-xy"
-
-    def set_gesture_mark(self):
-        return self.log.mark()
-
-    def gesture_logged(self, name, since, timeout=4):
-        return self.log.wait(r"Gesture detected: " + name, timeout, since=since, tag="VP")
 
     def seek_near_end(self, remaining_s=4.0, start_pos_s=None, max_swipes=5):
         """Swipe-seek until about remaining_s seconds are left. Needs the duration from the debug log."""

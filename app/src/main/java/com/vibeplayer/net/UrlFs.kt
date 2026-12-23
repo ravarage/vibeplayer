@@ -1,6 +1,7 @@
 package com.vibeplayer.net
 
 import java.io.IOException
+import java.net.URI
 
 /** P13: WebDAV folders; files are played straight from the server by mpv with the same sign-in header. */
 class WebDavFs(private val url: String, user: String, password: String) : RemoteFs {
@@ -8,7 +9,7 @@ class WebDavFs(private val url: String, user: String, password: String) : Remote
     override val root: String
 
     init {
-        val u = java.net.URI(url.trim())
+        val u = URI(url.trim())
         origin = "${u.scheme}://${u.rawAuthority}"
         root = (u.rawPath ?: "/").ifEmpty { "/" }.let { if (it.endsWith("/")) it else "$it/" }
     }

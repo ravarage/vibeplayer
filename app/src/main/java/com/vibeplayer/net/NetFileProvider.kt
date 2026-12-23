@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Handler
 import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
 import android.os.ProxyFileDescriptorCallback
@@ -58,7 +59,7 @@ class NetFileProvider : ContentProvider() {
         val sm = ctx.getSystemService(StorageManager::class.java)
         Log.i("VP-Net", "Opened ${source.type} file $path (${reader.size} bytes)")
         return try {
-            sm.openProxyFileDescriptor(ParcelFileDescriptor.MODE_READ_ONLY, ReaderCallback(reader, thread), android.os.Handler(thread.looper))
+            sm.openProxyFileDescriptor(ParcelFileDescriptor.MODE_READ_ONLY, ReaderCallback(reader, thread), Handler(thread.looper))
         } catch (e: Exception) {
             runCatching { reader.close() }
             thread.quitSafely()

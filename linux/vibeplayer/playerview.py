@@ -1,5 +1,6 @@
 """The player screen: controls, gestures, indicators and cards of the Android app (PlayerControls.kt, Gestures.kt, Indicators.kt, PlayerCards.kt)."""
 import math
+import os
 import time
 
 from gi.repository import Gdk, GLib, Gtk
@@ -42,6 +43,10 @@ class PlayerView(Gtk.Overlay):
         self._drag = None
         self._streak = None
         self._normal_speed = None
+        self._resume = 0
+        self._skippable = None    # "opening", "ending" ... of the current chapter
+        self._fresh = False       # its button shows for a while without the controls
+        self._mouse_at = None
         self._build()
         self._gestures()
         p = self.player
@@ -271,21 +276,29 @@ class PlayerView(Gtk.Overlay):
             return library.neighbour_in(self.playlist, path, step)
         return library.neighbour(path, step) if "://" not in path else None
 
+    def queued(self):
+        """The next video of the queue; files that are gone by now are dropped, like PlayQueue.peekExisting."""
+        while self.queue and "://" not in self.queue[0] and not os.path.exists(self.queue[0]):
+            self.queue.pop(0)
+        return self.queue[0] if self.queue else None
+
+    def renamed(self, old, new):
+        self.queue[:] = [new if p == old else p for p in self.queue]
+
     def next_path(self):
-        return self.queue[0] if self.queue else self._in_folder(1)
+        return self.queued() or self._in_folder(1)
 
     def previous_path(self):
         return self._in_folder(-1)
 
     def go(self, step):
-        if step > 0 and self.queue:
+        if step > 0 and self.queued():
             self.play_queued(0)
         elif other := self._in_folder(step):
             self.play(other, playlist=self.playlist)
 
     def play_queued(self, i):
-        path = self.queue.pop(i)
-        self.play(path)
+        self.play(self.queue.pop(i))
 
     def _ended(self):
         if self.player.looping:
@@ -293,7 +306,7 @@ class PlayerView(Gtk.Overlay):
         self.save_position()
         if self.sleep == "end":
             self.sleep = None
-        elif (path := self.queue[0] if self.queue else self._in_folder(1) if self.store["auto_next"] else None):
+        elif (path := self.queued() or (self._in_folder(1) if self.store["auto_next"] else None)):
             self._next = (path, time.monotonic() + self.store["countdown"])
             self.next_title.set_label(title_of(path))
             self.next_card.set_visible(not self.mini)
@@ -465,9 +478,6 @@ class PlayerView(Gtk.Overlay):
             self._later("skip", SKIP_BUTTON_MS, lambda: (setattr(self, "_fresh", False), self._place_skip()))
         self._place_skip()
 
-    _skippable = None
-    _fresh = False
-
     def _place_skip(self):
         self.skip_button.set_visible(bool(self._skippable) and (self._fresh or self.controls) and not self.locked and not self.mini)
 
@@ -600,10 +610,10 @@ class PlayerView(Gtk.Overlay):
     def _mouse(self, controller, x, y):
         """A mouse brings the controls up by moving; a finger only by a tap."""
         device = controller.get_current_event_device()
-        if device and device.get_source() == Gdk.InputSource.MOUSE and not self.mini and not self.panel and (x, y) != getattr(self, "_at", None):
-            if hasattr(self, "_at") and not self.controls:
+        if device and device.get_source() == Gdk.InputSource.MOUSE and not self.mini and not self.panel and (x, y) != self._mouse_at:
+            if self._mouse_at and not self.controls:
                 self.show_controls(True)
-            self._at = (x, y)
+            self._mouse_at = (x, y)
 
     def _tapped(self, _, presses, x, y):
         if self._drag and self._drag["kind"] or self._normal_speed is not None:

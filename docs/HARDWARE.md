@@ -1,7 +1,7 @@
 # Hardware and compatibility
 
-Vibe Player has been developed and tested on exactly one device. How it adapts to others: [DEVICES.md](DEVICES.md). Everything else below is either
-a reasoned expectation or marked untested.
+Vibe Player has been tested on exactly one device. How it adapts to others: [DEVICES.md](DEVICES.md). Everything below
+about other devices is a reasoned expectation.
 
 ## Best (the reference device)
 
@@ -71,10 +71,9 @@ versions lack is in [DEVICES.md](DEVICES.md).
 Other arm64-v8a phones with OpenGL ES 3.x: Snapdragon, Dimensity, Tensor and Exynos. Nothing in the code
 is limited to the reference device, but the app was never run on anything else. What changes per chip:
 
-- Hardware AV1 decode on newer SoCs: MediaCodec would be used instead of dav1d, if the hwdec list allows it
-  (untested).
-- Vulkan availability: Vulkan 1.2 or newer is required for the Vulkan renderer. Many recent phones qualify;
-  the app tries Vulkan only if the user selects it and otherwise falls back to OpenGL ES.
+- AV1 plays in hardware where the phone has a decoder for it, otherwise in software with dav1d.
+- The Vulkan renderer needs Vulkan 1.2 or newer, which many recent phones have. With renderer Auto the app starts with
+  OpenGL ES for everything the hardware decodes, and with Vulkan only for software decoding on Adreno 6xx and newer.
 - 10-bit HEVC and other profiles depend on the vendor decoder; if the hardware decoder rejects a stream the
   software decoder is used.
 - CPU speed decides how far software decoding goes (AV1 4K above all). Faster cores than the 778G's will help;

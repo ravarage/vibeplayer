@@ -39,10 +39,6 @@ object HdrOutputPolicy {
         else -> null
     }
 
-    /** The effective config can output HDR: Vulkan renderer and vo=gpu-next. */
-    fun isCapableConfig(renderer: Renderer, vo: String): Boolean =
-        renderer == Renderer.VULKAN && vo == "gpu-next"
-
     fun decide(settingEnabled: Boolean, transfer: HdrTransfer?, renderer: Renderer, vo: String): HdrDecision = when {
         !settingEnabled -> HdrDecision.OFF
         transfer == null -> HdrDecision(false, "SDR content")
