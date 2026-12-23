@@ -109,6 +109,12 @@ class PlayerEngine(
         }
     }
 
+    /** On the command thread, while there is an mpv handle. */
+    private fun onMpv(block: (Mpv) -> Unit) = executeCommand {
+        assertCommandThread()
+        if (handle != 0L) block(NativeMpv(handle))
+    }
+
     @Volatile private var handle: Long = 0L
     /** P3-09 temporary speed (hold to fast-forward). Never part of [PlayerState.speed], never persisted. */
     @Volatile private var speedOverride: Double? = null
@@ -640,11 +646,9 @@ class PlayerEngine(
                     executeCommand { evaluateHdr() }
                 }
                 "chapter" -> {
-                    val chapter = (value as? Number)?.toInt() ?: -1
-                    _state.update { it.copy(currentChapter = chapter) }
-                    executeCommand { maybeAutoSkipChapter() }
+                    chapterControl.onChapter((value as? Number)?.toInt() ?: -1)
                 }
-                "chapter-list/count" -> updateChapters()
+                "chapter-list/count" -> chapterControl.update()
                 // Not an mpv property: mpv_jni.c reports a file that could not be opened or read this way.
                 "end-file-error" -> {
                     Log.w("VP", "Playback failed: $value")
@@ -708,7 +712,7 @@ class PlayerEngine(
                     executeCommand { restoreVideoAfterLoad() }
                     executeCommand { switchForDolbyVision() }
                     updateTracks(allowPendingSelection = true)
-                    updateChapters()
+                    chapterControl.update()
                     // After the remembered-track selection (queued just above): a pending external subtitle
                     // added with "select" then wins over a stale remembered sid, and one added without
                     // selection leaves that choice alone.
@@ -1065,29 +1069,11 @@ class PlayerEngine(
         }
     }
 
-    init {
-        scope.launch {
-            awaitInitialConfig()
-            try {
-                initHandle()
-            } finally {
-                initialisedSignal.complete(Unit)
-            }
-            PerfLog.mark("engine-initialised")
-        }
-        checkScope.launch {
-            firstFrameReady.first { it }
-            emitCheckLog(force = true)
-            // On every change, and every two seconds while playing; a paused player wakes nothing up.
-            combine(_state, _isInPip) { state, _ -> state }.collectLatest { state ->
-                emitCheckLog()
-                while (!state.paused && !state.eof) {
-                    delay(CHECK_LOG_PERIOD_MS)
-                    emitCheckLog()
-                }
-            }
-        }
-    }
+    private val chapterControl = ChapterControl(
+        state = _state, onMpv = ::onMpv, isStale = ::isStaleCommandThread,
+        onSeek = { lastPlaybackRestartMs = System.currentTimeMillis() }, say = { _onScreenMessage.tryEmit(it) }
+    )
+    private val videoZoom = VideoZoom(::onMpv, SystemClock::uptimeMillis)
 
     fun assertCommandThread() {
         check(Looper.myLooper() != Looper.getMainLooper()) {
@@ -1374,7 +1360,7 @@ class PlayerEngine(
         loadInternalCount++
         currentFilePath = path
         if (identity != currentFileIdentity) {
-            autoSkippedChapters.clear()
+            chapterControl.onNewFile()
             if (shaderCompare) {
                 // A new file starts with its shaders on (the compare is for the file it was turned on in).
                 shaderCompare = false
@@ -1397,9 +1383,7 @@ class PlayerEngine(
         hwdecNoSinceMs = 0L
         fallbackCheckJob?.cancel()
         fallbackCheckJob = null
-        _zoomState.value = 0.0
-        currentPanX = 0.0
-        currentPanY = 0.0
+        videoZoom.forget()
         val clipFps = clip?.fps?.takeIf { SurfaceFrameRateHelper.isValidFps(it) }
         _state.update {
             it.copy(
@@ -2386,94 +2370,12 @@ class PlayerEngine(
         _state.update { it.copy(secondSubTrackId = now) }
     }
 
-    /** P4-15: reads mpv's chapter-list into [PlayerState.chapters] (command thread, like [updateTracks]). */
-    fun updateChapters() {
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            val count = MpvNative.getPropertyLong(handle, "chapter-list/count") ?: 0L
-            val chapters = Chapters.build(
-                count,
-                titleAt = { MpvNative.getPropertyString(handle, "chapter-list/$it/title") },
-                timeSecondsAt = { MpvNative.getPropertyDouble(handle, "chapter-list/$it/time") }
-            )
-            val current = MpvNative.getPropertyLong(handle, "chapter")?.toInt() ?: -1
-            if (isStaleCommandThread()) return@executeCommand
-            _state.update { it.copy(chapters = chapters, currentChapter = current) }
-            Log.i("VP", "Updated chapters (${chapters.size}): current=$current")
-            maybeAutoSkipChapter()
-        }
-    }
+    var autoSkipChapters: Boolean by chapterControl::autoSkip
 
-    /** Skip openings and endings by chapter title as soon as one starts (setting, default off). */
-    @Volatile var autoSkipChapters: Boolean = false
-
-    /** Chapters auto-skipped in the current file: each at most once, so seeking back into one plays it. */
-    private val autoSkippedChapters = HashSet<Int>()
-
-    private fun maybeAutoSkipChapter() {
-        assertCommandThread()
-        if (!autoSkipChapters || handle == 0L) return
-        val st = _state.value
-        val chapter = ChapterSkip.skippableCurrent(st.chapters, st.currentChapter) ?: return
-        if (!autoSkippedChapters.add(chapter.index)) return
-        val kind = ChapterSkip.kindOf(chapter.title)
-        Log.i("VP", "Auto-skip chapter ${chapter.index} (${chapter.title}, $kind)")
-        skipChapterInternal(st.chapters, chapter)
-        _onScreenMessage.tryEmit(if (kind == ChapterKind.ENDING) "Skipped ending" else "Skipped opening")
-    }
-
-    /** Skip button: jumps past chapter [index] (the start of the next one, or the end of the file). */
-    fun skipChapter(index: Int) {
-        lastPlaybackRestartMs = System.currentTimeMillis()
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            val chapters = _state.value.chapters
-            val chapter = chapters.firstOrNull { it.index == index } ?: return@executeCommand
-            skipChapterInternal(chapters, chapter)
-        }
-    }
-
-    private fun skipChapterInternal(chapters: List<Chapter>, chapter: Chapter) {
-        val target = ChapterSkip.skipTargetMs(chapters, chapter)
-        val res = if (target != null) {
-            MpvNative.command(handle, arrayOf("seek", AbLoop.seconds(target), "absolute+exact"))
-        } else {
-            // The last chapter: to the end, so auto-play next (or keep-open) takes over.
-            MpvNative.command(handle, arrayOf("seek", "100", "absolute-percent+exact"))
-        }
-        Log.i("VP", "skipChapter ${chapter.index} -> ${target ?: "end"} res=$res")
-    }
-
-    /** P4-15: jumps to the start of chapter [index] (mpv index). */
-    fun seekToChapter(index: Int) {
-        lastPlaybackRestartMs = System.currentTimeMillis()
-        executeCommand {
-            assertCommandThread()
-            if (handle != 0L) {
-                val res = MpvNative.setPropertyLong(handle, "chapter", index.toLong())
-                Log.i("VP", "seekToChapter $index res=$res")
-            }
-        }
-    }
-
-    /** P4-15: next chapter (`add chapter 1`). */
-    fun nextChapter() = addChapter(1)
-
-    /** P4-15: previous chapter; mpv first goes to the start of the current one when past it. */
-    fun previousChapter() = addChapter(-1)
-
-    private fun addChapter(delta: Int) {
-        lastPlaybackRestartMs = System.currentTimeMillis()
-        executeCommand {
-            assertCommandThread()
-            if (handle != 0L) {
-                val res = MpvNative.command(handle, arrayOf("add", "chapter", delta.toString()))
-                Log.i("VP", "add chapter $delta res=$res")
-            }
-        }
-    }
+    fun skipChapter(index: Int) = chapterControl.skip(index)
+    fun seekToChapter(index: Int) = chapterControl.goTo(index)
+    fun nextChapter() = chapterControl.step(1)
+    fun previousChapter() = chapterControl.step(-1)
 
     fun setAudioTrack(trackId: Int?) {
         executeCommand {
@@ -2772,67 +2674,11 @@ class PlayerEngine(
     @Volatile
     private var lastKeyframeSeekTime: Long = 0L
 
-    private val _zoomState = MutableStateFlow(0.0)
-    val zoomState: StateFlow<Double> = _zoomState.asStateFlow()
+    val zoomState: StateFlow<Double> get() = videoZoom.zoom
 
-    @Volatile private var currentPanX = 0.0
-    @Volatile private var currentPanY = 0.0
-
-    @Volatile
-    private var lastZoomUpdateTime = 0L
-
-    fun setVideoZoom(zoom: Double, commit: Boolean = false) {
-        val clampedZoom = zoom.coerceIn(0.0, 3.0)
-        _zoomState.value = clampedZoom
-        val now = SystemClock.uptimeMillis()
-        if (!commit && now - lastZoomUpdateTime < 25L) {
-            return
-        }
-        lastZoomUpdateTime = now
-        scope.launch {
-            assertCommandThread()
-            if (handle != 0L) {
-                MpvNative.setPropertyDouble(handle, "video-zoom", clampedZoom)
-                Log.i("VP", "video-zoom set to $clampedZoom (commit=$commit)")
-            }
-        }
-    }
-
-    @Volatile
-    private var lastPanUpdateTime = 0L
-
-    fun setVideoPan(panX: Double, panY: Double, commit: Boolean = false) {
-        currentPanX = panX.coerceIn(-1.5, 1.5)
-        currentPanY = panY.coerceIn(-1.5, 1.5)
-        val now = SystemClock.uptimeMillis()
-        if (!commit && now - lastPanUpdateTime < 25L) {
-            return
-        }
-        lastPanUpdateTime = now
-        scope.launch {
-            assertCommandThread()
-            if (handle != 0L) {
-                MpvNative.setPropertyDouble(handle, "video-pan-x", currentPanX)
-                MpvNative.setPropertyDouble(handle, "video-pan-y", currentPanY)
-                Log.i("VP", "video-pan set to $currentPanX, $currentPanY (commit=$commit)")
-            }
-        }
-    }
-
-    fun resetZoomAndPan() {
-        _zoomState.value = 0.0
-        currentPanX = 0.0
-        currentPanY = 0.0
-        scope.launch {
-            assertCommandThread()
-            if (handle != 0L) {
-                MpvNative.setPropertyDouble(handle, "video-zoom", 0.0)
-                MpvNative.setPropertyDouble(handle, "video-pan-x", 0.0)
-                MpvNative.setPropertyDouble(handle, "video-pan-y", 0.0)
-                Log.i("VP", "resetZoomAndPan executed")
-            }
-        }
-    }
+    fun setVideoZoom(zoom: Double, commit: Boolean = false) = videoZoom.zoomTo(zoom, commit)
+    fun setVideoPan(panX: Double, panY: Double, commit: Boolean = false) = videoZoom.panTo(panX, panY, commit)
+    fun resetZoomAndPan() = videoZoom.reset()
 
     fun seekTo(positionMs: Long, exact: Boolean = false) {
         lastPlaybackRestartMs = System.currentTimeMillis()
@@ -2947,6 +2793,31 @@ class PlayerEngine(
             // sync release behind a blocked command thread: do not throw at the caller; the destroy stays queued.
             Log.w("VP", "release: handle destroy did not finish within 5 s")
             executor.shutdown()
+        }
+    }
+
+    // Last in the class: the command thread uses everything above as soon as it runs.
+    init {
+        scope.launch {
+            awaitInitialConfig()
+            try {
+                initHandle()
+            } finally {
+                initialisedSignal.complete(Unit)
+            }
+            PerfLog.mark("engine-initialised")
+        }
+        checkScope.launch {
+            firstFrameReady.first { it }
+            emitCheckLog(force = true)
+            // On every change, and every two seconds while playing; a paused player wakes nothing up.
+            combine(_state, _isInPip) { state, _ -> state }.collectLatest { state ->
+                emitCheckLog()
+                while (!state.paused && !state.eof) {
+                    delay(CHECK_LOG_PERIOD_MS)
+                    emitCheckLog()
+                }
+            }
         }
     }
 }

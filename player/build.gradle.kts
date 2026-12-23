@@ -34,6 +34,9 @@ android {
         }
     }
 
+    // Log and the like do nothing in the plain JVM tests.
+    testOptions.unitTests.isReturnDefaultValues = true
+
     buildFeatures {
         buildConfig = true
     }
