@@ -7,10 +7,12 @@ import time
 import mpv
 from gi.repository import GLib, GObject, Gtk
 
-from . import jellyfin, net, policy, sound, tracks
+from . import crashguard, jellyfin, net, policy, sound, tracks
+from .crashguard import CrashGuard
 
 _GL_DRAW_FRAMEBUFFER_BINDING = 0x8CA6
 _SETTLE_S = 5
+_STARTED_S = 4   # a decoder that is going to crash has done so by then
 _TICK_S = 10
 SUB_COLORS = {"WHITE": ("White", "#FFFFFF"), "YELLOW": ("Yellow", "#FFE14D"), "CYAN": ("Cyan", "#7FE8FF"), "GREEN": ("Green", "#9CFF8A")}
 SUB_OUTLINES = {"NONE": ("None", 0), "THIN": ("Thin", 1.0), "NORMAL": ("Normal", 1.65), "THICK": ("Thick", 3.0)}
@@ -51,6 +53,10 @@ class Player(Gtk.GLArea):
         super().__init__(hexpand=True, vexpand=True, auto_render=False)
         self.store = store
         self.decoders = decoders
+        self.guard = CrashGuard(os.path.join(os.path.dirname(store.path), "decoder.json"))
+        if self.guard.crashed:
+            store.choose_decoder(self.guard.crashed, policy.SOFTWARE)
+            store.save()
         self.path = None
         self.way = policy.HARDWARE
         self.case = None
@@ -115,7 +121,7 @@ class Player(Gtk.GLArea):
             self._pending = (path, start, agent, referrer)
             return
         m, mine = self.mpv, self.store.file(path)
-        self._set_decoder(policy.HARDWARE)
+        self._set_decoder(policy.SOFTWARE if self.guard.careful else policy.HARDWARE)
         self._apply_deinterlace()
         m.pause = False
         m.speed = mine.get("speed") or self.store.show(path).get("speed") or 1.0
@@ -140,6 +146,7 @@ class Player(Gtk.GLArea):
         self._generation += 1
         self.path = None
         self.mpv.command("stop")
+        self.guard.done()
 
     def seek_by(self, seconds):
         self._mark = None
@@ -342,11 +349,20 @@ class Player(Gtk.GLArea):
     def in_hardware(self):
         return (self.mpv.hwdec_current or "no") != "no"
 
-    def _set_decoder(self, way):
+    def _set_decoder(self, way, codec=crashguard.UNKNOWN):
         self.way = way
+        if way == policy.SOFTWARE:
+            self.guard.done()
+        else:
+            self.guard.begin(codec)
+            GLib.timeout_add_seconds(_STARTED_S, self._started, self._generation)
         # A codec the user keeps in software is taken off the list, so it holds for links as well.
         self.mpv["hwdec-codecs"] = ",".join(["mpeg2video", "vc1"] + [c for c in ("h264", "hevc", "vp9", "av1", "vp8") if c not in self.store.software])
         self.mpv.hwdec = "no" if way == policy.SOFTWARE else self.hwdec
+
+    def _started(self, generation):
+        if generation == self._generation:
+            self.guard.done()
 
     @property
     def choice(self):
@@ -360,7 +376,7 @@ class Player(Gtk.GLArea):
         """This file only; the next one is chosen again."""
         self._forced = way
         self._mark = None
-        self._set_decoder(way)
+        self._set_decoder(way, (self._video_track() or {}).get("codec") or crashguard.UNKNOWN)
         if way != policy.SOFTWARE:
             self.mpv["hwdec-codecs"] = "all"
 
@@ -385,11 +401,14 @@ class Player(Gtk.GLArea):
                 self.case = None
                 way = chosen
                 if chosen == policy.COPY:
-                    self._set_decoder(way)
+                    self._set_decoder(way, codec)
             elif way != self.way:
-                self._set_decoder(way)
+                self._set_decoder(way, codec)
             print(f"{codec} {w}x{h}: {way}, hwdec={self.mpv.hwdec}")
         self._mark = None
+        if self.guard.crashed:
+            self.emit("notice", f"The app closed while decoding {self.guard.crashed} in hardware: it is on Software now (Settings > Playback)")
+            self.guard.crashed = None
         if track and track.get("dolby-vision-profile") == 5:
             self.emit("notice", "Dolby Vision profile 5: this app cannot show its colors correctly")
         self.emit("loaded")
@@ -435,6 +454,7 @@ class Player(Gtk.GLArea):
     def _fail(self, generation, text):
         if generation == self._generation and self.path:
             self.failure = text
+            self.guard.done()
             self.emit("failed", text)
 
     # Drawing
@@ -454,6 +474,7 @@ class Player(Gtk.GLArea):
             self.open(*pending)
 
     def _on_unrealize(self, _):
+        self.guard.done()
         if self._context:
             self.make_current()
             self._context.free()

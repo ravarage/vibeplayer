@@ -47,6 +47,9 @@ else is left to mpv (`auto-safe`), which ends in software when nothing fits. Whe
 frames of a kind of video, the next one like it plays in software, and the better of the two stays. Settings > Playback has a
 choice for each format (Hardware, Hardware copied, Software); More > Video decoder in the player switches only the current video.
 
+If the app itself closes while a hardware decoder starts, it notices at the next start (`~/.local/state/vibeplayer/decoder.json`). From
+then on videos start in software and change to hardware a moment later; a format that closes the app again is set to Software.
+
 ## Tests
 
 `make test` for the logic and for differences from the Android app. The whole window, upright and on its side:

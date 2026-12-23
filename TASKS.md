@@ -1013,3 +1013,6 @@ double-tap length. *Accept*: with the setting on, the earbuds skip and the lock 
 **P29-01 Engine in parts** — zoom, chapters and sound leave `PlayerEngine`; each file's format reaches the engine also when the setup stays.
 *Accept*: tools/devcheck p11_chapters, p11_skip and the night mode, zoom and volume boost checks pass on the phone as before; ducking for a
 notification sound works, also right after switching the decoder.
+
+**P29-02 Linux: crashing decoder** — a format whose hardware decoder closes the app twice is set to Software. *Accept*: on a phone with a
+V4L2 decoder, videos play and `decoder.json` says `"starting": null` afterwards; killing the app while a video starts, twice, has the effect.

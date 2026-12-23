@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../tools"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fake_jellyfin import FakeJellyfin  # noqa: E402
 from vibeplayer import downloads, hardware as hw, jellyfin, library, net, policy, sound, theme, tracks  # noqa: E402
+from vibeplayer.crashguard import CrashGuard  # noqa: E402
 from vibeplayer.policy import Sample  # noqa: E402
 from vibeplayer.store import DEFAULTS, Store  # noqa: E402
 
@@ -301,6 +302,37 @@ file:///etc/passwd
         self.assertEqual(net.gio_uri({**base, "type": "SFTP", "host": "pc", "port": 2222, "path": "/home/me/My Videos", "user": "me"}), "sftp://me@pc:2222/home/me/My%20Videos")
         self.assertEqual(net.gio_uri({**base, "type": "SMB", "host": "nas", "path": "/Media", "user": "WORK\\me"}), "smb://WORK;me@nas/Media")
         self.assertEqual(net.gio_uri({**base, "type": "WEBDAV", "host": "https://c.example/dav/", "user": "me"}), "davs://me@c.example/dav/")
+
+
+class CrashGuardTest(unittest.TestCase):
+    def test_two_crashes_name_the_format(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "new", "decoder.json")
+            guard = CrashGuard(path)
+            self.assertEqual((guard.careful, guard.crashed), (False, None))
+            guard.begin()               # the app is gone here
+            guard = CrashGuard(path)
+            self.assertEqual((guard.careful, guard.crashed), (True, None))
+            guard.begin("hevc")         # and here
+            guard = CrashGuard(path)
+            self.assertEqual((guard.careful, guard.crashed), (True, "hevc"))
+            self.assertIsNone(CrashGuard(path).crashed, "told once")
+
+    def test_a_start_that_went_well_leaves_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "decoder.json")
+            guard = CrashGuard(path)
+            guard.begin("h264")
+            guard.done()
+            self.assertEqual((CrashGuard(path).careful, CrashGuard(path).crashed), (False, None))
+
+    def test_a_broken_note_is_ignored(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "decoder.json")
+            for text in ("", "[]", "{", '{"starting": 5}'):
+                with open(path, "w") as f:
+                    f.write(text)
+                self.assertIsNone(CrashGuard(path).crashed, text)
 
 
 class SameAsAndroid(unittest.TestCase):
