@@ -1,0 +1,38 @@
+package com.vibeplayer.ui.player
+
+import android.view.KeyEvent
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PlayerKeysTest {
+    @Test
+    fun `a keyboard always controls the player`() {
+        for (shown in listOf(true, false)) {
+            assertEquals(PlayerKey.BACK_STEP, PlayerKey.of(KeyEvent.KEYCODE_DPAD_LEFT, letters = true, controlsVisible = shown))
+            assertEquals(PlayerKey.PLAY_PAUSE, PlayerKey.of(KeyEvent.KEYCODE_SPACE, letters = true, controlsVisible = shown))
+        }
+    }
+
+    @Test
+    fun `a remote walks through the buttons while they are shown`() {
+        assertNull(PlayerKey.of(KeyEvent.KEYCODE_DPAD_LEFT, letters = false, controlsVisible = true))
+        assertNull(PlayerKey.of(KeyEvent.KEYCODE_DPAD_CENTER, letters = false, controlsVisible = true))
+        assertEquals(PlayerKey.CONTROLS, PlayerKey.of(KeyEvent.KEYCODE_DPAD_CENTER, letters = false, controlsVisible = false))
+        assertEquals(PlayerKey.FORWARD_STEP, PlayerKey.of(KeyEvent.KEYCODE_DPAD_RIGHT, letters = false, controlsVisible = false))
+    }
+
+    @Test
+    fun `back, volume and media keys stay with Android`() {
+        for (k in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK)) {
+            assertNull(PlayerKey.of(k, letters = true, controlsVisible = false))
+        }
+    }
+
+    @Test
+    fun `saved frames get a usable name`() {
+        assertEquals("A_B_ C 01-02-03.png", FrameSaver.fileName("A/B: C.mkv", 3_723_900))
+        assertEquals("Show S01.E02 00-00-00.png", FrameSaver.fileName("Show S01.E02", 0))
+        assertEquals("Video 00-00-00.png", FrameSaver.fileName("", -5))
+    }
+}

@@ -9,6 +9,7 @@ package com.vibeplayer.player
  *   918 dropped frames). Adreno 6xx and newer with Vulkan 1.2 therefore start there; other GPUs start on
  *   OpenGL ES. The stated Vulkan version only orders the list: ROMs with a newer driver often still state the
  *   old one, so Vulkan stays a candidate until VulkanDriverCache has seen it fail.
+ * - Last comes software decoding with less filtering, for phones that drop frames with everything else.
  * - The measured chip keeps its measured rows (format_table.json).
  *
  * Only the first entry is a recommendation; [PlaybackTuning] moves on when it drops frames on this phone.
@@ -47,14 +48,17 @@ object DevicePolicy {
     }
 
     private fun sameSetup(a: FormatProfile, b: FormatProfile) =
-        a.decodeMode == b.decodeMode && a.preferredRenderer == b.preferredRenderer && a.vo == b.vo
+        a.decodeMode == b.decodeMode && a.preferredRenderer == b.preferredRenderer && a.vo == b.vo && a.light == b.light
 
     private fun hardware(format: VideoFormat, clip: ClipInfo?, device: DeviceProfile, vulkan: Boolean): List<FormatProfile> {
         val direct = FormatProfile(
             format, DecodeMode.MEDIACODEC_ZERO_COPY, Renderer.GLES, "gpu", "hardware decoder, frames go straight to the GPU"
         )
         // Copying 4K frames through the CPU drops frames (FormatProfileTable rule 7): software is the only other way.
-        if (FormatProfileTable.isAboveCopyBackLimit(clip)) return listOf(direct) + software(format, device, vulkan, "hardware path failed on this phone").take(1)
+        if (FormatProfileTable.isAboveCopyBackLimit(clip)) {
+            val software = software(format, device, vulkan, "hardware path failed on this phone")
+            return listOf(direct) + software.first() + software.filter { it.light }
+        }
         return buildList {
             add(direct)
             add(FormatProfile(format, DecodeMode.MEDIACODEC_COPY, Renderer.GLES, "gpu", "hardware decoder with copy, OpenGL ES"))
@@ -73,11 +77,13 @@ object DevicePolicy {
             glesDecodeMode = DecodeMode.SOFTWARE, glesVo = "gpu", operatingRate = OperatingRatePolicy.OFF
         )
         val gles = row(Renderer.GLES, "gpu")
-        if (!vulkan) return listOf(gles)
         val vk = row(Renderer.VULKAN, "gpu")
         val vkNext = row(Renderer.VULKAN, "gpu-next")
         val vulkanFirst = device == null || device.isReferenceChip ||
             (device.gpuFamily == GpuFamily.ADRENO && device.hasUsableVulkan)
-        return if (vulkanFirst) listOf(vk, gles, vkNext) else listOf(gles, vk, vkNext)
+        val full = if (!vulkan) listOf(gles) else if (vulkanFirst) listOf(vk, gles, vkNext) else listOf(gles, vk, vkNext)
+        // dav1d has no such switch.
+        if (format == VideoFormat.AV1 || format == VideoFormat.OTHER) return full
+        return full + full.first().copy(light = true, reason = "software decoding with less filtering, everything else dropped frames")
     }
 }

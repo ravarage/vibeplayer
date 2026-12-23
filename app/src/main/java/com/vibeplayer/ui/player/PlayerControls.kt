@@ -103,6 +103,8 @@ fun PlayerControls(
     onSetAudioDelay: ((Int) -> Unit)? = null,
     onCycleAspect: (() -> Unit)? = null,
     onToggleMode: (() -> Unit)? = null,
+    onSaveFrame: (() -> Unit)? = null,
+    onPanelOpen: (Boolean) -> Unit = {},
     onSetSoftwareDecoding: ((Boolean) -> Unit)? = null,
     onLoadSubtitle: (() -> Unit)? = null,
     nightMode: Boolean = false,
@@ -156,6 +158,7 @@ fun PlayerControls(
         touched()
     }
     BackHandler(enabled = anySheetOpen, onBack = closePanel)
+    LaunchedEffect(anySheetOpen) { onPanelOpen(anySheetOpen) }
 
     // Auto-hide controls after 3 seconds of inactivity (paused while sheet is open)
     LaunchedEffect(controlsVisible, playerState.paused, anySheetOpen) {
@@ -539,6 +542,10 @@ fun PlayerControls(
                             onSet = set
                         )
                     },
+                    deinterlace = playerState.deinterlace,
+                    // Interlaced video ends at 1080i; larger frames cannot take the way through memory.
+                    onSetDeinterlace = if (maxOf(playerState.videoWidth, playerState.videoHeight) > 1920) null else ({ playerEngine.setDeinterlace(it) }),
+                    onSaveFrame = onSaveFrame,
                     shaders = onSelectShader?.let { select ->
                         ShaderControls(
                             ui = shaderUi,

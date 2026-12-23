@@ -136,3 +136,11 @@ def resolution(width, height):
 
 def count(n):
     return "1 video" if n == 1 else f"{n} videos"
+
+
+def frame_name(title, seconds):
+    """"Movie 01-02-03.png", as FrameSaver.kt names a saved frame."""
+    s = max(int(seconds), 0)
+    stem, extension = os.path.splitext(title)
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f\x7f]', "_", stem if extension.lower() in VIDEO else title).strip()[:80] or "Video"
+    return f"{name} {s // 3600:02}-{s // 60 % 60:02}-{s % 60:02}.png"

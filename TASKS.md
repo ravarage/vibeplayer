@@ -948,3 +948,15 @@ look and work alike.
 ## Phase 18: cleanup (user request 2026-12-23)
 **P18-01 Docs, code and packaging tidy** — every Markdown file matches the code; unused code, imports and leftovers removed; no
 change in behavior on Android 12 and newer. *Accept*: all checks pass; `tools/shower_check.sh` shows no difference on the phone.
+
+## Phase 19: missing features and acceleration (user request 2026-12-23)
+**P19-01 Deinterlacing** — automatic for software decoding, More > Deinterlace for hardware. *Accept*: a 1080i clip shows no comb
+lines and drops no frames on the reference phone.
+
+**P19-02 Save a frame** — the picture with subtitles as PNG in Pictures/Vibe Player. *Accept*: `p19_save_frame`; also on Android 9.
+
+**P19-03 Keyboard, gamepad, remote** — the keys in `PlayerKeys.kt`, the same on Linux. *Accept*: a Bluetooth keyboard connected while
+a video plays does not restart it, and controls it.
+
+**P19-04 Lighter software decoding** — last candidate of the self-tuning. *Accept*: on a slow phone a Hi10P clip that drops frames
+with every other setup drops fewer.

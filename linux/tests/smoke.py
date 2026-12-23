@@ -20,7 +20,7 @@ videos, movies = home + "/Videos/Anime", home + "/Videos/Movies"
 for folder in (videos, movies, home + "/config"):
     os.makedirs(folder)
 with open(home + "/config/user-dirs.dirs", "w") as f:
-    f.write('XDG_VIDEOS_DIR="$HOME/Videos"\n')
+    f.write('XDG_VIDEOS_DIR="$HOME/Videos"\nXDG_PICTURES_DIR="$HOME/Pictures"\n')
 with open(home + "/ep.srt", "w") as f:
     f.write("1\n00:00:00,000 --> 00:00:59,000\nSubtitle line\n")
 with open(home + "/meta", "w") as f:
@@ -33,9 +33,13 @@ for n, name in enumerate((f"{videos}/Ep 2", f"{videos}/Ep 10", f"{movies}/A Film
                     "-preset", "ultrafast", "-c:a", "aac", "-metadata:s:a:0", "language=jpn", "-metadata:s:s:0", "language=eng", "-metadata:s:s:0", "title=Full",
                     "-metadata:s:s:1", "language=ger", "-t", "60", name + ".mkv"], check=True)
 
+# A clip that says it is interlaced, like a TV recording.
+subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=720x576:r=50:d=20", "-vf", "interlace", "-c:v", "libx264", "-preset", "ultrafast",
+                "-flags", "+ilme+ildct", home + "/tv.mkv"], check=True)
+
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from vibeplayer.__main__ import App, GLib  # noqa: E402
-from gi.repository import Gtk  # noqa: E402
+from gi.repository import Gdk, Gtk  # noqa: E402
 from vibeplayer import library  # noqa: E402
 from vibeplayer.network import NetworkPage, RemotePage  # noqa: E402
 from vibeplayer.settings import PAGES, SettingsPage  # noqa: E402
@@ -228,6 +232,23 @@ if half != "library":
     wait("back in the library", lambda: player.path is None and not view.get_visible())
     shot("home_after")
     wait("a finished video is watched", lambda: store.watched(first))
+    fps = lambda: player.mpv.estimated_vf_fps or 0
+    win.play(home + "/tv.mkv")
+    wait("an interlaced video is deinterlaced by itself", lambda: player.path.endswith("tv.mkv") and 45 < fps() < 55)
+    win.play(first)
+    wait("others are left alone", lambda: player.path == first and player.position > 0.5 and 20 < fps() < 28)
+    player.set_deinterlace(True)
+    wait("deinterlacing by hand", lambda: fps() > 40)
+    player.set_deinterlace(False)
+    wait("and off again", lambda: 20 < fps() < 28)
+    view.key(Gdk.KEY_c)
+    pictures = home + "/Pictures/Vibe Player"
+    wait("saves a frame", lambda: os.path.isdir(pictures) and [f for f in os.listdir(pictures) if f.startswith("Ep 2 00-00-") and os.path.getsize(f"{pictures}/{f}") > 1000])
+    before = player.mpv.volume
+    view.key(Gdk.KEY_Down)
+    view.key(Gdk.KEY_bracketright)
+    wait("keys change volume and speed", lambda: player.mpv.volume == before - 5 and player.mpv.speed == 1.25)
+    view.key(Gdk.KEY_bracketleft)
     win.play(videos + "/missing.mkv")
     pause_for(1)
     win.play(first)

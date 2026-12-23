@@ -24,7 +24,12 @@ from public information, which is why the app checks it on the phone.
 | No hardware decoder, other graphics chips (Mali, Immortalis, Xclipse, PowerVR, older Adreno) | software, OpenGL ES | Vulkan `gpu`, Vulkan `gpu-next` |
 | Snapdragon 778G / 782G | the measured rows of `format_table.json` | the same alternatives, never H.264 zero-copy (B-08) |
 
-Software decoding (dav1d for AV1) uses every core on every phone.
+Software decoding (dav1d for AV1) uses every core on every phone. For H.264, HEVC and VP9 the last candidate leaves out the loop
+filter on frames no other frame depends on (`vd-lavc-skiploopfilter=nonref`): slightly blockier, less work. It is only reached
+when everything before it dropped frames.
+
+Deinterlacing needs the frames in memory. mpv switches it on by itself for software-decoded frames marked as interlaced; MediaCodec
+does not pass that mark on, so More > Deinterlace is for hardware decoding, and moves the file from zero-copy to copy-back.
 
 AV1 in hardware is typical for Snapdragon 8 Gen 2 and newer flagships, Dimensity 1000 and newer upper models,
 Exynos 2100 / 2200 and newer, and Tensor. Published lists disagree about the middle range, so the app only trusts the phone.

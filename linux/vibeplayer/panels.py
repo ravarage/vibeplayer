@@ -239,6 +239,7 @@ def more(view):
     rows.append(track_row("A-B repeat", text, a is not None, lambda: (p.cycle_ab(), view.refresh_panel()), "timer"))
     loop = p.looping
     rows.append(track_row("Loop this video", "On" if loop else "Off", loop, lambda: (p.mpv.__setitem__("loop-file", "no" if loop else "inf"), view.refresh_panel()), "replay"))
+    rows.append(track_row("Save this frame", "As a picture, with the subtitles on it", False, view.save_frame, "photo-camera"))
     marks = len(s.bookmarks.get(path, []))
     rows.append(track_row("Bookmarks", f"{marks} saved" if marks else "Save spots in this video", False, lambda: view.open_panel("bookmarks"), "bookmarks"))
     n = len(view.queue)
@@ -247,6 +248,9 @@ def more(view):
     software = not p.in_hardware
     rows.append(track_row("Video decoder", "Software: tap for hardware" if software else "Hardware: tap for software", software,
                           lambda: view.choose_decoder(not software), "video-settings"))
+    if max(p.mpv.width or 0, p.mpv.height or 0) <= 1920:
+        rows.append(track_row("Deinterlace", "On: for TV recordings and channels" if p.deinterlace else "Automatic: turn on if you see comb lines", p.deinterlace,
+                              lambda: (p.set_deinterlace(not p.deinterlace), view.refresh_panel()), "live-tv"))
     if "://" not in path:
         rows += _folder(view, path)
     rows += _shaders(view)

@@ -6,7 +6,7 @@ import time
 from gi.repository import Gdk, GLib, Gtk
 
 from . import library, tracks
-from .library import clock, title_of
+from .library import clock, frame_name, title_of
 from .panels import Panel, times
 from .player import ASPECTS, Player
 from .system import Backlight, LockScreen
@@ -571,6 +571,25 @@ class PlayerView(Gtk.Overlay):
         if not software:
             GLib.timeout_add_seconds(2, lambda: None if self.player.in_hardware else self.window.toast("This phone cannot decode this video in hardware"))
 
+    def save_frame(self):
+        p = self.player
+        if not p.path:
+            return
+        folder = os.path.join(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or os.path.expanduser("~/Pictures"), "Vibe Player")
+        try:
+            os.makedirs(folder, exist_ok=True)
+            p.save_frame(os.path.join(folder, frame_name(self.name, p.position)))
+        except (OSError, RuntimeError, SystemError) as e:
+            print("save frame:", e)
+            self.window.toast("The frame could not be saved")
+        else:
+            self.window.toast("Saved to Pictures/Vibe Player")
+
+    def _change_speed(self, step):
+        speed = min(max((self.player.mpv.speed or 1.0) + step, 0.25), 4.0)
+        self.set_speed(speed)
+        self.window.toast(f"Speed {times(speed)}")
+
     def cycle_aspect(self):
         p = self.player
         p.set_aspect(ASPECTS[(ASPECTS.index(p.aspect) + 1) % len(ASPECTS)])
@@ -659,10 +678,7 @@ class PlayerView(Gtk.Overlay):
             self.osd.set_visible(True)
         elif d["kind"] == "volume":
             top = self.store["volume_max"]
-            volume = round(min(max(d["volume"] - dy / height * top, 0), top))
-            p.mpv.volume = volume
-            self.volume.get_first_child().set_from_icon_name(f"vp-volume-{'off' if volume <= 0 else 'down' if volume < 50 else 'up'}-symbolic")
-            self._show_level(self.volume, min(volume / 100, 1), volume)
+            self._set_volume(d["volume"] - dy / height * top)
         elif d["kind"] == "light":
             level = min(max(d["light"] - dy / height, 0.01), 1)
             self._set_brightness(level)
@@ -677,6 +693,12 @@ class PlayerView(Gtk.Overlay):
             self._flash(self.osd, 800)
         # The tap that ends with this drag looks at it first.
         GLib.idle_add(lambda: setattr(self, "_drag", None))
+
+    def _set_volume(self, volume):
+        volume = round(min(max(volume, 0), self.store["volume_max"]))
+        self.player.mpv.volume = volume
+        self.volume.get_first_child().set_from_icon_name(f"vp-volume-{'off' if volume <= 0 else 'down' if volume < 50 else 'up'}-symbolic")
+        self._show_level(self.volume, min(volume / 100, 1), volume)
 
     def _show_level(self, widget, fraction, percent):
         widget.bar.set_value(fraction)
@@ -729,9 +751,16 @@ class PlayerView(Gtk.Overlay):
 
     def key(self, key):
         step = self.store["skip_seconds"]
-        actions = {Gdk.KEY_space: self.toggle_pause, Gdk.KEY_AudioPlay: self.toggle_pause, Gdk.KEY_Left: lambda: self.player.seek_by(-step),
-                   Gdk.KEY_Right: lambda: self.player.seek_by(step), Gdk.KEY_n: lambda: self.go(1), Gdk.KEY_p: lambda: self.go(-1),
-                   Gdk.KEY_f: self.window.toggle_fullscreen, Gdk.KEY_comma: lambda: self._frame(False), Gdk.KEY_period: lambda: self._frame(True)}
+        volume = self.player.mpv.volume or 0
+        # The same keys as PlayerKeys.kt, and f for the window.
+        actions = {Gdk.KEY_space: self.toggle_pause, Gdk.KEY_k: self.toggle_pause, Gdk.KEY_AudioPlay: self.toggle_pause,
+                   Gdk.KEY_Left: lambda: self.player.seek_by(-step), Gdk.KEY_j: lambda: self.player.seek_by(-step),
+                   Gdk.KEY_Right: lambda: self.player.seek_by(step), Gdk.KEY_l: lambda: self.player.seek_by(step),
+                   Gdk.KEY_Up: lambda: self._set_volume(volume + 5), Gdk.KEY_Down: lambda: self._set_volume(volume - 5),
+                   Gdk.KEY_n: lambda: self.go(1), Gdk.KEY_p: lambda: self.go(-1), Gdk.KEY_f: self.window.toggle_fullscreen,
+                   Gdk.KEY_comma: lambda: self._frame(False), Gdk.KEY_period: lambda: self._frame(True),
+                   Gdk.KEY_bracketleft: lambda: self._change_speed(-0.25), Gdk.KEY_bracketright: lambda: self._change_speed(0.25),
+                   Gdk.KEY_a: self.cycle_aspect, Gdk.KEY_c: self.save_frame, Gdk.KEY_Return: lambda: self.show_controls(not self.controls)}
         if key in actions and not self.locked and not self.panel:
             actions[key]()
             return True
