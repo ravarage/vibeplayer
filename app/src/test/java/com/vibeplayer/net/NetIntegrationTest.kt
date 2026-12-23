@@ -159,7 +159,7 @@ class NetIntegrationTest {
         }
         val ep = found ?: throw AssertionError("ep01 not found on the DLNA server")
         assertTrue(ep.playUrl!!.startsWith("http://127.0.0.1:8200/"))
-        assertEquals(1000L, rangeLength(ep.playUrl!!, emptyList(), "bytes=0-999"))
+        assertEquals(1000L, rangeLength(ep.playUrl, emptyList(), "bytes=0-999"))
     }
 
     @Test

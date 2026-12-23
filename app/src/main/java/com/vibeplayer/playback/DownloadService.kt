@@ -48,7 +48,7 @@ class DownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CANCEL) downloads.remove(intent.getLongExtra(EXTRA_ID, -1L))
         try {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(null),
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(downloads.running()),
                 if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0)
         } catch (e: IllegalStateException) { // not allowed from the background, or the daily time is used up
             Log.w("VP-Net", "Downloads cannot run: ${e.message}")
@@ -135,7 +135,8 @@ class DownloadService : Service() {
         if (now - shownAt < PROGRESS_MS) return
         shownAt = now
         downloads.change(id) { it.copy(done = done) }
-        downloads.items.value.firstOrNull { it.id == id }?.let(::show)
+        // Not after a cancel or a timeout: the notification would outlive the service.
+        downloads.running()?.takeIf { it.id == id }?.let(::show)
     }
 
     private fun show(item: Downloads.Item) = getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(item))

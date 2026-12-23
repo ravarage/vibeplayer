@@ -229,6 +229,35 @@ file:///etc/passwd
                          [("Channel, one", "http://a.example/live", "News, world", True, "Test"), ("Film", "http://b.example/films/a.mp4", "", False, "")])
         self.assertTrue(net.is_stream("#EXTM3U\n#EXT-X-TARGETDURATION:6"))
 
+    def test_sign_in_is_not_sent_to_another_server(self):
+        seen = {}
+
+        def serve(name, target=None):
+            class Handler(http.server.BaseHTTPRequestHandler):
+                def do_GET(self):
+                    seen[name, self.path] = self.headers.get("Authorization")
+                    to = target() if target and self.path == "/away" else "/here" if self.path == "/moved" else None
+                    self.send_response(302 if to else 200)
+                    if to:
+                        self.send_header("Location", to)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+
+                def log_message(self, *_):
+                    pass
+            server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            return f"http://127.0.0.1:{server.server_port}"
+        other = serve("other")
+        own = serve("own", lambda: other + "/x")
+        net.fetch(own + "/moved", headers={"Authorization": "secret"})
+        net.fetch(own + "/away", headers={"Authorization": "secret"})
+        self.assertEqual(("secret", None), (seen["own", "/here"], seen["other", "/x"]))
+        with self.assertRaises(ValueError):
+            net.open_url("file:///etc/hostname")
+
     def test_only_network_links_open(self):
         self.assertTrue(net.is_link("https://a.example/x.mkv"))
         for bad in ("file:///etc/passwd", "lavfi://testsrc", "/etc/passwd", "av://x11grab:0", "fd://0"):

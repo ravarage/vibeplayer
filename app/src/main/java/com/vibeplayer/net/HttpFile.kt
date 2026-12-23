@@ -3,7 +3,6 @@ package com.vibeplayer.net
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
-import java.net.URL
 
 /** A file on a web server, read from any offset (for downloads; mpv opens addresses itself). [headers] are "Name: value" lines. */
 class HttpFile(private val url: String, private val headers: List<String>) : ReopeningReader() {
@@ -39,12 +38,8 @@ class HttpFile(private val url: String, private val headers: List<String>) : Reo
 
     private fun connect(offset: Long): HttpURLConnection {
         connection?.disconnect()
-        val conn = URL(url).openConnection() as HttpURLConnection
+        val conn = Http.open(url, headers)
         connection = conn
-        conn.connectTimeout = Http.TIMEOUT_MS
-        conn.readTimeout = Http.TIMEOUT_MS
-        conn.setRequestProperty("User-Agent", "VibePlayer")
-        headers.forEach { h -> conn.setRequestProperty(h.substringBefore(':').trim(), h.substringAfter(':').trim()) }
         conn.setRequestProperty("Accept-Encoding", "identity") // the size and the offsets are those of the file
         conn.setRequestProperty("Range", "bytes=$offset-")
         Http.check(Http.Reply(conn.responseCode, "", url), "Download")

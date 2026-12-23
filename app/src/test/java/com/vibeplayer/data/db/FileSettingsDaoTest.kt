@@ -32,6 +32,15 @@ class FileSettingsDaoTest {
         assertEquals(40, dao.getByKey("k")!!.subDelayMs)
     }
 
+    /** The same for a folder: an audio choice and a subtitle choice right after each other. */
+    @Test
+    fun folderEditsAtTheSameTimeAllSurvive() = runBlocking {
+        val folders = db.folderSettingsDao()
+        val jobs = List(40) { launch(Dispatchers.IO) { folders.edit("/f") { it.copy(audioTitle = it.audioTitle.orEmpty() + "x") } } }
+        jobs.forEach { it.join() }
+        assertEquals(40, folders.getByPath("/f")!!.audioTitle!!.length)
+    }
+
     @Test
     fun watchedAndBackKeepsTheRest() = runBlocking {
         val path = "/storage/emulated/0/Movies/a.mkv"

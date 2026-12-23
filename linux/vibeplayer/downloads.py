@@ -4,12 +4,10 @@ import re
 import shutil
 import threading
 import time
-import urllib.error
-import urllib.request
 from os.path import splitext
 from urllib.parse import urlsplit
 
-from . import jellyfin
+from . import jellyfin, net
 from .library import SUBTITLE, VIDEO
 
 FOLDER = "Vibe Player"
@@ -55,7 +53,7 @@ def open_web(entry, offset):
     headers.update(jellyfin.headers_for(entry.play))
     if entry.referrer:
         headers["Referer"] = entry.referrer
-    reply = urllib.request.urlopen(urllib.request.Request(entry.play, headers=headers), timeout=15)
+    reply = net.open_url(entry.play, headers=headers)
     kind = reply.headers.get_content_type()
     given = reply.headers.get("Content-Range") or ""
     error = None

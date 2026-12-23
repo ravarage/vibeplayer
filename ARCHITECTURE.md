@@ -405,12 +405,14 @@ _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `en
   - History is `FileSettings` ordered by `lastPlayedAt`; no separate table.
   - Every change goes through `FileSettingsDao.edit` / `editOrCreate` (one transaction): the position save, track,
     speed and delay choices run at the same time and must not write over each other. What a position save may
-    fill in is in `SavedPosition.merge`.
+    fill in is in `SavedPosition.merge`. `FolderSettingsDao.edit` does the same for a folder.
 - **Library** (`data.media.Library`): built off the main thread from MediaStore, history, hidden folders and saved
   sources; Continue Watching, history per video and new counts. The browser reads only this.
 - **PlayQueue** (`playback`): in memory, ahead of NetPlaylist and FolderPlaylist for Up next and skip forward.
 - **Settings changes** use `AppSettingsRepository.update { it.copy(...) }`, applied to the stored values.
 - **DataStore** (`data.prefs`): all settings (`AppSettings`), sort order and layout of the library, hidden folders.
+- **Android's own backup** (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`) carries history, settings and sources to a new
+  phone, not what was measured on this one (decoder profile, driver cache, start hints). Network passwords do not decrypt there.
 - **Thumbnails** (`data.thumbs`): `MediaMetadataRetriever` first; if it fails, a second mpv handle
   (`vo=null`, `ao=null`) with `screenshot-raw`. Encoded with `Bitmap.compress` (FFmpeg has no
   encoders). Disk cache key = `path + size + mtime`, plus an in-memory LRU.
