@@ -967,3 +967,9 @@ both apps, a frame that could not be written says so. *Accept*: `p20_no_video`; 
 
 **P20-02 Saved frames as AVIF** (user request 2026-12-23) — default AVIF, PNG by choice or where AVIF cannot be written.
 *Accept*: `p19_save_frame` reports AVIF on the reference phone; Gallery opens the file with the right colors.
+
+## Phase 22: open points that need no phone (user request 2026-12-23)
+**P22-01 Save network videos to the phone** — long-press in a network folder. *Accept*: a file of 1 GB or more from SMB or SFTP and one
+from a web address arrive whole with the app closed; Wi-Fi off and on in between; cancel leaves nothing behind; it shows in the library.
+
+**P22-02 Remembered deinterlacing** — kept per file and channel. *Accept*: a channel switched to Deinterlace has it on the next visit.

@@ -4,10 +4,10 @@ from urllib.parse import urlsplit
 
 from gi.repository import Gio, GLib, GObject, Gtk
 
-from . import library, net
+from . import downloads, library, net
 from .net import Entry
 from .page import Page
-from .widgets import CENTER, H, V, Wrap, box, button, chip, empty_state, icon, icon_button, icon_tile, in_thread, label, on_hold, pill, scroller, text_button
+from .widgets import CENTER, H, V, Wrap, box, button, chip, clear, empty_state, icon, icon_button, icon_tile, in_thread, label, on_hold, pill, scroller, text_button
 
 
 def _heading(text, *actions):
@@ -41,6 +41,9 @@ class NetworkPage(Page):
         for link in s.links:
             row = button(box(H, icon("history", 18, "muted"), label(link, "t13", hexpand=True), spacing=12, margin_start=16, height_request=44), lambda u=link: self._open(u), tip=link, hexpand=True)
             content.append(box(H, row, icon_button("close", "Remove this link", lambda u=link: self._forget(u), 18, "muted"), margin_end=4))
+        self.saving = box(V)
+        content.append(self.saving)
+        self.show_downloads()
         add = button(box(H, icon("add", 18), label("Add", "medium"), spacing=4), lambda: self._edit(None), "text-button", tip="Add a source", valign=CENTER)
         content.append(_heading("Saved", add))
         if not s.sources:
@@ -61,6 +64,26 @@ class NetworkPage(Page):
             source = {"type": "DLNA", "name": title, "host": place}
             content.append(source_row("cell-tower", title, place, lambda x=source: self._browse(x), lambda x=source: self._edit(x)))
         self.show(scroller(content))
+
+    def show_downloads(self):
+        """Only this part is drawn again while a video is being saved."""
+        clear(self.saving)
+        items = self.window.downloads.items
+        if items:
+            self.saving.append(_heading("Downloads"))
+        for item in items:
+            self.saving.append(self._download_row(item))
+
+    def _download_row(self, item):
+        d, running, failed = self.window.downloads, item.state == downloads.RUNNING, item.state == downloads.FAILED
+        text = {downloads.WAITING: "Waiting", downloads.DONE: "Saved in Videos/Vibe Player", downloads.FAILED: f"{item.error}. Tap to try again",
+                downloads.RUNNING: f"{int(item.fraction * 100)} % of {library.file_size(item.size)}" if item.size else "Connecting"}[item.state]
+        texts = box(V, label(item.entry.name, "body-l", lines=2), Gtk.ProgressBar(fraction=item.fraction) if running else None,
+                    label(text, "body-s", "error" if failed else "muted", wrap=failed), spacing=4, hexpand=True, valign=CENTER)
+        content = box(H, icon_tile("check" if item.state == downloads.DONE else "download"), texts, spacing=14, margin_start=16, margin_top=8, margin_bottom=8)
+        row = button(content, lambda: d.retry(item), tip=item.entry.name, hexpand=True) if failed else content
+        busy = item.state in (downloads.WAITING, downloads.RUNNING)
+        return box(H, row, icon_button("close", "Cancel" if busy else "Remove", lambda: d.remove(item), 18, "muted"), margin_end=4)
 
     def _browse(self, source):
         self.window.nav.push(RemotePage(self.window, source))
@@ -249,7 +272,14 @@ class RemotePage(Page):
         symbol = "folder" if e.folder else "live-tv" if e.live else "movie" if e.play or os.path.splitext(e.name)[1].lower() in library.VIDEO else "subtitles"
         details = " · ".join(filter(None, (e.group, library.file_size(e.size) if e.size > 0 else None, "live" if e.live else None)))
         playable = e.play and os.path.splitext(e.name)[1].lower() not in library.SUBTITLE
-        return source_row(symbol, e.name, details, (lambda: self._enter(e)) if e.folder or playable else None)
+        hold = (lambda: self._actions(e)) if playable and downloads.can_save(e) else None
+        return source_row(symbol, e.name, details, (lambda: self._enter(e)) if e.folder or playable else None, hold)
+
+    def _actions(self, e):
+        def save():
+            self.window.toast("Saving to Videos/Vibe Player" if self.window.downloads.add(e) else "Already being saved")
+        self.window.layers.sheet(e.name, library.file_size(e.size) if e.size > 0 else "", [
+            ("play-arrow", "Play", lambda: self._enter(e)), ("download", "Save to this phone", save)])
 
     def _enter(self, e):
         w = self.window

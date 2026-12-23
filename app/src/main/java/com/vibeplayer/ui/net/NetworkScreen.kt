@@ -65,6 +65,7 @@ import androidx.core.content.ContextCompat
 import com.vibeplayer.R
 import com.vibeplayer.data.prefs.BrowserPreferences
 import com.vibeplayer.net.Dlna
+import com.vibeplayer.net.Downloads
 import com.vibeplayer.net.MediaNames
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.NetSource
@@ -106,6 +107,7 @@ fun NetworkScreen(
     val scope = rememberCoroutineScope()
     val sources by repo.observe().collectAsState(initial = emptyList())
     val recent by preferences.recentLinksFlow.collectAsState(initial = emptyList())
+    val downloads by Downloads.shared.items.collectAsState()
     var link by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<NetSource?>(null) }
     var actionsFor by remember { mutableStateOf<NetSource?>(null) }
@@ -215,6 +217,9 @@ fun NetworkScreen(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+
+            if (downloads.isNotEmpty()) item { Section("Downloads") }
+            items(downloads, key = { "dl:${it.id}" }) { DownloadRow(it) }
 
             item {
                 Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {

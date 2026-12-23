@@ -1,5 +1,6 @@
 package com.vibeplayer.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -22,5 +23,7 @@ data class FileSettings(
     val subDelayMs: Int = 0,
     val audioDelayMs: Int = 0,
     val externalSubUri: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val deinterlace: Boolean = false,
     val lastPlayedAt: Long = System.currentTimeMillis()
 )

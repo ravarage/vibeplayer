@@ -195,6 +195,9 @@ MANUAL.extend([
     ("p19_keys", "Keyboard or gamepad (P19)",
      "Connect a Bluetooth keyboard while a video plays: it plays on without a restart. Space pauses, arrows seek and change the volume, "
      "page up and page down change the chapter, [ and ] change the speed, c saves the frame. With a gamepad the arrows walk through the buttons while they show."),
+    ("p22_save", "Save a network video (P22)",
+     "Network > a saved SMB or SFTP source, long-press a large video > Save to this phone. Close the app, switch Wi-Fi off for 20 seconds and on "
+     "again: the notification goes on to 100 %. The video is in the library under Vibe Player and plays. Cancel another one half way."),
     ("p19_interlaced", "A real interlaced video (P19)",
      "Play a TV recording or a 1080i channel with comb lines, More > Deinterlace: the lines go away and motion gets smoother."),
     ("p15_devices", "Decoder choice on another phone (P15)",

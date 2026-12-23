@@ -250,7 +250,7 @@ def more(view):
                           lambda: view.choose_decoder(not software), "video-settings"))
     if max(p.mpv.width or 0, p.mpv.height or 0) <= 1920:
         rows.append(track_row("Deinterlace", "On: for TV recordings and channels" if p.deinterlace else "Automatic: turn on if you see comb lines", p.deinterlace,
-                              lambda: (p.set_deinterlace(not p.deinterlace), view.refresh_panel()), "live-tv"))
+                              lambda: (p.set_deinterlace(not p.deinterlace), view.store.choose(p.path, deinterlace=p.deinterlace or None), view.refresh_panel()), "live-tv"))
     if "://" not in path:
         rows += _folder(view, path)
     rows += _shaders(view)

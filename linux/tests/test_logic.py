@@ -1,13 +1,17 @@
 import errno
+import http.server
 import os
 import re
+import shutil
 import sys
 import tempfile
+import threading
+import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../tools"))
-from vibeplayer import hardware as hw, library, net, policy, sound, theme, tracks  # noqa: E402
+from vibeplayer import downloads, hardware as hw, library, net, policy, sound, theme, tracks  # noqa: E402
 from vibeplayer.policy import Sample  # noqa: E402
 from vibeplayer.store import DEFAULTS, Store  # noqa: E402
 
@@ -303,6 +307,79 @@ class SameAsAndroid(unittest.TestCase):
         titles = set(re.findall(r'(?:_switch|_choice|_languages|\.click|\.slider)\(\s*"([^"]+)"', page)) - {"Video folders"}
         self.assertGreater(len(titles), 25)
         self.assertEqual({t for t in titles if f'"{t}"' not in android}, set())
+
+
+
+class DownloadsTest(unittest.TestCase):
+    """The same cases as DownloadsTest.kt, with a server that can drop the connection."""
+
+    def setUp(self):
+        self.data = bytes(i * 31 % 251 for i in range(1_000_000))
+        self.cut, self.ranges, self.honest = 0, [], True
+        test = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                at = int(self.headers["Range"][6:-1]) if test.honest else 0
+                test.ranges.append(self.headers["Range"])
+                self.send_response(206 if test.honest else 200)
+                self.send_header("Content-Type", "text/html" if self.path == "/page" else "video/x-matroska")
+                if test.honest:
+                    self.send_header("Content-Range", f"bytes {at}-{len(test.data) - 1}/{len(test.data)}")
+                self.send_header("Content-Length", str(len(test.data) - at))
+                self.end_headers()
+                self.wfile.write(test.data[at:at + test.cut] if test.cut else test.data[at:])
+
+            def log_message(self, *_):
+                pass
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.address = f"http://127.0.0.1:{self.server.server_port}"
+        self.folder = tempfile.mkdtemp()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        shutil.rmtree(self.folder)
+
+    def save(self, path="/film.mkv"):
+        d = downloads.Downloads(self.folder, waits=(0.01, 0.01))
+        d.add(net.Entry("A film.mkv", path, play=self.address + path))
+        end = time.monotonic() + 10
+        while d.busy and time.monotonic() < end:
+            time.sleep(0.01)
+        return d.items[0]
+
+    def saved(self, name="A film.mkv"):
+        with open(os.path.join(self.folder, name), "rb") as f:
+            return f.read()
+
+    def test_whole(self):
+        self.assertEqual(self.save().state, downloads.DONE)
+        self.assertEqual((self.saved(), self.ranges), (self.data, ["bytes=0-"]))
+        self.save()
+        self.assertEqual(self.saved("A film (1).mkv"), self.data)
+
+    def test_dropped_connection_goes_on(self):
+        self.cut = 300_000
+        self.assertEqual(self.save().state, downloads.DONE)
+        self.assertEqual((self.saved(), self.ranges[1]), (self.data, "bytes=300000-"))
+
+    def test_failure_leaves_nothing(self):
+        self.cut, self.honest = 300_000, False
+        item = self.save()
+        self.assertEqual((item.state, item.error, os.listdir(self.folder)), (downloads.FAILED, "the server cannot continue a broken download", []))
+        self.honest = True
+        self.assertIn("web page", self.save("/page").error)
+
+    def test_what_and_names(self):
+        self.assertTrue(downloads.can_save(net.Entry("a.mkv", "sftp://host/a.mkv", play="/run/user/1/gvfs/a.mkv")))
+        for bad in (net.Entry("c", "http://x/1", play="http://x/1", live=True), net.Entry("a", "https://x/a.m3u8", play="https://x/a.m3u8?t=1"),
+                    net.Entry("a", "rtsp://x/a.mkv", play="rtsp://x/a.mkv"), net.Entry("d", "http://x/d/", folder=True)):
+            self.assertFalse(downloads.can_save(bad), bad)
+        self.assertEqual(downloads.file_name(net.Entry("a/b.mkv", "")), "a_b.mkv")
+        self.assertEqual(downloads.file_name(net.Entry("S1.E2 Name", "", play="http://x/22.webm?a=1")), "S1.E2 Name.webm")
+        self.assertEqual(downloads.file_name(net.Entry(".Name", "")), "Name.mp4")
 
 
 if __name__ == "__main__":

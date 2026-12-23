@@ -7,10 +7,13 @@
 
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <!-- Rename, delete and saved frames before Android 11, which has no consent dialog for them. -->
+    <!-- Rename, delete, saved frames and downloads before Android 11, which has no consent dialog for them. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Saving network videos to the phone. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- P13 network playback: only used when a network source, a link or a playlist is opened. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -130,6 +133,11 @@
         <service
             android:name=".playback.PlaybackService"
             android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
+
+        <service
+            android:name=".playback.DownloadService"
+            android:foregroundServiceType="dataSync"
             android:exported="false" />
     </application>
 

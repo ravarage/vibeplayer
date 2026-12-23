@@ -44,6 +44,7 @@ Everything new in 0.10.0 (marked **new**) has not run on a phone yet; other open
 - Gestures: brightness and volume (vertical swipes), seek (horizontal swipe), double-tap skip, pinch zoom and pan, hold for fast
   playback, lock, haptics
 - Speed 0.25x to 4x with pitch correction; aspect modes (fit, crop, stretch, 16:9, 4:3); frame step, A-B repeat, loop, rotate, sleep timer
+- Network videos can be saved to the phone for offline watching (**new**)
 - Keyboard, gamepad and remote control; save a frame as a picture (**new**)
 - Next file with an "Up next" countdown, and a play queue (**new**)
 - Chapters with skip opening / ending (also automatic), resume with Start over, bookmarks

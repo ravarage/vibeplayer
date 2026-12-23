@@ -70,7 +70,7 @@ private fun videoInfo(video: VideoItem): String = buildList {
 /** A bottom sheet with a heading and [ActionRow]s. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ActionSheet(title: String, subtitle: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun ActionSheet(title: String, subtitle: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2,

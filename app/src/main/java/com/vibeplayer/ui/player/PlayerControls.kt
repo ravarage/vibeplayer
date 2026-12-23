@@ -105,6 +105,7 @@ fun PlayerControls(
     onCycleAspect: (() -> Unit)? = null,
     onToggleMode: (() -> Unit)? = null,
     onSaveFrame: (() -> Unit)? = null,
+    onSetDeinterlace: (Boolean) -> Unit = {},
     onPanelOpen: (Boolean) -> Unit = {},
     onSetSoftwareDecoding: ((Boolean) -> Unit)? = null,
     onLoadSubtitle: (() -> Unit)? = null,
@@ -545,7 +546,7 @@ fun PlayerControls(
                     },
                     deinterlace = playerState.deinterlace,
                     // Interlaced video ends at 1080i; larger frames cannot take the way through memory.
-                    onSetDeinterlace = if (maxOf(playerState.videoWidth, playerState.videoHeight) > 1920) null else ({ playerEngine.setDeinterlace(it) }),
+                    onSetDeinterlace = if (maxOf(playerState.videoWidth, playerState.videoHeight) > 1920) null else onSetDeinterlace,
                     onSaveFrame = onSaveFrame,
                     shaders = onSelectShader?.let { select ->
                         ShaderControls(
