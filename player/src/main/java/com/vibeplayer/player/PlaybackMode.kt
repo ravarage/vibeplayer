@@ -77,6 +77,11 @@ data class PlaybackConfig(
         return (found.format != VideoFormat.OTHER && found.format != guess.format) || (found.needsSoftware && !guess.needsSoftware)
     }
 
+    /** A file picked for [other] can play on the engine as it is: only a change of these needs a new mpv handle. */
+    fun sameSetup(other: PlaybackConfig): Boolean =
+        mode == other.mode && renderer == other.renderer && vo == other.vo && hwdecOverride == other.hwdecOverride &&
+            debugMpvOptions == other.debugMpvOptions
+
     /** What mpv tries in order: a driver that refuses gpu-next on OpenGL ES still gets a picture. Vulkan has its own check. */
     val voList: String
         get() = if (vo == "gpu-next" && renderer == Renderer.GLES) "gpu-next,gpu" else vo
