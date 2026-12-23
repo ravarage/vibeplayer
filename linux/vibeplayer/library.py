@@ -4,7 +4,7 @@ import re
 import time
 import unicodedata
 from dataclasses import dataclass
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 VIDEO = {".mkv", ".mp4", ".webm", ".m4v", ".mov", ".avi", ".ts", ".m2ts", ".flv", ".wmv", ".mpg", ".mpeg", ".ogv", ".3gp"}
 SUBTITLE = {".srt", ".ass", ".ssa", ".vtt", ".sub", ".sup"}
@@ -32,6 +32,8 @@ class Video:
 def title_of(path):
     if "://" in path:
         parts = urlsplit(path)
+        if parts.path.endswith("/stream") and (named := parse_qs(parts.query).get("name")):
+            return named[0]      # Jellyfin
         return unquote(os.path.basename(parts.path.rstrip("/"))) or parts.netloc or path
     return os.path.basename(path)
 

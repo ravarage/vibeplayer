@@ -21,6 +21,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
   gestures and settings. Tested on a PC only.
 - **Deinterlacing (P19)**: TV recordings and channels without comb lines. Automatic when decoded in software, More > Deinterlace for
   the rest.
+- **Jellyfin** as a saved source: libraries with posters, Continue watching and Next up, and the watched state both ways (what you watch
+  here shows on the server, and a video started elsewhere goes on where it stopped). Long-press to mark watched or not watched.
+- **Pictures in network folders**: the picture button at the top loads a frame of each video, on Wi-Fi only.
 - **Save network videos to the phone**: long-press a video in a network folder > Save to this phone. It goes on with the app closed,
   continues after a dropped connection, and lands in Movies/Vibe Player. Progress and cancel are in the notification and on the
   Network screen.

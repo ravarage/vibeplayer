@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import threading
+import urllib.request
 
 WIDTH = 480
 KEEP = 3000
@@ -13,6 +14,10 @@ IDLE_S = 20
 
 def cache_folder():
     return os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "vibeplayer", "thumbs")
+
+
+def is_remote(path):
+    return "://" in path or "/gvfs/" in path
 
 
 class Thumbs:
@@ -65,10 +70,11 @@ class Thumbs:
             except Exception as e:  # a damaged picture file: show the plain icon
                 print(f"thumbnail {picture}: {e}")
                 info["picture"] = None
-            self._idle(self._deliver, key, info, callbacks)
+            self._idle(self._deliver, key, info, callbacks, bool(info["picture"]) or not is_remote(video.path))
 
-    def _deliver(self, key, info, callbacks):
-        self._known[key] = info
+    def _deliver(self, key, info, callbacks, keep=True):
+        if keep:
+            self._known[key] = info
         if len(self._known) > 400:
             self._known.pop(next(iter(self._known)))
         for done in callbacks:
@@ -85,6 +91,9 @@ class Thumbs:
     def _make(self, key, video):
         info = {"duration": 0, "width": 0, "height": 0}
         os.makedirs(self.folder, exist_ok=True)
+        if "/Images/Primary?" in video.path:
+            self._fetch(video.path, os.path.join(self.folder, key + ".jpg"))
+            return info
         try:
             if self._helper is None or self._helper.poll() is not None:
                 self._helper = subprocess.Popen([sys.executable, os.path.abspath(__file__)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
@@ -93,12 +102,26 @@ class Thumbs:
             info = json.loads(self._helper.stdout.readline())
         except (OSError, ValueError):  # it died on this file: remembered as one without a picture
             self._stop_helper()
+        if not info["width"] and is_remote(video.path):
+            return info          # the server may only be away: tried again next time
         try:
             with open(os.path.join(self.folder, key + ".json"), "w", encoding="utf-8") as f:
                 json.dump(info, f)
         except OSError:
             pass
         return info
+
+    @staticmethod
+    def _fetch(address, target):
+        """A poster, which is a picture already."""
+        try:
+            with urllib.request.urlopen(address, timeout=15) as reply:
+                data = reply.read(4 << 20)
+            with open(target + ".part", "wb") as f:
+                f.write(data)
+            os.replace(target + ".part", target)
+        except (OSError, ValueError) as e:
+            print("poster:", e)
 
     def _stop_helper(self):
         if self._helper:

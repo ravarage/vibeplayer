@@ -18,7 +18,14 @@ data class RemoteEntry(
     val group: String? = null,
     val logo: String? = null,
     /** A live stream (IPTV): no resume position, no Up next. */
-    val live: Boolean = false
+    val live: Boolean = false,
+    /** A shorter name for the list it is in (an episode without its show). */
+    val label: String? = null,
+    val detail: String? = null,
+    /** Address of its picture; [poster]: an upright one. */
+    val picture: String? = null,
+    val poster: Boolean = false,
+    val watch: WatchState? = null
 )
 
 /** Which file names are worth listing in a network folder. */

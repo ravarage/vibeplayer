@@ -973,3 +973,9 @@ both apps, a frame that could not be written says so. *Accept*: `p20_no_video`; 
 from a web address arrive whole with the app closed; Wi-Fi off and on in between; cancel leaves nothing behind; it shows in the library.
 
 **P22-02 Remembered deinterlacing** — kept per file and channel. *Accept*: a channel switched to Deinterlace has it on the next visit.
+
+**P23-01 Jellyfin** — a saved source with its own API. *Accept*: libraries and posters show; a film started here shows its position on
+the server and the other way round; watched to the end is watched on both; the next episode plays; Wi-Fi off does not lose the position here.
+
+**P24-01 Pictures in network folders** — on request, Wi-Fi only. *Accept*: SMB or SFTP folder: the picture button fills the rows; on
+mobile data it says why not; scrolling stays smooth.

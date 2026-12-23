@@ -8,10 +8,13 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../tools"))
-from vibeplayer import downloads, hardware as hw, library, net, policy, sound, theme, tracks  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fake_jellyfin import FakeJellyfin  # noqa: E402
+from vibeplayer import downloads, hardware as hw, jellyfin, library, net, policy, sound, theme, tracks  # noqa: E402
 from vibeplayer.policy import Sample  # noqa: E402
 from vibeplayer.store import DEFAULTS, Store  # noqa: E402
 
@@ -380,6 +383,70 @@ class DownloadsTest(unittest.TestCase):
         self.assertEqual(downloads.file_name(net.Entry("a/b.mkv", "")), "a_b.mkv")
         self.assertEqual(downloads.file_name(net.Entry("S1.E2 Name", "", play="http://x/22.webm?a=1")), "S1.E2 Name.webm")
         self.assertEqual(downloads.file_name(net.Entry(".Name", "")), "Name.mp4")
+
+
+
+class JellyfinTest(unittest.TestCase):
+    """The same cases as JellyfinTest.kt."""
+
+    def setUp(self):
+        self.server = FakeJellyfin()
+        self.source = {"type": "JELLYFIN", "name": "Home", "host": self.server.address + "/web/", "user": "me", "device": "d"}
+        jellyfin._passwords[self.server.address, "me"] = "right"
+
+    def tearDown(self):
+        self.server.close()
+
+    def test_libraries_and_films(self):
+        s = jellyfin.session(self.source)
+        self.assertEqual([(e.name, e.path) for e in s.list("")][2:], [("Shows", "tvshows/lib1"), ("Films", "movies/lib2")])
+        films = s.list("movies/lib2")
+        self.assertEqual([e.name for e in films], ["Film 0 (2021)", "Film 1 (2021)", "Film 2 (2021)"])
+        self.assertEqual(films[1].watch, net.Watch(2000.0, 6000.0, False, 1767323045))
+        self.assertTrue(films[1].poster and jellyfin.is_picture(films[1].picture))
+        self.assertEqual(self.server.sign_ins, 1)
+
+    def test_episodes(self):
+        s = jellyfin.session(self.source)
+        self.assertEqual(s.list("tvshows/lib1")[0].detail, "7 to watch")
+        (e,) = s.list("s1")
+        self.assertEqual((e.name, e.label), ("Show S01E02 Pilot & more", "S01E02 Pilot & more"))
+        self.assertEqual(library.title_of(e.play), e.name)
+        self.assertEqual(jellyfin.video(e.play), (self.server.address, "e1"))
+        self.assertEqual(jellyfin.headers_for(e.play), {"Authorization": 'MediaBrowser Token="t1"'})
+        self.assertEqual(jellyfin.headers_for("http://elsewhere/film.mkv"), {})
+        self.assertTrue(downloads.can_save(e))
+
+    def test_older_server_and_forgotten_token(self):
+        self.server.old = True
+        s = jellyfin.session(self.source)
+        (e,) = s.list("resume")
+        self.server.token = "t2"
+        jellyfin.set_watched(e.play, [self.source], True)
+        self.assertEqual(self.server.requests[-1][:2], ("POST", "/Users/u1/PlayedItems/e1"))
+        jellyfin.report(e.play, 62, True, stopped=True)
+        jellyfin.flush()
+        method, path, body = self.server.requests[-1]
+        self.assertEqual((path, body["ItemId"], body["PositionTicks"], self.server.sign_ins), ("/Sessions/Playing/Stopped", "e1", 620_000_000, 2))
+
+    def test_wrong_password_is_asked_for(self):
+        jellyfin._passwords[self.server.address, "me"] = "wrong"
+        self.assertRaises(jellyfin.NeedsPassword, jellyfin.session, self.source)
+        with unittest.mock.patch.object(jellyfin, "Secret", None):
+            jellyfin.keep_password(self.source, "right")
+        self.assertEqual(jellyfin.session(self.source).token, "t1")
+
+    def test_the_newer_note_counts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = Store(os.path.join(folder, "s.json"))
+            (e,) = jellyfin.session(self.source).list("resume")
+            store.files[e.play] = {"position": 5, "duration": 1440, "at": e.watch.at + 1}
+            jellyfin.adopt(e.play, store)
+            self.assertEqual(store.resume_at(e.play), 5)
+            jellyfin.session(self.source).list("resume")
+            store.files[e.play]["at"] = e.watch.at - 1
+            jellyfin.adopt(e.play, store)
+            self.assertEqual(store.resume_at(e.play), 720)
 
 
 if __name__ == "__main__":

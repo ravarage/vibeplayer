@@ -31,7 +31,9 @@ interface FrameExtractor {
 /**
  * Android system MediaMetadataRetriever frame extractor.
  */
-class MediaMetadataRetrieverFrameExtractor : FrameExtractor {
+class MediaMetadataRetrieverFrameExtractor(
+    private val open: (MediaMetadataRetriever, String) -> Unit = { retriever, path -> retriever.setDataSource(path) }
+) : FrameExtractor {
     override suspend fun extractFrame(
         path: String,
         timeUs: Long,
@@ -40,7 +42,7 @@ class MediaMetadataRetrieverFrameExtractor : FrameExtractor {
     ): Bitmap? = withContext(Dispatchers.IO) {
         val retriever = MediaMetadataRetriever()
         try {
-            retriever.setDataSource(path)
+            open(retriever, path)
             val durationUs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull()?.times(1_000L)
             val sync = MediaMetadataRetriever.OPTION_CLOSEST_SYNC

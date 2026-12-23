@@ -58,7 +58,7 @@ and defaults. A change to one is made in the other too; `linux/tests/test_logic.
 Added at the owner's request on 2026-10-21; it was a non-goal until then.
 - **Links**: http, https, HLS (.m3u8), DASH, FTP, RTSP, RTMP, UDP / RTP multicast and SRT, opened in the
   player directly (FFmpeg with mbedtls), from Network > Open a link or Open with from another app.
-- **Saved sources**: SFTP, SMB 2/3, FTP, WebDAV (Nextcloud, NAS), HTTP folder listings, DLNA / UPnP media
+- **Saved sources**: Jellyfin (posters, watched state both ways), SFTP, SMB 2/3, FTP, WebDAV (Nextcloud, NAS), HTTP folder listings, DLNA / UPnP media
   servers (found on the Wi-Fi) and M3U / M3U8 playlists (IPTV, with groups, logos, user agent and referrer).
   Passwords are encrypted with an Android Keystore key and never put in URLs or logs: SFTP, SMB and FTP files
   reach mpv through the app's own content provider as seekable file descriptors.

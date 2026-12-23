@@ -1,12 +1,14 @@
 """Network: open a link, saved sources, DLNA servers on this Wi-Fi, and browsing them (NetworkScreen.kt, RemoteBrowserScreen.kt)."""
 import os
+import uuid
 from urllib.parse import urlsplit
 
 from gi.repository import Gio, GLib, GObject, Gtk
 
-from . import downloads, library, net
+from . import downloads, jellyfin, library, net
 from .net import Entry
 from .page import Page
+from .thumb import Thumb, watched_of
 from .widgets import CENTER, H, V, Wrap, box, button, chip, clear, empty_state, icon, icon_button, icon_tile, in_thread, label, on_hold, pill, scroller, text_button
 
 
@@ -14,9 +16,9 @@ def _heading(text, *actions):
     return box(H, label(text, "body-m", "semi", "accent", hexpand=True, margin_start=16, margin_top=16, margin_bottom=6), *actions, margin_end=8)
 
 
-def source_row(symbol, title, subtitle, action, hold=None):
+def source_row(symbol, title, subtitle, action, hold=None, picture=None):
     texts = box(V, label(title, "body-l"), label(subtitle, "body-s", "muted") if subtitle else None, hexpand=True, valign=CENTER)
-    row = button(box(H, icon_tile(symbol), texts, spacing=14, margin_start=16, margin_end=16, margin_top=10, margin_bottom=10), action or (lambda: None), tip=title, sensitive=bool(action))
+    row = button(box(H, picture or icon_tile(symbol), texts, spacing=14, margin_start=16, margin_end=16, margin_top=10, margin_bottom=10), action or (lambda: None), tip=title, sensitive=bool(action))
     return on_hold(row, hold) if hold else row
 
 
@@ -134,15 +136,20 @@ class NetworkPage(Page):
         SourceDialog(self.window, source, self.refresh)
 
 
+def _password_field(hint):
+    return Gtk.Entry(placeholder_text=hint, visibility=False, input_purpose=Gtk.InputPurpose.PASSWORD)
+
+
 class SourceDialog:
     HINTS = {"WEBDAV": "https://cloud.example/remote.php/dav/files/me/", "HTTP": "http://192.168.1.10:8000/movies/", "DLNA": "Device description URL (Search finds it)",
-             "M3U": "Playlist URL (or pick a file)"}
+             "M3U": "Playlist URL (or pick a file)", "JELLYFIN": "Server address, e.g. http://192.168.1.10:8096"}
 
     def __init__(self, window, source, saved):
         self.window, self.source, self.saved = window, source, saved
         self.kind = source["type"] if source else "SFTP"
         old = source or {}
         self.fields = {key: Gtk.Entry(text=str(old.get(key) or "")) for key in ("name", "host", "port", "path", "user")}
+        self.password = _password_field("Password (empty = keep)" if source in window.store.sources else "Password")
         self.body = box(V, spacing=8)
         self._fill()
         stored = source in window.store.sources
@@ -154,14 +161,18 @@ class SourceDialog:
         self.body.append(Wrap([chip(text, lambda k=kind: self._choose(k), kind == self.kind, net.ICONS[kind]) for kind, text in net.TYPES.items()]))
         f, web, share = self.fields, self.kind in net.URL_TYPES, self.kind == "SMB"
         hints = {"name": "Name", "host": self.HINTS[self.kind] if web else "Server name or address", "port": f"Port (empty = {net.PORTS.get(self.kind)})",
-                 "path": "Share and folder, e.g. /Movies" if share else "Start folder (optional)", "user": "User (DOMAIN\\user; empty = guest)" if share else "User (optional)"}
-        used = ["name", "host"] + ([] if web else ["port", "path"]) + (["user"] if self.kind in ("SFTP", "SMB", "FTP", "WEBDAV") else [])
+                 "path": "Share and folder, e.g. /Movies" if share else "Start folder (optional)", "user": "User (DOMAIN\\user; empty = guest)" if share else "User" if self.kind == "JELLYFIN" else "User (optional)"}
+        used = ["name", "host"] + ([] if web else ["port", "path"]) + (["user"] if self.kind in ("SFTP", "SMB", "FTP", "WEBDAV", "JELLYFIN") else [])
         for key in used:
             f[key].set_placeholder_text(hints[key])
             self.body.append(f[key])
         if self.kind == "M3U":
             self.body.append(pill("Pick an .m3u file", self._pick, "tonal"))
-        if "user" in used:
+        if self.kind == "JELLYFIN":
+            self.body.append(self.password)
+            self.body.append(label("The password is kept in the phone's keyring." if jellyfin.Secret else
+                                   "This phone has no keyring support (libsecret): the password is asked for again each time the app starts.", "t11", "muted", wrap=True))
+        elif "user" in used:
             self.body.append(label("The password is asked for when it opens, and can be kept in the phone's keyring.", "t11", "muted", wrap=True))
 
     def _choose(self, kind):
@@ -179,10 +190,14 @@ class SourceDialog:
     def _save(self):
         values = {key: field.get_text().strip() for key, field in self.fields.items()}
         host = values["host"]
-        if not host or self.kind in ("HTTP", "WEBDAV", "DLNA") and not host.startswith(("http://", "https://")) or self.kind == "SMB" and not values["path"].strip("/"):
+        if not host or self.kind in ("HTTP", "WEBDAV", "DLNA", "JELLYFIN") and not host.startswith(("http://", "https://")) or self.kind == "SMB" and not values["path"].strip("/") or self.kind == "JELLYFIN" and not values["user"]:
             self.window.toast("The address is not complete")
             return
         new = {**values, "type": self.kind, "name": values["name"] or host.split("://")[-1].split("/")[0], "port": int(values["port"]) if values["port"].isdecimal() else 0}
+        if self.kind == "JELLYFIN":
+            new["device"] = (self.source or {}).get("device") or f"vibeplayer-{uuid.uuid4().hex}"
+            if password := self.password.get_text():
+                in_thread(lambda: jellyfin.keep_password(new, password), lambda *_: None)
         sources = self.window.store.sources
         if self.source in sources:
             sources[sources.index(self.source)] = new
@@ -201,17 +216,42 @@ class _Item(GObject.Object):
 class RemotePage(Page):
     """A folder of a source. SFTP, SMB, FTP and WebDAV are mounted by GVfs, the desktop's own way to servers."""
 
-    def __init__(self, window, source, path=None, title=None, trail=()):
+    def __init__(self, window, source, path=None, title=None, trail=(), frames=False):
         super().__init__(window, title or source["name"])
         self.source, self.path, self.trail = source, path, trail
         self.bar.set_subtitle(" › ".join(trail))
         self.entries = []
+        self.rows = None
+        # Frames read out of the videos, only when asked for: each one downloads a piece of its file.
+        self.frames = frames
+        self.pictures = self.bar.add("image", "Load pictures", self._switch_frames)
+        self.pictures.set_visible(False)
         self.load()
+
+    def _switch_frames(self):
+        if not self.frames and Gio.NetworkMonitor.get_default().get_network_metered():
+            self.window.toast("Pictures are loaded on Wi-Fi only")
+            return
+        self.frames = not self.frames
+        self.pictures.set_tooltip_text("Hide pictures" if self.frames else "Load pictures")
+        self.refresh()
+
+    @staticmethod
+    def _can_show_frame(e):
+        return not e.picture and downloads.can_save(e)
+
+    def refresh(self):
+        """Draws the rows on screen again: a video was watched, or pictures are wanted."""
+        if self.rows:
+            self.rows.set_factory(self._factory())
 
     def load(self):
         self.show(Gtk.Spinner(spinning=True, halign=CENTER, valign=CENTER, vexpand=True, width_request=48, height_request=48))
         if self.source["type"] in ("HTTP", "DLNA", "M3U"):
             in_thread(lambda: net.browse(self.source, self.path), self._loaded)
+            return
+        if self.source["type"] == "JELLYFIN":
+            in_thread(self._list_jellyfin, lambda found, error: self._loaded(found, error) if error is not None or found is not None else self._ask_password())
             return
         folder = Gio.File.new_for_uri(self.path or net.gio_uri(self.source))
 
@@ -227,6 +267,23 @@ class RemotePage(Page):
             in_thread(lambda: self._list(folder), self._loaded)
         else:
             folder.mount_enclosing_volume(Gio.MountMountFlags.NONE, Gtk.MountOperation(parent=self.window), None, mounted)
+
+    def _list_jellyfin(self):
+        """None when the password is missing or wrong."""
+        try:
+            return jellyfin.session(self.source).list(self.path)
+        except jellyfin.NeedsPassword:
+            return None
+
+    def _ask_password(self):
+        field = _password_field("Password")
+
+        def sign_in():
+            password = field.get_text()
+            in_thread(lambda: jellyfin.keep_password(self.source, password), lambda *_: self.load())
+        self._loaded(None, "Not signed in")
+        self.window.dialog("Sign in", box(V, label(f"The password of {self.source.get('user')} on {self.source['name']}", "body-m", "muted", wrap=True), field, spacing=12),
+                           [("Cancel", None), ("Sign in", sign_in)])
 
     @staticmethod
     def _list(folder):
@@ -249,7 +306,8 @@ class RemotePage(Page):
         if not entries:
             self.show(empty_state("folder-open", "Nothing to play here"))
             return
-        rows = Gtk.ListView(model=Gtk.NoSelection(model=self._model(entries)), factory=self._factory())
+        self.pictures.set_visible(any(map(self._can_show_frame, entries)))
+        self.rows = rows = Gtk.ListView(model=Gtk.NoSelection(model=self._model(entries)), factory=self._factory())
         if len(entries) > 12:
             field = Gtk.Entry(placeholder_text=f"Search {len(entries)} items", margin_start=16, margin_end=16, margin_top=8, margin_bottom=8)
             field.connect("changed", lambda f: rows.set_model(Gtk.NoSelection(model=self._model([e for e in entries if f.get_text().strip().casefold() in e.name.casefold()]))))
@@ -270,21 +328,42 @@ class RemotePage(Page):
 
     def _row(self, e):
         symbol = "folder" if e.folder else "live-tv" if e.live else "movie" if e.play or os.path.splitext(e.name)[1].lower() in library.VIDEO else "subtitles"
-        details = " · ".join(filter(None, (e.group, library.file_size(e.size) if e.size > 0 else None, "live" if e.live else None)))
+        details = " · ".join(filter(None, (e.group, library.file_size(e.size) if e.size > 0 else None, "live" if e.live else None, e.detail)))
         playable = e.play and os.path.splitext(e.name)[1].lower() not in library.SUBTITLE
         hold = (lambda: self._actions(e)) if playable and downloads.can_save(e) else None
-        return source_row(symbol, e.name, details, (lambda: self._enter(e)) if e.folder or playable else None, hold)
+        frame, picture = self.frames and self._can_show_frame(e), None
+        if e.picture or e.watch or frame:
+            picture = Thumb(self.window, 10)
+            picture.set_size_request(*((56, 84) if e.poster else (104, 58)))
+            picture.set_valign(CENTER)
+            picture.show_entry(e, "movie" if e.poster else symbol, e.picture or (e.play if frame else ""))
+        return source_row(symbol, e.label or e.name, details, (lambda: self._enter(e)) if e.folder or playable else None, hold, picture)
 
     def _actions(self, e):
         def save():
             self.window.toast("Saving to Videos/Vibe Player" if self.window.downloads.add(e) else "Already being saved")
+
+        done = watched_of(e, self.window.store)[1]
+
+        def mark():
+            def marked(_, error):
+                if error:
+                    self.window.toast(error)
+                    return
+                store = self.window.store
+                length = store.file(e.play).get("duration") or e.watch.duration
+                store.set_position(e.play, 0 if done else length, length)
+                store.save()
+                self.refresh()
+            in_thread(lambda: jellyfin.set_watched(e.play, self.window.store.sources, not done), marked)
         self.window.layers.sheet(e.name, library.file_size(e.size) if e.size > 0 else "", [
-            ("play-arrow", "Play", lambda: self._enter(e)), ("download", "Save to this phone", save)])
+            ("play-arrow", "Play", lambda: self._enter(e)), ("download", "Save to this phone", save)] + (
+            [("visibility-off" if done else "check", "Mark as not watched" if done else "Mark as watched", mark)] if e.watch else []))
 
     def _enter(self, e):
         w = self.window
         if e.folder:
-            w.nav.push(RemotePage(w, self.source, e.path, e.name, (*self.trail, e.name)))
+            w.nav.push(RemotePage(w, self.source, e.path, e.name, (*self.trail, e.name), self.frames))
         elif e.play.lower().split("?")[0].endswith(".m3u"):
             w.nav.push(RemotePage(w, {"type": "M3U", "name": e.name, "host": e.play}))
         else:

@@ -5,67 +5,16 @@ import time
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
-from . import hardware, library
+from . import hardware, jellyfin, library
 from .downloads import FOLDER, Downloads
 from .library import Video, clock, count, file_size
-from .network import NetworkPage
+from .network import NetworkPage, RemotePage
 from .page import Page
 from .playerview import PlayerView
 from .settings import SettingsPage
+from .thumb import Thumb
 from .thumbs import Thumbs
-from .widgets import (CENTER, END, H, START, V, Layers, Ratio, box, button, empty_state, icon, label, name, idle, on_hold, pill, scroller)
-
-
-class Thumb(Gtk.Overlay):
-    """A video's picture with its length, progress, watched tick and NEW label."""
-
-    def __init__(self, window, corner=12, show_state=True):
-        self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True)
-        self.symbol = icon("movie", 28, "dim", halign=CENTER, valign=CENTER)
-        super().__init__(child=self.picture, css_classes=["thumb", f"r{corner}"], overflow=Gtk.Overflow.HIDDEN)
-        self.window, self._states = window, show_state
-        self.length = label("", "badge", "numeric", halign=END, valign=END, margin_end=4, margin_bottom=4, visible=False)
-        self.new = label("NEW", "badge", "new", halign=START, valign=START, margin_start=4, margin_top=4, visible=False)
-        self.tick = box(H, icon("check", 13, hexpand=True), css=("watched",), halign=END, valign=START, margin_end=4, margin_top=4, visible=False)
-        self.progress = Gtk.ProgressBar(css_classes=["watch"], valign=END, visible=False)
-        for w in (self.symbol, self.length, self.new, self.tick, self.progress):
-            self.add_overlay(w)
-        self.video = None
-
-    def set(self, video, info=None):
-        """[info] is called when the length and size are known."""
-        self.video = video
-        store = self.window.store
-        watched, progress = store.watched(video.path), store.progress(video.path)
-        self.tick.set_visible(self._states and watched)
-        self.progress.set_visible(progress > 0 and not watched)
-        self.progress.set_fraction(progress)
-        self.length.set_margin_bottom(7 if progress > 0 and not watched else 4)
-        self.new.set_visible(self._states and library.is_new(video, bool(store.file(video.path))))
-        remote = "://" in video.path
-        self.symbol.set_from_icon_name(f"vp-{'cloud' if remote else 'movie'}-symbolic")
-        self._fill(None)
-        if remote:
-            self._length(store.file(video.path).get("duration", 0))
-            return
-
-        def known(found):
-            if self.video is video:
-                self._fill(found["picture"])
-                self._length(found["duration"])
-                if info:
-                    info(found)
-        found = self.window.thumbs.get(video, known)
-        if found:
-            known(found)
-
-    def _fill(self, texture):
-        self.picture.set_paintable(texture)
-        self.symbol.set_visible(texture is None)
-
-    def _length(self, seconds):
-        self.length.set_label(clock(seconds))
-        self.length.set_visible(seconds > 0)
+from .widgets import (CENTER, H, START, V, Layers, Ratio, box, button, empty_state, icon, label, name, idle, in_thread, on_hold, pill, scroller)
 
 
 def _details(video, info=None):
@@ -359,7 +308,7 @@ class Window(Adw.ApplicationWindow):
 
     def _refresh_page(self):
         page = self.nav.get_visible_page()
-        if isinstance(page, (Home, FolderPage)):
+        if isinstance(page, (Home, FolderPage, RemotePage)):
             page.refresh()
 
     def video_actions(self, video):
@@ -428,6 +377,9 @@ class Window(Adw.ApplicationWindow):
             return
         if "://" not in path:
             path = os.path.abspath(path)
+        elif jellyfin.video(path) and "entry" not in more:  # from the history: it may have been watched further elsewhere
+            in_thread(lambda: jellyfin.refresh(path, self.store.sources), lambda *_: self.view.play(path, **more))
+            return
         self.view.play(path, **more)
 
     def player_shown(self, shown):
@@ -494,7 +446,8 @@ class Window(Adw.ApplicationWindow):
             self.view.leave()
             self.set_visible(False)
             return True
-        self.view.save_position()
+        self.view.save_position(stopped=True)
+        jellyfin.flush()
         self.view.close()
         self.store.save()
         self.player.shutdown()

@@ -39,7 +39,7 @@ Application id and base package: `com.vibeplayer`.
   data.prefs       DataStore settings
   data.subs        subtitle files: encodings, the ones next to a video
   data.backup      backup and restore
-  net              P13: SFTP, SMB, FTP, WebDAV, HTTP, DLNA, M3U; NetFileProvider hands files to mpv
+  net              P13: SFTP, SMB, FTP, WebDAV, HTTP, DLNA, M3U, Jellyfin; NetFileProvider hands files to mpv
   playback         PlaybackService (P5), MediaSession, queue, format detection, device profile and tuning (P15)
   diagnostics, profiling   how the app ended, ProfilingManager triggers (debug builds)
 ```
@@ -384,6 +384,17 @@ _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `en
 - Bytes come through `RandomReader`: the same readers as playback for SFTP, SMB and FTP, `HttpFile` for addresses (Range requests).
   `Downloads.copy` tries again where it stopped; a server without ranges or without a size fails rather than leave a wrong file.
 - `VideoTarget` writes to Movies/Vibe Player (MediaStore, a hidden `.part` file before Android 10). Linux: `downloads.py`.
+
+## Jellyfin and network pictures (P23, P24)
+- `Jellyfin.Session` signs in with the stored (encrypted) password, keeps the token in memory and signs in again when it is refused.
+  Checked against a real 12.4 server; addresses that moved in 10.9 fall back to the old ones.
+- A video's address is `<server>/Videos/<id>/stream?static=true&name=<title>`: no secret in it, so it can be the history key; the server
+  ignores `name`. `NetRepository` finds the source again from it.
+- Watched state: a `WatchState` from the server and this phone's `file_settings` row both have a time; the newer one counts, in the list
+  (`Watched.of`) and when a video opens. Each position save is reported (`Sessions/Playing/Progress`, `Stopped` when leaving); a failed
+  report is not repeated. A mark removed on another device has no time there, so this phone's own note stays.
+- `NetPictures` puts posters and frames through the library's `ThumbnailCache`; failures are not kept on disk. Frames come from
+  Android's retriever only, so a format it cannot read keeps its icon. Linux: `jellyfin.py`, `thumb.py`, passwords in the keyring (libsecret).
 
 ## Data layer
 - **MediaStore** (`data.media`): query `MediaStore.Video.Media` (id, data path, bucket id/name,

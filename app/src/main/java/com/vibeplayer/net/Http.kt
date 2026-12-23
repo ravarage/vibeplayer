@@ -53,6 +53,20 @@ object Http {
         }
     }
 
+    /** A small file, such as a poster. */
+    fun bytes(url: String, headers: List<String>): ByteArray {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = TIMEOUT_MS
+            conn.readTimeout = TIMEOUT_MS
+            headers.forEach { h -> conn.setRequestProperty(h.substringBefore(':').trim(), h.substringAfter(':').trim()) }
+            if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode}")
+            return conn.inputStream.use { readLimited(it) }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     private fun readLimited(s: InputStream): ByteArray {
         val out = ByteArrayOutputStream()
         val buf = ByteArray(64 * 1024)

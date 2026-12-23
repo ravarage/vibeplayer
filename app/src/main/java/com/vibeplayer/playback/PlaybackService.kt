@@ -36,6 +36,7 @@ import com.vibeplayer.data.prefs.ShaderPresetOption
 import com.vibeplayer.data.prefs.SubtitlePreferenceMode
 import com.vibeplayer.data.subs.SubtitleFiles
 import com.vibeplayer.net.NetPlaylist
+import com.vibeplayer.net.NetRepository
 import com.vibeplayer.player.Chapters
 import com.vibeplayer.player.ClipInfo
 import com.vibeplayer.player.FileTrackChoice
@@ -1250,6 +1251,8 @@ class PlaybackService : Service() {
             if (generation != loadGeneration || currentVideoPath != path) return@launch
 
             var resumedAt = 0L
+            // P23: it may have been watched further on another device.
+            val serverWatch = NetPlaylist.item(identityKey ?: path)?.entry?.watch
             val startPositionMs = if (netHints?.live == true) {
                 0L // a live stream has no position to resume
             } else if (startPositionOverride != null) {
@@ -1257,9 +1260,10 @@ class PlaybackService : Service() {
                 startPositionOverride
             } else if (startFromBeginning) {
                 0L
-            } else if (fileSettings != null) {
-                val dur = fileSettings.durationMs
-                val pos = fileSettings.positionMs
+            } else if (fileSettings != null || serverWatch != null) {
+                val newer = serverWatch?.takeIf { it.at > (fileSettings?.lastPlayedAt ?: 0L) }
+                val dur = newer?.durationMs ?: fileSettings?.durationMs ?: 0L
+                val pos = newer?.positionMs ?: fileSettings?.positionMs ?: 0L
                 if (WatchProgress.isWatched(pos, dur)) {
                     Log.i("VP", "Resume: pos $pos ms is in last 5% of duration $dur ms -> restarting from 0")
                     0L
@@ -1714,6 +1718,7 @@ class PlaybackService : Service() {
                         SavedPosition.merge(it, key, pos, state, System.currentTimeMillis())
                     }
                     Log.i("VP", "Saved position $pos ms (dur=${saved.durationMs} ms) for key $key")
+                    NetRepository(applicationContext).reportWatched(key, pos, paused = state.paused, stopped = releaseWhenDone != null)
                 }
             }
         }
@@ -1729,6 +1734,8 @@ class PlaybackService : Service() {
             }
             Log.i("VP", "Saved leaving-file position $positionMs ms (dur=$duration ms) for key $key")
         }
+        // Not waited for: the next video must not start later because of a slow server.
+        saveScope.launch { NetRepository(applicationContext).reportWatched(key, positionMs, paused = true, stopped = true) }
     }
 
     private fun buildBenchmarkNotification(): Notification {

@@ -73,6 +73,7 @@ import com.vibeplayer.net.NetType
 import com.vibeplayer.ui.common.IconAction
 import com.vibeplayer.ui.common.IconTile
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.player.NetOptions
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -87,6 +88,7 @@ private fun typeIcon(t: NetType?): Int = when (t) {
     NetType.HTTP -> R.drawable.ic_language
     NetType.DLNA -> R.drawable.ic_cell_tower
     NetType.M3U -> R.drawable.ic_live_tv
+    NetType.JELLYFIN -> R.drawable.ic_movie
     null -> R.drawable.ic_help
 }
 
@@ -334,7 +336,9 @@ internal fun SourceRow(
     subtitle: String,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    /** Takes the place of the icon. */
+    picture: (@Composable () -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -344,7 +348,7 @@ internal fun SourceRow(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconTile(icon, dimmed = !enabled)
+        if (picture != null) picture() else IconTile(icon, dimmed = !enabled)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -399,6 +403,7 @@ private fun SourceDialog(initial: NetSource, onDismiss: () -> Unit, onSave: (Net
                             Text(when (type) {
                                 NetType.WEBDAV -> "Address, e.g. https://cloud.example/remote.php/dav/files/me/"
                                 NetType.HTTP -> "Folder address, e.g. http://192.168.1.10:8000/movies/"
+                                NetType.JELLYFIN -> "Server address, e.g. http://192.168.1.10:8096"
                                 NetType.DLNA -> "Device description URL (Search finds it)"
                                 else -> "Playlist URL (or pick a file)"
                             })
@@ -418,7 +423,13 @@ private fun SourceDialog(initial: NetSource, onDismiss: () -> Unit, onSave: (Net
                 }
                 if (type != NetType.DLNA) {
                     OutlinedTextField(user, { user = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                        label = { Text(if (type == NetType.SMB) "User (DOMAIN\\user; empty = guest)" else "User (optional)") })
+                        label = {
+                            Text(when (type) {
+                                NetType.SMB -> "User (DOMAIN\\user; empty = guest)"
+                                NetType.JELLYFIN -> "User"
+                                else -> "User (optional)"
+                            })
+                        })
                     OutlinedTextField(
                         password, { password = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         visualTransformation = PasswordVisualTransformation(),
@@ -432,7 +443,8 @@ private fun SourceDialog(initial: NetSource, onDismiss: () -> Unit, onSave: (Net
         },
         confirmButton = {
             TextButton(
-                enabled = host.isNotBlank() && (type != NetType.SMB || path.trim('/').isNotEmpty()),
+                enabled = host.isNotBlank() && (type != NetType.SMB || path.trim('/').isNotEmpty()) &&
+                    (type != NetType.JELLYFIN || user.isNotBlank() && NetOptions.isUrl(host.trim())),
                 onClick = {
                     val source = initial.copy(
                         type = type.name,

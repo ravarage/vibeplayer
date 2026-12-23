@@ -36,7 +36,9 @@ import java.security.MessageDigest
 
 class ThumbnailCache(
     private val context: Context,
-    private val generator: ThumbnailGenerator = ThumbnailGenerator()
+    private val generator: ThumbnailGenerator = ThumbnailGenerator(),
+    /** Whether a video without a picture is remembered on disk; a server may only be away. */
+    private val keepFailures: Boolean = true
 ) {
     private val cacheDir = File(context.cacheDir, "thumbnails")
     private val extractionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -229,6 +231,10 @@ class ThumbnailCache(
             generated
         } else {
             // Extraction failed -> write negative cache marker
+            if (!keepFailures) {
+                negativeMemoryCache.add(key)
+                return@withContext null
+            }
             try {
                 markerFile.writeText(NEGATIVE_CACHE_VERSION.toString())
                 negativeMemoryCache.add(key)
