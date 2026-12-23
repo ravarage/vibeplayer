@@ -758,6 +758,7 @@ class PlayerView(Gtk.Overlay):
                    Gdk.KEY_Right: lambda: self.player.seek_by(step), Gdk.KEY_l: lambda: self.player.seek_by(step),
                    Gdk.KEY_Up: lambda: self._set_volume(volume + 5), Gdk.KEY_Down: lambda: self._set_volume(volume - 5),
                    Gdk.KEY_n: lambda: self.go(1), Gdk.KEY_p: lambda: self.go(-1), Gdk.KEY_f: self.window.toggle_fullscreen,
+                   Gdk.KEY_Page_Up: lambda: self.player.step_chapter(-1), Gdk.KEY_Page_Down: lambda: self.player.step_chapter(1),
                    Gdk.KEY_comma: lambda: self._frame(False), Gdk.KEY_period: lambda: self._frame(True),
                    Gdk.KEY_bracketleft: lambda: self._change_speed(-0.25), Gdk.KEY_bracketright: lambda: self._change_speed(0.25),
                    Gdk.KEY_a: self.cycle_aspect, Gdk.KEY_c: self.save_frame, Gdk.KEY_Return: lambda: self.show_controls(not self.controls)}

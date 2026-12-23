@@ -51,20 +51,6 @@ class MatrixRow:
     profile: str = "default"
     decoder: str = "auto"
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "file": self.file,
-            "filename": os.path.basename(self.file),
-            "mode": self.mode,
-            "vo": self.vo,
-            "renderer": self.renderer,
-            "shader": self.shader,
-            "seconds": self.seconds,
-            "cache": self.cache,
-            "profile": self.profile,
-            "decoder": self.decoder,
-        }
-
 
 def get_predefined_matrix(name: str) -> list[MatrixRow]:
     """Returns the predefined list of matrix rows for a given matrix name."""

@@ -7,6 +7,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import android.widget.Toast
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.ShaderPreset
@@ -34,7 +35,7 @@ class ThermalManager(
         private set
 
     /** Android 10 and newer report heat; older phones play without the step-down. Lazy: the class is missing there. */
-    private val thermalListener by lazy @androidx.annotation.RequiresApi(29) {
+    private val thermalListener by lazy @RequiresApi(29) {
         PowerManager.OnThermalStatusChangedListener { status ->
             Log.i("VP", "onThermalStatusChanged: status=$status (${ThermalDecisionHelper.statusToString(status)})")
             handleThermalStatus(status)

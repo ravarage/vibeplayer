@@ -168,6 +168,12 @@ class Player(Gtk.GLArea):
         c = self.mpv.chapter
         return -1 if c is None else c
 
+    def step_chapter(self, by):
+        # Past the last chapter mpv would end the file.
+        self._mark = None
+        if self.chapters and (by < 0 or self.chapter < len(self.chapters) - 1):
+            self.mpv.command("add", "chapter", by)
+
     def selected(self, kind):
         """The id of the track in use, or "no"."""
         return next((t["id"] for t in self.tracks if t.get("type") == kind and t.get("selected") and t.get("main-selection", 0) == 0), "no")

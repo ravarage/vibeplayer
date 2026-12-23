@@ -22,7 +22,7 @@ object ProfilingController {
     }
 
     @get:RequiresApi(36)
-    private val resultConsumer by lazy @androidx.annotation.RequiresApi(36) { Consumer<ProfilingResult> { result ->
+    private val resultConsumer by lazy @RequiresApi(36) { Consumer<ProfilingResult> { result ->
         val logMsg = ProfilingManagerHelper.formatResultLog(
             filePath = result.resultFilePath,
             errorCode = result.errorCode,

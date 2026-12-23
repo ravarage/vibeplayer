@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +77,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@androidx.annotation.DrawableRes
+@DrawableRes
 private fun typeIcon(t: NetType?): Int = when (t) {
     NetType.SFTP -> R.drawable.ic_security
     NetType.SMB -> R.drawable.ic_computer
@@ -323,7 +324,7 @@ private fun Section(text: String, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SourceRow(
-    @androidx.annotation.DrawableRes icon: Int,
+    @DrawableRes icon: Int,
     title: String,
     subtitle: String,
     onClick: () -> Unit,

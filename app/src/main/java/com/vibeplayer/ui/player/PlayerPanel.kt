@@ -1,5 +1,6 @@
 package com.vibeplayer.ui.player
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -169,7 +170,7 @@ fun TrackRow(
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    @androidx.annotation.DrawableRes icon: Int? = null,
+    @DrawableRes icon: Int? = null,
     titleLines: Int = 1
 ) {
     Row(
@@ -225,7 +226,7 @@ fun PanelChip(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     tag: String? = null,
-    @androidx.annotation.DrawableRes icon: Int? = null,
+    @DrawableRes icon: Int? = null,
     iconAtEnd: Boolean = false
 ) {
     Box(

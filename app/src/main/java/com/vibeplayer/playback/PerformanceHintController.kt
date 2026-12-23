@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.PerformanceHintManager
 import android.util.Log
+import androidx.annotation.RequiresApi
 import com.vibeplayer.player.AdpfHintPolicy
 import com.vibeplayer.player.PlayerEngine
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +35,7 @@ import java.io.File
  * report one work duration derived from the drop counters ([AdpfHintPolicy.reportedDurationNanos]).
  * When mpv does not answer the drop read (decoder stall, B-08) that second is not reported.
  */
-@androidx.annotation.RequiresApi(34)
+@RequiresApi(34)
 class PerformanceHintController(
     context: Context,
     private val engine: PlayerEngine,

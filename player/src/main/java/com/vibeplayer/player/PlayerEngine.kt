@@ -498,7 +498,6 @@ class PlayerEngine(
         const val REPLY_ROTATE = 18L
     }
 
-
     private val eventCallback = object : MpvNative.EventCallback {
         override fun onPropertyChange(name: String, value: Any?) {
             if (BuildConfig.DEBUG && name != "time-pos") {
@@ -1042,7 +1041,6 @@ class PlayerEngine(
                     avsyncSec = avsync,
                     cacheSec = cache
                 )
-
 
                 Log.i("VP-Perf", "Stats: vo=$vo hwdec=$hwdec mode=$modeStr gpuApi=$gpuApi gpuContext=$gpuContext drops=$drops decDrops=$decDrops fps=$fps")
             }

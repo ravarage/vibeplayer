@@ -11,6 +11,7 @@ class PlayerKeysTest {
         for (shown in listOf(true, false)) {
             assertEquals(PlayerKey.BACK_STEP, PlayerKey.of(KeyEvent.KEYCODE_DPAD_LEFT, letters = true, controlsVisible = shown))
             assertEquals(PlayerKey.PLAY_PAUSE, PlayerKey.of(KeyEvent.KEYCODE_SPACE, letters = true, controlsVisible = shown))
+            assertEquals(PlayerKey.CHAPTER_FORWARD, PlayerKey.of(KeyEvent.KEYCODE_PAGE_DOWN, letters = true, controlsVisible = shown))
         }
     }
 

@@ -960,3 +960,7 @@ a video plays does not restart it, and controls it.
 
 **P19-04 Lighter software decoding** — last candidate of the self-tuning. *Accept*: on a slow phone a Hi10P clip that drops frames
 with every other setup drops fewer.
+
+## Phase 20: recheck (user request 2026-12-23)
+**P20-01 Recheck of the code** — no test file as the player's default video, old self-tests out of the player screen, chapter keys on
+both apps, a frame that could not be written says so. *Accept*: `p20_no_video`; page up and down change the chapter.
