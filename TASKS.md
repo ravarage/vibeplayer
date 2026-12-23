@@ -989,3 +989,7 @@ screen is the same as before; on the phone `tools/shower_check.sh` passes.
 **P26-01 mpv 0.42, FFmpeg 9.1, libplacebo 7.387, SDK 37.2, Compose 2026.12, Kotlin 2.5** — *Accept*: both library sets build from
 `native/` and the release APK builds with them; all checks pass; on the phone `tools/shower_check.sh` passes, `hevc10_4k` drops no more
 frames than 0.9.0, and an https address, an IPTV list and a Jellyfin film play.
+
+### Phase 27: Emulator run
+**P27-01 Recovery and fallback keep the picture** — *Accept*: after a B-08 recovery the picture returns without a touch and only one sound
+plays; when Vulkan cannot start, playback goes on with OpenGL ES at the same position and the failure is remembered.

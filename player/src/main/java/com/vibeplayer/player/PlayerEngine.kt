@@ -56,7 +56,7 @@ class PlayerEngine(
     private fun newCommandExecutor(): CommandExecutor =
         CommandExecutor("VP-Command") { SystemClock.elapsedRealtime() }
 
-    // Replaced as a set when a stuck handle is abandoned (B-08): the old thread never returns
+    // Replaced as a set when a stuck handle is abandoned (B-08): the old thread may never return
     // from its blocked mpv call, so it cannot be reused.
     @Volatile private var commandExecutor: CommandExecutor = newCommandExecutor()
     @Volatile private var commandDispatcher = commandExecutor.asCoroutineDispatcher()
@@ -133,6 +133,9 @@ class PlayerEngine(
         private set
     @Volatile private var savedVid: String? = null
 
+    /** The current file was loaded with the file-local option `vid=no`, because there was no surface yet. */
+    private var loadedWithoutVideo = false
+
     /** P4-13 global subtitle appearance; applied to every loadfile and live when changed. */
     @Volatile private var subtitleStyle = SubtitleStyle()
 
@@ -194,6 +197,9 @@ class PlayerEngine(
     val latestRequestedConfig: PlaybackConfig get() = requestedConfig ?: playbackConfig
     @Volatile private var requestedTrackSelection: PendingTrackSelection? = null
     @Volatile private var restartSeenSerial = -1
+    /** Handle a reconfigure is destroying right now: an abandon must not have it destroyed twice. */
+    private var handleBeingDestroyed = 0L
+
     /** Events from an abandoned handle carry an old token and are dropped. */
     @Volatile private var handleToken = 0
     /**
@@ -446,10 +452,11 @@ class PlayerEngine(
         /**
          * Whether a Vulkan VO that did not come up within the check window counts as a Vulkan
          * failure. Not before the file has loaded (a surface attached while a slow open is still
-         * pending), not without a surface, and not when the file plays no video (audio-only, vid=no).
+         * pending), not without a surface, and not for an audio-only file. mpv switches the video track off
+         * (`vid=no`) when its VO fails, so that counts when the file has one ([hasVideo], cover art excluded).
          */
-        fun isVulkanVoFailure(fileLoaded: Boolean, surfaceAttached: Boolean, vid: String?, voConfigured: Boolean): Boolean =
-            fileLoaded && surfaceAttached && !voConfigured && !vid.isNullOrEmpty() && vid != "no"
+        fun isVulkanVoFailure(fileLoaded: Boolean, surfaceAttached: Boolean, vid: String?, hasVideo: Boolean, voConfigured: Boolean): Boolean =
+            fileLoaded && surfaceAttached && !voConfigured && !vid.isNullOrEmpty() && (vid != "no" || hasVideo)
 
         /** Closes the descriptor of an `fdclose://N` path that mpv never got to own. */
         fun closeFdPath(path: String) {
@@ -691,6 +698,7 @@ class PlayerEngine(
                             }
                         }
                     }
+                    executeCommand { restoreVideoAfterLoad() }
                     updateTracks(allowPendingSelection = true)
                     updateChapters()
                     // After the remembered-track selection (queued just above): a pending external subtitle
@@ -815,9 +823,12 @@ class PlayerEngine(
         synchronized(this) {
             if (released || commandExecutor !== stuck) return false
             val oldScope = scope
-            // From here on nothing touches the stuck handle again: its command thread is blocked inside
-            // mpv and destroying it would block as well. It is leaked until the process ends.
+            // Its command thread is blocked inside mpv and destroying the handle here would block as well.
+            // Some cores come back later and would play on under the new one, so that thread destroys the
+            // handle when it returns; a core that never returns is leaked until the process ends.
             handleToken++
+            val leaked = handle
+            if (leaked != 0L && leaked != handleBeingDestroyed) stuck.onTerminated = { destroyAbandoned(leaked) }
             // Nothing may use the stuck handle from here on (a task queued on the new thread, release()).
             handle = 0L
             val executor = newCommandExecutor()
@@ -849,6 +860,12 @@ class PlayerEngine(
             statsJob = null
         }
         return true
+    }
+
+    private fun destroyAbandoned(stuck: Long) {
+        MpvNative.setEventCallback(stuck, null)
+        MpvNative.destroy(stuck)
+        Log.w("VP", "B-08: the abandoned mpv handle came back and was destroyed")
     }
 
     private fun schedulePendingLoadCheck(serial: Int, queuedAt: Long, delayMs: Long) {
@@ -911,20 +928,11 @@ class PlayerEngine(
         ignoreRestartSerial = serial
         Log.w("VP", "B-08 debug: simulating a stalled open")
         executeCommand {
-            val stuck = handle
-            val token = handleToken
-            if (stuck != 0L) MpvNative.setPropertyBoolean(stuck, "pause", true)
+            if (handle != 0L) MpvNative.setPropertyBoolean(handle, "pause", true)
             try {
                 Thread.sleep(Long.MAX_VALUE)
             } catch (_: InterruptedException) {
-                // The watchdog abandoned this handle. Unlike a real stall this one is healthy,
-                // so it can be destroyed instead of leaked.
-                if (stuck != 0L && token != handleToken) {
-                    MpvNative.setEventCallback(stuck, null)
-                    MpvNative.detachSurface(stuck)
-                    MpvNative.destroy(stuck)
-                    Log.w("VP", "B-08 debug: simulated stuck handle destroyed")
-                }
+                // Abandoned by the watchdog: like a core that comes back, the handle is destroyed next.
             }
         }
     }
@@ -1178,7 +1186,7 @@ class PlayerEngine(
 
         MpvNative.setPropertyString(handle, "keepaspect", "yes")
 
-        MpvNative.setPropertyString(handle, "video-aspect-override", "-1")
+        MpvNative.setPropertyString(handle, "video-aspect-override", "no")
         MpvNative.setPropertyDouble(handle, "panscan", 0.0)
         applyShaderPresetInternal()
         return true
@@ -1215,6 +1223,20 @@ class PlayerEngine(
                 checkGlesInitialization()
             }
         }
+    }
+
+    /**
+     * A surface attached between `loadfile` and the file's start sets `vid` too early: the file-local
+     * `vid=no` of that load still wins, and the file would play without a picture (B-08 recovery).
+     */
+    private fun restoreVideoAfterLoad() {
+        assertCommandThread()
+        if (handle == 0L || !loadedWithoutVideo || attachedSurface == null) return
+        loadedWithoutVideo = false
+        if (MpvNative.getPropertyString(handle, "vid") != "no") return
+        MpvNative.setPropertyString(handle, "vid", "auto")
+        Log.i("VP", "Surface came before the file started; video switched on")
+        _threadChangeSerial.update { it + 1 }
     }
 
     /**
@@ -1387,9 +1409,11 @@ class PlayerEngine(
             // P5-03: no surface (background audio) means no video decoding; vid is restored on attach.
             if (attachedSurface == null) {
                 savedVid = "auto"
+                loadedWithoutVideo = true
                 options.add("vid=no")
             } else {
                 savedVid = null
+                loadedWithoutVideo = false
             }
             if (startPositionMs > 0L) {
                 val sec = String.format(Locale.US, "%.3f", startPositionMs / 1000.0)
@@ -1458,26 +1482,26 @@ class PlayerEngine(
                 }
                 "crop" -> {
                     MpvNative.setPropertyString(handle, "keepaspect", "yes")
-                    MpvNative.setPropertyString(handle, "video-aspect-override", "-1")
+                    MpvNative.setPropertyString(handle, "video-aspect-override", "no")
                     MpvNative.setPropertyDouble(handle, "panscan", 1.0)
                     options.add("keepaspect=yes")
-                    options.add("video-aspect-override=-1")
+                    options.add("video-aspect-override=no")
                     options.add("panscan=1.0")
                 }
                 "stretch" -> {
                     MpvNative.setPropertyString(handle, "keepaspect", "no")
-                    MpvNative.setPropertyString(handle, "video-aspect-override", "-1")
+                    MpvNative.setPropertyString(handle, "video-aspect-override", "no")
                     MpvNative.setPropertyDouble(handle, "panscan", 0.0)
                     options.add("keepaspect=no")
-                    options.add("video-aspect-override=-1")
+                    options.add("video-aspect-override=no")
                     options.add("panscan=0.0")
                 }
                 else -> {
                     MpvNative.setPropertyString(handle, "keepaspect", "yes")
-                    MpvNative.setPropertyString(handle, "video-aspect-override", "-1")
+                    MpvNative.setPropertyString(handle, "video-aspect-override", "no")
                     MpvNative.setPropertyDouble(handle, "panscan", 0.0)
                     options.add("keepaspect=yes")
-                    options.add("video-aspect-override=-1")
+                    options.add("video-aspect-override=no")
                     options.add("panscan=0.0")
                 }
             }
@@ -1792,7 +1816,7 @@ class PlayerEngine(
             // handle is the new thread's and must not be destroyed from here.
             val old = synchronized(this) {
                 if (isStaleCommandThread()) return@executeCommand
-                handle
+                handle.also { handleBeingDestroyed = it }
             }
             if (old != 0L) {
                 MpvNative.detachSurface(old)
@@ -1801,6 +1825,7 @@ class PlayerEngine(
             // A destroy (or create) that took longer than STUCK_COMMAND_MS may have been abandoned by the
             // B-08 watchdog: the new command thread owns handle and config from then on.
             synchronized(this) {
+                if (handleBeingDestroyed == old) handleBeingDestroyed = 0L
                 if (isStaleCommandThread()) {
                     Log.w("VP", "reconfigure: command thread was abandoned while destroying the old handle; leaving it to the new one")
                     return@executeCommand
@@ -1874,10 +1899,20 @@ class PlayerEngine(
             }
             val vid = if (!voConfigured && isActive && handle != 0L) MpvNative.getPropertyString(handle, "vid") else null
             if (isActive && handle != 0L && handle == checkedHandle && playbackConfig.renderer == Renderer.VULKAN &&
-                isVulkanVoFailure(fileLoaded, attachedSurface != null, vid, voConfigured)
+                isVulkanVoFailure(fileLoaded, attachedSurface != null, vid, hasVideoTrack(), voConfigured)
             ) {
                 handleVulkanFailure("Vulkan VO failed to initialise (no current-vo/video-out-params within 3s)", format = checkedFormat)
             }
+        }
+    }
+
+    /** A video track that is not cover art, whether it is selected or not. */
+    private fun hasVideoTrack(): Boolean {
+        assertCommandThread()
+        val count = MpvNative.getPropertyLong(handle, "track-list/count") ?: 0L
+        return (0 until count).any {
+            MpvNative.getPropertyString(handle, "track-list/$it/type") == "video" &&
+                MpvNative.getPropertyBoolean(handle, "track-list/$it/albumart") != true
         }
     }
 
@@ -2604,17 +2639,17 @@ class PlayerEngine(
                     }
                     "crop" -> {
                         MpvNative.setPropertyString(handle, "keepaspect", "yes")
-                        MpvNative.setPropertyString(handle, "video-aspect-override", "-1")
+                        MpvNative.setPropertyString(handle, "video-aspect-override", "no")
                         MpvNative.setPropertyDouble(handle, "panscan", 1.0)
                     }
                     "stretch" -> {
                         MpvNative.setPropertyString(handle, "keepaspect", "no")
-                        MpvNative.setPropertyString(handle, "video-aspect-override", "-1")
+                        MpvNative.setPropertyString(handle, "video-aspect-override", "no")
                         MpvNative.setPropertyDouble(handle, "panscan", 0.0)
                     }
                     else -> { // "fit" or null
                         MpvNative.setPropertyString(handle, "keepaspect", "yes")
-                        MpvNative.setPropertyString(handle, "video-aspect-override", "-1")
+                        MpvNative.setPropertyString(handle, "video-aspect-override", "no")
                         MpvNative.setPropertyDouble(handle, "panscan", 0.0)
                     }
                 }
