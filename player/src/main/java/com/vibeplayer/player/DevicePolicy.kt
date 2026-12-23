@@ -68,6 +68,8 @@ object DevicePolicy {
                     glesDecodeMode = DecodeMode.MEDIACODEC_COPY, glesVo = "gpu"
                 ))
             }
+            // The 778G's rows are measured; its decoder keeps up.
+            if (!device.isReferenceChip) add(software(format, device, vulkan, "the hardware decoder dropped frames on this phone").first())
         }
     }
 

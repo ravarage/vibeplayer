@@ -200,6 +200,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P29-01 | Engine in parts: zoom, chapters, sound; format of each file | IN PROGRESS | CLAUDE-CLOUD | see git log (P29) | 2026-12-23, cloud: unit tests with a fake mpv. Not run on an emulator or a phone. |
 | P29-02 | Linux: crashing decoder | IN PROGRESS | CLAUDE-CLOUD | see git log (P29) | 2026-12-23, cloud, virtual screen: the app was killed twice while a video started; the third start played it in software and kept the choice. Not run on a phone or with a hardware decoder. |
 | P29-03 | All chip makers | IN PROGRESS | CLAUDE-CLOUD | see git log (P29) | 2026-12-23, cloud: unit tests; mpv skips decoder names its FFmpeg does not have. No such chip was tried. |
+| P30-01 | Weak and split decoders | IN PROGRESS | CLAUDE-CLOUD | see git log (P30) | 2026-12-23, cloud: unit tests. Not run on a phone. |
 | STAB-01 | Stability audit | DONE | CLAUDE-STAB | pending | Audit of lifecycle, threading, JNI, Room, DataStore, MediaStore, and lint. Hardened mpv_jni.c NULL/exception checks; verified Room migrations 1..5 in DatabaseMigrationTest; added DataStore corruption handler and catch for IOExceptions; added MediaStore SecurityException & missing column guards; moved container-fps read off mpv event thread; gated callbacks on !released; cancelled vulkan/gles checks and scope in PlayerEngine.release(); managed service observation coroutines in PlayerViewModel; resolved 42 lint errors (:app:lintDebug clean); noted ThumbnailEngine native extractor hr-seek=no keyframe limitation for reviewer. |
 
 

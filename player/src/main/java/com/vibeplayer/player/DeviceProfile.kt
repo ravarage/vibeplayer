@@ -99,3 +99,10 @@ data class DeviceProfile(
         }
     }
 }
+
+/**
+ * What several hardware decoders of one format do together. FFmpeg takes the first that knows the video's profile, so 10-bit counts
+ * when any of them has it. Should the size then be too much for that one, the player notices the failure and changes the setup.
+ */
+fun List<HwDecoder>.together(): HwDecoder? =
+    maxByOrNull { it.maxWidth.toLong() * it.maxHeight }?.let { largest -> largest.copy(tenBit = any { it.tenBit }) }

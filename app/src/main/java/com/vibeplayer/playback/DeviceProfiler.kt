@@ -15,6 +15,7 @@ import com.vibeplayer.player.DeviceProfile
 import com.vibeplayer.player.HwDecoder
 import com.vibeplayer.player.PlaybackTuning
 import com.vibeplayer.player.VideoFormat
+import com.vibeplayer.player.together
 
 /**
  * Describes this phone for the choice of decoder and renderer ([DeviceProfile]): its hardware decoders, GPU
@@ -102,7 +103,7 @@ object DeviceProfiler {
                     Log.w("VP", "Decoder ${info.name}: ${e.message}")
                     null
                 }
-            }.maxByOrNull { it.maxWidth.toLong() * it.maxHeight + if (it.tenBit) 1 else 0 }?.let { format to it }
+            }.together()?.let { format to it }
         }.toMap()
     }
 

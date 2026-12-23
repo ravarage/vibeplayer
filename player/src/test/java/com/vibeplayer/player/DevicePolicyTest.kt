@@ -232,4 +232,28 @@ class DevicePolicyTest {
         // Profile 8 has an HDR10 picture underneath: like any HEVC.
         assertEquals(direct, resolve(gen2, VideoFormat.HEVC, uhd.copy(dolbyVision = 8)).setup())
     }
+
+    @Test
+    fun `10-bit counts when any hardware decoder of the format has it`() {
+        val large = HwDecoder(tenBit = false, maxWidth = 7680, maxHeight = 4320)
+        val deep = HwDecoder(tenBit = true, maxWidth = 3840, maxHeight = 2160)
+        assertEquals(large.copy(tenBit = true), listOf(large, deep).together())
+        assertEquals(large, listOf(large).together())
+        assertEquals(null, emptyList<HwDecoder>().together())
+    }
+
+    @Test
+    fun `software comes after a hardware decoder that stutters every way`() {
+        val cheap = DeviceProfile("MT6769", "Mali-G52 MC2", (1 shl 22) or (1 shl 12), threeCodecs)
+        for ((vulkan, hardwareWays) in listOf(true to 3, false to 2)) {
+            PlaybackTuning.install(cheap, emptyMap())
+            val tried = List(hardwareWays + 1) {
+                val r = resolve(cheap, VideoFormat.HEVC, vulkan = vulkan)
+                PlaybackTuning.recordFailure(r.tuning!!.case, r.tuning.candidate)
+                r.decodeMode
+            }
+            assertEquals(direct.first, tried.first())
+            assertEquals(hardwareWays, tried.indexOf(DecodeMode.SOFTWARE))
+        }
+    }
 }
