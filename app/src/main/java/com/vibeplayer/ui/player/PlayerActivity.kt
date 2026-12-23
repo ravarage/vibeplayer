@@ -85,6 +85,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 
 import com.vibeplayer.playback.VideoFormatDetector
 import com.vibeplayer.playback.VulkanDriverCache
+import com.vibeplayer.player.DecoderChoice
 import com.vibeplayer.player.EfficientPath
 import com.vibeplayer.player.FormatProfileTable
 import com.vibeplayer.player.PlaybackConfig
@@ -163,16 +164,16 @@ class PlayerActivity : ComponentActivity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 PipHelper.ACTION_REWIND -> {
-                    Log.i("VP", "PiP Action: Rewind 10s")
-                    playerEngine.seekRelative(-10.0, exact = true)
+                    Log.i("VP", "PiP Action: Rewind")
+                    playerEngine.seekRelative(-viewModel.skipSeconds.value.toDouble(), exact = true)
                 }
                 PipHelper.ACTION_PLAY_PAUSE -> {
                     Log.i("VP", "PiP Action: Play/Pause")
                     playerEngine.togglePause()
                 }
                 PipHelper.ACTION_FORWARD -> {
-                    Log.i("VP", "PiP Action: Forward 10s")
-                    playerEngine.seekRelative(10.0, exact = true)
+                    Log.i("VP", "PiP Action: Forward")
+                    playerEngine.seekRelative(viewModel.skipSeconds.value.toDouble(), exact = true)
                 }
             }
         }
@@ -327,14 +328,14 @@ class PlayerActivity : ComponentActivity() {
         appSettings: AppSettings,
         clip: ClipInfo? = null
     ): PlaybackConfig =
-        resolveConfig(appSettings.playbackMode, appSettings.renderer, clip, appSettings.softwareFormats)
+        resolveConfig(appSettings.playbackMode, appSettings.renderer, clip, appSettings::decoderFor)
 
     /** Null mode/renderer (no settings yet): keep what the service-owned engine runs. */
     private fun resolveConfig(
         modeSetting: PlaybackModeOption? = null,
         rendererSetting: RendererOption? = null,
         clip: ClipInfo? = null,
-        softwareFormats: Set<String> = emptySet()
+        decoderFor: (VideoFormat) -> DecoderChoice = { DecoderChoice.AUTO }
     ): PlaybackConfig {
         val format = clip?.format
         val modeArg = intent.getStringExtra("mode") ?: intent.getStringExtra("playback_mode")
@@ -383,7 +384,7 @@ class PlayerActivity : ComponentActivity() {
                 rendererSetting = targetRendererSetting,
                 isVulkanAvailableForFormat = isVulkanAvailable,
                 clip = clip,
-                software = format.formatKey in softwareFormats
+                decoder = decoderFor(format)
             )
         } else null
 
@@ -766,7 +767,7 @@ class PlayerActivity : ComponentActivity() {
                                 onSaveFrame = { saveFrame() },
                                 onSetDeinterlace = { viewModel.setDeinterlace(it) },
                                 onPanelOpen = { panelOpen = it },
-                                onSetSoftwareDecoding = { viewModel.setSoftwareDecoding(it) },
+                                onSetDecoder = { viewModel.setDecoder(it) },
                                 nightMode = nightMode,
                                 onToggleNightMode = { viewModel.setNightMode(!nightMode) },
                                 sleepTimer = sleepTimer,
@@ -809,6 +810,9 @@ class PlayerActivity : ComponentActivity() {
                                     .windowInsetsPadding(WindowInsets.displayCutout)
                             )
 
+                            if (!isInPip) {
+                                PlayerNotice(waiting = playerState.opening || playerState.buffering, error = playerState.error)
+                            }
                             if (!isLocked && !isInPip) {
                                 ResumeChip(
                                     info = resumedFrom,
@@ -887,8 +891,11 @@ class PlayerActivity : ComponentActivity() {
             } else null
             // Normally loaded by onCreate's background thread already; reads the decoders once per ROM build.
             DeviceProfiler.ensure(applicationContext)
-            val softwareHint = startupHints.getStringSet("software", null).orEmpty()
-            val hinted = resolveConfig(modeHint, rendererHint, detectedClip, softwareHint)
+            val decoderHint = AppSettings(
+                softwareFormats = startupHints.getStringSet("software", null).orEmpty(),
+                copiedFormats = startupHints.getStringSet("copied", null).orEmpty()
+            )
+            val hinted = resolveConfig(modeHint, rendererHint, detectedClip, decoderHint::decoderFor)
             // false: the handle exists already (running session, or init stopped waiting). No
             // reconfigure here: an open applies the configuration from settings in
             // PlaybackService.openVideo, and a re-attach must not touch the playing file (a config
@@ -896,12 +903,13 @@ class PlayerActivity : ComponentActivity() {
             engine.provideInitialConfig(hinted)
             val settings = viewModel.appSettingsRepository.appSettingsFlow.first()
             if (settings.playbackMode.name != modeHint?.name || settings.renderer.name != rendererHint?.name ||
-                settings.softwareFormats != softwareHint
+                settings.softwareFormats != decoderHint.softwareFormats || settings.copiedFormats != decoderHint.copiedFormats
             ) {
                 startupHints.edit()
                     .putString("mode", settings.playbackMode.name)
                     .putString("renderer", settings.renderer.name)
                     .putStringSet("software", settings.softwareFormats)
+                    .putStringSet("copied", settings.copiedFormats)
                     .apply()
             }
             computeStartup(settings, detectedClip)

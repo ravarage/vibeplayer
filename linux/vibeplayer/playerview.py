@@ -5,7 +5,7 @@ import time
 
 from gi.repository import Gdk, GLib, Gtk
 
-from . import jellyfin, library, tracks
+from . import jellyfin, library, policy, tracks
 from .library import clock, frame_name, title_of
 from .panels import Panel, times
 from .player import ASPECTS, Player
@@ -14,6 +14,7 @@ from .widgets import CENTER, END, FILL, H, START, V, Slider, box, button, clear,
 
 HIDE_MS = 3000
 RESUME_CHIP_MS = 8000
+WAIT_SHOWN_AFTER_S = 0.8
 SKIP_BUTTON_MS = 8000
 STREAK_MS = 700
 SECONDS_PER_PIXEL = 0.1    # Android: 40 ms for each physical pixel of a 2.5x screen
@@ -50,8 +51,8 @@ class PlayerView(Gtk.Overlay):
         self._build()
         self._gestures()
         p = self.player
-        self._handlers = [p.connect("changed", lambda *_: self._changed()), p.connect("loaded", lambda *_: self._loaded()), p.connect("ended", lambda *_: self._ended()),
-                          p.connect("failed", lambda _, text: window.toast(f"Cannot play this: {text}"))]
+        self._handlers = [p.connect("notice", lambda _, text: self.window.toast(text)), p.connect("changed", lambda *_: self._changed()), p.connect("loaded", lambda *_: self._loaded()), p.connect("ended", lambda *_: self._ended()),
+                          p.connect("failed", lambda *_: self._show_waiting())]
         p.connect("resize", lambda *_: GLib.idle_add(self._resized))
         self._clocks = [GLib.timeout_add(250, self._tick), GLib.timeout_add_seconds(10, self.save_position)]
 
@@ -112,6 +113,11 @@ class PlayerView(Gtk.Overlay):
         self.next_title.set_max_width_chars(34)
 
         self.brightness, self.volume = self._level("brightness-medium", START), self._level("volume-up", END)
+        self.ring = self._layer(Gtk.Spinner(can_target=False, css_classes=["waiting"]), CENTER, CENTER)
+        name(self.ring, "Loading")
+        self.ring.set_size_request(84, 84)
+        self.failure = self._layer(label("", "osd", "small", "failure", xalign=0.5, wrap=True, can_target=False), CENTER, CENTER, top=150, start=24, end=24)
+        self._waits_since = None
         self.osd = self._layer(label("", "osd", "numeric", can_target=False), CENTER, CENTER)
         self.aspect_text = self._layer(label("", "osd", "small", can_target=False), CENTER, CENTER)
         self.sides = {}
@@ -187,6 +193,7 @@ class PlayerView(Gtk.Overlay):
         self._cancel_next()
         self._skipped.clear()
         self._chapter = -1
+        self.seek.ticks = []
         self.name = title or title_of(path)
         at = self.store.resume_at(path) if start is None else start
         for w in (self.resume_card, self.skip_button, self.hold):
@@ -408,7 +415,20 @@ class PlayerView(Gtk.Overlay):
             self.player.mpv.pause = True
         if self.controls and not self.seek.dragging:
             self._show_time()
+        self._show_waiting()
         return True
+
+    def _show_waiting(self):
+        """A ring around the play button while a video opens or buffers; why it cannot be played, until the next one opens."""
+        p, now = self.player, time.monotonic()
+        self._waits_since = (self._waits_since or now) if p.waiting else None
+        ring = self._waits_since is not None and now - self._waits_since >= WAIT_SHOWN_AFTER_S
+        if ring != self.ring.get_visible():
+            self.ring.set_visible(ring)
+            self.ring.set_spinning(ring)
+        if p.failure:
+            self.failure.set_label(f"Cannot play this: {p.failure}")
+        self.failure.set_visible(bool(p.failure) and not self.mini)
 
     def _show_time(self, at=None):
         p = self.player
@@ -574,10 +594,12 @@ class PlayerView(Gtk.Overlay):
         self.refresh_panel()
         self.controls and self.show_controls(True)
 
-    def choose_decoder(self, software):
-        self.player.set_software(software)
+    def choose_decoder(self, way):
+        if way == self.player.choice == self.player.way:
+            return
+        self.player.choose(way)
         GLib.timeout_add(600, lambda: self.refresh_panel() and False)
-        if not software:
+        if way != policy.SOFTWARE:
             GLib.timeout_add_seconds(2, lambda: None if self.player.in_hardware else self.window.toast("This phone cannot decode this video in hardware"))
 
     def save_frame(self):

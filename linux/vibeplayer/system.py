@@ -112,14 +112,23 @@ class LockScreen:
         kind, value = {
             "PlaybackStatus": ("s", "Stopped" if not p.path else "Paused" if p.paused else "Playing"), "Rate": ("d", p.speed),
             "Position": ("x", int(p.position * 1e6)), "Volume": ("d", 1.0), "MinimumRate": ("d", 0.25), "MaximumRate": ("d", 4.0),
-            "CanGoNext": ("b", bool(v.next_path())), "CanGoPrevious": ("b", bool(v.previous_path())), "Identity": ("s", "Vibe Player"),
+            "CanGoNext": ("b", v.store["headset_skips"] or bool(v.next_path())),
+            "CanGoPrevious": ("b", v.store["headset_skips"] or bool(v.previous_path())), "Identity": ("s", "Vibe Player"),
             "DesktopEntry": ("s", APP_ID), "SupportedUriSchemes": ("as", []), "SupportedMimeTypes": ("as", []),
             "CanQuit": ("b", False), "HasTrackList": ("b", False)}.get(key, ("b", True))
         return GLib.Variant(kind, value)
 
+    def _step(self, direction):
+        """The desktop hands over earbuds and its own buttons alike."""
+        if self.view.store["headset_skips"]:
+            self.view.player.seek_by(direction * self.view.store["skip_seconds"])
+            self.seeked()
+        else:
+            self.view.go(direction)
+
     def _call(self, _bus, _sender, _path, _interface, method, args, reply):
         v = self.view
-        actions = {"Raise": lambda: v.window.present(), "Next": lambda: v.go(1), "Previous": lambda: v.go(-1), "PlayPause": v.toggle_pause,
+        actions = {"Raise": lambda: v.window.present(), "Next": lambda: self._step(1), "Previous": lambda: self._step(-1), "PlayPause": v.toggle_pause,
                    "Play": lambda: v.set_paused(False), "Pause": lambda: v.set_paused(True), "Stop": lambda: v.set_paused(True),
                    "Seek": lambda: v.player.seek_by(args[0] / 1e6), "SetPosition": lambda: v.player.seek_to(args[1] / 1e6)}
         if v.player.path and method in actions:

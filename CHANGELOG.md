@@ -13,8 +13,10 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Best settings for each phone (P15)**: the app reads the phone's video decoders and graphics chip, starts with what
   suits them, counts dropped frames and changes the setup for the next video when it stutters.
 - **AV1 in hardware** on phones that have a decoder for it.
-- **Hardware or software decoder**: per format in Settings > Playback > Video decoders, and for the current video in
-  More > Video decoder.
+- **Choice of decoder**: Hardware, Hardware copied (for phones that show a green, broken or black picture) or Software; per format in
+  Settings > Playback > Video decoders, and for the current video in More > Video decoder.
+- **Dolby Vision**: files with a normal picture underneath play like any HEVC video. Profile 5 files, green and purple before, are
+  decoded in software to get the right colors (Android only; the Linux app says that it cannot show them).
 - **One APK for every 64-bit phone**: it carries fast and generic libraries and picks the right ones at start.
 - **Android 8 and newer**: the app no longer needs Android 17. What needs a newer Android is used and shown only there.
 - **Linux phones** (experimental): a separate GTK 4 app for postmarketOS, Mobian and Ubuntu Touch in `linux/` with the same screens,
@@ -27,6 +29,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Save network videos to the phone**: long-press a video in a network folder > Save to this phone. It goes on with the app closed,
   continues after a dropped connection, and lands in Movies/Vibe Player. Progress and cancel are in the notification and on the
   Network screen.
+- **Headset buttons skip** (Settings > Controls): next and previous on earbuds jump in the video instead of changing it. The skip
+  buttons of the notification and the mini player now jump as far as a double tap does, no longer always 10 seconds.
 - **Save this frame**: More > Save this frame puts the picture, subtitles included, into Pictures/Vibe Player, as a
   small AVIF file (PNG before Android 14, or by choice in Settings > Picture).
 - **Keyboard, gamepad and remote** in the player: space, arrows, j k l, n, p, page up and down
@@ -52,7 +56,14 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- A ring shows while a video from the network opens or buffers, and a video that cannot be opened says so until the next one, instead of
+  a black screen. A user name and password in an address stay out of the log.
+- An https video that needs a sign-in is played only from a server with a valid certificate.
+- The list of subtitle fonts is kept instead of being built again on every start.
 - **Black picture with sound** when Vulkan does not start on a phone: the player now switches to OpenGL as intended.
+- **A file that could not be read at the first look** (slow start, busy phone) now plays with the setup found a moment later, instead of
+  the general one. A hot phone no longer switches a Dolby Vision 5 film to the output that shows it green and purple.
+- **Phones whose OpenGL driver refuses the newer renderer** (`gpu-next`) use the older one instead of playing sound only.
 - **After a stuck video is restarted by the player**, the picture comes back by itself (it could stay black until a touch, or for the
   whole video) and the old sound no longer plays along.
 - Network videos were always decoded in software; they now use the hardware decoder.

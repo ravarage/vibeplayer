@@ -46,10 +46,28 @@ Exynos 2100 / 2200 and newer, and Tensor. Published lists disagree about the mid
   this phone's Vulkan driver.
 - Settings > Playback > Video decoders > Forget playback measurements starts over.
 
-## Choosing software decoding
+## Choosing the decoder
 
-Settings > Playback > Video decoders has Hardware / Software for each format the phone decodes in hardware. More >
-Video decoder in the player switches only the current video.
+Settings > Playback > Video decoders has a choice for each format the phone decodes in hardware. More > Video decoder in the
+player switches only the current video.
+
+- **Hardware**: the setups above, chosen by the app.
+- **Hardware, copied** (`mediacodec-copy`): the frames come back through memory. For drivers that show frames green, broken or black
+  on the direct way; dropped frames do not reveal that, so the app cannot notice it. Not offered where the frames are copied anyway
+  (Quality mode, some rows of the 778G) or above 1440p, where copying is too slow.
+- **Software**: the processor decodes. Some decoders of TV boxes (Amlogic, Rockchip, older Mali phones are reported) are wrong both ways.
+
+## Dolby Vision
+
+| Profile | Picture underneath | Plays as |
+|---|---|---|
+| 7, 8 (HEVC), 9 (H.264), 10 (AV1) | HDR10, HLG or SDR | that codec, in hardware, without Dolby's extra data |
+| 5 (streaming services) | none that a normal player can show | software decoding with `gpu-next`, which applies Dolby's data |
+
+FFmpeg's MediaCodec decoder does not pass Dolby's per-frame data on, and mpv's `gpu` output ignores it; either way profile 5 is
+green and purple. A local file is recognized before opening, a network file right after (it is opened once more). Checked with a file
+that only carries the profile 5 mark; the colors of a real film and the speed in 4K are untested. The Linux app draws through
+libmpv, which has no such renderer, and says so. Profile 10 without a normal picture underneath is not recognized.
 
 ## Every 64-bit processor in one APK
 

@@ -69,10 +69,9 @@ Source of truth for task status is `PROGRESS.md` and `TASKS.md`; this is a summa
 
 With the phone at hand, after the checks above:
 
-- **Check the new video engine** (P26-01, tools/shower_check.sh): mpv 0.42, FFmpeg 9.1 and libplacebo 7.387 are in the code and have
-  only been built, not played, on a phone. To look at first: 4K HEVC drops, the start stall (B-08), https and IPTV addresses, battery.
-- **Certificate check for https videos**: mpv 0.42 can do it, but needs a list of certificate authorities in the app. Until then the
-  video stream itself is not checked, as in every version before; listings, sign-ins and downloads are (Android does that).
+- **Check the new video engine** (P26-01, tools/shower_check.sh): mpv 0.42, FFmpeg 9.1 and libplacebo 7.387 have played on an
+  emulator (P27), not on a phone. To look at first: 4K HEVC drops, the start stall (B-08), https and IPTV addresses, battery.
+- **Dolby Vision profile 5** (P28-01): a real film, for its colors and whether software decoding keeps up in 4K.
 - Left out on purpose: thumbnails over the seek bar (the video itself follows the finger, and a second decoder
   costs performance) and dragging subtitles (it collides with the volume and brightness swipes; the style panel
   has a height slider).

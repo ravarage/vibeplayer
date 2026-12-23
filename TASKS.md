@@ -993,3 +993,19 @@ frames than 0.9.0, and an https address, an IPTV list and a Jellyfin film play.
 ### Phase 27: Emulator run
 **P27-01 Recovery and fallback keep the picture** — *Accept*: after a B-08 recovery the picture returns without a touch and only one sound
 plays; when Vulkan cannot start, playback goes on with OpenGL ES at the same position and the failure is remembered.
+
+### Phase 28: review, decoders, Dolby Vision (user request 2026-12-23)
+**P28-01 Dolby Vision** — profile 5 in software with gpu-next, the others as their base codec. *Accept*: a real profile 5 film has natural
+colors on the phone, from storage and from a network address; a profile 8 film still plays in hardware.
+
+**P28-02 Three decoder choices** — Hardware, Hardware copied, Software, per format and per video, on both apps. *Accept*: `p15_decoder`;
+the choice in Settings holds for the next video.
+
+**P28-03 Certificates and fonts** — an https video that gets a sign-in is played only from a server with a valid certificate; the font
+list is kept between starts. *Accept*: a Jellyfin film over https plays; the same address with a wrong certificate does not.
+
+**P28-04 Waiting and failing** — a ring while a video opens or buffers for longer than 0.8 s, and a lasting message when it cannot be
+played. *Accept*: a slow address shows the ring until the picture comes; a dead one shows the message; local files show neither.
+
+**P28-05 Headset buttons and one skip length** — earbuds' next and previous can skip in the video; notification and mini player use the
+double-tap length. *Accept*: with the setting on, the earbuds skip and the lock screen still changes the video; with it off, as before.

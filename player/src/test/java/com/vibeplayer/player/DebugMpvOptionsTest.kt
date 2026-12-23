@@ -2,6 +2,7 @@ package com.vibeplayer.player
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DebugMpvOptionsTest {
@@ -38,5 +39,30 @@ class DebugMpvOptionsTest {
     @Test
     fun `csv label has no commas`() {
         assertEquals("vd-lavc-o=a=1|b=2;framedrop=no", DebugMpvOptions.label(linkedMapOf("vd-lavc-o" to "a=1,b=2", "framedrop" to "no")))
+    }
+
+    @Test
+    fun `gpu-next on OpenGL ES may fall back to gpu, Vulkan and gpu stay as they are`() {
+        val quality = PlaybackConfig(mode = PlaybackMode.QUALITY)
+        assertEquals("gpu-next,gpu", quality.copy(renderer = Renderer.GLES).voList)
+        assertEquals("gpu-next", quality.copy(renderer = Renderer.VULKAN).voList)
+        assertEquals("gpu", quality.copy(renderer = Renderer.GLES, voOverride = "gpu").voList)
+    }
+
+    @Test
+    fun `a setup picked before the file could be read gives way to what was found later`() {
+        fun found(format: VideoFormat, dolby: Int? = null) = FormatProfileTable.resolve(
+            format, PlaybackMode.EFFICIENT, RendererSetting.AUTO, isVulkanAvailableForFormat = false, clip = ClipInfo(format, dolbyVision = dolby)
+        )
+        fun picked(from: ResolvedConfiguration) = PlaybackConfig(
+            mode = PlaybackMode.EFFICIENT, renderer = from.renderer, voOverride = from.vo, hwdecOverride = from.decodeMode.hwdec, formatProfile = from
+        )
+        val unknown = picked(found(VideoFormat.OTHER))
+        assertTrue(unknown.isOutdatedBy(found(VideoFormat.HEVC, dolby = 5)))
+        assertTrue(picked(found(VideoFormat.HEVC)).isOutdatedBy(found(VideoFormat.HEVC, dolby = 5)))
+        assertFalse(picked(found(VideoFormat.HEVC)).isOutdatedBy(found(VideoFormat.HEVC)))
+        assertFalse(picked(found(VideoFormat.HEVC)).isOutdatedBy(found(VideoFormat.OTHER)))
+        assertFalse("chosen by hand", unknown.copy(voOverride = "mediacodec_embed").isOutdatedBy(found(VideoFormat.HEVC)))
+        assertFalse(PlaybackConfig(mode = PlaybackMode.QUALITY).isOutdatedBy(found(VideoFormat.HEVC)))
     }
 }

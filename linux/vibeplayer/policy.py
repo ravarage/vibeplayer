@@ -10,6 +10,9 @@ FADE_FRAMES = 30000
 HOPELESS_RATE = 0.25
 GOOD_RATE = 0.01
 HARDWARE, SOFTWARE = "hw", "sw"
+COPY = "copy"   # only by choice: hardware, with the frames copied through memory, for drivers that show the direct way wrongly
+COPY_LIMIT = 2560 * 1440   # pixels; copying larger frames is too slow
+CHOICES = {HARDWARE: "Hardware", COPY: "Hardware, copied", SOFTWARE: "Software"}
 
 
 @dataclass(frozen=True)
@@ -59,6 +62,12 @@ def choose(case, samples, codec, width, height, decoders):
             return way
         rated.append((s.rate, way))
     return min(rated)[1]
+
+
+def ways(current, way, copied_anyway, pixels):
+    """What there is to choose from: no copying where the frames are copied anyway or are too large for it."""
+    copies = copied_anyway or (way != COPY and (current or "").endswith("-copy"))
+    return [w for w in CHOICES if w != COPY or not (copies or pixels > COPY_LIMIT)]
 
 
 def window(elapsed, moved, drops_before, drops_now, fps, speed):

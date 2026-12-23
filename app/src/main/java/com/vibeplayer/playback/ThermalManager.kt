@@ -103,7 +103,8 @@ class ThermalManager(
             currentStatus = status,
             highestTriggeredStatus = highestTriggeredStatus,
             currentShaderPreset = currentShader,
-            currentVo = currentVo
+            currentVo = currentVo,
+            voNeeded = playerEngine.latestRequestedConfig.formatProfile?.needsSoftware == true
         )
 
         when (action) {

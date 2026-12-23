@@ -62,7 +62,9 @@ import com.vibeplayer.data.prefs.ShaderPresetOption
 import com.vibeplayer.data.prefs.SubtitlePreferenceMode
 import com.vibeplayer.data.subs.SubtitleCharset
 import com.vibeplayer.diagnostics.ExitDiagnostics
+import com.vibeplayer.player.DecoderChoice
 import com.vibeplayer.player.DevicePolicy
+import com.vibeplayer.ui.player.DecoderControls
 import com.vibeplayer.player.PlaybackTuning
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.VideoFormat
@@ -272,18 +274,17 @@ private fun DecodersGroup(settings: AppSettings, onUpdate: Update) {
                 )
             } else {
                 SettingsChoiceRow(
-                    title = "$name decoder", options = listOf(false, true), selected = format.formatKey in settings.softwareFormats,
-                    label = { if (it) "Software" else "Hardware" },
+                    title = "$name decoder", options = DecoderChoice.entries, selected = settings.decoderFor(format),
+                    label = DecoderControls::label,
                     description = "Hardware: up to ${hardware.maxWidth}x${hardware.maxHeight}${if (hardware.tenBit) ", 10-bit" else ""}",
                     optionDescription = {
-                        if (it) "The processor decodes. Needs more battery; for videos the hardware shows wrongly"
-                        else "Smoothest and saves battery. Videos it cannot decode still use software"
-                    },
-                    onSelect = { software ->
-                        onUpdate {
-                            it.copy(softwareFormats = if (software) it.softwareFormats + format.formatKey else it.softwareFormats - format.formatKey)
+                        when (it) {
+                            DecoderChoice.AUTO -> "Smoothest and saves battery. Videos it cannot decode still use software"
+                            DecoderChoice.COPY -> "For a green, broken or black picture with Hardware. Needs a little more battery; not for 4K"
+                            DecoderChoice.SOFTWARE -> "The processor decodes. Needs more battery; for videos the hardware shows wrongly"
                         }
-                    }
+                    },
+                    onSelect = { choice -> onUpdate { it.withDecoder(format, choice) } }
                 )
             }
         }
@@ -318,13 +319,19 @@ private fun ControlsPage(settings: AppSettings, onUpdate: Update) {
         )
         SettingsChoiceRow(
             title = "Double tap skips", options = listOf(5, 10, 15, 30), selected = settings.skipSeconds,
-            label = { "$it seconds" }, description = "How far a double tap on the left or right side jumps",
+            label = { "$it seconds" }, description = "How far a double tap at the side and the buttons of the notification and the mini player jump",
             onSelect = { v -> onUpdate { it.copy(skipSeconds = v) } }
         )
         SettingsChoiceRow(
             title = "Hold speed", options = HoldGesture.SPEEDS, selected = settings.holdSpeed, label = HoldGesture::label,
             description = "Speed while pressing and holding the right half of the video",
             onSelect = { v -> onUpdate { it.copy(holdSpeed = v) } }
+        )
+        SettingsSwitchRow(
+            title = "Headset buttons skip",
+            description = "Next and previous on earbuds jump as far as a double tap instead of changing the video",
+            checked = settings.headsetSkips,
+            onCheckedChange = { v -> onUpdate { it.copy(headsetSkips = v) } }
         )
         SettingsSwitchRow(
             title = "Show the time left",

@@ -47,4 +47,17 @@ class NetOptionsTest {
     fun providerFilesGetTheCacheOnly() {
         assertEquals(listOf("cache=yes"), NetOptions.build(url = false, proxied = true, hints = null))
     }
+
+    @Test
+    fun `the certificate is checked where a sign-in goes`() {
+        val signedIn = NetHints(headers = listOf("Authorization: x"))
+        assertTrue(NetOptions.needsCertificateCheck("https://nas/a.mkv", signedIn))
+        assertTrue(NetOptions.needsCertificateCheck("HTTPS://user:pw@nas/a.mkv", null))
+        assertFalse(NetOptions.needsCertificateCheck("https://tv/@channel/1.m3u8", NetHints(userAgent = "x", live = true)))
+        assertFalse(NetOptions.needsCertificateCheck("http://nas/a.mkv", signedIn))
+        assertFalse(NetOptions.needsCertificateCheck("/sdcard/a@b.mkv", null))
+        val o = NetOptions.build(url = true, proxied = false, hints = signedIn, caFile = "/data/a.pem")
+        assertTrue("tls-verify=yes" in o && "tls-ca-file=%11%/data/a.pem" in o)
+        assertTrue(NetOptions.build(url = true, proxied = false, hints = null).none { it.startsWith("tls-") })
+    }
 }

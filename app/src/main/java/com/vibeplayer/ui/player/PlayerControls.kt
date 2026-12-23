@@ -59,6 +59,8 @@ import com.vibeplayer.player.Chapters
 import com.vibeplayer.player.Equalizer
 import com.vibeplayer.player.PictureAdjust
 import com.vibeplayer.player.PlaybackMode
+import com.vibeplayer.player.DecoderChoice
+import com.vibeplayer.player.FormatProfileTable
 import com.vibeplayer.player.PlaybackTuning
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.PlayerState
@@ -107,7 +109,7 @@ fun PlayerControls(
     onSaveFrame: (() -> Unit)? = null,
     onSetDeinterlace: (Boolean) -> Unit = {},
     onPanelOpen: (Boolean) -> Unit = {},
-    onSetSoftwareDecoding: ((Boolean) -> Unit)? = null,
+    onSetDecoder: ((DecoderChoice) -> Unit)? = null,
     onLoadSubtitle: (() -> Unit)? = null,
     nightMode: Boolean = false,
     onToggleNightMode: (() -> Unit)? = null,
@@ -535,11 +537,12 @@ fun PlayerControls(
                     queueSize = queue.size,
                     onOpenQueue = { panel = Panel.QUEUE },
                     folderShow = folderShow,
-                    decoder = onSetSoftwareDecoding?.let { set ->
+                    decoder = onSetDecoder?.let { set ->
                         DecoderControls.of(
-                            hardwareActive = playerState.hwdecCurrent.let { it.isNotEmpty() && it != "no" },
-                            softwareChosen = playerEngine.currentResolvedConfig?.softwareChosen == true,
+                            hwdec = playerState.hwdecCurrent,
+                            config = playerEngine.currentResolvedConfig,
                             format = playerEngine.currentFormat,
+                            tooLargeToCopy = playerState.videoWidth.toLong() * playerState.videoHeight > FormatProfileTable.COPY_LIMIT_PIXELS,
                             device = PlaybackTuning.device,
                             onSet = set
                         )

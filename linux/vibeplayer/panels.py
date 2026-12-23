@@ -5,7 +5,7 @@ import os
 
 from gi.repository import Gio, GLib, Gtk
 
-from . import sound, tracks
+from . import policy, sound, tracks
 from .library import clock, title_of
 from .player import SUB_COLORS, SUB_OUTLINES
 from .widgets import CENTER, H, V, Slider, Wrap, box, button, chip, icon_button, label, name, section, slider_row, track_row
@@ -247,9 +247,9 @@ def more(view):
     n = len(view.queue)
     if n:
         rows.append(track_row("Queue", "1 video plays after this one" if n == 1 else f"{n} videos play after this one", False, lambda: view.open_panel("queue"), "playlist-play"))
-    software = not p.in_hardware
-    rows.append(track_row("Video decoder", "Software: tap for hardware" if software else "Hardware: tap for software", software,
-                          lambda: view.choose_decoder(not software), "video-settings"))
+    rows.append(section("Video decoder: try another if the picture is wrong"))
+    choice = p.choice
+    rows.append(_chips(*(chip(policy.CHOICES[way], lambda way=way: view.choose_decoder(way), way == choice) for way in p.ways)))
     if max(p.mpv.width or 0, p.mpv.height or 0) <= 1920:
         rows.append(track_row("Deinterlace", "On: for TV recordings and channels" if p.deinterlace else "Automatic: turn on if you see comb lines", p.deinterlace,
                               lambda: (p.set_deinterlace(not p.deinterlace), view.store.choose(p.path, deinterlace=p.deinterlace or None), view.refresh_panel()), "live-tv"))

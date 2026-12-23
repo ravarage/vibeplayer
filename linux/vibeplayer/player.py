@@ -7,7 +7,7 @@ import time
 import mpv
 from gi.repository import GLib, GObject, Gtk
 
-from . import jellyfin, policy, sound, tracks
+from . import jellyfin, net, policy, sound, tracks
 
 _GL_DRAW_FRAMEBUFFER_BINDING = 0x8CA6
 _SETTLE_S = 5
@@ -40,6 +40,7 @@ _egl.eglGetProcAddress.argtypes = [ctypes.c_char_p]
 class Player(Gtk.GLArea):
     """Signals come on the main thread; mpv's own thread only schedules them."""
     __gsignals__ = {
+        "notice": (GObject.SignalFlags.RUN_LAST, None, (str,)),
         "changed": (GObject.SignalFlags.RUN_LAST, None, ()),   # pause, tracks, decoder, duration
         "loaded": (GObject.SignalFlags.RUN_LAST, None, ()),
         "ended": (GObject.SignalFlags.RUN_LAST, None, ()),
@@ -59,6 +60,7 @@ class Player(Gtk.GLArea):
         self.aspect = "fit"
         self.original = False    # "Compare": the picture without shaders
         self.deinterlace = False # switched on by hand, remembered for this file
+        self.failure = None      # why this file cannot be played, until the next one opens
         self._context = None
         self._pending = None     # (path, start) until there is a GL context
         self._mark = None        # (clock, position, drops) of the last look at the counters
@@ -67,7 +69,7 @@ class Player(Gtk.GLArea):
         self.mpv = mpv.MPV(
             vo="libmpv", profile="fast", hwdec=self.hwdec, volume_max=200, keep_open="yes", keep_open_pause="no", ytdl=False, osc=False, input_default_bindings=False,
             input_vo_keyboard=False, sub_auto="fuzzy", audio_client_name="Vibe Player", video_timing_offset=0,
-            log_handler=lambda level, prefix, text: print(f"mpv {prefix}: {text.strip()}"), loglevel="warn")
+            log_handler=lambda level, prefix, text: print(f"mpv {prefix}: {net.hide_sign_in(text.strip())}"), loglevel="warn")
         for name in ("pause", "duration", "track-list", "hwdec-current", "speed", "chapter", "chapter-list", "ab-loop-a", "ab-loop-b", "loop-file"):
             self.mpv.observe_property(name, self._queue_change)
         if self.mpv.option_info("flatten-editions"):  # mpv 0.42: every quality and language of a stream in one list, as before
@@ -88,16 +90,22 @@ class Player(Gtk.GLArea):
 
     @property
     def hwdec(self):
-        """Quality mode and the deinterlacer copy the picture back, so shaders and filters get at it."""
+        """Quality mode and the deinterlacer copy the picture back, so shaders and filters get at it; or the user chose it."""
         names = policy.hwdec_option(self.decoders).split(",")
-        if self.store["quality"] or self.deinterlace:
+        if self.copies or self.way == policy.COPY:
             names = list(dict.fromkeys("auto-copy-safe" if n == "auto-safe" else n if n.endswith("-copy") else n + "-copy" for n in names))
         return ",".join(names)
+
+    @property
+    def copies(self):
+        """The frames are copied in any case, so there is nothing to choose."""
+        return bool(self.store["quality"] or self.deinterlace)
 
     def open(self, path, start=0, agent="", referrer=""):
         self.path = path
         self.case = None
         self._forced = None
+        self.failure = None
         self._mark = None
         self._generation += 1
         self._start = start
@@ -115,7 +123,10 @@ class Player(Gtk.GLArea):
         m["secondary-sid"] = "no"
         m["sub-delay"], m["audio-delay"] = mine.get("sub_delay", 0) / 1000, mine.get("audio_delay", 0) / 1000
         m["user-agent"], m["referrer"] = agent or "VibePlayer", referrer
-        m["http-header-fields"] = [f"{k}: {v}" for k, v in jellyfin.headers_for(path).items()]
+        sign_in = jellyfin.headers_for(path)
+        m["http-header-fields"] = [f"{k}: {v}" for k, v in sign_in.items()]
+        # A server that gets a password or token must have a valid certificate; many channel servers have an expired one.
+        m["tls-verify"] = bool(sign_in) or "@" in path.partition("://")[2].partition("/")[0]
         self.set_aspect(mine.get("aspect", "fit"))
         self.reset_zoom()
         self._apply_picture()
@@ -151,6 +162,12 @@ class Player(Gtk.GLArea):
     @property
     def paused(self):
         return bool(self.mpv.pause) or self.ended
+
+    @property
+    def waiting(self):
+        """Opening or buffering."""
+        m = self.mpv
+        return bool(self.path and not self.failure and not self._suspended and m.core_idle and not m.pause and not m.eof_reached)
 
     @property
     def speed(self):
@@ -331,12 +348,20 @@ class Player(Gtk.GLArea):
         self.mpv["hwdec-codecs"] = ",".join(["mpeg2video", "vc1"] + [c for c in ("h264", "hevc", "vp9", "av1", "vp8") if c not in self.store.software])
         self.mpv.hwdec = "no" if way == policy.SOFTWARE else self.hwdec
 
-    def set_software(self, software):
+    @property
+    def choice(self):
+        return policy.SOFTWARE if not self.in_hardware else policy.COPY if self.way == policy.COPY else policy.HARDWARE
+
+    @property
+    def ways(self):
+        return policy.ways(self.mpv.hwdec_current, self.way, self.copies, (self.mpv.width or 0) * (self.mpv.height or 0))
+
+    def choose(self, way):
         """This file only; the next one is chosen again."""
-        self._forced = software
+        self._forced = way
         self._mark = None
-        self._set_decoder(policy.SOFTWARE if software else policy.HARDWARE)
-        if not software:
+        self._set_decoder(way)
+        if way != policy.SOFTWARE:
             self.mpv["hwdec-codecs"] = "all"
 
     def _video_track(self):
@@ -353,12 +378,20 @@ class Player(Gtk.GLArea):
             codec, w, h = track.get("codec", ""), track.get("demux-w"), track.get("demux-h")
             self.case = policy.case_key(codec, w, h, track.get("demux-fps")) + ("/q" if self.store["quality"] else "")
             way = policy.choose(self.case, self.store.samples, codec, w, h, self.decoders)
-            if codec in self.store.software:
+            chosen = self.store.decoder_for(codec)
+            if chosen == policy.COPY and (w or 0) * (h or 0) > policy.COPY_LIMIT:
+                chosen = policy.HARDWARE
+            if chosen != policy.HARDWARE:
                 self.case = None
+                way = chosen
+                if chosen == policy.COPY:
+                    self._set_decoder(way)
             elif way != self.way:
                 self._set_decoder(way)
             print(f"{codec} {w}x{h}: {way}, hwdec={self.mpv.hwdec}")
         self._mark = None
+        if track and track.get("dolby-vision-profile") == 5:
+            self.emit("notice", "Dolby Vision profile 5: this app cannot show its colors correctly")
         self.emit("loaded")
 
     def _measure(self):
@@ -401,6 +434,7 @@ class Player(Gtk.GLArea):
 
     def _fail(self, generation, text):
         if generation == self._generation and self.path:
+            self.failure = text
             self.emit("failed", text)
 
     # Drawing

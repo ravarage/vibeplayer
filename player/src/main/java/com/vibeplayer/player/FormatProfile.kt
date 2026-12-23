@@ -69,10 +69,12 @@ data class ResolvedConfiguration(
     val isQualityMode: Boolean = false,
     /** Which table the row came from: a driver hash, "default" or "built-in". */
     val tableSource: String = "",
-    /** Software decoding was chosen by the user. */
-    val softwareChosen: Boolean = false,
+    /** What the user chose for this format or file. */
+    val decoder: DecoderChoice = DecoderChoice.AUTO,
     /** Set while this phone still measures which configuration is smoothest ([PlaybackTuning]). */
-    val tuning: TuningKey? = null
+    val tuning: TuningKey? = null,
+    /** No other decoder shows this video correctly ([ClipInfo.needsDolbyReshaping]). */
+    val needsSoftware: Boolean = false
 ) {
     val chosenRowDescription: String
         get() = "${format.label} -> ${decodeMode.hwdec} / $renderer ($vo)" +

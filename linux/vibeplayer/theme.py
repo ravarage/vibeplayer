@@ -120,7 +120,7 @@ toast { background: {inverseSurface}; color: {inverseOnSurface}; border-radius: 
 .track-reset { border-radius: 6px; }
 .video .muted { color: rgba(255,255,255,.75); } .panel .muted { color: {onSurfaceVariant}; }
 .osd { background: rgba(0,0,0,.7); color: white; border-radius: 12px; padding: 8px 16px; font-size: 16px; font-weight: 700; }
-.osd.small { font-size: 14px; }
+.osd.small { font-size: 14px; } .osd.failure { font-weight: 400; } .waiting { color: white; }
 .osd.zoom { font-size: 12px; border-radius: 16px; padding: 6px 12px; }
 .osd.hold { background: rgba(30,30,30,.8); border-radius: 17px; padding: 6px 14px; font-size: 14px; font-weight: 600; }
 .skip-side { background: rgba(0,0,0,.33); color: white; font-size: 15px; font-weight: 700; }

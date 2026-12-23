@@ -40,7 +40,7 @@ subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=720x57
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from vibeplayer.__main__ import App, GLib  # noqa: E402
 from gi.repository import Gdk, Gtk  # noqa: E402
-from vibeplayer import library  # noqa: E402
+from vibeplayer import library, policy  # noqa: E402
 from vibeplayer.network import NetworkPage, RemotePage  # noqa: E402
 from vibeplayer.settings import PAGES, SettingsPage  # noqa: E402
 from vibeplayer.window import FolderPage  # noqa: E402
@@ -228,6 +228,12 @@ if half != "library":
     wait("double tap skips and adds up", lambda: "20" in view.sides["right"][1].get_label() and 49 < player.position < 54)
     player.seek_to(20)
     wait("seeks back", lambda: 19 < player.position < 23)
+    store["headset_skips"] = True
+    view.lock_screen._step(1)
+    wait("earbuds skip in the video when asked to", lambda: player.path == first and 29 < player.position < 33)
+    store["headset_skips"] = False
+    player.seek_to(20)
+    wait("and back", lambda: 19 < player.position < 23)
     view._held(type("G", (), {"set_state": lambda *_: None}), width - 20, 300)
     wait("holding plays faster", lambda: player.speed == store["hold_speed"])
     view._released()
@@ -246,11 +252,19 @@ if half != "library":
     wait("plays on with it", lambda: player.position > at + 0.5)
     view.toggle_quality()
     wait("no shader in Efficient mode", lambda: not player.mpv.glsl_shaders)
-    view.choose_decoder(True)
+    view.choose_decoder(policy.SOFTWARE)
     wait("software chosen", lambda: player.mpv.hwdec in ("no", ["no"]) and not player.in_hardware)
-    view.choose_decoder(False)
+    view.choose_decoder(policy.COPY)
+    wait("copying chosen", lambda: player.way == policy.COPY and "copy" in str(player.mpv.hwdec) and "auto-safe" not in str(player.mpv.hwdec))
+    view.choose_decoder(policy.HARDWARE)
     at = player.position
     wait("plays on after the switch", lambda: player.position > at + 1)
+    path, at = player.path, player.position
+    view.play("/nonexistent/film.mkv")
+    wait("says that a video cannot be played", lambda: view.failure.get_visible() and "Cannot play this" in view.failure.get_label() and not view.ring.get_visible())
+    shot("failed")
+    view.play(path, start=at)
+    wait("the next video plays without the message", lambda: player.position > at + 0.5 and not view.failure.get_visible() and not player.waiting)
     view.set_locked(True)
     shot("locked")
     view.set_locked(False)

@@ -29,6 +29,11 @@ object VideoFormatDetector {
         if (mime == null) return VideoFormat.OTHER
         val lowerMime = mime.lowercase().trim()
 
+        if (lowerMime == DOLBY_VISION) return when (dolbyProfile(profile)) {
+            9, 1, 0 -> VideoFormat.H264_8BIT
+            10 -> VideoFormat.AV1
+            else -> VideoFormat.HEVC
+        }
         if (lowerMime.contains("av01") || lowerMime.contains("av1")) {
             return VideoFormat.AV1
         }
@@ -53,6 +58,12 @@ object VideoFormatDetector {
         return VideoFormat.OTHER
     }
 
+    private const val DOLBY_VISION = "video/dolby-vision"
+
+    /** Android numbers the Dolby Vision profiles as bits: 0x20 is profile 5 (DolbyVisionProfileDvheStn). Null when not stated. */
+    fun dolbyProfile(profile: Int?): Int? =
+        profile?.takeIf { it > 0 && it.countOneBits() == 1 }?.countTrailingZeroBits()
+
     /**
      * True when the track carries 10 or more bits per sample: an explicit bit depth, or a 10-bit
      * profile of HEVC (Main10, Main10 HDR10/HDR10+), VP9 (Profile 2/3) or AV1 (Main10 / HDR10 / HDR10+).
@@ -64,6 +75,7 @@ object VideoFormatDetector {
         if (profile == null || mime == null) return false
         val m = mime.lowercase()
         return when {
+            m == DOLBY_VISION -> parseFormat(m, profile) != VideoFormat.H264_8BIT
             m.contains("hevc") || m.contains("h265") -> profile in setOf(
                 MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10,
                 MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10,
@@ -156,7 +168,8 @@ object VideoFormatDetector {
                         width = width,
                         height = height,
                         tenBit = isTenBit(mime, profile, bitDepth),
-                        hdrTransfer = HdrOutputPolicy.transferFromMediaFormat(intOrNull(format, MediaFormat.KEY_COLOR_TRANSFER))
+                        hdrTransfer = HdrOutputPolicy.transferFromMediaFormat(intOrNull(format, MediaFormat.KEY_COLOR_TRANSFER)),
+                        dolbyVision = if (mime.lowercase() == DOLBY_VISION) dolbyProfile(profile) else null
                     )
                     val costMs = SystemClock.elapsedRealtime() - startMs
                     Log.i("VP-Perf", "Format detection for $pathOrUri took ${costMs} ms: mime=$mime profile=$profile bitDepth=$bitDepth hdr=${clip.hdrTransfer} fps=$fps ${width}x$height -> $detected")

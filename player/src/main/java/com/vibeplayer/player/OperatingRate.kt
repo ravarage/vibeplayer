@@ -29,8 +29,16 @@ data class ClipInfo(
     /** 10 bits or more per sample (bit-depth key or a Main10/Profile2 codec profile). */
     val tenBit: Boolean = false,
     /** PQ or HLG transfer stated by the container/codec (KEY_COLOR_TRANSFER), null for SDR or unknown (P10-09). */
-    val hdrTransfer: HdrTransfer? = null
-)
+    val hdrTransfer: HdrTransfer? = null,
+    /** Dolby Vision profile, null for other video. */
+    val dolbyVision: Int? = null
+) {
+    /**
+     * Profile 5 has no ordinary picture underneath: without Dolby's per-frame data it is green and purple. MediaCodec does
+     * not hand that data over and mpv's `gpu` output ignores it. The other profiles carry an HDR10, HLG or SDR picture.
+     */
+    val needsDolbyReshaping: Boolean get() = dolbyVision == 5
+}
 
 /**
  * P6-08 fix: MediaCodec decoder clock hint.

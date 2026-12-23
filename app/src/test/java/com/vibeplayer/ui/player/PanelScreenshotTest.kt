@@ -1,5 +1,6 @@
 package com.vibeplayer.ui.player
 
+import com.vibeplayer.player.DecoderChoice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -132,6 +133,11 @@ open class PanelScreenshotTest {
     }
 
     @Test
+    fun cannotPlayLandscape() = shot("cannot_play_land") {
+        PlayerNotice(waiting = false, error = "loading failed")
+    }
+
+    @Test
     fun cardsLandscape() = shot("cards_land") {
         Box(Modifier.fillMaxSize()) {
             ResumeChip(
@@ -153,6 +159,7 @@ open class PanelScreenshotTest {
             sleepTimer = com.vibeplayer.playback.SleepTimer.endOfFile(), onSetSleepTimer = {}, abLoopAMs = null,
             abLoopBMs = null, onCycleAbLoop = {}, loopFile = true, onToggleLoopFile = {},
             rotationMode = RotationMode.PORTRAIT, onCycleRotation = {}, onDismiss = {},
+            decoder = DecoderControls(DecoderChoice.COPY, DecoderChoice.entries) {},
             quickActions = listOf(
                 QuickAction("Speed 1.5x", "speed", selected = true) {}, QuickAction("Chapters", "chapters") {},
                 QuickAction("Aspect: fit", "aspect") {}, QuickAction("Mini player", "pip") {},

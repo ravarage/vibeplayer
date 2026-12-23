@@ -51,13 +51,15 @@ object ThermalDecisionHelper {
      * @param highestTriggeredStatus The highest thermal status that has already triggered a step-down in this file (null if none yet).
      * @param currentShaderPreset Currently active shader preset.
      * @param currentVo Currently active video output ("gpu-next", "gpu", etc.).
+     * @param voNeeded No other output shows this video in its colors (Dolby Vision profile 5).
      * @return [Action.StepDown] with specific degradation instructions, or [Action.None].
      */
     fun decideAction(
         currentStatus: Int,
         highestTriggeredStatus: Int?,
         currentShaderPreset: ShaderPreset,
-        currentVo: String
+        currentVo: String,
+        voNeeded: Boolean = false
     ): Action {
         // Only trigger at MODERATE or higher
         if (currentStatus < THERMAL_STATUS_MODERATE) {
@@ -77,7 +79,7 @@ object ThermalDecisionHelper {
         }
 
         // 2. If no shaders (or already dropped), step down vo from gpu-next to gpu
-        if (currentVo.contains("gpu-next")) {
+        if (currentVo.contains("gpu-next") && !voNeeded) {
             return Action.StepDown(dropShaders = false, stepDownVoToGpu = true)
         }
 

@@ -127,13 +127,29 @@ class Files(unittest.TestCase):
         self.assertEqual(len(library.scan([d, d])), 1)
         self.assertEqual(library.scan(["/nonexistent"]), [])
 
+    def test_log_hides_the_sign_in(self):
+        self.assertEqual(net.hide_sign_in("Failed to open https://user:p@w@nas:1/a@b.mkv."), "Failed to open https://***@nas:1/a@b.mkv.")
+        self.assertEqual(net.hide_sign_in("Failed to open http://tv/@one/1.m3u8"), "Failed to open http://tv/@one/1.m3u8")
+
+    def test_decoder_ways(self):
+        every, two = [policy.HARDWARE, policy.COPY, policy.SOFTWARE], [policy.HARDWARE, policy.SOFTWARE]
+        self.assertEqual(policy.ways("drm", policy.HARDWARE, False, 1920 * 1080), every)
+        self.assertEqual(policy.ways("drm-copy", policy.COPY, False, 1920 * 1080), every)
+        self.assertEqual(policy.ways(None, policy.SOFTWARE, False, 0), every)
+        self.assertEqual(policy.ways("v4l2m2m-copy", policy.HARDWARE, False, 1920 * 1080), two)
+        self.assertEqual(policy.ways("drm-copy", policy.HARDWARE, True, 1920 * 1080), two)
+        self.assertEqual(policy.ways("drm", policy.HARDWARE, False, 3840 * 2160), two)
+
     def test_store(self):
         path = os.path.join(self.tmp.name, "a", "state.json")
         s = Store(path)
         s.set_position("/v.mkv", 600, 1400)
         s.set_position("/done.mkv", 1390, 1400)
         s.record("c", "hw", 240, 3)
-        s.software.add("hevc")
+        s.choose_decoder("hevc", policy.COPY)
+        self.assertEqual(s.decoder_for("hevc"), policy.COPY)
+        s.choose_decoder("hevc", policy.SOFTWARE)
+        s.choose_decoder("h264", policy.COPY)
         s.choose("/v.mkv", sid=2)
         s.choose_show("/show/a.mkv", speed=1.5)
         s.toggle_bookmark("/v.mkv", 30)
@@ -143,7 +159,8 @@ class Files(unittest.TestCase):
         self.assertEqual(again.dump(), s.dump())
         self.assertEqual((again.resume_at("/v.mkv"), again.resume_at("/done.mkv"), again.resume_at("/new.mkv")), (600, 0, 0))
         self.assertEqual((again.watched("/done.mkv"), again.watched("/v.mkv")), (True, False))
-        self.assertEqual((again.samples, again.software), ({"c|hw": Sample(240, 3)}, {"hevc"}))
+        self.assertEqual((again.samples, again.software, again.copied), ({"c|hw": Sample(240, 3)}, {"hevc"}, {"h264"}))
+        self.assertEqual([again.decoder_for(c) for c in ("hevc", "h264", "vp9")], [policy.SOFTWARE, policy.COPY, policy.HARDWARE])
         self.assertEqual(again.show("/show/b.mkv").get("speed"), 1.5)
         again.renamed("/v.mkv", "/w.mkv")
         self.assertEqual((again.resume_at("/w.mkv"), again.file("/w.mkv")["sid"], again.bookmarks["/w.mkv"]), (600, 2, [30]))
@@ -325,7 +342,7 @@ class SameAsAndroid(unittest.TestCase):
     def test_defaults(self):
         block = read("app/src/main/java/com/vibeplayer/data/prefs/AppSettings.kt").split("data class AppSettings(")[1].split("\n)")[0]
         android = dict(re.findall(r"val (\w+): [^=\n]+ = ([^,\n]+)", block))
-        for theirs, ours in {"gesturesEnabled": "gestures", "skipSeconds": "skip_seconds", "holdSpeed": "hold_speed", "backgroundAudio": "background_audio",
+        for theirs, ours in {"gesturesEnabled": "gestures", "skipSeconds": "skip_seconds", "holdSpeed": "hold_speed", "headsetSkips": "headset_skips", "backgroundAudio": "background_audio",
                              "autoPlayNext": "auto_next", "nextCountdownSeconds": "countdown", "showRemainingTime": "show_remaining", "eqEnabled": "eq_on",
                              "subtitleBox": "sub_box", "subtitleBold": "sub_bold", "subtitlePos": "sub_pos", "subtitleAssOverride": "sub_ass", "framesAsPng": "frames_png"}.items():
             self.assertIn(theirs, android)

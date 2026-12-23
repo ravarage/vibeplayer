@@ -65,6 +65,11 @@ class _Redirect(urllib.request.HTTPRedirectHandler):
 _opener = urllib.request.build_opener(_Redirect)
 
 
+def hide_sign_in(text):
+    """[text] for the log: user:password@ of an address is left out."""
+    return re.sub(r"(://)[^/?#\s'\"]*@", r"\1***@", text)
+
+
 def open_url(url, data=None, headers=None, method=None):
     """The reply to a web request, still to be read."""
     if urlsplit(url).scheme not in ("http", "https"):

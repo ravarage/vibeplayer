@@ -446,6 +446,27 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
 - A SurfaceView that replaces another gets its Surface in the window's next draw, so the view asks for one when it is attached.
 - mpv sets `vid=no` when a VO fails. The Vulkan check therefore looks for a video track in the file, not at `vid` alone.
 
+### Decoder choice, Dolby Vision, certificates, fonts (P28)
+
+- `DecoderChoice` (AUTO, COPY, SOFTWARE) replaces the software flag of `FormatProfileTable.resolve`. COPY is one fixed setup without
+  trials; dropped frames cannot show that a picture is green.
+- `PlaybackConfig.voList` gives mpv `gpu-next,gpu` on OpenGL ES, so a driver that refuses the first still shows a picture. Vulkan keeps
+  its own check (`checkVulkanVoInitialization`), which changes the renderer.
+- `PlaybackConfig.isOutdatedBy`: `PlayerActivity` picks a setup before the service has looked at the file. The service keeps that one unless
+  its own look found a known format where the first found none or another, or Dolby Vision that needs software.
+- `ThermalDecisionHelper` never steps down the output of a video with `needsSoftware`.
+- `HeadsetButtons` takes next and previous from media button events when `headsetSkips` is on; lock screen and notification buttons reach
+  the player as session commands and are not touched. On Linux MPRIS cannot tell them apart, so the setting covers both.
+- `ClipInfo.needsDolbyReshaping` (profile 5) comes before every table row, mode and choice: software with `gpu-next`. Local files say it in
+  `MediaExtractor` (`video/dolby-vision` and its profile bit); for the rest `PlayerEngine.switchForDolbyVision` asks mpv's track list at
+  `file-loaded` and opens the file again.
+- `tls-verify=yes` is a per-file option for https addresses with a sign-in (`NetOptions.needsCertificateCheck`), with
+  `CertificateList`'s PEM copy of Android's system authorities. FFmpeg refuses the whole file when mbedTLS cannot read one entry, so only
+  RSA and EC keys go in. Without a readable list playback goes on unchecked, as before.
+- fontconfig's built-in cache folder does not exist on Android: `VibePlayerApp` points `XDG_CACHE_HOME` to the app's cache.
+- `mpv_jni.c` reports an `end-file` with an error as the property `end-file-error`; `PlayerState.error`, shown by `PlayerNotice` until the next load, which also draws the ring while `opening` or `buffering`. It also takes `user:password@` out
+  of mpv's log lines. `ytdl=no`: mpv would otherwise look for youtube-dl after every failed address.
+
 ## Versions
 See the Versions table in PROGRESS.md and the dependency policy in AGENT_RULES.md.
 

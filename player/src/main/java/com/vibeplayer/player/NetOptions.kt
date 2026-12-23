@@ -21,14 +21,22 @@ object NetOptions {
     /** [path] for the log: a user:password@ in a URL is replaced. */
     fun redact(path: String): String = path.replace(Regex("^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@]*@"), "$1***@")
 
+    /**
+     * An encrypted address that gets a password or a token: only a server with a valid certificate may have it. Channels and
+     * plain links have nothing to protect, and many of their servers have expired certificates.
+     */
+    fun needsCertificateCheck(path: String, hints: NetHints?): Boolean =
+        path.substringBefore("://", "").lowercase() in setOf("https", "ftps", "rtsps") &&
+            (hints?.headers?.isNotEmpty() == true || '@' in path.substringAfter("://").substringBefore('/'))
+
     /** key=%N%value, N being the value's length in bytes. */
     fun quoted(key: String, value: String): String = "$key=%${value.toByteArray(Charsets.UTF_8).size}%$value"
 
     /**
      * Options for one load. [url]: mpv opens the address itself; [proxied]: a network file read through the
-     * provider (an fd that mpv does not know is remote).
+     * provider (an fd that mpv does not know is remote). [caFile]: the certificate authorities, for [needsCertificateCheck].
      */
-    fun build(url: Boolean, proxied: Boolean, hints: NetHints?): List<String> {
+    fun build(url: Boolean, proxied: Boolean, hints: NetHints?, caFile: String? = null): List<String> {
         if (!url && !proxied && hints == null) return emptyList()
         val out = ArrayList<String>()
         // A read-ahead cache for anything on the network (mpv enables it on its own only for URLs it opens).
@@ -37,6 +45,10 @@ object NetOptions {
             out += "network-timeout=30"
             // FFmpeg's http: reconnect on a dropped connection (live IPTV, a NAS going to sleep).
             out += quoted("stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5")
+        }
+        if (caFile != null) {
+            out += "tls-verify=yes"
+            out += quoted("tls-ca-file", caFile)
         }
         hints?.let { h ->
             if (h.headers.isNotEmpty()) out += quoted("http-header-fields", h.headers.joinToString(","))

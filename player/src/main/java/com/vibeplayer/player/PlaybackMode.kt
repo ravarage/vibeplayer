@@ -67,6 +67,20 @@ data class PlaybackConfig(
             PlaybackMode.QUALITY -> "gpu-next"
         }
 
+    /**
+     * This was picked for a file that could not be read at first (or whose Dolby Vision was not seen), and [found] knows more.
+     * Values that did not come from the format table (debug probes, launch options) stay.
+     */
+    fun isOutdatedBy(found: ResolvedConfiguration): Boolean {
+        val guess = formatProfile ?: return false
+        if (voOverride != guess.vo || hwdecOverride != guess.decodeMode.hwdec) return false
+        return (found.format != VideoFormat.OTHER && found.format != guess.format) || (found.needsSoftware && !guess.needsSoftware)
+    }
+
+    /** What mpv tries in order: a driver that refuses gpu-next on OpenGL ES still gets a picture. Vulkan has its own check. */
+    val voList: String
+        get() = if (vo == "gpu-next" && renderer == Renderer.GLES) "gpu-next,gpu" else vo
+
     fun getOptionTable(): Map<String, String> {
         val options = mutableMapOf<String, String>()
         options["vo"] = "null"
@@ -79,10 +93,12 @@ data class PlaybackConfig(
         options["deinterlace"] = "auto"
         options["sub-auto"] = "fuzzy"
         options["audio-pitch-correction"] = "yes"
+        // mpv would look for youtube-dl for every address it cannot open.
+        options["ytdl"] = "no"
         // As before mpv 0.42: all tracks of a stream or channel in one list, not split into "editions" the app does not show.
         options["flatten-editions"] = "yes"
-        // mpv 0.42 checks https certificates, but this build has no list of certificate authorities: every address would
-        // fail. The app's own listings, downloads and sign-ins are checked by Android.
+        // Switched on per file for addresses with a sign-in (NetOptions.needsCertificateCheck). The app's own listings,
+        // downloads and sign-ins are checked by Android.
         options["tls-verify"] = "no"
         options.putAll(MemoryBudget.demuxerOptions()) // P7-07
         debugMsgLevel?.let { options["msg-level"] = it }
