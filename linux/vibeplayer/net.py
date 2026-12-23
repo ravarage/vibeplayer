@@ -52,11 +52,28 @@ def is_link(text):
     return "://" in text and text.split("://")[0].lower() in SCHEMES
 
 
-def fetch(url, data=None, headers=None, method=None):
+class _Redirect(urllib.request.HTTPRedirectHandler):
+    """The sign-in stays with the server it is for."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and _origin(urlsplit(req.full_url)) != _origin(urlsplit(newurl)):
+            new.remove_header("Authorization")
+        return new
+
+
+_opener = urllib.request.build_opener(_Redirect)
+
+
+def open_url(url, data=None, headers=None, method=None):
+    """The reply to a web request, still to be read."""
     if urlsplit(url).scheme not in ("http", "https"):
         raise ValueError("only http and https addresses work here")
-    request = urllib.request.Request(url, data=data, headers={"User-Agent": "VibePlayer", **(headers or {})}, method=method)
-    with urllib.request.urlopen(request, timeout=15) as reply:
+    return _opener.open(urllib.request.Request(url, data=data, headers={"User-Agent": "VibePlayer", **(headers or {})}, method=method), timeout=15)
+
+
+def fetch(url, data=None, headers=None, method=None):
+    with open_url(url, data, headers, method) as reply:
         body = reply.read(LIMIT + 1)
         if len(body) > LIMIT:
             raise ValueError("the answer is too large")

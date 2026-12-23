@@ -67,8 +67,13 @@ Source of truth for task status is `PROGRESS.md` and `TASKS.md`; this is a summa
 
 ## Planned
 
-After the checks above, in this order if wanted:
+With the phone at hand, after the checks above:
 
+- **Newer video engine**: FFmpeg 9.0.3 (fixes only) first, then mpv 0.42 with libplacebo 7.387. mpv 0.42 brings a new network backend
+  (libcurl), checks https certificates by default and changed its display timing, so network sources, 4K HEVC and the start stall (B-08)
+  need a full device run. Pins in `native/patches/0001-bump-native-versions.patch`; `tools/release.sh` rebuilds only the generic libraries
+  by itself, the default ones need `native/fetch.sh` and `native/build.sh`.
+- **Android SDK 37.1** as compileSdk, then the newest Compose (its Slider changed, `PlayerPanel.kt`), and AGP 9.6 with Kotlin 2.5.
 - Left out on purpose: thumbnails over the seek bar (the video itself follows the finger, and a second decoder
   costs performance) and dragging subtitles (it collides with the volume and brightness swipes; the style panel
   has a height slider).

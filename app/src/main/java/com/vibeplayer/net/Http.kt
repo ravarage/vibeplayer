@@ -23,7 +23,15 @@ object Http {
         if (user.isEmpty()) null
         else "Authorization: Basic " + Base64.getEncoder().encodeToString("$user:$password".toByteArray(Charsets.UTF_8))
 
-    /** [headers] are "Name: value" lines. */
+    /** A connection that has not sent anything yet. [headers] are "Name: value" lines. */
+    fun open(url: String, headers: List<String>): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
+        connectTimeout = TIMEOUT_MS
+        readTimeout = TIMEOUT_MS
+        setRequestProperty("User-Agent", "VibePlayer")
+        headers.forEach { h -> setRequestProperty(h.substringBefore(':').trim(), h.substringAfter(':').trim()) }
+    }
+
+    /** [headers] as in [open]. */
     fun request(
         url: String,
         method: String = "GET",
@@ -31,14 +39,9 @@ object Http {
         body: String? = null,
         contentType: String? = null
     ): Reply {
-        val conn = URL(url).openConnection() as HttpURLConnection
+        val conn = open(url, headers)
         try {
-            conn.connectTimeout = TIMEOUT_MS
-            conn.readTimeout = TIMEOUT_MS
-            conn.instanceFollowRedirects = true
             conn.requestMethod = method
-            conn.setRequestProperty("User-Agent", "VibePlayer")
-            headers.forEach { h -> conn.setRequestProperty(h.substringBefore(':').trim(), h.substringAfter(':').trim()) }
             if (body != null) {
                 conn.doOutput = true
                 contentType?.let { conn.setRequestProperty("Content-Type", it) }
@@ -55,11 +58,8 @@ object Http {
 
     /** A small file, such as a poster. */
     fun bytes(url: String, headers: List<String>): ByteArray {
-        val conn = URL(url).openConnection() as HttpURLConnection
+        val conn = open(url, headers)
         try {
-            conn.connectTimeout = TIMEOUT_MS
-            conn.readTimeout = TIMEOUT_MS
-            headers.forEach { h -> conn.setRequestProperty(h.substringBefore(':').trim(), h.substringAfter(':').trim()) }
             if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode}")
             return conn.inputStream.use { readLimited(it) }
         } finally {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the app measured on this phone means nothing on another one; the shaders are unpacked from the APK. History, settings and
+     network sources are kept (their passwords are encrypted with a key that stays on the phone). -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="device_profile.xml" />
+    <exclude domain="sharedpref" path="vulkan_driver_cache.xml" />
+    <exclude domain="sharedpref" path="startup_hint.xml" />
+    <exclude domain="sharedpref" path="exit_diagnostics.xml" />
+    <exclude domain="file" path="shaders" />
+</full-backup-content>

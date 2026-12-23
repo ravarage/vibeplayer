@@ -59,6 +59,9 @@ class JellyfinScreenshotTest {
                 com.vibeplayer.ui.theme.VibeTheme { RemoteBrowserScreen(NetRepository(context, connect), source, onBack = {}) }
             }
             compose.waitUntil(10_000) { compose.onAllNodes(hasText("Films")).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { server.requests.any { "/Images/Primary" in it } }
+            Thread.sleep(500) // decoded and shown
+            compose.waitForIdle()
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/jellyfin_libraries.png")
             compose.onNode(hasText("Films")).performClick()
             compose.waitUntil(10_000) { compose.onAllNodes(hasText("Film 1 (2021)")).fetchSemanticsNodes().isNotEmpty() }

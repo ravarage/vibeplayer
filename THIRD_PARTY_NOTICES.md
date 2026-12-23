@@ -57,14 +57,14 @@ Notes:
 
 Apache-2.0, from Google (https://maven.google.com, https://developer.android.com/jetpack):
 AndroidX Activity, Lifecycle, Navigation, Core, Jetpack Compose (BOM 2026.09.00), Room 2.8.5,
-DataStore 1.2.1, Media3 (media session) 1.11.1, Profile Installer 1.4.1. Kotlin and kotlinx libraries
+DataStore 1.3.0, Media3 (media session) 1.11.2, Profile Installer 1.4.1. Kotlin and kotlinx libraries
 (Apache-2.0, https://github.com/JetBrains/kotlin). Exact artifacts: `gradle/libs.versions.toml`.
 
 For the network sources, directly or through the libraries above:
 
 | Component | Version | Licence | Source |
 |---|---|---|---|
-| JSch (mwiede fork) | 2.28.8 | BSD-3-Clause, parts ISC | https://github.com/mwiede/jsch |
+| JSch (mwiede fork) | 2.28.9 | BSD-3-Clause, parts ISC | https://github.com/mwiede/jsch |
 | smbj | 0.15.0 | Apache-2.0 | https://github.com/hierynomus/smbj |
 | asn-one | 0.6.0 | Apache-2.0 | https://github.com/hierynomus/asn-one |
 | MBassador | 1.3.2 | MIT | https://github.com/bennidi/mbassador |

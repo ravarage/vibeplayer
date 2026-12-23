@@ -50,7 +50,7 @@ class JellyfinTest {
         assertEquals("S01E02 Pilot & more", e.label)
         assertEquals("${server.address}/Videos/e1/stream?static=true&name=Show+S01E02+Pilot+%26+more", e.playUrl)
         assertEquals("Show S01E02 Pilot & more", Library.networkTitle(e.playUrl!!))
-        assertEquals(server.address to "e1", Jellyfin.video(e.playUrl!!))
+        assertEquals(server.address to "e1", Jellyfin.video(e.playUrl))
         assertTrue(e.picture!!.contains("/Items/s1/Images/Primary?"))
         assertTrue(Downloads.canSave(e))
         assertNull(Jellyfin.video("http://host/film.mkv"))

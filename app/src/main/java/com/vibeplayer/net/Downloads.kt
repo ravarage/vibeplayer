@@ -50,6 +50,9 @@ class Downloads {
         return item
     }
 
+    /** The one being copied now. */
+    fun running(): Item? = _items.value.firstOrNull { it.state == State.RUNNING }
+
     fun change(id: Long, how: (Item) -> Item) = _items.update { list -> list.map { if (it.id == id) how(it) else it } }
 
     /** Cancels a waiting or running one (the service sees it is gone), takes a finished one off the list. */

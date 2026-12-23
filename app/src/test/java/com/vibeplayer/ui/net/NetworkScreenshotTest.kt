@@ -2,6 +2,8 @@ package com.vibeplayer.ui.net
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import android.Manifest
+import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.vibeplayer.data.prefs.BrowserPreferences
@@ -13,6 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -27,6 +30,8 @@ class NetworkScreenshotTest {
     @Test
     fun networkScreen() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        // Android 17 asks for it; without it the screen starts with a notice.
+        shadowOf(context as Application).grantPermissions(Manifest.permission.ACCESS_LOCAL_NETWORK)
         val repo = NetRepository(context)
         val prefs = BrowserPreferences(context)
         runBlocking {

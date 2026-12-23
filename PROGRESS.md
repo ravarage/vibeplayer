@@ -1,40 +1,42 @@
 # PROGRESS
 
-Last reviewed commit: 36f789c
+Last reviewed commit: 8dc8928
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
 ## Versions
-Latest stable, looked up from official sources during P0 (AGENT_RULES.md, Dependency policy). Fill before use.
+Looked up from official sources (AGENT_RULES.md, Dependency policy); all compared with the newest releases on 2026-12-23. Kept back on
+purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 
 | Component | Version used | Source checked | Notes (e.g. fell back from X) |
 |---|---|---|---|
 | Android Studio / JetBrains Runtime (build JDK) | 25.0.3 (build 25.0.3+-15898627-b508.16) | /home/rava/.local/share/JetBrains/Toolbox/apps/android-studio/jbr | Android Studio 2026.2.1 |
 | compileSdk / targetSdk | 37 / 37 (minSdk 26 since P17) | platforms;android-37.1 / build-tools 37.0.0 | Matches redwood device Android 17 (SDK 37) |
-| Android Gradle Plugin | 9.4.1 | https://dl.google.com/dl/android/maven2 | latest stable AGP release |
-| Gradle | 9.8.2 | https://services.gradle.org/distributions/ | latest stable Gradle release (2026-10-20; Gradle 10 not released) |
-| Kotlin | 2.4.21 | https://repo1.maven.org/maven2 | latest stable release (built-in AGP 9.4.1) |
-| Compose BOM | 2026.09.00 | https://dl.google.com/dl/android/maven2 | latest stable BOM |
+| Android Gradle Plugin | 9.5.3 | https://dl.google.com/dl/android/maven2 | latest stable AGP release |
+| Gradle | 9.9.4 | https://services.gradle.org/distributions/ | latest stable Gradle release (2026-12-23; Gradle 10 not released) |
+| Kotlin | 2.4.21 | https://repo1.maven.org/maven2 | 2.5.0 is out; it is the default from AGP 9.6 on, so it comes with that |
+| Compose BOM | 2026.09.00 | https://dl.google.com/dl/android/maven2 | last one for compileSdk 37.0; from 2026.11 on Compose needs 37.1 (and `PanelSlider` in PlayerPanel.kt a new state) |
 | Room | 2.8.5 | https://dl.google.com/dl/android/maven2 | latest stable release |
-| Media / MediaSession | 1.11.1 | https://dl.google.com/dl/android/maven2 | latest stable Media3 session |
-| Activity | 1.13.0 | https://dl.google.com/dl/android/maven2 | latest stable activity-compose |
-| Lifecycle | 2.11.0 | https://dl.google.com/dl/android/maven2 | latest stable lifecycle-runtime-compose |
+| Media / MediaSession | 1.11.2 | https://dl.google.com/dl/android/maven2 | latest stable Media3 session |
+| Activity | 1.13.1 | https://dl.google.com/dl/android/maven2 | latest stable activity-compose |
+| Lifecycle | 2.11.1 | https://dl.google.com/dl/android/maven2 | latest stable lifecycle-runtime-compose |
 | Navigation | 2.10.2 | https://dl.google.com/dl/android/maven2 | latest stable navigation-compose |
-| DataStore | 1.2.1 | https://dl.google.com/dl/android/maven2 | latest stable DataStore Preferences |
+| Core | 1.20.0 | https://dl.google.com/dl/android/maven2 | latest stable core-ktx |
+| DataStore | 1.3.0 | https://dl.google.com/dl/android/maven2 | latest stable DataStore Preferences |
 | Baseline Profile / Macrobenchmark | 1.5.0 | https://dl.google.com/dl/android/maven2 | latest stable benchmark-macro |
 | androidx.baselineprofile plugin / benchmark-macro-junit4 | 1.5.0 / 1.5.0 | https://dl.google.com/dl/android/maven2 (maven-metadata, 2026-10-14) | latest stable; 1.6.0-alpha01 ignored |
 | profileinstaller | 1.4.1 | https://dl.google.com/dl/android/maven2 | latest stable |
-| JSch (mwiede) / smbj / Commons Net | 2.28.8 / 0.15.0 / 3.13.0 | https://repo1.maven.org/maven2 (2026-10-21) | latest stable; smbj brings BouncyCastle 1.85.2, mbassador, asn-one, slf4j-api (P13) |
-| UI Automator | 2.4.0 | https://dl.google.com/dl/android/maven2 | latest stable |
+| JSch (mwiede) / smbj / Commons Net | 2.28.9 / 0.15.0 / 3.13.0 | https://repo1.maven.org/maven2 (2026-12-23) | latest stable; smbj brings BouncyCastle 1.85.2, mbassador, asn-one, slf4j-api (P13) |
+| UI Automator | 2.4.1 | https://dl.google.com/dl/android/maven2 | latest stable |
 | androidx.test.ext:junit (baselineprofile module) | 1.3.0 | same as app androidTest | |
 | NDK | r30 (30.0.16248370) | https://github.com/android/ndk/releases | latest stable release |
 | CMake | 4.4.4 | https://github.com/Kitware/CMake/tags | latest stable release (matches host) |
 | mpv-android (commit) | c2e02fe111541e4063ab8f868bf629649ed937a3 | https://github.com/mpv-android/mpv-android.git | pinned HEAD from 2026-10-06 |
-| mpv | v0.41.0 | https://github.com/mpv-player/mpv.git | latest stable release |
-| FFmpeg | n9.0.2 | https://github.com/FFmpeg/FFmpeg.git | latest stable release |
+| mpv | v0.41.0 | https://github.com/mpv-player/mpv.git | 0.42.0 is out; needs a phone, docs/ROADMAP.md |
+| FFmpeg | n9.0.2 | https://github.com/FFmpeg/FFmpeg.git | 9.0.3 (fixes) and 9.1 are out; needs a phone, docs/ROADMAP.md |
 | dav1d | 1.5.4 | https://code.videolan.org/videolan/dav1d.git | latest stable release |
 | libass | 0.17.5 | https://github.com/libass/libass.git | latest stable release |
-| libplacebo | v7.360.1 | https://github.com/haasn/libplacebo.git | latest stable release |
+| libplacebo | v7.360.1 | https://github.com/haasn/libplacebo.git | 7.387.0 is out, together with mpv 0.42 |
 | freetype | 2.14.3 | https://gitlab.freedesktop.org/freetype/freetype.git | tag VER-2-14-3, latest stable |
 | harfbuzz | 14.6.0 | https://github.com/harfbuzz/harfbuzz.git | latest stable release |
 | fribidi | 1.0.17 | https://github.com/fribidi/fribidi.git | tag v1.0.17, latest stable |
@@ -191,6 +193,7 @@ Latest stable, looked up from official sources during P0 (AGENT_RULES.md, Depend
 | P22-02 | Remembered deinterlacing | IN PROGRESS | CLAUDE-CLOUD | see git log (P22) | 2026-12-23, cloud, no phone: migration test, Linux smoke. Next: a channel by hand. |
 | P23-01 | Jellyfin | IN PROGRESS | CLAUDE-CLOUD | see git log (P23) | 2026-12-23, cloud, no phone: both clients against a real Jellyfin 12.4 (posters, position, watched, next up), Linux app against a stand-in. Next: on the phone. |
 | P24-01 | Pictures in network folders | IN PROGRESS | CLAUDE-CLOUD | see git log (P23) | 2026-12-23, cloud, no phone: Linux smoke with a web folder. Next: SMB or SFTP folder on the phone. |
+| P25-01 | Review, library updates, documents | IN PROGRESS | CLAUDE-CLOUD | see git log (P25) | 2026-12-23, cloud, no phone: JVM tests, lint, R8 and the Linux runs pass; the drawn screens are the same before and after the updates. Next: tools/shower_check.sh on the phone. |
 | STAB-01 | Stability audit | DONE | CLAUDE-STAB | pending | Audit of lifecycle, threading, JNI, Room, DataStore, MediaStore, and lint. Hardened mpv_jni.c NULL/exception checks; verified Room migrations 1..5 in DatabaseMigrationTest; added DataStore corruption handler and catch for IOExceptions; added MediaStore SecurityException & missing column guards; moved container-fps read off mpv event thread; gated callbacks on !released; cancelled vulkan/gles checks and scope in PlayerEngine.release(); managed service observation coroutines in PlayerViewModel; resolved 42 lint errors (:app:lintDebug clean); noted ThumbnailEngine native extractor hr-seek=no keyframe limitation for reviewer. |
 
 

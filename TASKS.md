@@ -979,3 +979,8 @@ the server and the other way round; watched to the end is watched on both; the n
 
 **P24-01 Pictures in network folders** — on request, Wi-Fi only. *Accept*: SMB or SFTP folder: the picture button fills the rows; on
 mobile data it says why not; scrolling stays smooth.
+
+## Phase 25: review without a phone (user request 2026-12-23)
+**P25-01 Review, library updates, documents** — code review of the network, download and saving code; libraries and Gradle at the newest
+versions that build with SDK 37.0; the engine (mpv, FFmpeg) stays until a phone is at hand. *Accept*: all checks pass, every drawn
+screen is the same as before; on the phone `tools/shower_check.sh` passes.

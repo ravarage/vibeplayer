@@ -39,7 +39,7 @@ class SftpFs(
         if (!knownHosts.exists()) knownHosts.createNewFile()
         jsch.setKnownHosts(knownHosts.path)
         return jsch.getSession(user, host, if (port > 0) port else 22).apply {
-            setPassword(password)
+            setPassword(password.toByteArray(Charsets.UTF_8))
             // "ask" + HostKeyPrompt: a new server is accepted and saved, a changed key is refused.
             setConfig("StrictHostKeyChecking", "ask")
             setConfig("PreferredAuthentications", "password,keyboard-interactive")

@@ -108,7 +108,9 @@ class DownloadsTest {
         assertTrue("another source", d.add(2, entry("a.mkv")))
         val first = d.next()!!
         assertEquals(1L, first.sourceId)
+        assertEquals(first.id, d.running()?.id)
         d.change(first.id) { it.copy(state = Downloads.State.FAILED, error = "x") }
+        assertNull("nothing to show in the notification after a timeout", d.running())
         assertTrue("a failed one can be added again", d.add(1, entry("a.mkv")))
         assertEquals(2, d.items.value.size)
         d.next()!!.let { d.remove(it.id) }

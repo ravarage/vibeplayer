@@ -61,6 +61,7 @@ object RecompositionTracker {
  * counter is meant to observe. A plain inline call always runs whenever the enclosing composable
  * body executes.
  */
+@Suppress("NOTHING_TO_INLINE")
 inline fun TrackRecomposition(name: String) {
     RecompositionTracker.count(name)
 }

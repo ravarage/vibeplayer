@@ -88,7 +88,7 @@ class DevicePolicyTest {
         repeat(4) {
             val r = resolve(dimensity, VideoFormat.H264_10BIT)
             tried += r.profile
-            PlaybackTuning.record(r.tuning!!.case, r.tuning!!.candidate, 2000, 400)
+            PlaybackTuning.record(r.tuning!!.case, r.tuning.candidate, 2000, 400)
         }
         assertEquals(listOf(false, false, false, true), tried.map { it.light })
         assertEquals(tried.first().copy(light = true, reason = tried.last().reason), tried.last())
@@ -102,7 +102,7 @@ class DevicePolicyTest {
         repeat(4) {
             val r = resolve(redwood, VideoFormat.H264_8BIT)
             assertEquals(DecodeMode.MEDIACODEC_COPY, r.decodeMode)
-            PlaybackTuning.recordFailure(r.tuning!!.case, r.tuning!!.candidate)
+            PlaybackTuning.recordFailure(r.tuning!!.case, r.tuning.candidate)
         }
     }
 

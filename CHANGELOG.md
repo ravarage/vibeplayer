@@ -63,9 +63,12 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Finished videos stayed in Continue Watching.
 - An IPTV list with the same channel twice could crash the list.
 - The back arrow in a remote folder kept the search text.
+- Two track choices right after each other could lose one of them for the rest of the folder.
 - "No video folders" flashed at start before the library had loaded.
 
 ### Developer
+- Review (P25): Gradle 9.9.4, Android Gradle Plugin 9.5.3 and the libraries at the newest versions for SDK 37.0; mpv, FFmpeg,
+  libplacebo, Compose and Kotlin stay for now (docs/ROADMAP.md). What was measured on a phone is not part of Android's backup.
 - Cleanup (P18): code nothing used is gone, docs match the app again, the licences of the network libraries are listed.
 
 ## [0.9.0] - 2026-10-23 (versionCode 7)

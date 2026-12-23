@@ -56,6 +56,7 @@ class ThumbnailCache(
         const val MEMORY_BUDGET_KB = 16 * 1024
 
         /** Cache size to keep after ComponentCallbacks2.onTrimMemory(level); pure for unit tests. */
+        @Suppress("DEPRECATION") // the RUNNING levels: Android 14 stopped sending them, older versions still do
         fun trimTargetKb(level: Int, currentKb: Int): Int = when {
             level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> 0
             level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> currentKb / 2

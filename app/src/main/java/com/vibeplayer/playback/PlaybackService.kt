@@ -333,10 +333,7 @@ class PlaybackService : Service() {
     private fun updateFolderShow(change: (FolderSettings) -> FolderSettings) {
         val folder = currentFolderPath?.takeIf { it.startsWith("/") }?.let { com.vibeplayer.ui.normalizeMediaPath(it) } ?: return
         serviceScope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                val base = folderDao.getByPath(folder) ?: FolderSettings(folderPath = folder)
-                change(base).copy(updatedAt = System.currentTimeMillis()).also { folderDao.upsert(it) }
-            }
+            val saved = withContext(Dispatchers.IO) { folderDao.edit(folder, change) }
             if (currentFolderPath?.let { com.vibeplayer.ui.normalizeMediaPath(it) } != folder) return@launch
             _folderShow.value = FolderShow(folder, saved.speed, saved.autoSkipChapters)
             applyAutoSkip()
@@ -966,7 +963,7 @@ class PlaybackService : Service() {
 
     private suspend fun onPlaybackEnded() {
         val endedPath = currentVideoPath ?: return
-        if (currentKey in liveKeys) {
+        if (currentKey?.let { it in liveKeys } == true) { // the set throws for null, and a file has no key until it is loaded
             // A live stream ended (or dropped for good): nothing to count down to.
             checkShouldStop()
             return
@@ -1499,18 +1496,7 @@ class PlaybackService : Service() {
 
             val folderPath = folderPathForKey
             if (!folderPath.isNullOrEmpty()) {
-                val existingFolder = folderDao.getByPath(folderPath)
-                val updatedFolder = existingFolder?.copy(
-                    audioLang = track?.lang,
-                    audioTitle = track?.title,
-                    updatedAt = System.currentTimeMillis()
-                ) ?: FolderSettings(
-                    folderPath = folderPath,
-                    audioLang = track?.lang,
-                    audioTitle = track?.title,
-                    updatedAt = System.currentTimeMillis()
-                )
-                folderDao.upsert(updatedFolder)
+                folderDao.edit(folderPath) { it.copy(audioLang = track?.lang, audioTitle = track?.title) }
                 Log.i("VP", "Persisted folder audio: lang=${track?.lang}, title=${track?.title} for folder=$folderPath")
             }
         }
@@ -1540,22 +1526,7 @@ class PlaybackService : Service() {
             val folderPath = folderPathForKey
             if (!folderPath.isNullOrEmpty()) {
                 val subKind = if (track != null) TrackSelector.getSubtitleKind(track).name else null
-                val existingFolder = folderDao.getByPath(folderPath)
-                val updatedFolder = existingFolder?.copy(
-                    subLang = track?.lang,
-                    subTitle = track?.title,
-                    subKind = subKind,
-                    subEnabled = isEnabled,
-                    updatedAt = System.currentTimeMillis()
-                ) ?: FolderSettings(
-                    folderPath = folderPath,
-                    subLang = track?.lang,
-                    subTitle = track?.title,
-                    subKind = subKind,
-                    subEnabled = isEnabled,
-                    updatedAt = System.currentTimeMillis()
-                )
-                folderDao.upsert(updatedFolder)
+                folderDao.edit(folderPath) { it.copy(subLang = track?.lang, subTitle = track?.title, subKind = subKind, subEnabled = isEnabled) }
                 Log.i("VP", "Persisted folder sub: lang=${track?.lang}, title=${track?.title}, kind=$subKind, enabled=$isEnabled for folder=$folderPath")
             }
         }
@@ -1586,10 +1557,6 @@ class PlaybackService : Service() {
         }
     }
 
-    /**
-     * Subtitle files next to [path] in the granted folders, added once the file has loaded (sub-add
-     * then runs at once, one per file). A file whose title was the last chosen subtitle is selected.
-     */
     /** P13: subtitle files next to a network video (same name), offered in the Subtitles panel. */
     private fun addNetSubtitles(item: NetPlaylist.Item, path: String, generation: Long) {
         serviceScope.launch(Dispatchers.IO) {
@@ -1606,6 +1573,10 @@ class PlaybackService : Service() {
         }
     }
 
+    /**
+     * Subtitle files next to [path] in the granted folders, added once the file has loaded (sub-add
+     * then runs at once, one per file). A file whose title was the last chosen subtitle is selected.
+     */
     private fun autoLoadSubtitles(path: String, generation: Long, folders: List<String>, skipUri: String?, rememberedTitle: String?) {
         serviceScope.launch(Dispatchers.IO) {
             // The remembered file may be the same document under another URI form (picker document URI
@@ -1630,19 +1601,7 @@ class PlaybackService : Service() {
         playerEngine.setSpeed(speed)
     }
 
-    fun persistSpeed(speed: Double) {
-        if (benchmarkRun) return
-        val key = currentKey ?: return
-        serviceScope.launch(Dispatchers.IO) {
-            dao.edit(key) {
-                it.copy(
-                    speed = speed.toFloat(),
-                    lastPlayedAt = System.currentTimeMillis()
-                )
-            }
-            Log.i("VP", "Persisted speed=$speed for key=$key")
-        }
-    }
+    fun persistSpeed(speed: Double) = persist("speed=$speed") { it.copy(speed = speed.toFloat()) }
 
     fun setSubDelay(ms: Int) {
         val v = SyncDelay.clamp(ms)
@@ -1661,27 +1620,19 @@ class PlaybackService : Service() {
         persist { it.copy(deinterlace = on) }
     }
 
-    private fun persist(change: (FileSettings) -> FileSettings) {
+    /** [log] is what tools/devcheck waits for. */
+    private fun persist(log: String? = null, change: (FileSettings) -> FileSettings) {
         if (benchmarkRun) return
         val key = currentKey ?: return
         serviceScope.launch(Dispatchers.IO) {
             dao.edit(key) { change(it).copy(lastPlayedAt = System.currentTimeMillis()) }
+            if (log != null) Log.i("VP", "Persisted $log for key=$key")
         }
     }
 
     fun setAspect(aspect: String?) {
         playerEngine.setAspect(aspect)
-        if (benchmarkRun) return
-        val key = currentKey ?: return
-        serviceScope.launch(Dispatchers.IO) {
-            dao.edit(key) {
-                it.copy(
-                    aspect = aspect,
-                    lastPlayedAt = System.currentTimeMillis()
-                )
-            }
-            Log.i("VP", "Persisted aspect=$aspect for key=$key")
-        }
+        persist("aspect=$aspect") { it.copy(aspect = aspect) }
     }
 
     /**
