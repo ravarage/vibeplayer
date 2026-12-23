@@ -1,9 +1,7 @@
-Vibe Player, Copyright (C) 2026 Ravyar Tahir (ravarage), is licensed under GPL-3.0-or-later (see LICENSE).
-The components below are bundled in the release APK under their own licences.
-
 # Third-party notices
 
-Vibe Player is licensed under GPL-3.0-or-later (see `LICENSE`). It bundles the components below.
+Vibe Player, Copyright (C) 2026 Ravyar Tahir (ravarage), is licensed under GPL-3.0-or-later (see `LICENSE`). It bundles the
+components below, each under its own licence.
 Versions are the ones recorded in `PROGRESS.md` (Versions table) and in
 `native/mpv-android/buildscripts/include/depinfo.sh` after `native/fetch.sh` has run.
 Licences were stated from each project's published licensing; the full texts are in each project's
@@ -57,10 +55,23 @@ Notes:
 
 ## Android libraries (Maven)
 
-All Apache-2.0, from Google (https://maven.google.com, https://developer.android.com/jetpack):
+Apache-2.0, from Google (https://maven.google.com, https://developer.android.com/jetpack):
 AndroidX Activity, Lifecycle, Navigation, Core, Jetpack Compose (BOM 2026.09.00), Room 2.8.5,
 DataStore 1.2.1, Media3 (media session) 1.11.1, Profile Installer 1.4.1. Kotlin and kotlinx libraries
 (Apache-2.0, https://github.com/JetBrains/kotlin). Exact artifacts: `gradle/libs.versions.toml`.
+
+For the network sources, directly or through the libraries above:
+
+| Component | Version | Licence | Source |
+|---|---|---|---|
+| JSch (mwiede fork) | 2.28.8 | BSD-3-Clause, parts ISC | https://github.com/mwiede/jsch |
+| smbj | 0.15.0 | Apache-2.0 | https://github.com/hierynomus/smbj |
+| asn-one | 0.6.0 | Apache-2.0 | https://github.com/hierynomus/asn-one |
+| MBassador | 1.3.2 | MIT | https://github.com/bennidi/mbassador |
+| Bouncy Castle provider | 1.85.2 | Bouncy Castle Licence (MIT style) | https://www.bouncycastle.org |
+| SLF4J API | 2.0.18 | MIT | https://www.slf4j.org |
+| Apache Commons Net / Commons IO | 3.13.0 / 2.21.0 | Apache-2.0 | https://commons.apache.org |
+| Guava, Okio, JSpecify | 33.3.1, 3.9.1, 1.0.0 | Apache-2.0 | https://github.com/google/guava, https://github.com/square/okio, https://jspecify.dev |
 
 ## Icons
 
@@ -68,12 +79,17 @@ Most of the icons in `app/src/main/res/drawable/ic_*.xml` are Google's Material 
 https://github.com/google/material-design-icons, taken from the npm package `@material-design-icons/svg` 0.14.15 and
 converted to Android vector drawables.
 
+## Linux app
+
+The package in `linux/` contains the same icons (as SVG) and the shaders above. Everything else comes from the
+distribution's own packages (Python, GTK 4, libadwaita, libmpv, python-mpv, GVfs) and is not bundled.
+
 ## Corresponding source
 
 The binaries in the release APK are built entirely from this repository plus the pinned upstream sources.
 To obtain the complete corresponding source of the native libraries and rebuild them:
 
-1. Check out the tag of the release (for example `v0.5.0`) of this repository. It contains the app and
+1. Check out the tag of the release (for example `v0.9.0`) of this repository. It contains the app and
    JNI sources (`app/`, `player/`), the build scripts (`native/fetch.sh`, `native/build.sh`) and all
    patches (`native/patches/*.patch`, `native/patches/optional/`).
 2. `native/fetch.sh` clones https://github.com/mpv-android/mpv-android.git, checks out the pinned commit
@@ -81,8 +97,9 @@ To obtain the complete corresponding source of the native libraries and rebuild 
    mpv v0.41.0, FFmpeg n9.0.2, dav1d 1.5.4, libass 0.17.5, libplacebo v7.360.1, HarfBuzz 14.6.0 and the
    other versions listed above, trim and configure FFmpeg, and set the optimisation level.
 3. `native/build.sh` downloads the pinned dependency sources (`buildscripts/download.sh`) and builds the
-   libraries (default: arm64-v8a, Vulkan-enabled, `-O2`). Variants: `VULKAN=0` (OpenGL ES only), `TUNED=1`.
-4. The build produces the seven `.so` files that go into `player/src/main/jniLibs/arm64-v8a`.
+   libraries (default: arm64-v8a, Vulkan-enabled, `-O2 -mcpu=cortex-a78 -flto=thin`). `TUNED=0` builds the second
+   set for older processors (plain `-O2`), which the APK carries as `libX_generic.so` since 0.10.0.
+4. The default build produces the seven `.so` files that go into `player/src/main/jniLibs/arm64-v8a`.
 
 The FFmpeg configure options are in `native/mpv-android/buildscripts/scripts/ffmpeg.sh` after step 2 and in
 `native/patches/0002-ffmpeg-trim-and-disable-avdevice.patch`. Anyone who received the APK may request or

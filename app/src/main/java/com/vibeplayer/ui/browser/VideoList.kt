@@ -23,6 +23,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -174,7 +175,7 @@ private fun SortMenu(sortOrder: VideoSortOrder, onSortOrderChange: (VideoSortOrd
                 )
             }
             if (onRefresh != null) {
-                androidx.compose.material3.HorizontalDivider()
+                HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text("Scan this folder again") },
                     leadingIcon = { VibeIcon(R.drawable.ic_refresh, size = 20.dp) },

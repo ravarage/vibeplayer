@@ -1,9 +1,7 @@
 package com.vibeplayer.player
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HdrOutputPolicyTest {
@@ -44,11 +42,5 @@ class HdrOutputPolicyTest {
         assertEquals("off (vo gpu)", HdrOutputPolicy.decide(true, HdrTransfer.HLG, Renderer.VULKAN, "gpu").overlayText)
         assertEquals("on (PQ)", HdrOutputPolicy.decide(true, HdrTransfer.PQ, Renderer.VULKAN, "gpu-next").overlayText)
         assertEquals("on (HLG)", HdrOutputPolicy.decide(true, HdrTransfer.HLG, Renderer.VULKAN, "gpu-next").overlayText)
-    }
-
-    @Test fun capableConfig() {
-        assertTrue(HdrOutputPolicy.isCapableConfig(Renderer.VULKAN, "gpu-next"))
-        assertFalse(HdrOutputPolicy.isCapableConfig(Renderer.GLES, "gpu-next"))
-        assertFalse(HdrOutputPolicy.isCapableConfig(Renderer.VULKAN, "gpu"))
     }
 }

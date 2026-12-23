@@ -1,5 +1,6 @@
 package com.vibeplayer.net
 
+import java.io.StringReader
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import javax.xml.parsers.DocumentBuilderFactory
@@ -13,7 +14,7 @@ internal object Xml {
             runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
             isExpandEntityReferences = false
         }
-        f.newDocumentBuilder().parse(org.xml.sax.InputSource(java.io.StringReader(text))).documentElement
+        f.newDocumentBuilder().parse(org.xml.sax.InputSource(StringReader(text))).documentElement
     } catch (e: Exception) {
         null
     }

@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.ProfilingManager
 import android.os.ProfilingResult
 import android.util.Log
+import androidx.annotation.RequiresApi
 import java.util.concurrent.Executors
 import java.util.function.Consumer
 
@@ -20,7 +21,7 @@ object ProfilingController {
         Thread(runnable, "VP-Prof").apply { isDaemon = true }
     }
 
-    @get:androidx.annotation.RequiresApi(36)
+    @get:RequiresApi(36)
     private val resultConsumer by lazy @androidx.annotation.RequiresApi(36) { Consumer<ProfilingResult> { result ->
         val logMsg = ProfilingManagerHelper.formatResultLog(
             filePath = result.resultFilePath,

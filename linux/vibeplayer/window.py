@@ -124,6 +124,11 @@ class Videos(Gtk.ScrolledWindow):
             content.folder.get_last_child().set_label(os.path.basename(video.folder))
 
 
+def _results(window, videos, query, show_folder=False):
+    found = library.search(videos, query)
+    return Videos(window, found, False, show_folder) if found else empty_state("search", f'No videos match "{query.strip()}"')
+
+
 class Home(Page):
     is_home = True
 
@@ -144,11 +149,7 @@ class Home(Page):
             self.refresh()
             return
         everything = library.sort([v for _, videos in self.window.shown_folders() for v in videos], "NAME_ASC")
-        self.show_results(everything, query, True)
-
-    def show_results(self, videos, query, show_folder):
-        found = library.search(videos, query)
-        self.show(Videos(self.window, found, False, show_folder) if found else empty_state("search", f'No videos match "{query.strip()}"'))
+        self.show(_results(self.window, everything, query, True))
 
     def refresh(self):
         if self.bar.searching and self.bar.field.get_text().strip():
@@ -260,7 +261,10 @@ class FolderPage(Page):
             self.show(Videos(self.window, videos, grid) if videos else empty_state("movie", "No videos in this folder"))
 
     def search(self, query):
-        Home.show_results(self, self.videos(), query, False) if query and query.strip() else self.refresh()
+        if query and query.strip():
+            self.show(_results(self.window, self.videos(), query))
+        else:
+            self.refresh()
 
     def _switch(self):
         self.window.store["grid_folder"] = not self.window.store["grid_folder"]
@@ -393,6 +397,7 @@ class Window(Adw.ApplicationWindow):
                 self.toast(f"Could not rename {video.name}: {e.strerror}")
                 return
             self.store.renamed(video.path, new)
+            self.view.renamed(video.path, new)
             self.store.save()
             self.toast(f"Renamed to {os.path.basename(new)}")
             self.reload()

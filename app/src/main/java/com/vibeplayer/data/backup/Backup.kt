@@ -8,6 +8,9 @@ import com.vibeplayer.data.db.AppDatabase
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -28,7 +31,7 @@ object Backup {
     val ALLOWED: Set<String> = setOf(DB_ENTRY) + DATASTORE_FILES
 
     fun fileName(nowMillis: Long): String =
-        "vibeplayer-backup-" + java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date(nowMillis)) + ".zip"
+        "vibeplayer-backup-" + SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date(nowMillis)) + ".zip"
 
     /** True for an SQLite file header ("SQLite format 3" and a NUL). */
     fun isSqlite(header: ByteArray): Boolean =

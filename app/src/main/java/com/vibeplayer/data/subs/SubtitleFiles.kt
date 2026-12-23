@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
@@ -12,18 +13,6 @@ import java.io.File
  * UTF-8 copy in the cache) and finding the ones next to a video in a folder the user granted.
  * IO only.
  */
-/** InputStream.readNBytes, which Android has since 13. */
-internal fun java.io.InputStream.readUpTo(limit: Int): ByteArray {
-    val out = java.io.ByteArrayOutputStream()
-    val chunk = ByteArray(16 * 1024)
-    while (out.size() < limit) {
-        val n = read(chunk, 0, minOf(chunk.size, limit - out.size()))
-        if (n < 0) break
-        out.write(chunk, 0, n)
-    }
-    return out.toByteArray()
-}
-
 class SubtitleFiles(private val context: Context) {
 
     /** Code page for files that are not UTF-8 (from the settings). */
@@ -108,4 +97,16 @@ class SubtitleFiles(private val context: Context) {
         /** Bigger files are handed to mpv unread (no text subtitle is this large). */
         const val MAX_BYTES = 16 * 1024 * 1024
     }
+}
+
+/** InputStream.readNBytes, which Android has since 13. */
+internal fun java.io.InputStream.readUpTo(limit: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val chunk = ByteArray(16 * 1024)
+    while (out.size() < limit) {
+        val n = read(chunk, 0, minOf(chunk.size, limit - out.size()))
+        if (n < 0) break
+        out.write(chunk, 0, n)
+    }
+    return out.toByteArray()
 }

@@ -58,14 +58,6 @@ object ProfilingManagerHelper {
         else -> "UNKNOWN($errorCode)"
     }
 
-    fun profilingTypeToString(profilingType: Int): String = when (profilingType) {
-        ProfilingManager.PROFILING_TYPE_JAVA_HEAP_DUMP -> "JAVA_HEAP_DUMP"
-        ProfilingManager.PROFILING_TYPE_HEAP_PROFILE -> "HEAP_PROFILE"
-        ProfilingManager.PROFILING_TYPE_STACK_SAMPLING -> "STACK_SAMPLING"
-        ProfilingManager.PROFILING_TYPE_SYSTEM_TRACE -> "SYSTEM_TRACE"
-        else -> "UNKNOWN($profilingType)"
-    }
-
     fun formatResultLog(
         filePath: String?,
         errorCode: Int,
@@ -79,10 +71,6 @@ object ProfilingManagerHelper {
         val tagStr = tag ?: "none"
         val triggerStr = triggerTypeToString(triggerType)
         return "Profiling result: path=$pathStr errorCode=$errStr ($errorCode) errorMsg=$msgStr tag=$tagStr trigger=$triggerStr ($triggerType)"
-    }
-
-    fun decideTriggerTypes(collectEnabled: Boolean): List<Int> {
-        return if (collectEnabled) DEFAULT_TRIGGER_TYPES else emptyList()
     }
 
     @androidx.annotation.RequiresApi(36)

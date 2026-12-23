@@ -5,55 +5,72 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaStyleNotificationHelper
 import com.vibeplayer.R
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.db.FolderSettings
+import com.vibeplayer.data.db.WatchProgress
 import com.vibeplayer.data.prefs.AppSettingsRepository
 import com.vibeplayer.data.prefs.PlaybackModeOption
 import com.vibeplayer.data.prefs.RendererOption
 import com.vibeplayer.data.prefs.ShaderPresetOption
 import com.vibeplayer.data.prefs.SubtitlePreferenceMode
+import com.vibeplayer.data.subs.SubtitleFiles
+import com.vibeplayer.net.NetPlaylist
+import com.vibeplayer.player.Chapters
+import com.vibeplayer.player.ClipInfo
 import com.vibeplayer.player.FileTrackChoice
 import com.vibeplayer.player.FolderTrackChoice
 import com.vibeplayer.player.LanguagePreferences
+import com.vibeplayer.player.NetHints
+import com.vibeplayer.player.NetOptions
 import com.vibeplayer.player.PlaybackConfig
 import com.vibeplayer.player.PlaybackMode
 import com.vibeplayer.player.PerfLog
 import com.vibeplayer.player.PlayerEngine
-import com.vibeplayer.player.Renderer
-import com.vibeplayer.player.RendererResolver
 import com.vibeplayer.player.ShaderPreset
 import com.vibeplayer.player.PlayerState
 import com.vibeplayer.player.SubtitleMode
+import com.vibeplayer.player.SyncDelay
 import com.vibeplayer.player.TrackSelector
+import com.vibeplayer.player.VulkanFailureScope
 import com.vibeplayer.ui.player.FolderPlaylist
 import com.vibeplayer.player.FormatProfileTable
 import com.vibeplayer.player.RendererSetting
 import com.vibeplayer.player.VideoFormat
 import com.vibeplayer.ui.player.PlayerActivity
 import com.vibeplayer.ui.player.PlayerViewModel.Neighbours
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -69,7 +86,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 class PlaybackService : Service() {
 
     companion object {
@@ -127,15 +144,15 @@ class PlaybackService : Service() {
 
     private lateinit var audioManager: AudioManager
     private lateinit var audioEffectSession: AudioEffectSession
-    private var audioFocusRequest: android.media.AudioFocusRequest? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
     private var resumeOnFocusGain = false
     private var hasAudioFocus = false
     private var isDucked = false
     private var isNoisyReceiverRegistered = false
     private val thermalManager by lazy { ThermalManager(this, playerEngine) }
-    private val subtitleFiles by lazy { com.vibeplayer.data.subs.SubtitleFiles(this) }
+    private val subtitleFiles by lazy { SubtitleFiles(this) }
 
-    private val audioFocusListener = android.media.AudioManager.OnAudioFocusChangeListener { focusChange ->
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
 
         Log.i("VP", "onAudioFocusChange: focusChange=$focusChange")
         val isPlaying = !playerEngine.state.value.paused
@@ -190,9 +207,9 @@ class PlaybackService : Service() {
         audioFocusListener.onAudioFocusChange(focusChange)
     }
 
-    private val becomingNoisyReceiver = object : android.content.BroadcastReceiver() {
+    private val becomingNoisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
                 Log.i("VP", "ACTION_AUDIO_BECOMING_NOISY -> pausing playback")
                 if (isDucked) {
                     isDucked = false
@@ -206,17 +223,17 @@ class PlaybackService : Service() {
 
     private fun requestAudioFocus(): Boolean {
         if (hasAudioFocus) return true
-        val attrs = android.media.AudioAttributes.Builder()
-            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE)
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
             .build()
-        val request = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(attrs)
             .setOnAudioFocusChangeListener(audioFocusListener)
             .build()
         audioFocusRequest = request
         val result = audioManager.requestAudioFocus(request)
-        hasAudioFocus = (result == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+        hasAudioFocus = (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
         Log.i("VP", "requestAudioFocus: granted=$hasAudioFocus")
         return hasAudioFocus
     }
@@ -239,12 +256,12 @@ class PlaybackService : Service() {
     private fun updateNoisyReceiver(isPlaying: Boolean) {
         if (isPlaying && !isNoisyReceiverRegistered) {
             try {
-                val filter = android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY)
-                androidx.core.content.ContextCompat.registerReceiver(
+                val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+                ContextCompat.registerReceiver(
                     this,
                     becomingNoisyReceiver,
                     filter,
-                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+                    ContextCompat.RECEIVER_NOT_EXPORTED
                 )
                 isNoisyReceiverRegistered = true
             } catch (e: Exception) {
@@ -267,11 +284,11 @@ class PlaybackService : Service() {
     private val _currentKeyFlow = MutableStateFlow<String?>(null)
 
     /** P12-03: bookmarks of the current file, by position. */
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(ExperimentalCoroutinesApi::class)
     val bookmarks: StateFlow<List<com.vibeplayer.data.db.Bookmark>> by lazy {
         _currentKeyFlow.flatMapLatest { k ->
             if (k == null) kotlinx.coroutines.flow.flowOf(emptyList()) else bookmarkDao.observe(k)
-        }.stateIn(serviceScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyList())
+        }.stateIn(serviceScope, SharingStarted.Eagerly, emptyList())
     }
 
     /** Saves the current position as a bookmark, labelled with the chapter when there is one. */
@@ -280,8 +297,8 @@ class PlaybackService : Service() {
         serviceScope.launch {
             val pos = playerEngine.currentPositionMs()
             val state = playerEngine.state.value
-            val chapter = com.vibeplayer.player.Chapters.chapterAt(state.chapters, pos)
-            val label = chapter?.let { com.vibeplayer.player.Chapters.displayTitle(it) }
+            val chapter = Chapters.chapterAt(state.chapters, pos)
+            val label = chapter?.let { Chapters.displayTitle(it) }
             val id = withContext(Dispatchers.IO) {
                 bookmarkDao.insert(com.vibeplayer.data.db.Bookmark(fileKey = key, positionMs = pos, label = label))
             }
@@ -312,11 +329,11 @@ class PlaybackService : Service() {
     /** Auto-skip openings and endings in this folder: true, false, or null to follow the app setting. */
     fun setFolderAutoSkip(on: Boolean?) = updateFolderShow { it.copy(autoSkipChapters = on) }
 
-    private fun updateFolderShow(change: (com.vibeplayer.data.db.FolderSettings) -> com.vibeplayer.data.db.FolderSettings) {
+    private fun updateFolderShow(change: (FolderSettings) -> FolderSettings) {
         val folder = currentFolderPath?.takeIf { it.startsWith("/") }?.let { com.vibeplayer.ui.normalizeMediaPath(it) } ?: return
         serviceScope.launch {
             val saved = withContext(Dispatchers.IO) {
-                val base = folderDao.getByPath(folder) ?: com.vibeplayer.data.db.FolderSettings(folderPath = folder)
+                val base = folderDao.getByPath(folder) ?: FolderSettings(folderPath = folder)
                 change(base).copy(updatedAt = System.currentTimeMillis()).also { folderDao.upsert(it) }
             }
             if (currentFolderPath?.let { com.vibeplayer.ui.normalizeMediaPath(it) } != folder) return@launch
@@ -337,7 +354,7 @@ class PlaybackService : Service() {
     /** Identity of the file being opened or played (content:// URI, stream URL or path), for P13 playlists. */
     @Volatile private var currentIdentity: String? = null
     /** History keys of live streams (IPTV) opened this session: no resume position, no Up next (P13). */
-    private val liveKeys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val liveKeys = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var currentVideoPath: String? = null
     @Volatile private var currentFolderPath: String? = null
     private var periodicSaveJob: Job? = null
@@ -356,7 +373,7 @@ class PlaybackService : Service() {
     val neighbours: StateFlow<Neighbours> by lazy {
         combine(_neighbours, PlayQueue.shared.items) { n, queue ->
             if (queue.isEmpty()) n else n.copy(next = true)
-        }.stateIn(serviceScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, _neighbours.value)
+        }.stateIn(serviceScope, SharingStarted.Eagerly, _neighbours.value)
     }
 
     override fun onCreate() {
@@ -382,7 +399,7 @@ class PlaybackService : Service() {
         playerEngine.onVulkanFailureListener = { format, failure ->
             VulkanDriverCache.recordVulkanFailure(
                 applicationContext, format,
-                isGlobalDriverFailure = failure.scope == com.vibeplayer.player.VulkanFailureScope.DRIVER
+                isGlobalDriverFailure = failure.scope == VulkanFailureScope.DRIVER
             )
         }
         // A content:// file plays from a descriptor (fdclose://N) that mpv closes with its handle; a
@@ -589,7 +606,7 @@ class PlaybackService : Service() {
 
     /** P12-01: set after a file opened at its saved position, for the "Resumed at ... Start over" chip. */
     private val _resumedFrom = MutableStateFlow<ResumeInfo?>(null)
-    val resumedFrom: kotlinx.coroutines.flow.StateFlow<ResumeInfo?> = _resumedFrom
+    val resumedFrom: StateFlow<ResumeInfo?> = _resumedFrom
 
     private var resumeChipJob: Job? = null
 
@@ -602,7 +619,7 @@ class PlaybackService : Service() {
 
     /** P12-02: the next file while the "Up next" countdown runs, or null. */
     private val _upNext = MutableStateFlow<UpNext?>(null)
-    val upNext: kotlinx.coroutines.flow.StateFlow<UpNext?> = _upNext
+    val upNext: StateFlow<UpNext?> = _upNext
     private var upNextJob: Job? = null
 
     /** Plays the counted-down file now (the card's Play now, or the end of the countdown). */
@@ -620,7 +637,7 @@ class PlaybackService : Service() {
             return
         }
         Log.i("VP", "Auto-play: ${u.endedPath} ended -> ${com.vibeplayer.player.NetOptions.redact(u.path)}")
-        val netItem = com.vibeplayer.net.NetPlaylist.neighbour(currentIdentity, forward = true)?.takeIf { it.identity == u.path }
+        val netItem = NetPlaylist.neighbour(currentIdentity, forward = true)?.takeIf { it.identity == u.path }
         if (netItem != null) openNetItem(netItem, startFromBeginning = true)
         else openVideo(u.path, startFromBeginning = true, playAfterLoad = true)
     }
@@ -637,7 +654,7 @@ class PlaybackService : Service() {
 
     private val _sleepTimer = MutableStateFlow<SleepTimer?>(null)
     /** The running sleep timer, or null. */
-    val sleepTimer: kotlinx.coroutines.flow.StateFlow<SleepTimer?> = _sleepTimer
+    val sleepTimer: StateFlow<SleepTimer?> = _sleepTimer
     private var sleepTimerJob: Job? = null
 
     /** Starts a sleep timer (replacing a running one), or stops it with null. */
@@ -653,7 +670,7 @@ class PlaybackService : Service() {
         }
         val endsAt = timer?.endsAtElapsedMs ?: return
         sleepTimerJob = serviceScope.launch {
-            delay((endsAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            delay((endsAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
             onSleepTimerFired()
         }
     }
@@ -966,7 +983,7 @@ class PlaybackService : Service() {
             checkShouldStop()
             return
         }
-        val netNext = if (queued != null) null else com.vibeplayer.net.NetPlaylist.neighbour(currentIdentity, forward = true)
+        val netNext = if (queued != null) null else NetPlaylist.neighbour(currentIdentity, forward = true)
         val next = queued?.path ?: netNext?.identity ?: withContext(Dispatchers.IO) { FolderPlaylist.next(endedPath) }
         if (next == null) {
             Log.i("VP", "Auto-play: no next file after $endedPath")
@@ -979,7 +996,7 @@ class PlaybackService : Service() {
             endedPath = endedPath,
             path = next,
             title = queued?.title ?: netNext?.title ?: File(next).name,
-            endsAtElapsedMs = android.os.SystemClock.elapsedRealtime() + countdown * 1000L,
+            endsAtElapsedMs = SystemClock.elapsedRealtime() + countdown * 1000L,
             queueId = queued?.id
         )
         if (countdown <= 0) {
@@ -1022,7 +1039,7 @@ class PlaybackService : Service() {
                     return@launch
                 }
             }
-            com.vibeplayer.net.NetPlaylist.neighbour(currentIdentity, forward)?.let { item ->
+            NetPlaylist.neighbour(currentIdentity, forward)?.let { item ->
                 openNetItem(item, leavingPositionSaved = true)
                 return@launch
             }
@@ -1039,7 +1056,7 @@ class PlaybackService : Service() {
      * provider file gets a fresh descriptor (network, IO), a stream URL is handed to mpv with its headers.
      */
     fun openNetItem(
-        item: com.vibeplayer.net.NetPlaylist.Item,
+        item: NetPlaylist.Item,
         startFromBeginning: Boolean = false,
         leavingPositionSaved: Boolean = false
     ) {
@@ -1056,7 +1073,7 @@ class PlaybackService : Service() {
                 path, identityKey = item.identity, folderKey = item.identity.substringBeforeLast('/', ""),
                 startFromBeginning = startFromBeginning, playAfterLoad = true, title = item.title,
                 leavingPositionSaved = leavingPositionSaved,
-                netHints = com.vibeplayer.player.NetHints(e.headers, e.userAgent, e.referrer, e.live)
+                netHints = NetHints(e.headers, e.userAgent, e.referrer, e.live)
             )
         }
     }
@@ -1120,7 +1137,7 @@ class PlaybackService : Service() {
         /** skipToNeighbour already saved the leaving file with a fresh (bounded) read. */
         leavingPositionSaved: Boolean = false,
         /** P13: sign-in / IPTV headers and live flag of a network file. */
-        netHints: com.vibeplayer.player.NetHints? = null
+        netHints: NetHints? = null
     ) {
         val leavingKey = currentKey
         val leavingPath = currentVideoPath
@@ -1159,11 +1176,11 @@ class PlaybackService : Service() {
         val openIdentity = identityKey ?: path
         currentIdentity = openIdentity
         serviceScope.launch(Dispatchers.IO) {
-            val updated = if (com.vibeplayer.net.NetPlaylist.contains(openIdentity)) {
+            val updated = if (NetPlaylist.contains(openIdentity)) {
                 // P13: a network file plays within the folder or channel list it was opened from.
                 Neighbours(
-                    previous = com.vibeplayer.net.NetPlaylist.neighbour(openIdentity, forward = false) != null,
-                    next = com.vibeplayer.net.NetPlaylist.neighbour(openIdentity, forward = true) != null
+                    previous = NetPlaylist.neighbour(openIdentity, forward = false) != null,
+                    next = NetPlaylist.neighbour(openIdentity, forward = true) != null
                 )
             } else {
                 val files = if (path.startsWith("/")) FolderPlaylist.list(path) else emptyList()
@@ -1177,10 +1194,10 @@ class PlaybackService : Service() {
         // An fdclose://N path is owned by this open until it is handed to the engine; a superseded or
         // cancelled open closes it (unless a newer open uses the same path string).
         var handedToEngine = false
-        val isUrlOpen = com.vibeplayer.player.NetOptions.isUrl(path)
+        val isUrlOpen = NetOptions.isUrl(path)
         val isProxiedOpen = identityKey?.startsWith("content://${com.vibeplayer.net.NetFileProvider.authority(packageName)}/") == true
         val isNetworkOpen = isUrlOpen || isProxiedOpen
-        val netOptions = com.vibeplayer.player.NetOptions.build(isUrlOpen, isProxiedOpen, netHints)
+        val netOptions = NetOptions.build(isUrlOpen, isProxiedOpen, netHints)
         loadJob = serviceScope.launch {
             val resolvedFolderKey = folderKey ?: (File(path).parent ?: "")
             // The same folder may be opened as /sdcard/... or /storage/emulated/0/...: one key for the show settings.
@@ -1205,7 +1222,7 @@ class PlaybackService : Service() {
             val clipDeferred = async(Dispatchers.IO) {
                 // P13: no probing over the network (MediaExtractor would download the start of the file once
                 // more); mpv finds the format itself and the default row applies.
-                if (isNetworkOpen) com.vibeplayer.player.ClipInfo(com.vibeplayer.player.VideoFormat.OTHER)
+                if (isNetworkOpen) ClipInfo(VideoFormat.OTHER)
                 else VideoFormatDetector.detectClip(applicationContext, path, identityKey)
             }
             val formatDeferred = async { clipDeferred.await().format }
@@ -1243,7 +1260,7 @@ class PlaybackService : Service() {
             } else if (fileSettings != null) {
                 val dur = fileSettings.durationMs
                 val pos = fileSettings.positionMs
-                if (com.vibeplayer.data.db.WatchProgress.isWatched(pos, dur)) {
+                if (WatchProgress.isWatched(pos, dur)) {
                     Log.i("VP", "Resume: pos $pos ms is in last 5% of duration $dur ms -> restarting from 0")
                     0L
                 } else if (pos > 0L) {
@@ -1424,7 +1441,7 @@ class PlaybackService : Service() {
                 playerEngine.addSubtitleTrack(fdPath = subFdPath, title = subTitle, select = selectExternal, sourceUri = externalSubUri)
                 Log.i("VP", "Reopening video: re-added external subtitle $externalSubUri ($subTitle, select=$selectExternal)")
             }
-            com.vibeplayer.net.NetPlaylist.item(identityKey ?: path)?.takeIf { it.subtitles.isNotEmpty() }?.let {
+            NetPlaylist.item(identityKey ?: path)?.takeIf { it.subtitles.isNotEmpty() }?.let {
                 addNetSubtitles(it, path, generation)
             }
             if (appSettings.subtitleFolders.isNotEmpty() && path.startsWith("/")) {
@@ -1569,7 +1586,7 @@ class PlaybackService : Service() {
      * then runs at once, one per file). A file whose title was the last chosen subtitle is selected.
      */
     /** P13: subtitle files next to a network video (same name), offered in the Subtitles panel. */
-    private fun addNetSubtitles(item: com.vibeplayer.net.NetPlaylist.Item, path: String, generation: Long) {
+    private fun addNetSubtitles(item: NetPlaylist.Item, path: String, generation: Long) {
         serviceScope.launch(Dispatchers.IO) {
             withTimeoutOrNull(AUTO_SUB_WAIT_MS) { playerEngine.state.first { it.durationMs > 0L } } ?: return@launch
             for ((uri, name) in item.subtitles) {
@@ -1588,10 +1605,10 @@ class PlaybackService : Service() {
         serviceScope.launch(Dispatchers.IO) {
             // The remembered file may be the same document under another URI form (picker document URI
             // vs. tree URI): compare document ids so it is not added twice.
-            val skipId = skipUri?.let { com.vibeplayer.data.subs.SubtitleFiles.documentIdOrNull(Uri.parse(it)) }
+            val skipId = skipUri?.let { SubtitleFiles.documentIdOrNull(Uri.parse(it)) }
             val found = subtitleFiles.findNextTo(path, folders).filter {
                 it.uri.toString() != skipUri &&
-                    (skipId == null || com.vibeplayer.data.subs.SubtitleFiles.documentIdOrNull(it.uri) != skipId)
+                    (skipId == null || SubtitleFiles.documentIdOrNull(it.uri) != skipId)
             }
             if (found.isEmpty()) return@launch
             withTimeoutOrNull(AUTO_SUB_WAIT_MS) { playerEngine.state.first { it.durationMs > 0L } } ?: return@launch
@@ -1623,13 +1640,13 @@ class PlaybackService : Service() {
     }
 
     fun setSubDelay(ms: Int) {
-        val v = com.vibeplayer.player.SyncDelay.clamp(ms)
+        val v = SyncDelay.clamp(ms)
         playerEngine.setSubDelay(v)
         persistDelays { it.copy(subDelayMs = v) }
     }
 
     fun setAudioDelay(ms: Int) {
-        val v = com.vibeplayer.player.SyncDelay.clamp(ms)
+        val v = SyncDelay.clamp(ms)
         playerEngine.setAudioDelay(v)
         persistDelays { it.copy(audioDelayMs = v) }
     }
@@ -1793,7 +1810,7 @@ class PlaybackService : Service() {
 
         val session = mediaSession
         if (session != null) {
-            val mediaStyle = androidx.media3.session.MediaStyleNotificationHelper.MediaStyle(session)
+            val mediaStyle = MediaStyleNotificationHelper.MediaStyle(session)
                 .setShowActionsInCompactView(1, 2, 3) // Rewind 10s, Play/Pause, Forward 10s
             builder.setStyle(mediaStyle)
         }

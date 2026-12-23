@@ -7,8 +7,7 @@ import re
 import time
 
 from . import imgx, pipx, uix
-from .ctx import (Ctx, Fail, Skip, need, TEST_DIR, PLAYER, PAUSE_TXT, PLAY_TXT, file_uri)
-from .safety import PKG
+from .ctx import (Skip, need, TEST_DIR, PLAYER, PAUSE_TXT, PLAY_TXT)
 
 CHECKS = []  # (name, description, fn)
 
@@ -351,7 +350,6 @@ def pip(ctx):
     c = ctx.shot("pip_c")
     ca, cc = imgx.crop_box(a, b, 0.06), imgx.crop_box(c, b, 0.06)
     nb, ch = imgx.nonblack_ratio(ca), imgx.changed_ratio(ca, cc)
-    outside_w = (b[2] - b[0]) / a.width
     need(nb > 0.05, f"PiP window {b} is black (non_black={nb:.0%})")
     need(ch > 0.002, f"PiP picture frozen (changed={ch:.2%})")
     need(asp is not False, f"PiP bounds {b} do not match the video aspect {w_}x{h_}")
@@ -858,7 +856,6 @@ def stall(ctx):
             stalls += 1
             ctx.shot(f"stall{i + 1}")
         ctx.sleep(1.0)
-    wd = ctx.log.find(r"B-08 watchdog")
     need(stalls == 0, f"{stalls}/{n} cold opens had no playback-restart within 8 s")
     return f"0/{n} stalls (restart seen after {min(times):.1f}-{max(times):.1f} s wall time incl. launch)"
 

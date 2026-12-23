@@ -1,6 +1,9 @@
 package com.vibeplayer.playback
 
 import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import android.widget.Toast
@@ -39,7 +42,7 @@ class ThermalManager(
     }
 
     fun onPlaybackStarted() {
-        if (android.os.Build.VERSION.SDK_INT >= 29 && !isRegistered && powerManager != null) {
+        if (Build.VERSION.SDK_INT >= 29 && !isRegistered && powerManager != null) {
             try {
                 powerManager.addThermalStatusListener(ContextCompat.getMainExecutor(context), thermalListener)
                 isRegistered = true
@@ -52,7 +55,7 @@ class ThermalManager(
     }
 
     fun onPlaybackStopped() {
-        if (android.os.Build.VERSION.SDK_INT >= 29 && isRegistered && powerManager != null) {
+        if (Build.VERSION.SDK_INT >= 29 && isRegistered && powerManager != null) {
             try {
                 powerManager.removeThermalStatusListener(thermalListener)
                 Log.i("VP", "ThermalManager: unregistered thermal listener")
@@ -64,7 +67,7 @@ class ThermalManager(
         mainHandler.removeCallbacksAndMessages(null)
     }
 
-    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var fileGeneration = 0
 
     /**
@@ -76,7 +79,7 @@ class ThermalManager(
         highestTriggeredStatus = null
         val generation = ++fileGeneration
         mainHandler.postDelayed({
-            if (android.os.Build.VERSION.SDK_INT >= 29 && generation == fileGeneration && isRegistered && powerManager != null) {
+            if (Build.VERSION.SDK_INT >= 29 && generation == fileGeneration && isRegistered && powerManager != null) {
                 handleThermalStatus(powerManager.currentThermalStatus)
             }
         }, FILE_SETTLE_MS)

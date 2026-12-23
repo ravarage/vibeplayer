@@ -333,7 +333,10 @@ def main(argv=None):
             existing = json.load(f)
     text = dumps(make_table(driver_hash, ms, notes, source, existing))
     if args.check:
-        current = open(args.out, encoding="utf-8").read() if os.path.exists(args.out) else ""
+        current = ""
+        if os.path.exists(args.out):
+            with open(args.out, encoding="utf-8") as f:
+                current = f.read()
         if current != text:
             print(f"{args.out} is out of date", file=sys.stderr)
             return 1

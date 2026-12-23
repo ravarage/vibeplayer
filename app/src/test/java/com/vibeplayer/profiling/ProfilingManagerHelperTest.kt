@@ -1,10 +1,8 @@
 package com.vibeplayer.profiling
 
-import android.os.ProfilingManager
 import android.os.ProfilingResult
 import android.os.ProfilingTrigger
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,30 +40,12 @@ class ProfilingManagerHelperTest {
     }
 
     @Test
-    fun profilingTypeToStringMapsExpectedProfilingTypes() {
-        assertEquals("JAVA_HEAP_DUMP", ProfilingManagerHelper.profilingTypeToString(ProfilingManager.PROFILING_TYPE_JAVA_HEAP_DUMP))
-        assertEquals("HEAP_PROFILE", ProfilingManagerHelper.profilingTypeToString(ProfilingManager.PROFILING_TYPE_HEAP_PROFILE))
-        assertEquals("STACK_SAMPLING", ProfilingManagerHelper.profilingTypeToString(ProfilingManager.PROFILING_TYPE_STACK_SAMPLING))
-        assertEquals("SYSTEM_TRACE", ProfilingManagerHelper.profilingTypeToString(ProfilingManager.PROFILING_TYPE_SYSTEM_TRACE))
-        assertEquals("UNKNOWN(100)", ProfilingManagerHelper.profilingTypeToString(100))
-    }
-
-    @Test
     fun defaultTriggerTypesContainsExpectedTriggers() {
         val triggers = ProfilingManagerHelper.DEFAULT_TRIGGER_TYPES
         assertTrue(triggers.contains(ProfilingTrigger.TRIGGER_TYPE_ANOMALY))
         assertTrue(triggers.contains(ProfilingTrigger.TRIGGER_TYPE_ANR))
         assertTrue(triggers.contains(ProfilingTrigger.TRIGGER_TYPE_APP_FULLY_DRAWN))
         assertEquals(3, triggers.size)
-    }
-
-    @Test
-    fun decideTriggerTypesReturnsDefaultWhenEnabledAndEmptyWhenDisabled() {
-        val enabledTriggers = ProfilingManagerHelper.decideTriggerTypes(true)
-        assertEquals(ProfilingManagerHelper.DEFAULT_TRIGGER_TYPES, enabledTriggers)
-
-        val disabledTriggers = ProfilingManagerHelper.decideTriggerTypes(false)
-        assertTrue(disabledTriggers.isEmpty())
     }
 
     @Test

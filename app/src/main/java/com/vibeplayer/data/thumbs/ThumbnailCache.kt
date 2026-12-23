@@ -1,6 +1,7 @@
 package com.vibeplayer.data.thumbs
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
@@ -20,13 +21,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import java.util.Collections
+import java.util.LinkedHashSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.awaitAll
 import java.util.concurrent.ConcurrentHashMap
 import java.io.File
 import java.io.FileOutputStream
@@ -65,7 +67,7 @@ class ThumbnailCache(
         override fun onTrimMemory(level: Int) {
             memoryCache.trimToSize(trimTargetKb(level, memoryCache.size()))
         }
-        override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {}
+        override fun onConfigurationChanged(newConfig: Configuration) {}
         @Deprecated("Deprecated in API 34")
         override fun onLowMemory() {
             memoryCache.evictAll()
@@ -91,7 +93,7 @@ class ThumbnailCache(
     }
 
     // Fast in-memory negative cache to prevent repeated disk checks
-    private val negativeMemoryCache = java.util.Collections.synchronizedSet(java.util.LinkedHashSet<String>())
+    private val negativeMemoryCache = Collections.synchronizedSet(LinkedHashSet<String>())
 
     fun makeCacheKey(path: String, sizeBytes: Long, mtime: Long): String {
         return "${com.vibeplayer.ui.normalizeMediaPath(path)}:$sizeBytes:$mtime"
@@ -107,10 +109,6 @@ class ThumbnailCache(
         // Called during composition: must stay a plain lookup. Fully black bitmaps never reach the
         // memory cache (rejected at extraction and at disk decode).
         return memoryCache.get(key)
-    }
-
-    fun isNegativeCached(key: String): Boolean {
-        return negativeMemoryCache.contains(key)
     }
 
     private fun decodeSampledBitmap(file: File, reqWidth: Int = 320, reqHeight: Int = 180): Bitmap? {

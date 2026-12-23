@@ -1,5 +1,8 @@
 # HDR Output Spike Research: Android GLES vs Vulkan
 
+Research from before the implementation. Since P10-09 HDR output is an experimental setting (Picture page, Vulkan only);
+how it works today is in ARCHITECTURE.md.
+
 **Status**: Research & Documentation Spike Complete  
 **Date**: 2026-10-15  
 **Target Platform**: Android 17 (API 37), POCO X5 Pro (`redwood`, Adreno 642L GPU, 10-bit 120Hz AMOLED)  

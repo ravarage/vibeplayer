@@ -5,13 +5,16 @@ Takes two raw screencaps 1 s apart and prints the share of non-black pixels and
 whether the picture changed. Exit 0 = video visible, 1 = black screen, 2 = adb error.
 Usage: tools/check_video.py [--still]   (--still: paused video, skip the motion check)
 """
-import subprocess, sys, time
+import subprocess
+import sys
+import time
 
 def grab():
     # Screenshot as PNG on the phone, then pull the file: `exec-out` streams hang on a slow
     # Wi-Fi adb link, and PNG is far smaller than the raw dump.
     from PIL import Image
-    import os, tempfile
+    import os
+    import tempfile
     remote = "/data/local/tmp/vp_check.png"
     local = os.path.join(tempfile.gettempdir(), f"vp_check_{os.getpid()}.png")
     try:

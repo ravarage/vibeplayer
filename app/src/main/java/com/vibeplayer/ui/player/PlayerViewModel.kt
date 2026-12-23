@@ -11,17 +11,34 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.vibeplayer.data.db.AppDatabase
+import com.vibeplayer.data.db.Bookmark
 import com.vibeplayer.data.prefs.AppSettingsRepository
+import com.vibeplayer.data.prefs.RendererOption
+import com.vibeplayer.data.prefs.ShaderPresetOption
+import com.vibeplayer.playback.FolderShow
+import com.vibeplayer.playback.ForegroundStartPolicy
+import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.playback.PlaybackService
+import com.vibeplayer.playback.ResumeInfo
+import com.vibeplayer.playback.SleepTimer
+import com.vibeplayer.playback.UpNext
+import com.vibeplayer.playback.VulkanDriverCache
+import com.vibeplayer.player.Equalizer
+import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.PerfLog
+import com.vibeplayer.player.PictureAdjust
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.PlaybackConfig
+import com.vibeplayer.player.RendererSetting
 import com.vibeplayer.player.ShaderPreset
+import com.vibeplayer.player.SubtitleStyle
+import com.vibeplayer.player.Track
+import com.vibeplayer.player.VolumeBoost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.plus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +46,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -50,37 +68,37 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     val volumeBoostMax: StateFlow<Int> = appSettingsRepository.appSettingsFlow
         .map { it.volumeBoostMax }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, com.vibeplayer.player.VolumeBoost.NONE)
+        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, VolumeBoost.NONE)
 
     val nightMode: StateFlow<Boolean> = appSettingsRepository.appSettingsFlow
         .map { it.nightMode }.distinctUntilChanged()
         .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, false)
 
-    val pictureAdjust: StateFlow<com.vibeplayer.player.PictureAdjust> = appSettingsRepository.appSettingsFlow
+    val pictureAdjust: StateFlow<PictureAdjust> = appSettingsRepository.appSettingsFlow
         .map { it.pictureAdjust() }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, com.vibeplayer.player.PictureAdjust())
+        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, PictureAdjust())
 
     /** Live while a slider moves (engine only); [savePictureAdjust] persists it when the slider is let go. */
-    fun previewPictureAdjust(a: com.vibeplayer.player.PictureAdjust) = playerEngine.setPictureAdjust(a)
+    fun previewPictureAdjust(a: PictureAdjust) = playerEngine.setPictureAdjust(a)
 
-    fun savePictureAdjust(a: com.vibeplayer.player.PictureAdjust) {
+    fun savePictureAdjust(a: PictureAdjust) {
         playerEngine.setPictureAdjust(a)
         viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.setPictureAdjust(a) }
     }
 
-    val equalizer: StateFlow<com.vibeplayer.player.Equalizer> = appSettingsRepository.appSettingsFlow
+    val equalizer: StateFlow<Equalizer> = appSettingsRepository.appSettingsFlow
         .map { it.equalizer() }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, com.vibeplayer.player.Equalizer())
+        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, Equalizer())
 
-    fun previewEqualizer(eq: com.vibeplayer.player.Equalizer) = playerEngine.setEqualizer(eq)
+    fun previewEqualizer(eq: Equalizer) = playerEngine.setEqualizer(eq)
 
     /** P12-08: saves the shader preset; the service applies it to the playing file and the next ones. */
-    fun selectShaderPreset(preset: com.vibeplayer.player.ShaderPreset) {
-        val option = com.vibeplayer.data.prefs.ShaderPresetOption.valueOf(preset.name)
+    fun selectShaderPreset(preset: ShaderPreset) {
+        val option = ShaderPresetOption.valueOf(preset.name)
         viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.setShaderPreset(option) }
     }
 
-    fun saveEqualizer(eq: com.vibeplayer.player.Equalizer) {
+    fun saveEqualizer(eq: Equalizer) {
         playerEngine.setEqualizer(eq)
         viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.setEqualizer(eq) }
     }
@@ -93,21 +111,21 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.update { it.copy(showRemainingTime = !it.showRemainingTime) } }
     }
 
-    val subtitleStyle: StateFlow<com.vibeplayer.player.SubtitleStyle> = appSettingsRepository.appSettingsFlow
+    val subtitleStyle: StateFlow<SubtitleStyle> = appSettingsRepository.appSettingsFlow
         .map { it.subtitleStyle() }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, com.vibeplayer.player.SubtitleStyle())
+        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, SubtitleStyle())
 
-    fun saveSubtitleStyle(style: com.vibeplayer.player.SubtitleStyle) {
+    fun saveSubtitleStyle(style: SubtitleStyle) {
         viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.update { it.withSubtitleStyle(style) } }
     }
 
     /** Shows [track] as the second subtitle and asks for its language in the next videos too; null turns it off. */
-    fun setSecondSubtitle(track: com.vibeplayer.player.Track?) {
+    fun setSecondSubtitle(track: Track?) {
         playerEngine.setSecondSubtitle(track?.id)
         viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.update { it.copy(secondSubtitleLanguage = track?.lang.orEmpty()) } }
     }
 
-    fun playQueued(item: com.vibeplayer.playback.PlayQueue.Item) {
+    fun playQueued(item: PlayQueue.Item) {
         (service ?: PlaybackService.currentInstance)?.playQueued(item)
     }
 
@@ -142,29 +160,29 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val playbackConfig: PlaybackConfig? = null,
         val shaderPreset: ShaderPreset? = null,
         val startPositionOverride: Long? = null,
-        val netHints: com.vibeplayer.player.NetHints? = null
+        val netHints: NetHints? = null
     )
     @Volatile private var pendingOpen: PendingOpen? = null
 
     private val _currentPath = MutableStateFlow<String?>(null)
     val currentPath: StateFlow<String?> = _currentPath.asStateFlow()
 
-    private val _sleepTimer = MutableStateFlow<com.vibeplayer.playback.SleepTimer?>(null)
-    val sleepTimer: StateFlow<com.vibeplayer.playback.SleepTimer?> = _sleepTimer.asStateFlow()
+    private val _sleepTimer = MutableStateFlow<SleepTimer?>(null)
+    val sleepTimer: StateFlow<SleepTimer?> = _sleepTimer.asStateFlow()
 
-    fun setSleepTimer(timer: com.vibeplayer.playback.SleepTimer?) {
+    fun setSleepTimer(timer: SleepTimer?) {
         (service ?: PlaybackService.currentInstance)?.setSleepTimer(timer)
     }
 
-    private val _resumedFrom = MutableStateFlow<com.vibeplayer.playback.ResumeInfo?>(null)
-    val resumedFrom: StateFlow<com.vibeplayer.playback.ResumeInfo?> = _resumedFrom.asStateFlow()
-    private val _upNext = MutableStateFlow<com.vibeplayer.playback.UpNext?>(null)
-    val upNext: StateFlow<com.vibeplayer.playback.UpNext?> = _upNext.asStateFlow()
+    private val _resumedFrom = MutableStateFlow<ResumeInfo?>(null)
+    val resumedFrom: StateFlow<ResumeInfo?> = _resumedFrom.asStateFlow()
+    private val _upNext = MutableStateFlow<UpNext?>(null)
+    val upNext: StateFlow<UpNext?> = _upNext.asStateFlow()
 
-    private val _bookmarks = MutableStateFlow<List<com.vibeplayer.data.db.Bookmark>>(emptyList())
-    val bookmarks: StateFlow<List<com.vibeplayer.data.db.Bookmark>> = _bookmarks.asStateFlow()
-    private val _folderShow = MutableStateFlow(com.vibeplayer.playback.FolderShow())
-    val folderShow: StateFlow<com.vibeplayer.playback.FolderShow> = _folderShow.asStateFlow()
+    private val _bookmarks = MutableStateFlow<List<Bookmark>>(emptyList())
+    val bookmarks: StateFlow<List<Bookmark>> = _bookmarks.asStateFlow()
+    private val _folderShow = MutableStateFlow(FolderShow())
+    val folderShow: StateFlow<FolderShow> = _folderShow.asStateFlow()
 
     fun addBookmark() { (service ?: PlaybackService.currentInstance)?.addBookmark() }
     fun deleteBookmark(id: Long) { (service ?: PlaybackService.currentInstance)?.deleteBookmark(id) }
@@ -236,7 +254,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         // does not pay for it after the service has connected.
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                com.vibeplayer.data.db.AppDatabase.getInstance(application).openHelper.writableDatabase
+                AppDatabase.getInstance(application).openHelper.writableDatabase
             } catch (e: Exception) {
                 Log.w("VP", "Room warm-up failed: ${e.message}")
             }
@@ -251,7 +269,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val intent = Intent(application, PlaybackService::class.java)
         // A benchmark run only binds: startForegroundService would force a notification. The service
         // answers every startForegroundService with startForeground whatever the flag says later.
-        if (com.vibeplayer.playback.ForegroundStartPolicy.shouldStartForegroundService(PlaybackService.benchmarkRun)) {
+        if (ForegroundStartPolicy.shouldStartForegroundService(PlaybackService.benchmarkRun)) {
             try {
                 ContextCompat.startForegroundService(application, intent)
             } catch (e: Exception) {
@@ -280,7 +298,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         playbackConfig: PlaybackConfig? = null,
         shaderPreset: ShaderPreset? = null,
         startPositionOverride: Long? = null,
-        netHints: com.vibeplayer.player.NetHints? = null
+        netHints: NetHints? = null
     ) {
         _currentPath.value = path
         val active = service ?: PlaybackService.currentInstance
@@ -298,19 +316,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun setSoftwareDecoding(software: Boolean) =
         resolveAgain { engine, renderer, vulkan -> engine.setSoftwareDecoding(software, renderer, vulkan) }
 
-    private fun resolveAgain(apply: (com.vibeplayer.player.PlayerEngine, com.vibeplayer.player.RendererSetting, Boolean) -> Unit) {
+    private fun resolveAgain(apply: (PlayerEngine, RendererSetting, Boolean) -> Unit) {
         val engine = playerEngine
         // IO: settings, gpu-api list and the Vulkan driver cache. The user's renderer setting
         // (e.g. OpenGL ES) and remembered per-format Vulkan failures must hold for the toggle too.
         viewModelScope.launch(Dispatchers.IO) {
             val setting = when (appSettingsRepository.appSettingsFlow.first().renderer) {
-                com.vibeplayer.data.prefs.RendererOption.AUTO -> com.vibeplayer.player.RendererSetting.AUTO
-                com.vibeplayer.data.prefs.RendererOption.VULKAN -> com.vibeplayer.player.RendererSetting.VULKAN
-                com.vibeplayer.data.prefs.RendererOption.OPENGL -> com.vibeplayer.player.RendererSetting.GLES
+                RendererOption.AUTO -> RendererSetting.AUTO
+                RendererOption.VULKAN -> RendererSetting.VULKAN
+                RendererOption.OPENGL -> RendererSetting.GLES
             }
             val libMpvHasVulkan = engine.availableGpuApis.ifEmpty { PlayerEngine.getGpuApiChoices() }
                 .any { it.equals("vulkan", ignoreCase = true) }
-            val vulkanAvailable = com.vibeplayer.playback.VulkanDriverCache.isVulkanAvailable(
+            val vulkanAvailable = VulkanDriverCache.isVulkanAvailable(
                 getApplication(), engine.currentFormat, libMpvHasVulkan
             )
             apply(engine, setting, vulkanAvailable)

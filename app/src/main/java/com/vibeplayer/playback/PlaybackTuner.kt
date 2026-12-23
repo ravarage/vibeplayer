@@ -2,6 +2,7 @@ package com.vibeplayer.playback
 
 import android.content.Context
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
@@ -53,7 +54,7 @@ class PlaybackTuner(private val context: Context, private val engine: PlayerEngi
             val nowPosition = engine.currentPositionMs()
             val now = SystemClock.elapsedRealtime()
             // A hot phone is slow with every configuration; without a picture there is nothing to count.
-            val cool = android.os.Build.VERSION.SDK_INT < 29 || power.currentThermalStatus < PowerManager.THERMAL_STATUS_MODERATE
+            val cool = Build.VERSION.SDK_INT < 29 || power.currentThermalStatus < PowerManager.THERMAL_STATUS_MODERATE
             if (cool && engine.isSurfaceAttached) {
                 PlaybackTuning.window(now - at, nowPosition - position, drops, nowDrops, state.containerFps ?: 0.0, state.speed, screenHz)
                     ?.let { (frames, dropped) ->

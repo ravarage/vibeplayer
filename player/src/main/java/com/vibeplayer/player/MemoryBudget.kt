@@ -24,10 +24,6 @@ object MemoryBudget {
     const val LEGACY_DEMUXER_MAX_BYTES = 150 * MIB
     const val LEGACY_DEMUXER_MAX_BACK_BYTES = 50 * MIB
 
-    /** Thumbnail extractor (one frame, paused): a few MiB are enough to find a keyframe. */
-    const val THUMB_DEMUXER_MAX_BYTES = 4 * MIB
-    const val THUMB_DEMUXER_MAX_BACK_BYTES = 1 * MIB
-
     /** Debug builds only (intent extra `legacy_cache=1` on PlayerActivity): mpv's old defaults. */
     @Volatile
     var useLegacyCache: Boolean = false

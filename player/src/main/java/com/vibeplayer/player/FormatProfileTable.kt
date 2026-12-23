@@ -109,8 +109,6 @@ object FormatProfileTable {
     @Volatile
     private var active = FormatTableSelection(BUILT_IN_PROFILES, SOURCE_BUILT_IN)
 
-    /** Rows in use and where they came from (a driver hash, "default" or "built-in"). */
-    val activeSource: String get() = active.source
     val isInstalled: Boolean get() = active.source != SOURCE_BUILT_IN
 
     fun getProfile(format: VideoFormat): FormatProfile =

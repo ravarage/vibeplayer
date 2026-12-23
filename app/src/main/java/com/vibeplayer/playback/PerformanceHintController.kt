@@ -1,6 +1,7 @@
 package com.vibeplayer.playback
 
 import android.content.Context
+import android.os.Build
 import android.os.PerformanceHintManager
 import android.util.Log
 import com.vibeplayer.player.AdpfHintPolicy
@@ -149,7 +150,7 @@ class PerformanceHintController(
                         }
                     }
                     val wantPower = AdpfHintPolicy.preferPowerEfficiency(state.hwdecCurrent)
-                    if (android.os.Build.VERSION.SDK_INT >= 35 && wantPower != powerEfficient) {
+                    if (Build.VERSION.SDK_INT >= 35 && wantPower != powerEfficient) {
                         try {
                             active.setPreferPowerEfficiency(wantPower)
                             powerEfficient = wantPower

@@ -12,6 +12,11 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.vibeplayer.data.subs.SubtitleCharset
+import com.vibeplayer.player.PictureAdjust
+import com.vibeplayer.player.SubtitleStyle
+import com.vibeplayer.player.VolumeBoost
+import com.vibeplayer.ui.player.HoldGesture
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -79,7 +84,7 @@ data class AppSettings(
     /** Folders (SAF tree URIs) searched for subtitle files next to a video, loaded automatically. */
     val subtitleFolders: List<String> = emptyList(),
     /** Code page for external subtitle files that are not UTF-8 (converted before mpv reads them). */
-    val subtitleEncoding: String = com.vibeplayer.data.subs.SubtitleCharset.DEFAULT,
+    val subtitleEncoding: String = SubtitleCharset.DEFAULT,
     /** Picture brightness, -100..100 (0 = unchanged). */
     val pictureBrightness: Int = 0,
     /** Picture contrast, -100..100 (0 = unchanged). */
@@ -110,14 +115,14 @@ data class AppSettings(
 
     fun equalizer() = com.vibeplayer.player.Equalizer(eqEnabled, com.vibeplayer.player.Equalizer.parseGains(eqGains))
 
-    fun pictureAdjust() = com.vibeplayer.player.PictureAdjust(pictureBrightness, pictureContrast, pictureSaturation, pictureGamma)
+    fun pictureAdjust() = PictureAdjust(pictureBrightness, pictureContrast, pictureSaturation, pictureGamma)
 
-    fun withSubtitleStyle(s: com.vibeplayer.player.SubtitleStyle) = copy(
+    fun withSubtitleStyle(s: SubtitleStyle) = copy(
         subtitleScale = s.scale, subtitlePos = s.pos, subtitleAssOverride = s.assOverride,
         subtitleColor = s.color.name, subtitleOutline = s.outline.name, subtitleBox = s.box, subtitleBold = s.bold
     )
 
-    fun subtitleStyle() = com.vibeplayer.player.SubtitleStyle(
+    fun subtitleStyle() = SubtitleStyle(
         scale = subtitleScale,
         pos = subtitlePos,
         assOverride = subtitleAssOverride,
@@ -210,7 +215,6 @@ class AppSettingsRepository(private val context: Context) {
         private val KEY_AUTO_SKIP_CHAPTERS = booleanPreferencesKey("auto_skip_chapters")
     }
 
-
     val notificationPermissionDeniedFlow: Flow<Boolean> = context.settingsDataStore.data
         .catch { exception ->
             if (exception is IOException) emit(emptyPreferences()) else throw exception
@@ -283,7 +287,7 @@ class AppSettingsRepository(private val context: Context) {
             renderer = renderer,
             gesturesEnabled = prefs[KEY_GESTURES_ENABLED] ?: true,
             skipSeconds = prefs[KEY_SKIP_SECONDS] ?: 10,
-            holdSpeed = com.vibeplayer.ui.player.HoldGesture.normalize(prefs[KEY_HOLD_SPEED] ?: 2.0),
+            holdSpeed = HoldGesture.normalize(prefs[KEY_HOLD_SPEED] ?: 2.0),
             backgroundAudio = prefs[KEY_BACKGROUND_AUDIO] ?: false,
             autoPlayNext = prefs[KEY_AUTO_PLAY_NEXT] ?: true,
             nextCountdownSeconds = (prefs[KEY_NEXT_COUNTDOWN] ?: 5).coerceIn(0, 60),
@@ -291,22 +295,22 @@ class AppSettingsRepository(private val context: Context) {
             preferredAudioLanguages = preferredAudioLanguages,
             preferredSubtitleLanguages = preferredSubtitleLanguages,
             subtitleMode = subtitleMode,
-            subtitleScale = com.vibeplayer.player.SubtitleStyle.normalizeScale(prefs[KEY_SUB_SCALE] ?: 1.0),
-            subtitlePos = com.vibeplayer.player.SubtitleStyle.normalizePos(prefs[KEY_SUB_POS] ?: 100),
+            subtitleScale = SubtitleStyle.normalizeScale(prefs[KEY_SUB_SCALE] ?: 1.0),
+            subtitlePos = SubtitleStyle.normalizePos(prefs[KEY_SUB_POS] ?: 100),
             subtitleAssOverride = prefs[KEY_SUB_ASS_OVERRIDE] ?: false,
             matchDisplayRefreshRate = prefs[KEY_MATCH_DISPLAY_REFRESH_RATE] ?: true,
             performanceHints = prefs[KEY_PERFORMANCE_HINTS] ?: false,
             collectSystemProfiles = prefs[KEY_COLLECT_SYSTEM_PROFILES] ?: false,
             autoSkipChapters = prefs[KEY_AUTO_SKIP_CHAPTERS] ?: false,
-            volumeBoostMax = com.vibeplayer.player.VolumeBoost.normalizeMax(prefs[KEY_VOLUME_BOOST_MAX] ?: 100),
+            volumeBoostMax = VolumeBoost.normalizeMax(prefs[KEY_VOLUME_BOOST_MAX] ?: 100),
             nightMode = prefs[KEY_NIGHT_MODE] ?: false,
             deband = prefs[KEY_DEBAND] ?: false,
             subtitleFolders = (prefs[KEY_SUBTITLE_FOLDERS] ?: "").split("\n").filter { it.isNotBlank() },
-            subtitleEncoding = com.vibeplayer.data.subs.SubtitleCharset.normalize(prefs[KEY_SUBTITLE_ENCODING]),
-            pictureBrightness = com.vibeplayer.player.PictureAdjust.clamp(prefs[KEY_PICTURE_BRIGHTNESS] ?: 0),
-            pictureContrast = com.vibeplayer.player.PictureAdjust.clamp(prefs[KEY_PICTURE_CONTRAST] ?: 0),
-            pictureSaturation = com.vibeplayer.player.PictureAdjust.clamp(prefs[KEY_PICTURE_SATURATION] ?: 0),
-            pictureGamma = com.vibeplayer.player.PictureAdjust.clamp(prefs[KEY_PICTURE_GAMMA] ?: 0),
+            subtitleEncoding = SubtitleCharset.normalize(prefs[KEY_SUBTITLE_ENCODING]),
+            pictureBrightness = PictureAdjust.clamp(prefs[KEY_PICTURE_BRIGHTNESS] ?: 0),
+            pictureContrast = PictureAdjust.clamp(prefs[KEY_PICTURE_CONTRAST] ?: 0),
+            pictureSaturation = PictureAdjust.clamp(prefs[KEY_PICTURE_SATURATION] ?: 0),
+            pictureGamma = PictureAdjust.clamp(prefs[KEY_PICTURE_GAMMA] ?: 0),
             subtitleColor = prefs[KEY_SUB_COLOR] ?: "WHITE",
             subtitleOutline = prefs[KEY_SUB_OUTLINE] ?: "NORMAL",
             subtitleBox = prefs[KEY_SUB_BOX] ?: false,
@@ -320,55 +324,11 @@ class AppSettingsRepository(private val context: Context) {
         )
     }
 
-
-    suspend fun setPlaybackMode(mode: PlaybackModeOption) {
-        context.settingsDataStore.edit { it[KEY_PLAYBACK_MODE] = mode.name }
-    }
-
-    suspend fun setRenderer(renderer: RendererOption) {
-        context.settingsDataStore.edit {
-            it[KEY_RENDERER] = renderer.name
-            it[KEY_RENDERER_MIGRATED_TO_AUTO] = true
-        }
-    }
-
-    suspend fun setGesturesEnabled(enabled: Boolean) {
-        context.settingsDataStore.edit { it[KEY_GESTURES_ENABLED] = enabled }
-    }
-
-    suspend fun setSkipSeconds(seconds: Int) {
-        context.settingsDataStore.edit { it[KEY_SKIP_SECONDS] = seconds }
-    }
-
-    suspend fun setBackgroundAudio(enabled: Boolean) {
-        context.settingsDataStore.edit { it[KEY_BACKGROUND_AUDIO] = enabled }
-    }
-
     suspend fun setShaderPreset(preset: ShaderPresetOption) {
         context.settingsDataStore.edit { it[KEY_SHADER_PRESET] = preset.name }
     }
 
-    suspend fun setPreferredAudioLanguages(langs: List<String>) {
-        context.settingsDataStore.edit { it[KEY_PREFERRED_AUDIO_LANGS] = langs.joinToString(",") }
-    }
-
-    suspend fun setPreferredSubtitleLanguages(langs: List<String>) {
-        context.settingsDataStore.edit { it[KEY_PREFERRED_SUB_LANGS] = langs.joinToString(",") }
-    }
-
-    suspend fun setSubtitleMode(mode: SubtitlePreferenceMode) {
-        context.settingsDataStore.edit { it[KEY_SUBTITLE_MODE] = mode.name }
-    }
-
-    suspend fun setSubtitleScale(v: Double) {
-        context.settingsDataStore.edit { it[KEY_SUB_SCALE] = com.vibeplayer.player.SubtitleStyle.normalizeScale(v) }
-    }
-
-    suspend fun setSubtitlePos(v: Int) {
-        context.settingsDataStore.edit { it[KEY_SUB_POS] = com.vibeplayer.player.SubtitleStyle.normalizePos(v) }
-    }
-
-    suspend fun setPictureAdjust(a: com.vibeplayer.player.PictureAdjust) {
+    suspend fun setPictureAdjust(a: PictureAdjust) {
         val n = a.normalized()
         context.settingsDataStore.edit {
             it[KEY_PICTURE_BRIGHTNESS] = n.brightness
@@ -388,10 +348,6 @@ class AppSettingsRepository(private val context: Context) {
 
     suspend fun setNightMode(on: Boolean) {
         context.settingsDataStore.edit { it[KEY_NIGHT_MODE] = on }
-    }
-
-    suspend fun setSubtitleAssOverride(on: Boolean) {
-        context.settingsDataStore.edit { it[KEY_SUB_ASS_OVERRIDE] = on }
     }
 
     /** Applies [change] to what is stored now, in one transaction: quick changes in a row all survive. */
@@ -438,10 +394,6 @@ class AppSettingsRepository(private val context: Context) {
             prefs[KEY_SHOW_REMAINING] = settings.showRemainingTime
             prefs[KEY_SECOND_SUB_LANG] = settings.secondSubtitleLanguage
         }
-    }
-
-    suspend fun setCollectSystemProfiles(enabled: Boolean) {
-        context.settingsDataStore.edit { it[KEY_COLLECT_SYSTEM_PROFILES] = enabled }
     }
 }
 

@@ -1,5 +1,7 @@
 package com.vibeplayer.player
 
+import java.util.Locale
+
 data class Track(
     val id: Int,
     val type: String, // "video", "audio", "sub"
@@ -55,7 +57,7 @@ object StatsText {
         else -> "${preset.displayName} ($passes ${if (passes == 1) "pass" else "passes"})"
     }
 
-    fun seconds(value: Double?): String = if (value == null) "n/a" else String.format(java.util.Locale.US, "%.3f s", value)
+    fun seconds(value: Double?): String = if (value == null) "n/a" else String.format(Locale.US, "%.3f s", value)
 }
 
 data class PlayerState(

@@ -3,34 +3,50 @@ package com.vibeplayer.ui.player
 import android.Manifest
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.lifecycle.Lifecycle
+import com.vibeplayer.data.prefs.PlaybackModeOption
+import com.vibeplayer.data.prefs.RendererOption
+import com.vibeplayer.playback.DeviceProfiler
+import com.vibeplayer.playback.FormatTableLoader
+import com.vibeplayer.playback.PlayQueue
+import com.vibeplayer.player.ClipInfo
+import com.vibeplayer.player.DebugMpvOptions
+import com.vibeplayer.player.MemoryBudget
+import com.vibeplayer.player.NativeLibs
+import com.vibeplayer.player.NetHints
+import com.vibeplayer.player.NetOptions
+import com.vibeplayer.player.Renderer
+import com.vibeplayer.player.ShaderPreset
+import com.vibeplayer.ui.theme.VibeTheme
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,7 +73,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -119,10 +134,10 @@ class PlayerActivity : ComponentActivity() {
     @Volatile private var pendingContentUri: Uri? = null
 
     /** P7-02: everything the first open needs from settings, computed on IO while the UI comes up. */
-    private class Startup(val config: PlaybackConfig, val preset: com.vibeplayer.player.ShaderPreset?)
+    private class Startup(val config: PlaybackConfig, val preset: ShaderPreset?)
     private var startupDeferred: Deferred<Startup>? = null
     private var contentDeferred: Deferred<Unit>? = null
-    private var openJob: kotlinx.coroutines.Job? = null
+    private var openJob: Job? = null
     private var currentIdentityKey: String? = null
     private var currentFolderKey: String? = null
 
@@ -223,15 +238,15 @@ class PlayerActivity : ComponentActivity() {
 
     private fun resolveConfig(
         appSettings: AppSettings,
-        clip: com.vibeplayer.player.ClipInfo? = null
+        clip: ClipInfo? = null
     ): PlaybackConfig =
         resolveConfig(appSettings.playbackMode, appSettings.renderer, clip, appSettings.softwareFormats)
 
     /** Null mode/renderer (no settings yet): keep what the service-owned engine runs. */
     private fun resolveConfig(
-        modeSetting: com.vibeplayer.data.prefs.PlaybackModeOption? = null,
-        rendererSetting: com.vibeplayer.data.prefs.RendererOption? = null,
-        clip: com.vibeplayer.player.ClipInfo? = null,
+        modeSetting: PlaybackModeOption? = null,
+        rendererSetting: RendererOption? = null,
+        clip: ClipInfo? = null,
         softwareFormats: Set<String> = emptySet()
     ): PlaybackConfig {
         val format = clip?.format
@@ -243,7 +258,7 @@ class PlayerActivity : ComponentActivity() {
             // runs, so reopening from the notification never flips a playing file's mode.
             else -> when {
                 modeSetting == null -> playerEngine.playbackConfig.mode
-                modeSetting == com.vibeplayer.data.prefs.PlaybackModeOption.QUALITY -> PlaybackMode.QUALITY
+                modeSetting == PlaybackModeOption.QUALITY -> PlaybackMode.QUALITY
                 else -> PlaybackMode.EFFICIENT
             }
         }
@@ -254,16 +269,16 @@ class PlayerActivity : ComponentActivity() {
             "gles", "opengl" -> RendererSetting.GLES
             "auto" -> RendererSetting.AUTO
             else -> when (rendererSetting) {
-                com.vibeplayer.data.prefs.RendererOption.VULKAN -> RendererSetting.VULKAN
-                com.vibeplayer.data.prefs.RendererOption.OPENGL -> RendererSetting.GLES
-                com.vibeplayer.data.prefs.RendererOption.AUTO -> RendererSetting.AUTO
+                RendererOption.VULKAN -> RendererSetting.VULKAN
+                RendererOption.OPENGL -> RendererSetting.GLES
+                RendererOption.AUTO -> RendererSetting.AUTO
                 null -> RendererSetting.AUTO
             }
         }
 
         val libMpvChoices = playerEngine.availableGpuApis.ifEmpty {
-            com.vibeplayer.player.PlayerEngine.cachedGpuApis.ifEmpty {
-                com.vibeplayer.player.PlayerEngine.getGpuApiChoices()
+            PlayerEngine.cachedGpuApis.ifEmpty {
+                PlayerEngine.getGpuApiChoices()
             }
         }
         val libMpvHasVulkan = libMpvChoices.any { it.equals("vulkan", ignoreCase = true) }
@@ -272,7 +287,7 @@ class PlayerActivity : ComponentActivity() {
             context = applicationContext,
             format = effectiveFormat,
             libMpvHasVulkan = libMpvHasVulkan
-        ) && !com.vibeplayer.player.PlayerEngine.sessionVulkanFailed
+        ) && !PlayerEngine.sessionVulkanFailed
 
         val resolvedProfile = if (format != null) {
             FormatProfileTable.resolve(
@@ -290,7 +305,7 @@ class PlayerActivity : ComponentActivity() {
             "path_a", "a" -> EfficientPath.PATH_A
             else -> EfficientPath.PATH_B
         }
-        com.vibeplayer.player.MemoryBudget.useLegacyCache =
+        MemoryBudget.useLegacyCache =
             com.vibeplayer.BuildConfig.DEBUG && intent.getBooleanExtra("legacy_cache", false) // P7-07 A/B
         // Debug-only test hooks (B-08 comparison): renderer probe and mpv log detail.
         val debugMsgLevel = if (com.vibeplayer.BuildConfig.DEBUG) {
@@ -304,7 +319,7 @@ class PlayerActivity : ComponentActivity() {
             intent.getStringExtra("profile")?.lowercase() == "fast"
         // Debug-only A/B hook (HEVC 10-bit 4K drop investigation, docs/BENCHMARK.md): extra mpv options.
         val debugMpvOptions = if (com.vibeplayer.BuildConfig.DEBUG) {
-            com.vibeplayer.player.DebugMpvOptions.parse(intent.getStringExtra("mpv_opts")).also {
+            DebugMpvOptions.parse(intent.getStringExtra("mpv_opts")).also {
                 if (it.options.isNotEmpty()) Log.i("VP", "Debug mpv_opts: ${it.options}")
                 if (it.rejected.isNotEmpty()) Log.w("VP", "Debug mpv_opts rejected (not in the allowlist): ${it.rejected}")
             }.options
@@ -323,8 +338,8 @@ class PlayerActivity : ComponentActivity() {
             if (probeVo in setOf("gpu", "gpu-next") && probeRenderer in setOf("vulkan", "opengl")) {
                 return PlaybackConfig(
                     mode = PlaybackMode.QUALITY,
-                    renderer = if (probeRenderer == "vulkan") com.vibeplayer.player.Renderer.VULKAN
-                    else com.vibeplayer.player.Renderer.GLES,
+                    renderer = if (probeRenderer == "vulkan") Renderer.VULKAN
+                    else Renderer.GLES,
                     voOverride = probeVo,
                     debugMsgLevel = debugMsgLevel,
                     shaderCacheDir = shaderCache,
@@ -337,9 +352,9 @@ class PlayerActivity : ComponentActivity() {
         }
 
         val effectiveRenderer = resolvedProfile?.renderer ?: when (targetRendererSetting) {
-            RendererSetting.VULKAN -> if (isVulkanAvailable) com.vibeplayer.player.Renderer.VULKAN else com.vibeplayer.player.Renderer.GLES
-            RendererSetting.GLES -> com.vibeplayer.player.Renderer.GLES
-            RendererSetting.AUTO -> if (mode == PlaybackMode.QUALITY && isVulkanAvailable) com.vibeplayer.player.Renderer.VULKAN else com.vibeplayer.player.Renderer.GLES
+            RendererSetting.VULKAN -> if (isVulkanAvailable) Renderer.VULKAN else Renderer.GLES
+            RendererSetting.GLES -> Renderer.GLES
+            RendererSetting.AUTO -> if (mode == PlaybackMode.QUALITY && isVulkanAvailable) Renderer.VULKAN else Renderer.GLES
         }
 
         return PlaybackConfig(
@@ -383,7 +398,7 @@ class PlayerActivity : ComponentActivity() {
             try {
                 contentResolver.takePersistableUriPermission(
                     uri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             } catch (e: Exception) {
                 Log.w("VP", "takePersistableUriPermission failed for $uri: ${e.message}")
@@ -415,8 +430,8 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!com.vibeplayer.player.NativeLibs.canRun) {
-            android.widget.Toast.makeText(this, "This build of Vibe Player does not run on this processor", android.widget.Toast.LENGTH_LONG).show()
+        if (!NativeLibs.canRun) {
+            Toast.makeText(this, "This build of Vibe Player does not run on this processor", Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -424,7 +439,7 @@ class PlayerActivity : ComponentActivity() {
         // Before the ViewModel exists: it decides whether the service may post a notification.
         PlaybackService.benchmarkRun = intent.getBooleanExtra("benchmark", false)
         PerfLog.mark("intent-received")
-        com.vibeplayer.playback.FormatTableLoader.loadAsync(this) // P6-06 table, background thread
+        FormatTableLoader.loadAsync(this) // P6-06 table, background thread
         // P7-02: touching the engine creates it and starts its mpv initialisation on its own thread,
         // in parallel with everything below. Thumbnail extraction (browser) waits until the first
         // frame is up so it does not compete with start-up.
@@ -457,7 +472,7 @@ class PlayerActivity : ComponentActivity() {
         lifecycleScope.launch {
             // The frame size and the rotation flag arrive as separate property changes: settle briefly so a
             // clip filmed upright does not turn to landscape and straight back.
-            @OptIn(kotlinx.coroutines.FlowPreview::class)
+            @OptIn(FlowPreview::class)
             kotlinx.coroutines.flow.combine(playerEngine.state, rotationMode) { state, mode ->
                 mode.orientationFor(state.videoWidth, state.videoHeight)
             }.distinctUntilChanged().debounce(150L).collect { targetOrientation ->
@@ -486,7 +501,7 @@ class PlayerActivity : ComponentActivity() {
         // Listen for engine on-screen messages (e.g. Vulkan fallback)
         lifecycleScope.launch {
             playerEngine.onScreenMessage.collect { msg ->
-                android.widget.Toast.makeText(this@PlayerActivity, msg, android.widget.Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@PlayerActivity, msg, Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -536,7 +551,7 @@ class PlayerActivity : ComponentActivity() {
             val equalizer by viewModel.equalizer.collectAsState()
             val showRemainingTime by viewModel.showRemainingTime.collectAsState()
             val subtitleStyle by viewModel.subtitleStyle.collectAsState()
-            val queue by com.vibeplayer.playback.PlayQueue.shared.items.collectAsState()
+            val queue by PlayQueue.shared.items.collectAsState()
             val currentRotation by rotationMode.collectAsState()
             // A lower boost setting takes effect at once (the level may now be past the new top).
             // Only mpv's volume is lowered: the media volume is never raised here (the first value can be
@@ -585,7 +600,7 @@ class PlayerActivity : ComponentActivity() {
                 showDebugOverlay = false
             }
 
-            com.vibeplayer.ui.theme.VibeTheme {
+            VibeTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = Color.Black
@@ -783,10 +798,10 @@ class PlayerActivity : ComponentActivity() {
     private fun startStartupWork(engine: PlayerEngine) {
         startupDeferred = lifecycleScope.async(Dispatchers.IO) {
             val modeHint = startupHints.getString("mode", null)?.let {
-                runCatching { com.vibeplayer.data.prefs.PlaybackModeOption.valueOf(it) }.getOrNull()
+                runCatching { PlaybackModeOption.valueOf(it) }.getOrNull()
             }
             val rendererHint = startupHints.getString("renderer", null)?.let {
-                runCatching { com.vibeplayer.data.prefs.RendererOption.valueOf(it) }.getOrNull()
+                runCatching { RendererOption.valueOf(it) }.getOrNull()
             }
             val videoPath = currentVideoPath
             val targetKey = currentIdentityKey
@@ -794,7 +809,7 @@ class PlayerActivity : ComponentActivity() {
                 VideoFormatDetector.detectClip(applicationContext, videoPath, targetKey)
             } else null
             // Normally loaded by onCreate's background thread already; reads the decoders once per ROM build.
-            com.vibeplayer.playback.DeviceProfiler.ensure(applicationContext)
+            DeviceProfiler.ensure(applicationContext)
             val softwareHint = startupHints.getStringSet("software", null).orEmpty()
             val hinted = resolveConfig(modeHint, rendererHint, detectedClip, softwareHint)
             // false: the handle exists already (running session, or init stopped waiting). No
@@ -817,16 +832,16 @@ class PlayerActivity : ComponentActivity() {
         contentDeferred = lifecycleScope.async(Dispatchers.IO) { resolveContentOnIo() }
     }
 
-    private fun computeStartup(settings: AppSettings, clip: com.vibeplayer.player.ClipInfo? = null): Startup {
+    private fun computeStartup(settings: AppSettings, clip: ClipInfo? = null): Startup {
         val shaderArg = intent.getStringExtra("shader") ?: intent.getStringExtra("shader_preset")
         val preset = when (shaderArg?.lowercase()) {
-            "anime4k_a", "a" -> com.vibeplayer.player.ShaderPreset.ANIME4K_A
-            "anime4k_b", "b" -> com.vibeplayer.player.ShaderPreset.ANIME4K_B
-            "anime4k_c", "c" -> com.vibeplayer.player.ShaderPreset.ANIME4K_C
-            "snapdragon_gsr", "gsr" -> com.vibeplayer.player.ShaderPreset.SNAPDRAGON_GSR
-            "fsrcnnx" -> com.vibeplayer.player.ShaderPreset.FSRCNNX
-            "ravu" -> com.vibeplayer.player.ShaderPreset.RAVU
-            "none" -> com.vibeplayer.player.ShaderPreset.NONE
+            "anime4k_a", "a" -> ShaderPreset.ANIME4K_A
+            "anime4k_b", "b" -> ShaderPreset.ANIME4K_B
+            "anime4k_c", "c" -> ShaderPreset.ANIME4K_C
+            "snapdragon_gsr", "gsr" -> ShaderPreset.SNAPDRAGON_GSR
+            "fsrcnnx" -> ShaderPreset.FSRCNNX
+            "ravu" -> ShaderPreset.RAVU
+            "none" -> ShaderPreset.NONE
             else -> null
         }
         return Startup(resolveConfig(settings, clip), preset)
@@ -844,7 +859,7 @@ class PlayerActivity : ComponentActivity() {
         if (it < 0f) 0.5f else it
     }
 
-    override fun onNewIntent(intent: android.content.Intent) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         // singleTop: a benchmark launch can arrive here, and a normal open (notification, browser) after
@@ -942,7 +957,7 @@ class PlayerActivity : ComponentActivity() {
                 pendingContentUri = null
             } else {
                 path.removePrefix("fdclose://").takeIf { path.startsWith("fdclose://") }?.toIntOrNull()
-                    ?.let { runCatching { android.os.ParcelFileDescriptor.adoptFd(it).close() } }
+                    ?.let { runCatching { ParcelFileDescriptor.adoptFd(it).close() } }
             }
         } else if (!currentVideoPath.startsWith("fdclose://")) {
             val file = File(currentVideoPath)
@@ -981,13 +996,13 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** P13: sign-in / IPTV headers and the live flag the network browser put on the intent. */
-    private fun netHintsFrom(intent: Intent): com.vibeplayer.player.NetHints? {
+    private fun netHintsFrom(intent: Intent): NetHints? {
         val headers = intent.getStringArrayListExtra(EXTRA_NET_HEADERS).orEmpty()
         val ua = intent.getStringExtra(EXTRA_NET_USER_AGENT)
         val referrer = intent.getStringExtra(EXTRA_NET_REFERRER)
         val live = intent.getBooleanExtra(EXTRA_NET_LIVE, false)
         if (headers.isEmpty() && ua == null && referrer == null && !live) return null
-        return com.vibeplayer.player.NetHints(headers, ua, referrer, live)
+        return NetHints(headers, ua, referrer, live)
     }
 
     private fun queryDisplayName(uri: Uri): String {
@@ -1023,7 +1038,7 @@ class PlayerActivity : ComponentActivity() {
     private fun checkPermissionAndProceed() {
         val dataUri = intent.data
         // content:// carries its own grant; a stream URL (P13) needs no storage permission.
-        if (dataUri != null && (dataUri.scheme == "content" || com.vibeplayer.player.NetOptions.isUrl(dataUri.toString()))) {
+        if (dataUri != null && (dataUri.scheme == "content" || NetOptions.isUrl(dataUri.toString()))) {
             tryStartPlayback()
             return
         }
@@ -1132,9 +1147,9 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private fun windowBounds(): android.graphics.Rect =
+    private fun windowBounds(): Rect =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) windowManager.currentWindowMetrics.bounds
-        else android.graphics.Rect(0, 0, window.decorView.width, window.decorView.height)
+        else Rect(0, 0, window.decorView.width, window.decorView.height)
 
     fun enterPip() {
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
@@ -1223,13 +1238,13 @@ class PlayerActivity : ComponentActivity() {
                     action.startsWith("shader:") -> {
                         val name = action.substringAfter("shader:").lowercase()
                         val preset = when (name) {
-                            "none" -> com.vibeplayer.player.ShaderPreset.NONE
-                            "anime4k_a", "a" -> com.vibeplayer.player.ShaderPreset.ANIME4K_A
-                            "anime4k_b", "b" -> com.vibeplayer.player.ShaderPreset.ANIME4K_B
-                            "anime4k_c", "c" -> com.vibeplayer.player.ShaderPreset.ANIME4K_C
-                            "snapdragon_gsr", "gsr" -> com.vibeplayer.player.ShaderPreset.SNAPDRAGON_GSR
-                            "fsrcnnx" -> com.vibeplayer.player.ShaderPreset.FSRCNNX
-                            "ravu" -> com.vibeplayer.player.ShaderPreset.RAVU
+                            "none" -> ShaderPreset.NONE
+                            "anime4k_a", "a" -> ShaderPreset.ANIME4K_A
+                            "anime4k_b", "b" -> ShaderPreset.ANIME4K_B
+                            "anime4k_c", "c" -> ShaderPreset.ANIME4K_C
+                            "snapdragon_gsr", "gsr" -> ShaderPreset.SNAPDRAGON_GSR
+                            "fsrcnnx" -> ShaderPreset.FSRCNNX
+                            "ravu" -> ShaderPreset.RAVU
                             else -> null
                         }
                         if (preset != null) {
@@ -1296,7 +1311,7 @@ class PlayerActivity : ComponentActivity() {
             // arrives while still started; screen-off keeps PiP mode. The activity is not destroyed
             // by the system then and its binding kept the paused service in the foreground with a
             // stale notification: end the session and finish.
-            if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                 Log.i("VP", "Mini player closed -> ending the session and finishing")
                 PlaybackService.currentInstance?.stopFromUser()
                 finish()
@@ -1376,7 +1391,7 @@ class PlayerActivity : ComponentActivity() {
             // Tell it apart from the user closing the mini player by the screen state: with the
             // screen off and background audio on, keep playing (the foreground service keeps the
             // audio alive); a mini player closed by the user pauses as before.
-            val screenOff = !getSystemService(android.os.PowerManager::class.java).isInteractive
+            val screenOff = !getSystemService(PowerManager::class.java).isInteractive
             if (screenOff && viewModel.isBackgroundAudioEnabled()) {
                 Log.i("VP", "PiP stopped by screen-off -> background audio is on, continuing playback")
             } else {

@@ -30,13 +30,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import com.vibeplayer.R
+import com.vibeplayer.playback.FolderShow
+import com.vibeplayer.player.DeviceProfile
 import com.vibeplayer.player.PictureAdjust
 import com.vibeplayer.playback.SleepTimer
+import com.vibeplayer.player.ShaderPreset
+import com.vibeplayer.player.ShaderUi
+import com.vibeplayer.player.VideoFormat
 import kotlinx.coroutines.delay
 
 /** P12-04: speed and auto-skip saved for the folder (a show), and the setters. */
 data class FolderShowControls(
-    val show: com.vibeplayer.playback.FolderShow = com.vibeplayer.playback.FolderShow(),
+    val show: FolderShow = FolderShow(),
     val currentSpeed: Double = 1.0,
     val onSetSpeed: (Float?) -> Unit = {},
     val onSetAutoSkip: (Boolean?) -> Unit = {}
@@ -44,10 +50,10 @@ data class FolderShowControls(
 
 /** P12-08: switch the shader preset while watching and compare with the original picture. */
 data class ShaderControls(
-    val ui: com.vibeplayer.player.ShaderUi = com.vibeplayer.player.ShaderUi(),
+    val ui: ShaderUi = ShaderUi(),
     val qualityMode: Boolean = false,
     val vulkan: Boolean = false,
-    val onSelect: (com.vibeplayer.player.ShaderPreset) -> Unit = {},
+    val onSelect: (ShaderPreset) -> Unit = {},
     val onCompare: (Boolean) -> Unit = {},
     val onSwitchToQuality: (() -> Unit)? = null
 )
@@ -57,8 +63,8 @@ data class DecoderControls(val software: Boolean, val onSet: (Boolean) -> Unit) 
     companion object {
         /** Null when there is no choice: this phone decodes the format in software only. */
         fun of(
-            hardwareActive: Boolean, softwareChosen: Boolean, format: com.vibeplayer.player.VideoFormat,
-            device: com.vibeplayer.player.DeviceProfile?, onSet: (Boolean) -> Unit
+            hardwareActive: Boolean, softwareChosen: Boolean, format: VideoFormat,
+            device: DeviceProfile?, onSet: (Boolean) -> Unit
         ): DecoderControls? {
             if (!hardwareActive && !softwareChosen && device?.decoders?.containsKey(format) != true) return null
             return DecoderControls(software = !hardwareActive, onSet = onSet)
@@ -158,7 +164,7 @@ fun MoreSheet(
                 },
                 isSelected = abLoopAMs != null,
                 onClick = onCycleAbLoop,
-                icon = com.vibeplayer.R.drawable.ic_timer,
+                icon = R.drawable.ic_timer,
                 modifier = Modifier.semantics {
                     contentDescription = "ab_repeat"
                     testTag = "ab_repeat"
@@ -171,7 +177,7 @@ fun MoreSheet(
                 subtitle = if (loopFile) "On" else "Off",
                 isSelected = loopFile,
                 onClick = onToggleLoopFile,
-                icon = com.vibeplayer.R.drawable.ic_replay,
+                icon = R.drawable.ic_replay,
                 modifier = Modifier.semantics {
                     contentDescription = "loop_file"
                     testTag = "loop_file"
@@ -185,7 +191,7 @@ fun MoreSheet(
                     subtitle = if (bookmarkCount == 0) "Save spots in this video" else "$bookmarkCount saved",
                     isSelected = false,
                     onClick = onOpenBookmarks,
-                    icon = com.vibeplayer.R.drawable.ic_bookmarks,
+                    icon = R.drawable.ic_bookmarks,
                 modifier = Modifier.semantics {
                         contentDescription = "bookmarks"
                         testTag = "bookmarks"
@@ -200,7 +206,7 @@ fun MoreSheet(
                     subtitle = if (queueSize == 1) "1 video plays after this one" else "$queueSize videos play after this one",
                     isSelected = false,
                     onClick = onOpenQueue,
-                    icon = com.vibeplayer.R.drawable.ic_playlist_play,
+                    icon = R.drawable.ic_playlist_play,
                     modifier = Modifier.semantics {
                         contentDescription = "queue"
                         testTag = "queue"
@@ -215,7 +221,7 @@ fun MoreSheet(
                     subtitle = if (decoder.software) "Software: tap for hardware" else "Hardware: tap for software",
                     isSelected = decoder.software,
                     onClick = { decoder.onSet(!decoder.software) },
-                    icon = com.vibeplayer.R.drawable.ic_video_settings,
+                    icon = R.drawable.ic_video_settings,
                     modifier = Modifier.semantics {
                         contentDescription = "video_decoder"
                         testTag = "video_decoder"
@@ -238,7 +244,7 @@ fun MoreSheet(
                 subtitle = rotationMode.label + if (rotationMode == RotationMode.AUTO) " (follows the video)" else "",
                 isSelected = rotationMode != RotationMode.AUTO,
                 onClick = onCycleRotation,
-                icon = com.vibeplayer.R.drawable.ic_screen_rotation,
+                icon = R.drawable.ic_screen_rotation,
                 modifier = Modifier.semantics {
                     contentDescription = "rotate"
                     testTag = "rotate"
@@ -329,7 +335,7 @@ private fun FolderShowSection(c: FolderShowControls) {
             val folderSpeed = c.show.speed
             when {
                 folderSpeed != null && folderSpeed == speed ->
-                    PanelChip(text = "Speed ${HoldGesture.label(speed.toDouble())} for all", icon = com.vibeplayer.R.drawable.ic_check, selected = true, tag = "folder_speed_clear",
+                    PanelChip(text = "Speed ${HoldGesture.label(speed.toDouble())} for all", icon = R.drawable.ic_check, selected = true, tag = "folder_speed_clear",
                         onClick = { c.onSetSpeed(null) })
                 speed != 1f ->
                     PanelChip(text = "Use ${HoldGesture.label(speed.toDouble())} for all", tag = "folder_speed_set",
@@ -373,22 +379,22 @@ private fun ShaderSection(c: ShaderControls) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            com.vibeplayer.player.ShaderPreset.entries.forEach { p ->
+            ShaderPreset.entries.forEach { p ->
                 val label = when (p) {
-                    com.vibeplayer.player.ShaderPreset.NONE -> "Off"
-                    com.vibeplayer.player.ShaderPreset.ANIME4K_A -> "Anime4K A"
-                    com.vibeplayer.player.ShaderPreset.ANIME4K_B -> "Anime4K B"
-                    com.vibeplayer.player.ShaderPreset.ANIME4K_C -> "Anime4K C"
-                    com.vibeplayer.player.ShaderPreset.SNAPDRAGON_GSR -> "GSR"
-                    com.vibeplayer.player.ShaderPreset.FSRCNNX -> "FSRCNNX"
-                    com.vibeplayer.player.ShaderPreset.RAVU -> "RAVU"
+                    ShaderPreset.NONE -> "Off"
+                    ShaderPreset.ANIME4K_A -> "Anime4K A"
+                    ShaderPreset.ANIME4K_B -> "Anime4K B"
+                    ShaderPreset.ANIME4K_C -> "Anime4K C"
+                    ShaderPreset.SNAPDRAGON_GSR -> "GSR"
+                    ShaderPreset.FSRCNNX -> "FSRCNNX"
+                    ShaderPreset.RAVU -> "RAVU"
                 }
                 PanelChip(text = label, selected = p == preset, tag = "shader_${p.name.lowercase()}", onClick = { c.onSelect(p) })
             }
-            if (preset != com.vibeplayer.player.ShaderPreset.NONE && c.qualityMode) {
+            if (preset != ShaderPreset.NONE && c.qualityMode) {
                 PanelChip(
                     text = if (c.ui.showingOriginal) "Showing original" else "Compare",
-                    icon = com.vibeplayer.R.drawable.ic_compare,
+                    icon = R.drawable.ic_compare,
                     selected = c.ui.showingOriginal,
                     tag = "shader_compare",
                     onClick = { c.onCompare(!c.ui.showingOriginal) }
@@ -396,7 +402,7 @@ private fun ShaderSection(c: ShaderControls) {
             }
         }
         val note = when {
-            preset == com.vibeplayer.player.ShaderPreset.NONE -> null
+            preset == ShaderPreset.NONE -> null
             !c.qualityMode -> "Shaders run in Quality mode only"
             preset.vulkanOnly && !c.vulkan -> "${if (preset.isAnime4K) "Anime4K" else preset.displayName} needs the Vulkan renderer"
             else -> null

@@ -1,7 +1,6 @@
 package com.vibeplayer.player
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubtitleSyncTest {
@@ -12,12 +11,6 @@ class SubtitleSyncTest {
         assertEquals(SyncDelay.MAX_MS, SyncDelay.step(SyncDelay.MAX_MS, 1))
         assertEquals(-SyncDelay.MAX_MS, SyncDelay.step(-SyncDelay.MAX_MS, -1))
         assertEquals(50, SyncDelay.step(0, 7))
-    }
-
-    @Test fun optionsOnlyForNonZero() {
-        assertTrue(SyncDelay.loadOptions(0, 0).isEmpty())
-        assertEquals(listOf("sub-delay=0.150"), SyncDelay.loadOptions(150, 0))
-        assertEquals(listOf("sub-delay=-0.050", "audio-delay=1.250"), SyncDelay.loadOptions(-50, 1250))
     }
 
     @Test fun formatSign() {

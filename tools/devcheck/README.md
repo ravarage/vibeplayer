@@ -60,17 +60,35 @@ streams, pipes/redirects) raises `Refused` and the check FAILs.
 | p11_anime4k_gles | quality + GLES + Anime4K A: no Anime4K shader is applied (Vulkan-only), no compile error, picture moves |
 | p11_anime4k_vulkan | quality + Vulkan + Anime4K A: the chain includes Clamp_Highlights, no compile error, picture moves |
 | p11_panels_look | screenshots of the subtitle and speed panels (a human looks: right side, video visible) |
+| p12_rotated_clip | A clip filmed upright (stored landscape, rotate=90) opens in portrait (P12, auto-rotate) |
+| p12_resume_chip | Reopening a file shows 'Resumed at ... Start over'; Start over goes to 0 (P12-01) |
+| p12_up_next | End of a file: 'Up next' card; Cancel stays; the countdown then plays the next file (P12-02) |
+| p12_sub_line | Subtitles panel: Previous / Next line jump between subtitle lines (P12) |
+| p12_bookmarks | More > Bookmarks: add one here, it is listed, delete removes it (P12-03) |
+| p12_folder_speed | Whole folder: 'Use 1.5x for all' gives a file without its own speed 1.5x (P12-04) |
+| p12_shader_switch | More > Shaders: pick GSR while playing, Compare bypasses it, the setting is put back (P12-08) |
+| p12_folder_lang | Audio language chosen in one file of a folder is used for a new file there (was the skipped folder_track_memory) |
+| p13_http_link | A video link (http) plays, with the network cache, and seeking works (Range requests) (P13) |
+| p13_hls | An HLS stream (.m3u8, as IPTV and many sites serve) plays (P13) |
+| p13_folder_next | Network > web folder link: the folder lists, a file plays, next plays the following file, its subtitle is offered (P13) |
+| p13_m3u_channels | Network > M3U link: groups and channels list, a channel plays with its user agent (P13) |
+| p14_library | Home switches between grid and list; settings search finds a row (P14) |
+| p14_second_sub | Subtitles > Second subtitle shows another track at the top; Off removes it (P14) |
+| p14_sub_style | Subtitles > Style changes the look on the video at once (P14) |
+| p14_time_left | Tapping the length at the seek bar shows the time left (P14) |
+| p14_queue | A video queued from the library plays before the next file of the folder (P14) |
+| p15_decoder | More > Video decoder switches the playing file to software and back (P15) |
 | no_fatal | no `FATAL EXCEPTION` / `ANR in com.vibeplayer` / native crash seen in logcat or the crash buffer (scanned before every logcat clear and after each check) |
 
 Manual (printed in summary.md, never faked): pinch zoom, haptics, audio quality.
 
 ## Known weak spots
-Written without the phone in hand; first real run will need tuning.
+The checks up to P13 have run on the POCO X5 Pro 5G; the P14 to P17 ones were written without the phone.
 - Double tap uses two concurrent `input tap` processes to land inside the 250 ms window; the gap is not controllable, hence 3 tries.
 - Nearly every UI action depends on `uiautomator dump`; it can fail while a SurfaceView updates. The code falls back to dp-based coordinates for the top bar and centre buttons, but track/speed sheet rows and the browser have no fallback (SKIP/FAIL with the reason).
 - Compose track rows must appear as clickable nodes in the dump; if they do not, track checks SKIP.
 - hwdec, dwidth/dheight, speed and duration come from the debug-only `onPropertyChange` log. On a release build those checks degrade to SKIP or weaker evidence.
-- PiP bounds parsing is written against several `dumpsys` formats but not verified on Android 17.
+- PiP bounds are parsed from several `dumpsys` formats, with the app's own `PiP bounds=` log line as a fallback.
 - Brightness is only restored by an opposite swipe (the app-level window brightness is not read back).
 - Pixel tests cannot tell correct from wrong colours or ASS styling.
 
@@ -95,7 +113,7 @@ The app provides the following hooks for devcheck and automated testing, with de
    - `debug_overlay` (boolean): Force debug performance overlay visible.
 4. Debug broadcast receiver (`DebugActionReceiver`, permission-guarded with `DUMP` or registered with `RECEIVER_NOT_EXPORTED`):
    Targeting `com.vibeplayer` (`am broadcast -p com.vibeplayer -a com.vibeplayer.DEBUG_ACTION --es action <action>`), supporting actions:
-   - `pause`, `play`, `toggle_pause`, `next`, `prev`, `seek` (`--el pos_ms <ms>`), `aspect`, `speed` (`--ef speed <float>`), `double_tap` (`--es side left|right`), and `shader:<preset>` (`none|anime4k_a|anime4k_b|anime4k_c|snapdragon_gsr`, applied to the running engine without reloading the file; used for the P8-01 same-frame shader check).
+   - `pause`, `play`, `toggle_pause`, `next`, `prev`, `seek` (`--el pos_ms <ms>`), `aspect`, `speed` (`--ef speed <float>`), `double_tap` (`--es side left|right`), and `shader:<preset>` (`none|anime4k_a|anime4k_b|anime4k_c|snapdragon_gsr|fsrcnnx|ravu`, applied to the running engine without reloading the file; used for the P8-01 same-frame shader check).
 
 5. PiP rectangle logging: logs `PiP bounds=l,t,r,b` and `sourceRectHint` upon PiP param update and enter/exit. Used by devcheck as a fallback when dumpsys bounds parsing fails.
 6. Thumbnail bind logging: logs `thumb=ok|black|missing name=` under tag `VP` when thumbnails are loaded or displayed.

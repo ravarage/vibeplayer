@@ -9,7 +9,10 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
 import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
 import android.util.Log
+import com.vibeplayer.playback.PlaybackService
 import com.vibeplayer.player.MpvNative
 import com.vibeplayer.player.PlaybackConfig
 import com.vibeplayer.player.PlayerEngine
@@ -312,11 +315,11 @@ object BenchmarkRunner {
      */
     private suspend fun endBenchmarkMode() {
         for (i in 1..50) {
-            if (com.vibeplayer.playback.PlaybackService.currentInstance == null) break
+            if (PlaybackService.currentInstance == null) break
             delay(100L)
         }
         kotlinx.coroutines.withContext(Dispatchers.Main) {
-            com.vibeplayer.playback.PlaybackService.benchmarkRun = false
+            PlaybackService.benchmarkRun = false
         }
         Log.i("VP", "Benchmark: run over, benchmark mode off (service gone: ${com.vibeplayer.playback.PlaybackService.currentInstance == null})")
     }
@@ -333,7 +336,7 @@ object BenchmarkRunner {
 
     private fun readClkTck(): Long {
         return try {
-            android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK)
+            Os.sysconf(OsConstants._SC_CLK_TCK)
         } catch (_: Throwable) {
             100L
         }.coerceAtLeast(1L)

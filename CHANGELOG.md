@@ -51,6 +51,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - The back arrow in a remote folder kept the search text.
 - "No video folders" flashed at start before the library had loaded.
 
+### Developer
+- Cleanup (P18): code nothing used is gone, docs match the app again, the licences of the network libraries are listed.
+
 ## [0.9.0] - 2026-10-23 (versionCode 7)
 
 Device pass on the POCO X5 Pro 5G (2026-10-23): full devcheck, network checks, 30 min stability and shader runs.

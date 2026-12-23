@@ -21,11 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,10 +102,10 @@ fun GestureLayer(
     val latestOnHoldStart by rememberUpdatedState(onHoldStart)
     val latestOnHoldEnd by rememberUpdatedState(onHoldEnd)
     var heldSpeed by remember { mutableStateOf<Double?>(null) }
-    val currentLocalZoom = remember(zoomState) { java.util.concurrent.atomic.AtomicReference(zoomState.value) }
+    val currentLocalZoom = remember(zoomState) { AtomicReference(zoomState.value) }
     LaunchedEffect(zoomState) { zoomState.collect { currentLocalZoom.set(it) } }
-    val currentLocalPanX = remember { java.util.concurrent.atomic.AtomicReference(0.0) }
-    val currentLocalPanY = remember { java.util.concurrent.atomic.AtomicReference(0.0) }
+    val currentLocalPanX = remember { AtomicReference(0.0) }
+    val currentLocalPanY = remember { AtomicReference(0.0) }
     var initialPinchDistance by remember { mutableFloatStateOf(0f) }
     var initialPinchCenter by remember { mutableStateOf(Offset.Zero) }
     var baseZoom by remember { mutableFloatStateOf(0f) }
@@ -129,7 +129,6 @@ fun GestureLayer(
     var swipeSeekDeltaSeconds by remember { mutableStateOf(0L) }
     var swipeSeekTargetMs by remember { mutableStateOf(0L) }
     var totalSwipeDx by remember { mutableFloatStateOf(0f) }
-    var lastPreviewSeekTime by remember { mutableStateOf(0L) }
     var showSwipeSeekIndicator by remember { mutableStateOf(false) }
     var hideSwipeSeekJob by remember { mutableStateOf<Job?>(null) }
 

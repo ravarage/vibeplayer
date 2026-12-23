@@ -1,5 +1,7 @@
 package com.vibeplayer.player
 
+import java.util.Locale
+
 /** A-B repeat steps: set A, then B, then clear. */
 object AbLoop {
 
@@ -22,5 +24,5 @@ object AbLoop {
         if (a != null && b != null) seconds(a) to seconds(b) else "no" to "no"
 
     /** mpv seconds with millisecond precision. */
-    fun seconds(ms: Long): String = String.format(java.util.Locale.US, "%.3f", ms / 1000.0)
+    fun seconds(ms: Long): String = String.format(Locale.US, "%.3f", ms / 1000.0)
 }

@@ -26,7 +26,7 @@ Source of truth for task status is `PROGRESS.md` and `TASKS.md`; this is a summa
   1080p, GPU-bound; the others drop none).
 - P9-01: tuned native libraries (`-mcpu=cortex-a78`, ThinLTO) ship as the default.
 - P10: frame-rate vote, thermal step-down, display cutout, back handling, exit diagnostics (debug builds only),
-  ProfilingManager triggers (P10-07).
+  ProfilingManager triggers (P10-07), experimental HDR output on Vulkan (P10-09), Android 17 background-audio rules (P10-10).
 - P11: subtitle folders and encodings, Unicode first (P11-04: Kurdish, Arabic, Japanese, BOM-less UTF-16),
   sleep timer, A-B repeat, loop and rotate (P11-05), frame step (P11-06), compact panels and portrait top bar
   (P11-08).
@@ -56,6 +56,10 @@ Source of truth for task status is `PROGRESS.md` and `TASKS.md`; this is a summa
 
 - P14-01..06 new library, settings pages, icons, queue, second subtitle, subtitle style panel, resume shortcut and
   tile (0.10.0): nothing of it has run on the phone yet; tools/shower_check.sh first.
+- P15-01..05 best setup for each phone, hardware AV1, hardware / software choice, one APK for every 64-bit processor
+  (0.10.0): needs the POCO and, for most of it, a phone with another chip.
+- P16-01, P17-02 app for Linux phones with the Android app's screens (0.10.0): run on a PC only.
+- P17-01 Android 8 and newer (0.10.0): needs shower_check on the POCO and a phone with an older Android.
 
 ## Planned
 
@@ -74,7 +78,8 @@ After the checks above, in this order if wanted:
   in 20 cold opens on the default copy-back row, 4 in 20 on zero-copy). The watchdog abandons the stuck handle
   and reopens the file within 6 to 10 s; none stayed black in 160 test opens, and no ANR in the
   60-open run that recorded it. The stall itself is not fixed.
-- Anime4K runs on Vulkan only: the Adreno OpenGL ES compiler rejects its passes (a notice is shown instead).
+- Anime4K, FSRCNNX and RAVU run on Vulkan only (a notice is shown instead on OpenGL ES): the Adreno OpenGL ES compiler
+  rejects the Anime4K passes.
 - Anime4K A and B drop about 13 frames/s on 1080p even on Vulkan (GPU-bound, P8-04); the lighter presets are
   smooth.
 - With renderer set to Vulkan, 4K clips keep copy-back and drop frames (needed for experimental HDR output);
@@ -87,8 +92,6 @@ After the checks above, in this order if wanted:
 
 ## Ideas
 
-minSdk stays 37 (Android 17): the app is built for one phone and one OS version and uses Android 17 APIs.
-
 Network playback (links, SFTP, SMB, FTP, WebDAV, DLNA as a client, M3U / IPTV) is in scope since 2026-10-21 (P13).
 Casting (Chromecast, DLNA send-to-TV) stays a non-goal (SPEC.md), decided with the owner 2026-10-20: on a TV the TV decodes
 and renders, so styled ASS, the shaders and the tuned decoding do not apply; the Google Cast library is closed
@@ -96,23 +99,12 @@ source, which clashes with the GPL build; and the app cannot transcode (encoders
 Android's screen cast (mirrors the player as it looks, ASS and shaders included). DLNA "send to TV" would be the
 clean option if ever wanted, for files the TV plays itself.
 
-
 - An LGPL build option without GPL-only FFmpeg components.
 - Testing on more devices (hardware AV1 and per-phone choices are in since P15, untested on other phones).
 
-## Platform features deferred from the Android 17 research (2026-10-15)
+## Left from the Android 17 research (2026-10-15)
 
-Implemented as P10-01..05 (frame-rate vote, thermal step-down, display cutout, back handling, exit
-diagnostics). Not yet scheduled:
+The rest became P10-01..10. ADPF hints (P10-06) are closed on this phone, which does not support them.
 
-- Android 17 background-audio hardening: test with `adb shell cmd audio set-enable-hardening enable`
-  (then `throw`) that screen-off playback and resume from the notification or a media key still produce
-  audio; consider moving to Media3 `MediaSessionService` (the documented route). Needs the phone.
-- ADPF hint session (`PerformanceHintManager`, `setPreferPowerEfficiency`) for the mpv render, demux and
-  dav1d threads: may reduce AV1 4K drops or power; vendor-dependent. Implemented behind a setting (default
-  off) as P10-06; closed as won't do on this phone (no ADPF support, 2026-10-20).
-- FFmpeg MediaCodec wrapper patch: set `priority=0` and `frame-rate`, then check whether the 2x
-  operating-rate hint can be lowered for the same zero drops at less power. Needs a battery A/B.
-- HDR output (`setDesiredHdrHeadroom`, `COLOR_MODE_HDR`): depends on mpv/libplacebo Android HDR support;
-  speculative.
-- `ProfilingManager` triggers (API 37) to capture traces of rare stalls: done as P10-07.
+- FFmpeg MediaCodec wrapper patch: set `priority=0` and `frame-rate`, then check whether the 2x operating-rate hint can be
+  lowered for the same zero drops at less power. Needs a battery A/B.

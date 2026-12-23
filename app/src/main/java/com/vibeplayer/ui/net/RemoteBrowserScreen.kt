@@ -40,8 +40,10 @@ import com.vibeplayer.net.MediaNames
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.NetSource
 import com.vibeplayer.net.RemoteEntry
+import com.vibeplayer.net.RemoteSession
 import com.vibeplayer.ui.common.EmptyState
 import com.vibeplayer.ui.common.IconAction
+import java.util.concurrent.CancellationException
 
 /**
  * P13: browses one network source: folders open in place (Back goes up), videos and channels play with
@@ -51,7 +53,7 @@ import com.vibeplayer.ui.common.IconAction
 @Composable
 fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Unit) {
     val context = LocalContext.current
-    val session = remember(source) { com.vibeplayer.net.RemoteSession(repo, source) }
+    val session = remember(source) { RemoteSession(repo, source) }
     val stack = remember { mutableStateListOf<Pair<String, String>>() } // (path, title)
     var entries by remember { mutableStateOf<List<RemoteEntry>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -71,7 +73,7 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
             val result = session.list(stack.lastOrNull()?.first)
             if (stack.isEmpty()) stack.add(result.second to source.name)
             entries = result.first
-        } catch (e: java.util.concurrent.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w("VP-Net", "Listing ${source.name} failed: ${e.message}")

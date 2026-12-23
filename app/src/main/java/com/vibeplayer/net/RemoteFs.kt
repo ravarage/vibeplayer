@@ -1,6 +1,9 @@
 package com.vibeplayer.net
 
 import java.io.Closeable
+import java.io.EOFException
+import java.io.IOException
+import java.io.InputStream
 
 /** A connected network source that lists folders (P13). Blocking; IO thread only. */
 interface RemoteFs : Closeable {
@@ -30,11 +33,11 @@ interface ReadableFs : RemoteFs {
  * keeps the stream while reads continue where the last one ended, reopens it after a seek.
  */
 abstract class ReopeningReader : RandomReader {
-    private var stream: java.io.InputStream? = null
+    private var stream: InputStream? = null
     private var position = -1L
 
-    protected abstract fun openAt(offset: Long): java.io.InputStream
-    protected open fun closeStream(s: java.io.InputStream) = s.close()
+    protected abstract fun openAt(offset: Long): InputStream
+    protected open fun closeStream(s: InputStream) = s.close()
 
     /** Replaces a dropped connection (idle timeout, Wi-Fi back); called once before a retry. */
     protected open fun reconnect() {}
@@ -43,8 +46,8 @@ abstract class ReopeningReader : RandomReader {
     override fun read(offset: Long, buf: ByteArray, bufOffset: Int, len: Int): Int {
         if (offset >= size) return -1
         return try {
-            readOnce(offset, buf, bufOffset, len).also { if (it < 0) throw java.io.EOFException("stream ended at $offset of $size") }
-        } catch (e: java.io.IOException) {
+            readOnce(offset, buf, bufOffset, len).also { if (it < 0) throw EOFException("stream ended at $offset of $size") }
+        } catch (e: IOException) {
             // A server idle timeout or a dropped connection: reconnect once, then give up (mpv sees EIO).
             dropStream()
             reconnect()

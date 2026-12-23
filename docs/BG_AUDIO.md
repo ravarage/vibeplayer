@@ -41,7 +41,7 @@ foreground while playing, leaves the foreground (detach) when paused, and stops 
 | 15 | Benchmark runs (no foreground notice) | bind only | compliant | the benchmark activity is visible | none |
 | 16 | Media3 `MediaSessionService` migration | not done | n/a | page recommends it, plain FGS is the documented alternative | not required |
 
-## Device test plan (phone needed; not run in this task)
+## Device test plan (written before the phone runs; results are in PROGRESS.md, P10-10)
 
 Follow AGENT_RULES.md (phone_idle.sh, wake.sh, media volume stays 0).
 

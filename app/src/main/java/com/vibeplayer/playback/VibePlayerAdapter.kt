@@ -1,11 +1,13 @@
 package com.vibeplayer.playback
 
 import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
+import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.vibeplayer.player.PlayerEngine
@@ -15,7 +17,7 @@ import com.vibeplayer.player.PlayerEngine
  * Exposes playback state, duration, position, speed, metadata, and handles
  * play/pause, seek, 10s skip, and previous/next neighbour navigation.
  */
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 class VibePlayerAdapter(
     looper: Looper,
     private val engine: PlayerEngine,
@@ -36,7 +38,7 @@ class VibePlayerAdapter(
      * one kept the main thread busy for nothing, so only a jump (seek, stall, stale start) is published.
      */
     fun notifyPosition(positionMs: Long) {
-        val elapsed = android.os.SystemClock.elapsedRealtime() - publishedAt
+        val elapsed = SystemClock.elapsedRealtime() - publishedAt
         if (isPositionJump(positionMs, publishedMs, elapsed, publishedRate)) invalidateState()
     }
 
@@ -99,7 +101,7 @@ class VibePlayerAdapter(
         val currentPos = engine.position.value.coerceAtLeast(0L)
 
         publishedMs = currentPos
-        publishedAt = android.os.SystemClock.elapsedRealtime()
+        publishedAt = SystemClock.elapsedRealtime()
         publishedRate = if (state.paused || playbackState != Player.STATE_READY) 0.0 else state.speed
 
         return State.Builder()

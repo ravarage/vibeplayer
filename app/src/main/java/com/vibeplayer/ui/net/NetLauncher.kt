@@ -1,15 +1,18 @@
 package com.vibeplayer.ui.net
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import com.vibeplayer.data.media.Library
 import com.vibeplayer.data.subs.SubtitleMatcher
 import com.vibeplayer.net.MediaNames
 import com.vibeplayer.net.NetFileProvider
 import com.vibeplayer.net.NetPlaylist
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.RemoteEntry
+import com.vibeplayer.player.NetOptions
 import com.vibeplayer.ui.player.PlayerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,14 +49,14 @@ object NetLauncher {
     /** Whether [resume] can open [identity]: a stream address, or a file of a source that is still saved. */
     fun canReopen(context: Context, identity: String, sourceIds: Set<Long>): Boolean =
         if (identity.startsWith("content://")) sourceId(context, identity) in sourceIds
-        else com.vibeplayer.player.NetOptions.isUrl(identity)
+        else NetOptions.isUrl(identity)
 
     /**
      * P14: plays an address from the history (Continue Watching) again. A stream of a saved WebDAV or web
      * folder gets that source's sign-in back; the listing it came from is not loaded, so there is no next file.
      */
     suspend fun resume(context: Context, identity: String) {
-        val title = com.vibeplayer.data.media.Library.networkTitle(identity)
+        val title = Library.networkTitle(identity)
         val id = sourceId(context, identity)
         val entry = if (id != null) {
             RemoteEntry(name = title, path = NetFileProvider.parse(Uri.parse(identity))?.second ?: identity, isDir = false)
@@ -75,7 +78,7 @@ object NetLauncher {
                 e.referrer?.let { putExtra(PlayerActivity.EXTRA_NET_REFERRER, it) }
                 putExtra(PlayerActivity.EXTRA_NET_LIVE, e.live)
             }
-            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
     }

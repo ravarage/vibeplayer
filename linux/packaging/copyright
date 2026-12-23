@@ -1,0 +1,18 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Vibe Player
+Source: https://github.com/ravarage/vibeplayer
+
+Files: *
+Copyright: 2026 Ravyar Tahir (ravarage)
+License: GPL-3.0-or-later
+ On Debian systems the full text is in /usr/share/common-licenses/GPL-3.
+
+Files: usr/share/vibeplayer/vibeplayer/icons/*
+Copyright: Google LLC
+License: Apache-2.0
+ Google's Material Icons. On Debian systems the full text is in /usr/share/common-licenses/Apache-2.0.
+
+Files: usr/share/vibeplayer/vibeplayer/shaders/*
+Copyright: 2019 bloc97 (Anime4K), 2017-2021 igv (FSRCNNX), bjin (RAVU), 2023 Qualcomm Innovation Center, Inc. (SGSR)
+License: MIT and LGPL-3.0-or-later and BSD-3-Clause
+ The full texts are the LICENSE_* files in the same folder.

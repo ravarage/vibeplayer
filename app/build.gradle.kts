@@ -26,7 +26,7 @@ android {
 
     signingConfigs {
         create("local") {
-            // Personal app, never published: debug and release are both signed with the Android debug
+            // Not in any store: debug and release are both signed with the Android debug
             // key of this PC, the key the app on the phone was first installed with. Updates therefore
             // always install in place and keep history and settings. Back up ~/.android/debug.keystore.
             storeFile = file("${System.getProperty("user.home")}/.android/debug.keystore")
@@ -47,7 +47,6 @@ android {
             )
         }
         debug {
-            applicationIdSuffix = ""
             signingConfig = signingConfigs.getByName("local")
         }
     }
@@ -115,7 +114,7 @@ dependencies {
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(kotlin("test"))
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
     // Screenshot tests of composables on the JVM (Robolectric + Roborazzi); see ScreenshotTest.
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
@@ -123,11 +122,11 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     // ui-test-junit4 brings Espresso 3.5, which calls InputManager.getInstance() (gone in Android 17).
-    testImplementation("androidx.test.espresso:espresso-core:3.7.0")
-    testImplementation("androidx.test:core:1.7.0")
+    testImplementation(libs.androidx.test.espresso.core)
+    testImplementation(libs.androidx.test.core)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
-    androidTestImplementation("androidx.test:runner:1.7.0")
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }
 
 // Baseline profile generation and Macrobenchmark runs install the plugin-made nonMinifiedRelease /

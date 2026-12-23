@@ -1,5 +1,7 @@
 package com.vibeplayer.net
 
+import java.io.InputStream
+import java.time.Duration
 import org.apache.commons.net.ftp.FTP
 import org.apache.commons.net.ftp.FTPClient
 import org.apache.commons.net.ftp.FTPReply
@@ -23,7 +25,7 @@ class FtpFs(
         try {
             c.connectTimeout = Http.TIMEOUT_MS
             c.defaultTimeout = Http.TIMEOUT_MS
-            c.setDataTimeout(java.time.Duration.ofMillis(Http.TIMEOUT_MS.toLong()))
+            c.setDataTimeout(Duration.ofMillis(Http.TIMEOUT_MS.toLong()))
             c.controlEncoding = "UTF-8"
             c.connect(host, if (port > 0) port else 21)
             c.soTimeout = Http.TIMEOUT_MS
@@ -66,12 +68,12 @@ class FtpFs(
             throw e
         }
 
-        override fun openAt(offset: Long): java.io.InputStream {
+        override fun openAt(offset: Long): InputStream {
             c.restartOffset = offset
             return c.retrieveFileStream(path) ?: throw IOException("FTP: cannot read $path (${c.replyString?.trim()})")
         }
 
-        override fun closeStream(s: java.io.InputStream) {
+        override fun closeStream(s: InputStream) {
             s.close()
             // The aborted transfer ends with an error reply; read it (bounded by the timeouts) so the next
             // command lines up.

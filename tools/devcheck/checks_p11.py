@@ -3,7 +3,6 @@
 The clips live in their own folder so the main test folder's order (prev/next, autoplay) is unchanged;
 tools/phone_check.sh generates and pushes them.
 """
-import re
 
 from . import uix
 from .checks import check, MANUAL
@@ -130,7 +129,7 @@ def p11_skip(ctx):
     m = ctx.log.mark()
     ctx.shot("skip_button")
     need(_tap_desc(ctx, "skip_chapter"), "no skip_chapter button inside the Opening chapter")
-    hit = ctx.log.wait(rf"skipChapter 1 -> (\w+) res=(-?\d+)", 5, since=m)
+    hit = ctx.log.wait(r"skipChapter 1 -> (\w+) res=(-?\d+)", 5, since=m)
     need(hit, "no 'skipChapter 1' log after tapping Skip opening")
     need(hit[1].group(1) == str(PART_A_MS) and hit[1].group(2) == "0",
          f"skip went to {hit[1].group(1)} with res={hit[1].group(2)}, expected {PART_A_MS} and 0")

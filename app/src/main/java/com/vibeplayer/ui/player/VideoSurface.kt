@@ -1,5 +1,6 @@
 package com.vibeplayer.ui.player
 
+import android.os.Build
 import android.util.Log
 import android.view.Surface
 import android.view.SurfaceHolder
@@ -114,9 +115,9 @@ class VideoSurfaceFrameRateController {
 
     private fun voteFrameRate(surface: Surface, fps: Float, reason: String) {
         // Android 11 and newer match the screen's refresh rate to the video.
-        if (android.os.Build.VERSION.SDK_INT < 30 || !surface.isValid) return
+        if (Build.VERSION.SDK_INT < 30 || !surface.isValid) return
         try {
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
+            if (Build.VERSION.SDK_INT >= 31) {
                 surface.setFrameRate(
                     fps,
                     Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,

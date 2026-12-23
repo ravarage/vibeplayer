@@ -16,12 +16,6 @@ object SyncDelay {
     fun toSeconds(ms: Int): String = String.format(Locale.US, "%.3f", clamp(ms) / 1000.0)
 
     fun format(ms: Int): String = if (ms > 0) "+$ms ms" else "$ms ms"
-
-    /** loadfile options for a non-zero delay; empty for 0 so mpv defaults stay untouched. */
-    fun loadOptions(subDelayMs: Int, audioDelayMs: Int): List<String> = buildList {
-        if (subDelayMs != 0) add("sub-delay=${toSeconds(subDelayMs)}")
-        if (audioDelayMs != 0) add("audio-delay=${toSeconds(audioDelayMs)}")
-    }
 }
 
 /** Text colour for plain-text subtitles (mpv `sub-color`). */
@@ -75,7 +69,6 @@ data class SubtitleStyle(
     companion object {
         const val MIN_SCALE = 0.6
         const val MAX_SCALE = 2.0
-        const val SCALE_STEP = 0.1
         const val DEFAULT_SCALE = 1.0
         const val DEFAULT_POS = 100
 

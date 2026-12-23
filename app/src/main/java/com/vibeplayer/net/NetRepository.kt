@@ -7,10 +7,13 @@ import android.util.Log
 import com.vibeplayer.data.db.AppDatabase
 import java.io.File
 import java.io.IOException
+import java.net.ConnectException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.SocketTimeoutException
+import java.net.URI
+import java.net.UnknownHostException
 
 /** P13: saved sources, connecting to them, and DLNA discovery. Blocking calls run on IO. */
 class NetRepository(private val context: Context) {
@@ -103,7 +106,7 @@ class NetRepository(private val context: Context) {
         /** Same scheme, host and port: a password never goes to another server. */
         fun sameOrigin(a: String, b: String): Boolean {
             fun origin(u: String) = runCatching {
-                java.net.URI(u.substringBefore('?').replace(" ", "%20")).let { Triple(it.scheme?.lowercase(), it.host?.lowercase(), it.port) }
+                URI(u.substringBefore('?').replace(" ", "%20")).let { Triple(it.scheme?.lowercase(), it.host?.lowercase(), it.port) }
             }.getOrNull()?.takeIf { it.first != null && it.second != null }
             val x = origin(a) ?: return false
             return x == origin(b)
@@ -111,9 +114,9 @@ class NetRepository(private val context: Context) {
 
         /** A friendly one-line reason for a failed connection or listing. */
         fun explain(e: Throwable): String = when {
-            e is java.net.UnknownHostException -> "Server not found: ${e.message}"
-            e is java.net.ConnectException -> "Cannot connect: ${e.message} (is the server on and the port right?)"
-            e is java.net.SocketTimeoutException -> "The server did not answer in time"
+            e is UnknownHostException -> "Server not found: ${e.message}"
+            e is ConnectException -> "Cannot connect: ${e.message} (is the server on and the port right?)"
+            e is SocketTimeoutException -> "The server did not answer in time"
             e is javax.net.ssl.SSLException -> "Secure connection failed: ${e.message}"
             e.javaClass.name.startsWith("com.jcraft") -> SftpFs.explain(e)
             e.javaClass.name.startsWith("com.hierynomus") ->

@@ -5,7 +5,13 @@ Usage: tools/meminfo.py <label> [--csv docs/meminfo.csv] [--pkg com.vibeplayer]
 Prints TOTAL PSS, Native Heap, Graphics (EGL/GL mtrack), Dalvik (all KB, from
 `adb shell dumpsys meminfo`) and appends a labelled row to the CSV. Never changes the phone.
 """
-import argparse, csv, datetime, os, re, subprocess, sys
+import argparse
+import csv
+import datetime
+import os
+import re
+import subprocess
+import sys
 
 os.environ["PATH"] = "/home/rava/vibeplayer/tools/bin:" + os.environ.get("PATH", "")
 

@@ -3,8 +3,16 @@ package com.vibeplayer
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
+import android.os.SystemClock
 import android.util.Log
 import com.vibeplayer.playback.PlaybackService
+import com.vibeplayer.playback.SleepTimer
+import com.vibeplayer.playback.VulkanDriverCache
+import com.vibeplayer.profiling.ProfilingController
+import com.vibeplayer.profiling.ProfilingManagerHelper
+import com.vibeplayer.ui.player.PlayerActivity
+import com.vibeplayer.ui.player.RecompositionTracker
 
 /**
  * Debug-only broadcast receiver for automating playback actions via adb:
@@ -20,20 +28,20 @@ class DebugActionReceiver : BroadcastReceiver() {
         if (action == "clear_vulkan_cache") {
             // P6-07 tests: a forced Vulkan failure is remembered per format on this driver
             // build; this undoes it so the table row applies again. Needs no playback session.
-            com.vibeplayer.playback.VulkanDriverCache.clearCache(context)
+            VulkanDriverCache.clearCache(context)
             Log.i("VP", "DebugActionReceiver: cleared Vulkan driver cache (remembered failures)")
             return
         }
         if (action == "recomp_reset") {
             // P7-03: zero the debug recomposition counters (start of a measurement window).
-            com.vibeplayer.ui.player.RecompositionTracker.reset()
+            RecompositionTracker.reset()
             Log.i("VP-Recomp", "DebugActionReceiver: reset recomposition counters")
             return
         }
         if (action == "recomp_dump") {
             // P7-03: log the current recomposition counts under tag VP-Recomp.
             val label = intent.getStringExtra("label") ?: ""
-            com.vibeplayer.ui.player.RecompositionTracker.dump(label)
+            RecompositionTracker.dump(label)
             return
         }
         if (action == "pin_controls" || action == "unpin_controls") {
@@ -42,15 +50,15 @@ class DebugActionReceiver : BroadcastReceiver() {
             // runtime receiver is NOT_EXPORTED and cannot be reached from adb, so the flag lives in
             // a companion StateFlow the activity observes.
             val pinned = action == "pin_controls"
-            com.vibeplayer.ui.player.PlayerActivity.pinControlsFlow.value = pinned
+            PlayerActivity.pinControlsFlow.value = pinned
             Log.i("VP-Recomp", "DebugActionReceiver: controls pinned=$pinned")
             return
         }
         if (action == "system_trace" || action == "trace" || action == "request_profiling" || intent.action == "com.vibeplayer.REQUEST_PROFILING") {
             // P10-07: adb broadcast action to request a 10 s system trace for stall investigations
-            val durationMs = intent.getIntExtra("duration_ms", com.vibeplayer.profiling.ProfilingManagerHelper.DEFAULT_DURATION_MS)
-            val tag = intent.getStringExtra("tag") ?: com.vibeplayer.profiling.ProfilingManagerHelper.DEFAULT_TAG
-            val ok = com.vibeplayer.profiling.ProfilingController.requestSystemTrace(context, durationMs = durationMs, tag = tag)
+            val durationMs = intent.getIntExtra("duration_ms", ProfilingManagerHelper.DEFAULT_DURATION_MS)
+            val tag = intent.getStringExtra("tag") ?: ProfilingManagerHelper.DEFAULT_TAG
+            val ok = ProfilingController.requestSystemTrace(context, durationMs = durationMs, tag = tag)
             Log.i("VP-Prof", "DebugActionReceiver: requestProfiling system trace (ok=$ok, durationMs=$durationMs, tag=$tag)")
             return
         }
@@ -83,8 +91,8 @@ class DebugActionReceiver : BroadcastReceiver() {
                 val sec = arg.toLongOrNull()
                 service.setSleepTimer(
                     when {
-                        arg == "eof" -> com.vibeplayer.playback.SleepTimer.endOfFile()
-                        sec != null -> com.vibeplayer.playback.SleepTimer(endsAtElapsedMs = android.os.SystemClock.elapsedRealtime() + sec * 1000L)
+                        arg == "eof" -> SleepTimer.endOfFile()
+                        sec != null -> SleepTimer(endsAtElapsedMs = SystemClock.elapsedRealtime() + sec * 1000L)
                         else -> null
                     }
                 )
@@ -160,10 +168,10 @@ class DebugActionReceiver : BroadcastReceiver() {
             // player or a real call. Debug-only (this receiver is in the debug source set).
             action.startsWith("focus:") -> {
                 val code = when (action.substringAfter("focus:").lowercase()) {
-                    "loss" -> android.media.AudioManager.AUDIOFOCUS_LOSS
-                    "loss_transient" -> android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
-                    "loss_transient_can_duck" -> android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK
-                    "gain" -> android.media.AudioManager.AUDIOFOCUS_GAIN
+                    "loss" -> AudioManager.AUDIOFOCUS_LOSS
+                    "loss_transient" -> AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+                    "loss_transient_can_duck" -> AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK
+                    "gain" -> AudioManager.AUDIOFOCUS_GAIN
                     else -> null
                 }
                 if (code != null) {

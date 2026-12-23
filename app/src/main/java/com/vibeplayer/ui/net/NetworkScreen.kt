@@ -3,6 +3,9 @@ package com.vibeplayer.ui.net
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -28,12 +33,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -67,6 +71,7 @@ import com.vibeplayer.net.NetType
 import com.vibeplayer.ui.common.IconAction
 import com.vibeplayer.ui.common.IconTile
 import com.vibeplayer.ui.common.VibeIcon
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -108,16 +113,16 @@ fun NetworkScreen(
 
     // Android 17: the home network (NAS, PC, DLNA) needs the local network permission.
     var localAllowed by remember {
-        mutableStateOf(android.os.Build.VERSION.SDK_INT < 37 || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED)
+        mutableStateOf(Build.VERSION.SDK_INT < 37 || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED)
     }
     val askLocal = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { localAllowed = it }
-    LaunchedEffect(Unit) { if (android.os.Build.VERSION.SDK_INT >= 37 && !localAllowed) askLocal.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
+    LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 37 && !localAllowed) askLocal.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
 
     val network = rememberNetworkState()
     val openAppSettings = {
         context.startActivity(
-            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                .setData(android.net.Uri.fromParts("package", context.packageName, null))
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.fromParts("package", context.packageName, null))
         )
     }
 
@@ -144,12 +149,12 @@ fun NetworkScreen(
             )
         }
     ) { pad ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(pad), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (network == NetworkState.BLOCKED || network == NetworkState.OFFLINE) {
                 item {
                     val blocked = network == NetworkState.BLOCKED
-                    androidx.compose.material3.Surface(
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.errorContainer,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                             .semantics { contentDescription = "net_blocked" }
@@ -445,8 +450,8 @@ internal fun wantsSearch(count: Int): Boolean = count > 30
 
 internal fun sizeText(size: Long): String = when {
     size < 0 -> ""
-    size >= 1L shl 30 -> String.format(java.util.Locale.US, "%.1f GB", size / (1L shl 30).toDouble())
-    size >= 1L shl 20 -> String.format(java.util.Locale.US, "%.0f MB", size / (1L shl 20).toDouble())
+    size >= 1L shl 30 -> String.format(Locale.US, "%.1f GB", size / (1L shl 30).toDouble())
+    size >= 1L shl 20 -> String.format(Locale.US, "%.0f MB", size / (1L shl 20).toDouble())
     else -> "${size / 1024} KB"
 }
 

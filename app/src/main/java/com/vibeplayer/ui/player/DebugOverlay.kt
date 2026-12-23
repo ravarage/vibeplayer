@@ -23,9 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vibeplayer.R
 import com.vibeplayer.player.PlayerEngine
+import com.vibeplayer.player.StatsText
+import com.vibeplayer.ui.common.VibeIcon
 import java.util.Locale
 
 @Composable
@@ -62,8 +66,8 @@ fun DebugOverlay(
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace
                 )
-                com.vibeplayer.ui.common.VibeIcon(
-                    com.vibeplayer.R.drawable.ic_close,
+                VibeIcon(
+                    R.drawable.ic_close,
                     size = 24.dp,
                     tint = Color.LightGray,
                     modifier = Modifier
@@ -97,8 +101,8 @@ fun DebugOverlay(
 
             DebugRow("DROPS (VO)", "${stats.frameDropCount}")
             DebugRow("DROPS (DEC)", "${stats.decoderFrameDropCount}")
-            DebugRow("A/V SYNC", com.vibeplayer.player.StatsText.seconds(stats.avsyncSec))
-            DebugRow("CACHE", com.vibeplayer.player.StatsText.seconds(stats.cacheSec))
+            DebugRow("A/V SYNC", StatsText.seconds(stats.avsyncSec))
+            DebugRow("CACHE", StatsText.seconds(stats.cacheSec))
             val vkErr = stats.lastVulkanError
             if (!vkErr.isNullOrEmpty()) {
                 DebugRow("VK ERR", vkErr)
@@ -139,7 +143,7 @@ private fun DebugRow(label: String, value: String) {
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f, fill = false),
-            textAlign = androidx.compose.ui.text.style.TextAlign.End
+            textAlign = TextAlign.End
         )
     }
 }

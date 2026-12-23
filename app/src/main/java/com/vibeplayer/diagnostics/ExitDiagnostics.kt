@@ -3,6 +3,7 @@ package com.vibeplayer.diagnostics
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -62,7 +63,7 @@ object ExitDiagnostics {
 
     fun checkAndLog(context: Context) {
         // Android 11 and newer keep a record of how the app ended.
-        if (android.os.Build.VERSION.SDK_INT < 30) return
+        if (Build.VERSION.SDK_INT < 30) return
         val appContext = context.applicationContext
         val am = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return
         val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

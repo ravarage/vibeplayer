@@ -6,9 +6,11 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.vibeplayer.net.NetSource
+import com.vibeplayer.net.NetSourceDao
 
 @Database(
-    entities = [FileSettings::class, FolderSettings::class, Bookmark::class, com.vibeplayer.net.NetSource::class],
+    entities = [FileSettings::class, FolderSettings::class, Bookmark::class, NetSource::class],
     version = AppDatabase.VERSION,
     exportSchema = true
 )
@@ -17,7 +19,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun fileSettingsDao(): FileSettingsDao
     abstract fun folderSettingsDao(): FolderSettingsDao
     abstract fun bookmarkDao(): BookmarkDao
-    abstract fun netSourceDao(): com.vibeplayer.net.NetSourceDao
+    abstract fun netSourceDao(): NetSourceDao
 
     companion object {
         /** Schema version (also the newest a backup may have, P12-10). */

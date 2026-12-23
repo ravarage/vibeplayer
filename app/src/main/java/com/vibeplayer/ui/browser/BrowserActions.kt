@@ -1,5 +1,6 @@
 package com.vibeplayer.ui.browser
 
+import android.net.Uri
 import com.vibeplayer.ui.common.ActionRow
 import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.data.media.Library
@@ -48,6 +49,8 @@ import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.media.VideoFileActions
 import com.vibeplayer.data.media.VideoFolder
 import com.vibeplayer.data.media.VideoItem
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,7 +61,7 @@ private fun videoInfo(video: VideoItem): String = buildList {
         if (video.width > 0 && video.height > 0) add("${video.width}×${video.height}")
         if (video.sizeBytes > 0) add(formatFileSize(video.sizeBytes))
         if (video.durationMs > 0) add(formatDuration(video.durationMs))
-        if (video.dateModified > 0) add(java.text.DateFormat.getDateInstance().format(java.util.Date(video.dateModified * 1000)))
+        if (video.dateModified > 0) add(DateFormat.getDateInstance().format(Date(video.dateModified * 1000)))
     }
     if (facts.isNotEmpty()) add(facts.joinToString(" · "))
     java.io.File(video.path).parent?.let { add(it) }
@@ -162,7 +165,7 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, hi
                 VideoFileActions.deleteHistory(db, action.path, action.sizeBytes)
                 null
             } else {
-                val uri = android.net.Uri.parse(action.uri)
+                val uri = Uri.parse(action.uri)
                 if (!VideoFileActions.rename(context.contentResolver, uri, newName)) return@withContext null
                 // MediaStore may adjust the name (a clash adds " (1)"): move the history to the name it kept.
                 val kept = VideoFileActions.displayName(context.contentResolver, uri) ?: newName
@@ -175,7 +178,7 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, hi
 
     fun change(action: PendingFileAction) = scope.launch {
         val done = withContext(Dispatchers.IO) {
-            VideoFileActions.changeDirectly(context.contentResolver, android.net.Uri.parse(action.uri), action.path, action.newName).also { ok ->
+            VideoFileActions.changeDirectly(context.contentResolver, Uri.parse(action.uri), action.path, action.newName).also { ok ->
                 if (ok && action.newName == null) VideoFileActions.deleteHistory(db, action.path, action.sizeBytes)
                 else if (ok) VideoFileActions.moveHistory(db, action.path, action.newName!!, action.sizeBytes)
             }

@@ -10,6 +10,7 @@ import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
+import java.io.Closeable
 import java.io.IOException
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
@@ -29,7 +30,7 @@ class SmbFs(
     override val root: String = "/" + startPath.trim('/')
 
     /** One client, connection and session; opened on first use. */
-    private class Link(host: String, port: Int, auth: AuthenticationContext) : java.io.Closeable {
+    private class Link(host: String, port: Int, auth: AuthenticationContext) : Closeable {
         val client = SMBClient(
             SmbConfig.builder().withTimeout(Http.TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
                 .withSoTimeout(Http.TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS).build()

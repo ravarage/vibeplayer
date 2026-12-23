@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Before Android 12 there is no system palette (VibeTheme has the same fallback). -->
+<!-- Before Android 12 there is no system palette (the same colors as FallbackColors in VibeTheme.kt). -->
 <resources>
-    <color name="window_background">#FF0D0E13</color>
-    <color name="shortcut_background">#FFDAE2FF</color>
-    <color name="shortcut_icon">#FF1C2F60</color>
+    <color name="window_background">#FF121318</color>
+    <color name="shortcut_background">#FFD9E2FF</color>
+    <color name="shortcut_icon">#FF152E60</color>
 </resources>

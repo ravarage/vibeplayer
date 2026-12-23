@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,8 +14,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.vibeplayer.R
 import com.vibeplayer.data.db.Bookmark
+import com.vibeplayer.ui.common.VibeIcon
 
 /** P12-03: the file's bookmarks; tap one to jump there, the cross to delete, "Here" to add one at the current spot. */
 @Composable
@@ -31,7 +31,7 @@ fun BookmarkSheet(
     PlayerPanel(
         title = "Bookmarks",
         onDismiss = onDismiss,
-        headerActions = { PanelChip(text = "Here", icon = com.vibeplayer.R.drawable.ic_add, onClick = onAdd, tag = "bookmark_add") }
+        headerActions = { PanelChip(text = "Here", icon = R.drawable.ic_add, onClick = onAdd, tag = "bookmark_add") }
     ) {
         if (bookmarks.isEmpty()) {
             item { PanelSectionLabel("No bookmarks yet: tap Here to save this spot") }
@@ -61,7 +61,7 @@ fun BookmarkSheet(
                         .semantics { contentDescription = "bookmark_delete_${b.id}" },
                     contentAlignment = Alignment.Center
                 ) {
-                    com.vibeplayer.ui.common.VibeIcon(com.vibeplayer.R.drawable.ic_close, size = 16.dp, tint = PanelColors.secondaryText)
+                    VibeIcon(R.drawable.ic_close, size = 16.dp, tint = PanelColors.secondaryText)
                 }
             }
         }

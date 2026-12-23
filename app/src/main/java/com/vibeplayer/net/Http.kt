@@ -1,8 +1,16 @@
 package com.vibeplayer.net
 
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.URI
 import java.net.URL
+import java.nio.charset.Charset
+import java.util.Base64
 
 /** Plain HttpURLConnection calls for listings and playlists (P13); blocking, IO thread only. */
 object Http {
@@ -13,7 +21,7 @@ object Http {
 
     fun basicAuth(user: String, password: String): String? =
         if (user.isEmpty()) null
-        else "Authorization: Basic " + java.util.Base64.getEncoder().encodeToString("$user:$password".toByteArray(Charsets.UTF_8))
+        else "Authorization: Basic " + Base64.getEncoder().encodeToString("$user:$password".toByteArray(Charsets.UTF_8))
 
     /** [headers] are "Name: value" lines. */
     fun request(
@@ -45,8 +53,8 @@ object Http {
         }
     }
 
-    private fun readLimited(s: java.io.InputStream): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
+    private fun readLimited(s: InputStream): ByteArray {
+        val out = ByteArrayOutputStream()
         val buf = ByteArray(64 * 1024)
         while (true) {
             val n = s.read(buf)
@@ -57,22 +65,22 @@ object Http {
         return out.toByteArray()
     }
 
-    private fun charset(contentType: String?): java.nio.charset.Charset =
+    private fun charset(contentType: String?): Charset =
         contentType?.substringAfter("charset=", "")?.substringBefore(';')?.trim()?.ifEmpty { null }
-            ?.let { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
+            ?.let { runCatching { Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
 
     /**
      * WebDAV PROPFIND: HttpURLConnection refuses methods outside the HTTP/1.1 set, so this one request is
      * written by hand over a (TLS) socket: HTTP/1.1, Connection: close, chunked or sized body.
      */
     fun propfind(url: String, headers: List<String>, body: String): Reply {
-        val u = java.net.URI(url)
+        val u = URI(url)
         val tls = u.scheme.equals("https", ignoreCase = true)
         val port = if (u.port > 0) u.port else if (tls) 443 else 80
-        val socket: java.net.Socket = if (tls) {
+        val socket: Socket = if (tls) {
             (javax.net.ssl.SSLSocketFactory.getDefault().createSocket() as javax.net.ssl.SSLSocket).also { s ->
                 try {
-                    s.connect(java.net.InetSocketAddress(u.host, port), TIMEOUT_MS)
+                    s.connect(InetSocketAddress(u.host, port), TIMEOUT_MS)
                     // Hostname check as HttpsURLConnection does; SNI only for names (not IPv4/IPv6 literals)
                     val params = s.sslParameters
                     params.endpointIdentificationAlgorithm = "HTTPS"
@@ -87,7 +95,7 @@ object Http {
                 }
             }
         } else {
-            java.net.Socket().also { it.connect(java.net.InetSocketAddress(u.host, port), TIMEOUT_MS) }
+            Socket().also { it.connect(InetSocketAddress(u.host, port), TIMEOUT_MS) }
         }
         socket.use { sock ->
             sock.soTimeout = TIMEOUT_MS
@@ -109,11 +117,11 @@ object Http {
             out.write(req.toByteArray(Charsets.ISO_8859_1))
             out.write(payload)
             out.flush()
-            return readRawReply(java.io.BufferedInputStream(sock.getInputStream()), url)
+            return readRawReply(BufferedInputStream(sock.getInputStream()), url)
         }
     }
 
-    internal fun readRawReply(input: java.io.InputStream, url: String): Reply {
+    internal fun readRawReply(input: InputStream, url: String): Reply {
         fun line(): String {
             val sb = StringBuilder()
             while (true) {
@@ -131,7 +139,7 @@ object Http {
             if (h.isEmpty()) break
             headers[h.substringBefore(':').trim().lowercase()] = h.substringAfter(':').trim()
         }
-        val body = java.io.ByteArrayOutputStream()
+        val body = ByteArrayOutputStream()
         if (headers["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true) {
             while (true) {
                 val size = line().substringBefore(';').trim().toIntOrNull(16) ?: break

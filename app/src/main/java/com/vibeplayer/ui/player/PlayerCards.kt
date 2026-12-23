@@ -1,5 +1,6 @@
 package com.vibeplayer.ui.player
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,12 +33,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vibeplayer.R
+import com.vibeplayer.playback.PlaybackService
 import com.vibeplayer.playback.ResumeInfo
 import com.vibeplayer.playback.UpNext
+import com.vibeplayer.ui.common.VibeIcon
 import kotlinx.coroutines.delay
 
 /** How long the resume chip stays after a file opened at its saved position. */
-private const val RESUME_CHIP_SHOW_MS = com.vibeplayer.playback.PlaybackService.RESUME_CHIP_MS
+private const val RESUME_CHIP_SHOW_MS = PlaybackService.RESUME_CHIP_MS
 
 private val CardShape = RoundedCornerShape(10.dp)
 private val CardBackground = Color(0xCC000000)
@@ -69,7 +73,7 @@ fun ResumeChip(info: ResumeInfo?, onStartOver: () -> Unit, modifier: Modifier = 
                 color = Color.White,
                 fontSize = 13.sp
             )
-            CardButton(text = "Start over", icon = com.vibeplayer.R.drawable.ic_replay, tag = "start_over", accent = true) {
+            CardButton(text = "Start over", icon = R.drawable.ic_replay, tag = "start_over", accent = true) {
                 visible = false
                 onStartOver()
             }
@@ -83,7 +87,7 @@ fun UpNextCard(upNext: UpNext?, onPlayNow: () -> Unit, onCancel: () -> Unit, mod
     var secondsLeft by remember { mutableIntStateOf(0) }
     LaunchedEffect(upNext) {
         while (upNext != null) {
-            secondsLeft = upNext.secondsLeft(android.os.SystemClock.elapsedRealtime())
+            secondsLeft = upNext.secondsLeft(SystemClock.elapsedRealtime())
             if (secondsLeft <= 0) break
             delay(250L)
         }
@@ -113,7 +117,7 @@ fun UpNextCard(upNext: UpNext?, onPlayNow: () -> Unit, onCancel: () -> Unit, mod
                 overflow = TextOverflow.Ellipsis
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CardButton(text = "Play now", icon = com.vibeplayer.R.drawable.ic_play_arrow, tag = "up_next_play", accent = true, onClick = onPlayNow)
+                CardButton(text = "Play now", icon = R.drawable.ic_play_arrow, tag = "up_next_play", accent = true, onClick = onPlayNow)
                 CardButton(text = "Cancel", tag = "up_next_cancel", accent = false, onClick = onCancel)
             }
         }
@@ -139,7 +143,7 @@ private fun CardButton(
             .semantics { contentDescription = tag; testTag = tag }
             .padding(horizontal = 12.dp, vertical = 7.dp)
     ) {
-        if (icon != null) com.vibeplayer.ui.common.VibeIcon(icon, size = 16.dp, tint = color)
+        if (icon != null) VibeIcon(icon, size = 16.dp, tint = color)
         Text(text = text, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }

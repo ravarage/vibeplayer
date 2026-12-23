@@ -6,7 +6,7 @@ pkgdesc="Video player for phones with mpv"
 url="https://github.com/ravarage/vibeplayer"
 arch="noarch"
 license="GPL-3.0-or-later"
-depends="python3 py3-gobject3 py3-mpv libadwaita gtk4.0 mpv-libs gvfs gvfs-fuse font-roboto"
+depends="python3 py3-gobject3 py3-mpv libadwaita gtk4.0 mpv-libs gvfs gvfs-fuse gvfs-smb gvfs-dav font-roboto"
 source="$pkgname-$pkgver.tar.gz::https://github.com/ravarage/vibeplayer/archive/refs/tags/v$pkgver.tar.gz"
 builddir="$srcdir/$pkgname-$pkgver/linux"
 

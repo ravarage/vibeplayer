@@ -12,7 +12,9 @@ native/
 app/                  :app    Compose UI, navigation, data layer, service
 player/               :player Kotlin engine API + JNI bridge (C) + prebuilt .so (gitignored)
 baselineprofile/      :baselineprofile (added in P7)
-docs/BENCHMARK.md     results from P6/P8/P9
+linux/                app for Linux phones (Python, GTK 4); no part of the Android build
+tools/                device checks, benchmarks, release script
+docs/                 BENCHMARK (P6/P8/P9 results), DEVICES, HARDWARE, BUILDING, ROADMAP, release notes
 ```
 Application id and base package: `com.vibeplayer`.
 
@@ -27,13 +29,19 @@ Application id and base package: `com.vibeplayer`.
   ui.browser       folder list, video list, thumbnails
   ui.player        player screen, controls, gestures, pickers, debug overlay
   ui.settings      settings pages and search (SettingsRows: the row types)
+  ui.net           Network screen and the browser of a saved source
+  ui.theme         colors (Material You, or a fixed palette before Android 12)
   ui.common        VibeIcon, IconAction, empty states, action rows
   ResumeActivity   "Resume last video" for the app shortcut and the Quick Settings tile
   data.media       MediaStore repository
   data.db          Room database, DAOs, entities
   data.thumbs      thumbnail generator + disk cache
   data.prefs       DataStore settings
-  playback         PlaybackService (P5), MediaSession, PiP helpers
+  data.subs        subtitle files: encodings, the ones next to a video
+  data.backup      backup and restore
+  net              P13: SFTP, SMB, FTP, WebDAV, HTTP, DLNA, M3U; NetFileProvider hands files to mpv
+  playback         PlaybackService (P5), MediaSession, queue, format detection, device profile and tuning (P15)
+  diagnostics, profiling   how the app ended, ProfilingManager triggers (debug builds)
 ```
 
 ## JNI bridge
@@ -120,7 +128,7 @@ re-evaluates to off (renderer GLES). Overlay row `HDR`; logcat tag `VP-HDR`.
   - If background audio is enabled and playback is actively playing, the foreground service and notification persist so the user can continue listening.
   - If background audio is disabled, or if playback is paused / reached EOF, the service saves position snapshot, dismisses the notification, and stops itself to avoid zombie processes.
 
-## Playback modes (candidate until P0-09)
+## Playback modes
 Common options: `ao=audiotrack`, `vd-lavc-threads=0` (auto; P1-07 confirms dav1d uses all 8 cores),
 `hwdec-codecs=h264,hevc,vp9`, plus `av1` on phones with a hardware AV1 decoder (P15); elsewhere AV1 decodes in
 software with dav1d.
@@ -247,7 +255,7 @@ Zero-copy needs OpenGL ES (mpv's `hwdec_aimagereader` refuses a non-GL renderer)
 
 **User note 2026-10-13: the Vulkan 1.3 driver on the phone is the user's own port and is not finished.** Keep Vulkan support in the app and the Vulkan-enabled libraries as the default build, but treat the Vulkan renderer as experimental: OpenGL ES stays the default renderer for every mode unless the P6 benchmark and a stability run show Vulkan is at least as good, the automatic fallback to GLES is mandatory, and a Vulkan failure (init error, device lost, corruption, crash in `vulkan.adreno.so`) is to be reported to the user with the log lines, since it is useful for their driver work, not treated as an app bug to work around silently. The driver may change between sessions: re-read its version (`cmd gpu vkjson`) at the start of any P6 task and record it next to every benchmark number.
 
-**Decision (reviewer, 2026-10-13): Vulkan works on the new driver (P6-00b), so the default libraries in `player/src/main/jniLibs` are now the Vulkan-enabled build** (`native/build.sh` defaults to `VULKAN=1`; `VULKAN=0` gives a GLES-only variant in `native/out/gles`, `TUNED=1` gives `native/out/tuned`). Playback options always name `gpu-api` and `gpu-context` explicitly, so GLES modes are unaffected. Which renderer is the default is decided by the P6 benchmark.
+**Decision (reviewer, 2026-10-13): Vulkan works on the new driver (P6-00b), so the default libraries in `player/src/main/jniLibs` are now the Vulkan-enabled build** (`native/build.sh` defaults to `VULKAN=1`; the other variants are listed under Native build). Playback options always name `gpu-api` and `gpu-context` explicitly, so GLES modes are unaffected. Which renderer is the default is decided by the P6 benchmark.
 
 The phone's Adreno 642L Vulkan 1.3 driver was re-probed with P6-00b on 2026-10-13. `VULKAN=1
 native/build.sh` built mpv v0.41.0/libplacebo v7.360.1 with Vulkan and shaderc at `-O2`; all seven
@@ -366,7 +374,8 @@ _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `en
 - **MediaStore** (`data.media`): query `MediaStore.Video.Media` (id, data path, bucket id/name,
   duration, size, date modified, resolution). Folders are buckets. A `ContentObserver` refreshes.
 - **Room** (`data.db`), file key = `path + size`:
-  - `FileSettings(key, positionMs, durationMs, audioTrackId, subTrackId, subEnabled, speed, aspect, lastPlayedAt)`
+  - `FileSettings`: position, length, chosen tracks (id, title, language), speed, aspect, delays, external subtitle, last played.
+  - `FolderSettings` (tracks, speed and auto-skip of a folder), `Bookmark`, `NetSource` (saved servers and lists).
   - History is `FileSettings` ordered by `lastPlayedAt`; no separate table.
   - Every change goes through `FileSettingsDao.edit` / `editOrCreate` (one transaction): the position save, track,
     speed and delay choices run at the same time and must not write over each other. What a position save may
@@ -375,20 +384,18 @@ _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `en
   sources; Continue Watching, history per video and new counts. The browser reads only this.
 - **PlayQueue** (`playback`): in memory, ahead of NetPlaylist and FolderPlaylist for Up next and skip forward.
 - **Settings changes** use `AppSettingsRepository.update { it.copy(...) }`, applied to the stored values.
-- **DataStore** (`data.prefs`): playback mode, renderer, sort order, gesture toggles, shader preset.
+- **DataStore** (`data.prefs`): all settings (`AppSettings`), sort order and layout of the library, hidden folders.
 - **Thumbnails** (`data.thumbs`): `MediaMetadataRetriever` first; if it fails, a second mpv handle
   (`vo=null`, `ao=null`) with `screenshot-raw`. Encoded with `Bitmap.compress` (FFmpeg has no
   encoders). Disk cache key = `path + size + mtime`, plus an in-memory LRU.
 
 ## Native build
 - mpv-android buildscripts download their own SDK (Android SDK cmdline-tools 11076708, platform 37.0 since native/patches/0001 was updated on 2026-10-15 (36 before), build-tools 36.0.0), NDK (r30 / 30.0.16248370) and all dependency sources into `native/mpv-android/buildscripts/{sdk,deps}` (confirmed by P0-04). The Gradle build uses that same SDK through `local.properties`.
-- Select the native build variant with environment variables:
-  - `native/build.sh`: default `-O2`, no Vulkan, outputs to `player/src/main/jniLibs/arm64-v8a`.
-  - `VULKAN=1 native/build.sh`: `-O2` plus the optional Vulkan/shaderc patch, outputs to `native/out/vulkan/arm64-v8a`.
-  - `TUNED=1 native/build.sh`: `-O2 -mcpu=cortex-a78 -flto=thin`, outputs to `native/out/tuned/arm64-v8a`.
-  - `TUNED=1 VULKAN=1 native/build.sh`: tuned flags plus Vulkan, outputs to `native/out/tuned-vulkan/arm64-v8a`.
+- `native/build.sh` builds the default libraries (tuned flags, Vulkan) into `player/src/main/jniLibs/arm64-v8a`. `TUNED=0` and
+  `VULKAN=0` build the other variants into `native/out/<variant>/arm64-v8a`; the table is in docs/BUILDING.md.
+- The APK carries the default set and the `TUNED=0` set (as `libX_generic.so`, `native/pack_generic.sh`); `NativeLibs` picks one.
 - Every invocation cleans the shared dependency build directories and prefix before building, so objects and archives from another flag or Vulkan selection are not reused. Variant outputs are separate; `native/out/` and `player/src/main/jniLibs/` are gitignored.
-- Native builds are arm64-v8a only. `fetch.sh` applies the default build-variant patch to a fresh buildscripts checkout; Vulkan remains opt-in.
+- Native builds are arm64-v8a only. `fetch.sh` applies `native/patches/*.patch` to a fresh checkout; `build.sh` adds or removes the Vulkan patch.
 
 ## Versions
 See the Versions table in PROGRESS.md and the dependency policy in AGENT_RULES.md.

@@ -1,8 +1,9 @@
 # SPEC
 
 ## Goal
-A personal Android video player with MX Player style UI/UX and the best possible performance on one
-device: **POCO X5 Pro 5G (redwood)**, Snapdragon 778G, Adreno GPU, Android 17, arm64. Not for release.
+A personal Android video player with MX Player style UI/UX and the best possible performance on the reference phone:
+**POCO X5 Pro 5G (redwood)**, Snapdragon 778G, Adreno GPU, Android 17, arm64. Since P15 it also adapts to other 64-bit
+phones, and since P16 there is an app for Linux phones. Published on GitHub as is, not in a store.
 
 ## Fixed tech decisions (never change; see AGENT_RULES.md)
 - Kotlin + Jetpack Compose UI. SurfaceView for video output.
@@ -23,7 +24,7 @@ device: **POCO X5 Pro 5G (redwood)**, Snapdragon 778G, Adreno GPU, Android 17, a
   - demuxers: matroska, mov, mpegts, avi, webm
   - subtitles: ass, subrip, hdmv_pgs_subtitle, dvd_subtitle
   - plus required parsers and bsfs
-- Native flags: `-O2` during development. Task P9 only: `-O2 -mcpu=cortex-a78 -flto=thin`.
+- Native flags: `-O2 -mcpu=cortex-a78 -flto=thin` (P9-01), and plain `-O2` for the second set for older processors (P15-05).
   Never `-O3` or `-Ofast`.
 - mpv option names must be verified against the built mpv version before use (task P0-09).
 
@@ -67,7 +68,7 @@ Added at the owner's request on 2026-10-21; it was a non-goal until then.
 - Not included: casting to a TV, EPG / TV guide, recording, transcoding, cloud accounts.
 
 ## Non-goals
-- Other devices, ABIs, tablets, TV, Play Store release, localisation, accessibility polish.
+- Tuning by hand for other devices, 32-bit or x86 processors, tablets, TV, Play Store release, localisation, accessibility polish.
 - Casting to a TV or another device (the TV would decode and render: no ASS styling, shaders or tuned
   decoding), audio-only library, online subtitle download, EPG / recording. (Network streaming, DLNA as a
   client and M3U playlists moved into scope as P13.)

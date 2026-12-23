@@ -1,6 +1,10 @@
 package com.vibeplayer.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -65,6 +69,9 @@ import com.vibeplayer.player.VideoFormat
 import com.vibeplayer.playback.DeviceProfiler
 import com.vibeplayer.playback.SocNames
 import androidx.compose.runtime.produceState
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import com.vibeplayer.player.SubColor
 import com.vibeplayer.player.SubOutline
@@ -359,10 +366,10 @@ private fun SubtitlesPage(settings: AppSettings, onUpdate: Update) {
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             try {
-                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 onUpdate { it.copy(subtitleFolders = (it.subtitleFolders + uri.toString()).distinct()) }
             } catch (e: SecurityException) {
-                android.util.Log.w("VP", "Subtitle folder grant failed for $uri: ${e.message}")
+                Log.w("VP", "Subtitle folder grant failed for $uri: ${e.message}")
             }
         }
     }
@@ -442,7 +449,7 @@ private fun SubtitlesPage(settings: AppSettings, onUpdate: Update) {
             onRemove = { folder ->
                 try {
                     context.contentResolver.releasePersistableUriPermission(
-                        android.net.Uri.parse(folder), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        Uri.parse(folder), Intent.FLAG_GRANT_READ_URI_PERMISSION
                     )
                 } catch (_: SecurityException) {
                 }
@@ -554,7 +561,7 @@ private fun LibraryPage(hiddenFolders: List<HiddenFolder>, onUnhideFolder: (Hidd
             val (checked, reason) = withContext(Dispatchers.IO) {
                 try {
                     context.contentResolver.openInputStream(uri)?.use { input ->
-                        Backup.unpack(input, java.io.File(context.cacheDir, "restore"), maxDbVersion = AppDatabase.VERSION)
+                        Backup.unpack(input, File(context.cacheDir, "restore"), maxDbVersion = AppDatabase.VERSION)
                     } ?: (null to "cannot read the file")
                 } catch (e: Exception) {
                     null to (e.message ?: "cannot read the file")
@@ -633,7 +640,7 @@ private fun DeveloperPage(settings: AppSettings, onUpdate: Update) {
         if (exits.isEmpty()) SettingsClickableRow(title = "No earlier exits recorded", enabled = false, onClick = {})
         exits.take(5).forEach { exit ->
             val date = remember(exit.timestampMs) {
-                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(java.util.Date(exit.timestampMs))
+                SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(exit.timestampMs))
             }
             val mb = 1024 * 1024
             SettingsClickableRow(
@@ -653,7 +660,7 @@ private fun nextCountdownLabel(seconds: Int): String = if (seconds <= 0) "Off (p
 
 /** "Movies/Anime" for a tree URI of primary:Movies/Anime. */
 private fun subtitleFolderLabel(treeUri: String): String = try {
-    val id = android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(treeUri))
+    val id = DocumentsContract.getTreeDocumentId(Uri.parse(treeUri))
     val volume = id.substringBefore(':')
     val rel = id.substringAfter(':')
     when {
