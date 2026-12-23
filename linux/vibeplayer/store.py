@@ -12,7 +12,7 @@ WATCHED = 0.95
 # Same names, choices and defaults as the Android app (AppSettings.kt).
 DEFAULTS = {
     "quality": False, "background_audio": False, "auto_next": True, "countdown": 5, "auto_skip": False,
-    "gestures": True, "skip_seconds": 10, "hold_speed": 2.0, "show_remaining": False,
+    "gestures": True, "skip_seconds": 10, "headset_skips": False, "hold_speed": 2.0, "show_remaining": False,
     "audio_languages": ["en"], "night_mode": False, "volume_max": 100, "eq_on": False, "eq_gains": sound.FLAT,
     "subtitle_languages": ["en"], "subtitle_mode": "FORCED_ONLY", "sub_scale": 1.0, "sub_pos": 100, "sub_color": "WHITE", "sub_outline": "NORMAL",
     "sub_box": False, "sub_bold": False, "sub_ass": False, "sub_folders": [], "sub_encoding": "", "sub_second": "",

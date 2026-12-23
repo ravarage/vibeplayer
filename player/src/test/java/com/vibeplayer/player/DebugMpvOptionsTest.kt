@@ -39,4 +39,12 @@ class DebugMpvOptionsTest {
     fun `csv label has no commas`() {
         assertEquals("vd-lavc-o=a=1|b=2;framedrop=no", DebugMpvOptions.label(linkedMapOf("vd-lavc-o" to "a=1,b=2", "framedrop" to "no")))
     }
+
+    @Test
+    fun `gpu-next on OpenGL ES may fall back to gpu, Vulkan and gpu stay as they are`() {
+        val quality = PlaybackConfig(mode = PlaybackMode.QUALITY)
+        assertEquals("gpu-next,gpu", quality.copy(renderer = Renderer.GLES).voList)
+        assertEquals("gpu-next", quality.copy(renderer = Renderer.VULKAN).voList)
+        assertEquals("gpu", quality.copy(renderer = Renderer.GLES, voOverride = "gpu").voList)
+    }
 }

@@ -328,6 +328,12 @@ private fun ControlsPage(settings: AppSettings, onUpdate: Update) {
             onSelect = { v -> onUpdate { it.copy(holdSpeed = v) } }
         )
         SettingsSwitchRow(
+            title = "Headset buttons skip",
+            description = "Next and previous on earbuds jump as far as a double tap instead of changing the video",
+            checked = settings.headsetSkips,
+            onCheckedChange = { v -> onUpdate { it.copy(headsetSkips = v) } }
+        )
+        SettingsSwitchRow(
             title = "Show the time left",
             description = "The time at the right of the seek bar counts down instead of showing the length; tapping it switches too",
             checked = settings.showRemainingTime,

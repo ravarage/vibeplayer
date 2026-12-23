@@ -672,7 +672,8 @@ class PlayerEngine(
                     lastPlaybackRestartMs = System.currentTimeMillis()
                     PerfLog.mark("playback-restart")
                     _firstFrameReady.value = true
-                    _state.update { if (it.opening) it.copy(opening = false) else it }
+                    // An error of the video before may have arrived after this one was asked for.
+                    _state.update { if (it.opening || it.error != null) it.copy(opening = false, error = null) else it }
                     scheduleFallbackCheck()
                 }
                 MpvEvent.END_FILE -> {
@@ -1124,7 +1125,7 @@ class PlayerEngine(
 
         MpvNative.setEventCallback(handle, GatedCallback(handleToken))
         timePosObserved = true
-        MpvNative.setVo(handle, playbackConfig.vo)
+        MpvNative.setVo(handle, playbackConfig.voList)
 
         // Options from PlaybackConfig option table
         val optionTable = playbackConfig.getOptionTable()

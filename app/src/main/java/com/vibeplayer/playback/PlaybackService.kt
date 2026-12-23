@@ -103,8 +103,8 @@ class PlaybackService : Service() {
         const val NOTIFICATION_ID = 1001
 
         const val ACTION_PLAY_PAUSE = "com.vibeplayer.playback.ACTION_PLAY_PAUSE"
-        const val ACTION_REWIND_10 = "com.vibeplayer.playback.ACTION_REWIND_10"
-        const val ACTION_FORWARD_10 = "com.vibeplayer.playback.ACTION_FORWARD_10"
+        const val ACTION_REWIND = "com.vibeplayer.playback.ACTION_REWIND"
+        const val ACTION_FORWARD = "com.vibeplayer.playback.ACTION_FORWARD"
         const val ACTION_PREVIOUS = "com.vibeplayer.playback.ACTION_PREVIOUS"
         const val ACTION_NEXT = "com.vibeplayer.playback.ACTION_NEXT"
         const val ACTION_STOP = "com.vibeplayer.playback.ACTION_STOP"
@@ -498,6 +498,15 @@ class PlaybackService : Service() {
                 .collect { lang -> playerEngine.setSecondSubtitleLanguages(listOf(lang).filter { it.isNotBlank() }) }
         }
 
+        serviceScope.launch {
+            appSettingsRepository.appSettingsFlow.map { it.skipSeconds to it.headsetSkips }.distinctUntilChanged()
+                .collect { (seconds, onHeadset) ->
+                    skipSeconds = seconds
+                    headsetSkips = onHeadset
+                    playerAdapter?.notifyStateChanged()
+                }
+        }
+
         // Listen for background audio setting changes
         serviceScope.launch {
             appSettingsRepository.appSettingsFlow
@@ -692,6 +701,13 @@ class PlaybackService : Service() {
         ShaderPresetOption.RAVU -> ShaderPreset.RAVU
     }
 
+    /** The length of a double tap, also for the skips of the media session. */
+    var skipSeconds = 10
+        private set
+    private var headsetSkips = false
+
+    fun skip(direction: Int) = playerEngine.seekRelative(direction * skipSeconds.toDouble(), exact = true)
+
     private fun createMediaSession() {
         if (activeService !== this || mediaSession != null) return
         val adapter = VibePlayerAdapter(mainLooper, playerEngine, this)
@@ -699,6 +715,7 @@ class PlaybackService : Service() {
         mediaSession = androidx.media3.session.MediaSession.Builder(this, adapter)
             .setId("vibeplayer_session")
             .setSessionActivity(contentPendingIntent)
+            .setCallback(HeadsetButtons({ headsetSkips }, ::skip))
             .build()
         adapter.notifyStateChanged()
         updateNotification() // now with the media style
@@ -821,8 +838,8 @@ class PlaybackService : Service() {
                 pausedTimeoutJob = null
                 playerEngine.togglePause()
             }
-            ACTION_REWIND_10 -> playerEngine.seekRelative(-10.0, exact = true)
-            ACTION_FORWARD_10 -> playerEngine.seekRelative(10.0, exact = true)
+            ACTION_REWIND -> skip(-1)
+            ACTION_FORWARD -> skip(1)
             ACTION_PREVIOUS -> skipToNeighbour(forward = false)
             ACTION_NEXT -> skipToNeighbour(forward = true)
             ACTION_DISMISS -> {
@@ -1745,9 +1762,9 @@ class PlaybackService : Service() {
     // P7-02: these never change, so they are created once instead of on every notification update
     // (each is a binder call to the system server, and several updates happen while a file opens).
     private val prevIntent by lazy { servicePendingIntent(1, ACTION_PREVIOUS) }
-    private val rewIntent by lazy { servicePendingIntent(2, ACTION_REWIND_10) }
+    private val rewIntent by lazy { servicePendingIntent(2, ACTION_REWIND) }
     private val playPauseIntent by lazy { servicePendingIntent(3, ACTION_PLAY_PAUSE) }
-    private val fwdIntent by lazy { servicePendingIntent(4, ACTION_FORWARD_10) }
+    private val fwdIntent by lazy { servicePendingIntent(4, ACTION_FORWARD) }
     private val nextIntent by lazy { servicePendingIntent(5, ACTION_NEXT) }
     private val dismissIntent by lazy { servicePendingIntent(6, ACTION_DISMISS) }
 
@@ -1764,19 +1781,19 @@ class PlaybackService : Service() {
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .addAction(R.drawable.ic_skip_previous, "Previous", prevIntent)
-            .addAction(R.drawable.ic_pip_rewind, "Rewind 10s", rewIntent)
+            .addAction(R.drawable.ic_pip_rewind, "Rewind", rewIntent)
             .addAction(
                 if (isPlaying) R.drawable.ic_pip_pause else R.drawable.ic_pip_play,
                 if (isPlaying) "Pause" else "Play",
                 playPauseIntent
             )
-            .addAction(R.drawable.ic_pip_forward, "Forward 10s", fwdIntent)
+            .addAction(R.drawable.ic_pip_forward, "Forward", fwdIntent)
             .addAction(R.drawable.ic_skip_next, "Next", nextIntent)
 
         val session = mediaSession
         if (session != null) {
             val mediaStyle = MediaStyleNotificationHelper.MediaStyle(session)
-                .setShowActionsInCompactView(1, 2, 3) // Rewind 10s, Play/Pause, Forward 10s
+                .setShowActionsInCompactView(1, 2, 3) // rewind, play or pause, forward
             builder.setStyle(mediaStyle)
         }
 

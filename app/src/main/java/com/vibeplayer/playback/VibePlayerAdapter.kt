@@ -109,8 +109,8 @@ class VibePlayerAdapter(
             .setPlayWhenReady(!state.paused, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .setPlaybackState(playbackState)
             .setPlaybackParameters(PlaybackParameters(state.speed.toFloat()))
-            .setSeekBackIncrementMs(10_000L)
-            .setSeekForwardIncrementMs(10_000L)
+            .setSeekBackIncrementMs(service.skipSeconds * 1000L)
+            .setSeekForwardIncrementMs(service.skipSeconds * 1000L)
             .setPlaylist(playlist)
             .setCurrentMediaItemIndex(currentIndex)
             .setContentPositionMs(currentPos)
@@ -145,8 +145,8 @@ class VibePlayerAdapter(
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
         val currentIndex = if (service.neighbours.value.previous) 1 else 0
         when {
-            seekCommand == Player.COMMAND_SEEK_BACK -> engine.seekRelative(-10.0, exact = true)
-            seekCommand == Player.COMMAND_SEEK_FORWARD -> engine.seekRelative(10.0, exact = true)
+            seekCommand == Player.COMMAND_SEEK_BACK -> service.skip(-1)
+            seekCommand == Player.COMMAND_SEEK_FORWARD -> service.skip(1)
             // A different playlist index is a folder neighbour; the same index is a seek in this file
             // (including "previous" pressed late in a file, which restarts it).
             mediaItemIndex > currentIndex -> service.skipToNeighbour(forward = true)

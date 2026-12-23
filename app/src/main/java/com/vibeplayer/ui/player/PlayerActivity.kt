@@ -164,16 +164,16 @@ class PlayerActivity : ComponentActivity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 PipHelper.ACTION_REWIND -> {
-                    Log.i("VP", "PiP Action: Rewind 10s")
-                    playerEngine.seekRelative(-10.0, exact = true)
+                    Log.i("VP", "PiP Action: Rewind")
+                    playerEngine.seekRelative(-viewModel.skipSeconds.value.toDouble(), exact = true)
                 }
                 PipHelper.ACTION_PLAY_PAUSE -> {
                     Log.i("VP", "PiP Action: Play/Pause")
                     playerEngine.togglePause()
                 }
                 PipHelper.ACTION_FORWARD -> {
-                    Log.i("VP", "PiP Action: Forward 10s")
-                    playerEngine.seekRelative(10.0, exact = true)
+                    Log.i("VP", "PiP Action: Forward")
+                    playerEngine.seekRelative(viewModel.skipSeconds.value.toDouble(), exact = true)
                 }
             }
         }

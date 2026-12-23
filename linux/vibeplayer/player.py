@@ -457,8 +457,7 @@ class Player(Gtk.GLArea):
         if self._context:
             self.make_current()
             self._context.free()
-            self.failure = None      # why this file cannot be played, until the next one opens
-        self._context = None
+            self._context = None
 
     def _draw_if_needed(self):
         if self._context and self._context.update():

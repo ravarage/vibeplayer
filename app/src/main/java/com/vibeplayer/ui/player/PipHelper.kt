@@ -96,8 +96,8 @@ object PipHelper {
 
         val rewindAction = RemoteAction(
             Icon.createWithResource(context, R.drawable.ic_pip_rewind),
-            "Rewind 10s",
-            "Rewind 10 seconds",
+            "Rewind",
+            "Rewind",
             rewindIntent
         )
 
@@ -119,8 +119,8 @@ object PipHelper {
 
         val forwardAction = RemoteAction(
             Icon.createWithResource(context, R.drawable.ic_pip_forward),
-            "Forward 10s",
-            "Forward 10 seconds",
+            "Forward",
+            "Forward",
             forwardIntent
         )
 

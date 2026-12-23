@@ -29,6 +29,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Save network videos to the phone**: long-press a video in a network folder > Save to this phone. It goes on with the app closed,
   continues after a dropped connection, and lands in Movies/Vibe Player. Progress and cancel are in the notification and on the
   Network screen.
+- **Headset buttons skip** (Settings > Controls): next and previous on earbuds jump in the video instead of changing it. The skip
+  buttons of the notification and the mini player now jump as far as a double tap does, no longer always 10 seconds.
 - **Save this frame**: More > Save this frame puts the picture, subtitles included, into Pictures/Vibe Player, as a
   small AVIF file (PNG before Android 14, or by choice in Settings > Picture).
 - **Keyboard, gamepad and remote** in the player: space, arrows, j k l, n, p, page up and down
@@ -59,6 +61,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - An https video that needs a sign-in is played only from a server with a valid certificate.
 - The list of subtitle fonts is kept instead of being built again on every start.
 - **Black picture with sound** when Vulkan does not start on a phone: the player now switches to OpenGL as intended.
+- **Phones whose OpenGL driver refuses the newer renderer** (`gpu-next`) use the older one instead of playing sound only.
 - **After a stuck video is restarted by the player**, the picture comes back by itself (it could stay black until a touch, or for the
   whole video) and the old sound no longer plays along.
 - Network videos were always decoded in software; they now use the hardware decoder.

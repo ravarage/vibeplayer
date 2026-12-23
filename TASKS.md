@@ -1006,3 +1006,6 @@ list is kept between starts. *Accept*: a Jellyfin film over https plays; the sam
 
 **P28-04 Waiting and failing** — a ring while a video opens or buffers for longer than 0.8 s, and a lasting message when it cannot be
 played. *Accept*: a slow address shows the ring until the picture comes; a dead one shows the message; local files show neither.
+
+**P28-05 Headset buttons and one skip length** — earbuds' next and previous can skip in the video; notification and mini player use the
+double-tap length. *Accept*: with the setting on, the earbuds skip and the lock screen still changes the video; with it off, as before.

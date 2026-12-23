@@ -151,6 +151,7 @@ class Settings:
             self._switch("Touch gestures", "gestures", "Swipe for volume, brightness and seeking"),
             self._choice("Double tap skips", "skip_seconds", {n: f"{n} seconds" for n in (5, 10, 15, 30)}, "How far a double tap on the left or right side jumps"),
             self._choice("Hold speed", "hold_speed", {n: times(n) for n in (1.5, 2.0, 3.0, 4.0)}, "Speed while pressing and holding the right half of the video"),
+            self._switch("Headset buttons skip", "headset_skips", "Next and previous on earbuds jump as far as a double tap instead of changing the video"),
             self._switch("Show the time left", "show_remaining",
                          "The time at the right of the seek bar counts down instead of showing the length; tapping it switches too")])
 

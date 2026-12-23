@@ -342,7 +342,7 @@ class SameAsAndroid(unittest.TestCase):
     def test_defaults(self):
         block = read("app/src/main/java/com/vibeplayer/data/prefs/AppSettings.kt").split("data class AppSettings(")[1].split("\n)")[0]
         android = dict(re.findall(r"val (\w+): [^=\n]+ = ([^,\n]+)", block))
-        for theirs, ours in {"gesturesEnabled": "gestures", "skipSeconds": "skip_seconds", "holdSpeed": "hold_speed", "backgroundAudio": "background_audio",
+        for theirs, ours in {"gesturesEnabled": "gestures", "skipSeconds": "skip_seconds", "holdSpeed": "hold_speed", "headsetSkips": "headset_skips", "backgroundAudio": "background_audio",
                              "autoPlayNext": "auto_next", "nextCountdownSeconds": "countdown", "showRemainingTime": "show_remaining", "eqEnabled": "eq_on",
                              "subtitleBox": "sub_box", "subtitleBold": "sub_bold", "subtitlePos": "sub_pos", "subtitleAssOverride": "sub_ass", "framesAsPng": "frames_png"}.items():
             self.assertIn(theirs, android)

@@ -57,6 +57,8 @@ data class AppSettings(
     val gesturesEnabled: Boolean = true,
     val skipSeconds: Int = 10,
     val holdSpeed: Double = 2.0,
+    /** Next and previous of earbuds jump by [skipSeconds] instead of changing the video. */
+    val headsetSkips: Boolean = false,
     val backgroundAudio: Boolean = false,
     val autoPlayNext: Boolean = true,
     /** P12-02: seconds the "Up next" card counts down before the next file plays; 0 plays it at once. */
@@ -196,6 +198,7 @@ class AppSettingsRepository(private val context: Context) {
         private val KEY_RENDERER_MIGRATED_TO_AUTO = booleanPreferencesKey("renderer_migrated_to_auto_v1")
         private val KEY_GESTURES_ENABLED = booleanPreferencesKey("gestures_enabled")
         private val KEY_SKIP_SECONDS = intPreferencesKey("skip_seconds")
+        private val KEY_HEADSET_SKIPS = booleanPreferencesKey("headset_skips")
         private val KEY_HOLD_SPEED = doublePreferencesKey("hold_speed")
         private val KEY_BACKGROUND_AUDIO = booleanPreferencesKey("background_audio")
         private val KEY_AUTO_PLAY_NEXT = booleanPreferencesKey("auto_play_next")
@@ -309,6 +312,7 @@ class AppSettingsRepository(private val context: Context) {
             renderer = renderer,
             gesturesEnabled = prefs[KEY_GESTURES_ENABLED] ?: true,
             skipSeconds = prefs[KEY_SKIP_SECONDS] ?: 10,
+            headsetSkips = prefs[KEY_HEADSET_SKIPS] ?: false,
             holdSpeed = HoldGesture.normalize(prefs[KEY_HOLD_SPEED] ?: 2.0),
             backgroundAudio = prefs[KEY_BACKGROUND_AUDIO] ?: false,
             autoPlayNext = prefs[KEY_AUTO_PLAY_NEXT] ?: true,
@@ -383,6 +387,7 @@ class AppSettingsRepository(private val context: Context) {
             prefs[KEY_RENDERER_MIGRATED_TO_AUTO] = true
             prefs[KEY_GESTURES_ENABLED] = settings.gesturesEnabled
             prefs[KEY_SKIP_SECONDS] = settings.skipSeconds
+            prefs[KEY_HEADSET_SKIPS] = settings.headsetSkips
             prefs[KEY_HOLD_SPEED] = settings.holdSpeed
             prefs[KEY_BACKGROUND_AUDIO] = settings.backgroundAudio
             prefs[KEY_AUTO_PLAY_NEXT] = settings.autoPlayNext

@@ -67,6 +67,10 @@ data class PlaybackConfig(
             PlaybackMode.QUALITY -> "gpu-next"
         }
 
+    /** What mpv tries in order: a driver that refuses gpu-next on OpenGL ES still gets a picture. Vulkan has its own check. */
+    val voList: String
+        get() = if (vo == "gpu-next" && renderer == Renderer.GLES) "gpu-next,gpu" else vo
+
     fun getOptionTable(): Map<String, String> {
         val options = mutableMapOf<String, String>()
         options["vo"] = "null"

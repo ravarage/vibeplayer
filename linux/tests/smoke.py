@@ -228,6 +228,12 @@ if half != "library":
     wait("double tap skips and adds up", lambda: "20" in view.sides["right"][1].get_label() and 49 < player.position < 54)
     player.seek_to(20)
     wait("seeks back", lambda: 19 < player.position < 23)
+    store["headset_skips"] = True
+    view.lock_screen._step(1)
+    wait("earbuds skip in the video when asked to", lambda: player.path == first and 29 < player.position < 33)
+    store["headset_skips"] = False
+    player.seek_to(20)
+    wait("and back", lambda: 19 < player.position < 23)
     view._held(type("G", (), {"set_state": lambda *_: None}), width - 20, 300)
     wait("holding plays faster", lambda: player.speed == store["hold_speed"])
     view._released()
