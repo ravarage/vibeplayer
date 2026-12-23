@@ -699,6 +699,7 @@ class PlayerEngine(
                         }
                     }
                     executeCommand { restoreVideoAfterLoad() }
+                    executeCommand { switchForDolbyVision() }
                     updateTracks(allowPendingSelection = true)
                     updateChapters()
                     // After the remembered-track selection (queued just above): a pending external subtitle
@@ -1462,48 +1463,9 @@ class PlayerEngine(
                 MpvNative.setPropertyBoolean(handle, "pause", false)
             }
 
-            val normAspect = aspect ?: "fit"
-            when (normAspect.lowercase()) {
-                "16:9" -> {
-                    MpvNative.setPropertyString(handle, "keepaspect", "yes")
-                    MpvNative.setPropertyString(handle, "video-aspect-override", "16:9")
-                    MpvNative.setPropertyDouble(handle, "panscan", 0.0)
-                    options.add("keepaspect=yes")
-                    options.add("video-aspect-override=16:9")
-                    options.add("panscan=0.0")
-                }
-                "4:3" -> {
-                    MpvNative.setPropertyString(handle, "keepaspect", "yes")
-                    MpvNative.setPropertyString(handle, "video-aspect-override", "4:3")
-                    MpvNative.setPropertyDouble(handle, "panscan", 0.0)
-                    options.add("keepaspect=yes")
-                    options.add("video-aspect-override=4:3")
-                    options.add("panscan=0.0")
-                }
-                "crop" -> {
-                    MpvNative.setPropertyString(handle, "keepaspect", "yes")
-                    MpvNative.setPropertyString(handle, "video-aspect-override", "no")
-                    MpvNative.setPropertyDouble(handle, "panscan", 1.0)
-                    options.add("keepaspect=yes")
-                    options.add("video-aspect-override=no")
-                    options.add("panscan=1.0")
-                }
-                "stretch" -> {
-                    MpvNative.setPropertyString(handle, "keepaspect", "no")
-                    MpvNative.setPropertyString(handle, "video-aspect-override", "no")
-                    MpvNative.setPropertyDouble(handle, "panscan", 0.0)
-                    options.add("keepaspect=no")
-                    options.add("video-aspect-override=no")
-                    options.add("panscan=0.0")
-                }
-                else -> {
-                    MpvNative.setPropertyString(handle, "keepaspect", "yes")
-                    MpvNative.setPropertyString(handle, "video-aspect-override", "no")
-                    MpvNative.setPropertyDouble(handle, "panscan", 0.0)
-                    options.add("keepaspect=yes")
-                    options.add("video-aspect-override=no")
-                    options.add("panscan=0.0")
-                }
+            AspectOptions.of(aspect).forEach { (k, v) ->
+                MpvNative.setPropertyString(handle, k, v)
+                options.add("$k=$v")
             }
 
             applyShaderPresetInternal()
@@ -1906,6 +1868,26 @@ class PlayerEngine(
         }
     }
 
+    /**
+     * Dolby Vision that needs reshaping is known before opening for most local files. A network file, or one Android cannot
+     * read, says so only now: it is opened once more at the same position, on the renderer that already works.
+     */
+    private fun switchForDolbyVision() {
+        assertCommandThread()
+        val load = lastLoad ?: return
+        if (handle == 0L || load.clip?.needsDolbyReshaping == true || playbackConfig.debugMpvOptions.isNotEmpty()) return
+        // The next video may be waiting already: lastLoad is that one then.
+        if (MpvNative.getPropertyString(handle, "path") != load.path) return
+        val count = MpvNative.getPropertyLong(handle, "track-list/count") ?: 0L
+        val profile = (0 until count).firstNotNullOfOrNull { MpvNative.getPropertyLong(handle, "track-list/$it/dolby-vision-profile") }
+        val clip = (load.clip ?: ClipInfo(currentFormat)).copy(dolbyVision = profile?.toInt())
+        if (!clip.needsDolbyReshaping) return
+        Log.i("VP", "Dolby Vision profile $profile: opening again in software with gpu-next")
+        lastLoad = load.copy(clip = clip)
+        val vulkan = playbackConfig.renderer == Renderer.VULKAN
+        resolveAgain(if (vulkan) RendererSetting.VULKAN else RendererSetting.GLES, vulkan) { mode, decoder -> mode to decoder }
+    }
+
     /** A video track that is not cover art, whether it is selected or not. */
     private fun hasVideoTrack(): Boolean {
         assertCommandThread()
@@ -1966,7 +1948,7 @@ class PlayerEngine(
             ?: return current.copy(renderer = Renderer.GLES)
         val resolved = FormatProfileTable.resolve(
             fromTable.format, current.mode, RendererSetting.AUTO, isVulkanAvailableForFormat = false, clip = lastLoad?.clip,
-            software = fromTable.softwareChosen
+            decoder = fromTable.decoder
         )
         setCurrentFormatProfile(resolved)
         return current.copy(
@@ -2033,30 +2015,30 @@ class PlayerEngine(
     fun togglePlaybackMode(
         userRendererSetting: RendererSetting = RendererSetting.AUTO,
         isVulkanAvailableForFormat: Boolean? = null
-    ) = resolveAgain(userRendererSetting, isVulkanAvailableForFormat) { mode, software ->
-        (if (mode == PlaybackMode.QUALITY) PlaybackMode.EFFICIENT else PlaybackMode.QUALITY) to software
+    ) = resolveAgain(userRendererSetting, isVulkanAvailableForFormat) { mode, decoder ->
+        (if (mode == PlaybackMode.QUALITY) PlaybackMode.EFFICIENT else PlaybackMode.QUALITY) to decoder
     }
 
-    /** Hardware or software decoding for the current file; the next file follows the settings again. */
-    fun setSoftwareDecoding(
-        software: Boolean,
+    /** The decoder of the current file; the next file follows the settings again. */
+    fun setDecoder(
+        decoder: DecoderChoice,
         userRendererSetting: RendererSetting = RendererSetting.AUTO,
         isVulkanAvailableForFormat: Boolean? = null
     ) = resolveAgain(userRendererSetting, isVulkanAvailableForFormat) { mode, _ ->
         PlaybackConfig.softwareForUnknown = emptySet()
-        mode to software
+        mode to decoder
     }
 
     /** Resolves the current file's configuration again with another mode or decoder and rebuilds the handle. */
     private fun resolveAgain(
         userRendererSetting: RendererSetting,
         isVulkanAvailableForFormat: Boolean?,
-        change: (mode: PlaybackMode, software: Boolean) -> Pair<PlaybackMode, Boolean>
+        change: (mode: PlaybackMode, decoder: DecoderChoice) -> Pair<PlaybackMode, DecoderChoice>
     ) {
         executeCommand {
             assertCommandThread()
             val current = playbackConfig
-            val (newMode, software) = change(current.mode, currentResolvedConfig?.softwareChosen == true)
+            val (newMode, decoder) = change(current.mode, currentResolvedConfig?.decoder ?: DecoderChoice.AUTO)
             val isVulkanAvailable = (isVulkanAvailableForFormat
                 ?: availableGpuApis.any { it.equals("vulkan", ignoreCase = true) }) && !sessionVulkanFailed
             val resolved = FormatProfileTable.resolve(
@@ -2065,7 +2047,7 @@ class PlayerEngine(
                 rendererSetting = userRendererSetting,
                 isVulkanAvailableForFormat = isVulkanAvailable,
                 clip = lastLoad?.clip,
-                software = software
+                decoder = decoder
             )
             setCurrentFormatProfile(resolved)
             val newConfig = current.copy(
@@ -2626,33 +2608,7 @@ class PlayerEngine(
             assertCommandThread()
             _state.update { it.copy(aspect = aspect) }
             if (handle != 0L) {
-                when (aspect?.lowercase()) {
-                    "16:9" -> {
-                        MpvNative.setPropertyString(handle, "keepaspect", "yes")
-                        MpvNative.setPropertyString(handle, "video-aspect-override", "16:9")
-                        MpvNative.setPropertyDouble(handle, "panscan", 0.0)
-                    }
-                    "4:3" -> {
-                        MpvNative.setPropertyString(handle, "keepaspect", "yes")
-                        MpvNative.setPropertyString(handle, "video-aspect-override", "4:3")
-                        MpvNative.setPropertyDouble(handle, "panscan", 0.0)
-                    }
-                    "crop" -> {
-                        MpvNative.setPropertyString(handle, "keepaspect", "yes")
-                        MpvNative.setPropertyString(handle, "video-aspect-override", "no")
-                        MpvNative.setPropertyDouble(handle, "panscan", 1.0)
-                    }
-                    "stretch" -> {
-                        MpvNative.setPropertyString(handle, "keepaspect", "no")
-                        MpvNative.setPropertyString(handle, "video-aspect-override", "no")
-                        MpvNative.setPropertyDouble(handle, "panscan", 0.0)
-                    }
-                    else -> { // "fit" or null
-                        MpvNative.setPropertyString(handle, "keepaspect", "yes")
-                        MpvNative.setPropertyString(handle, "video-aspect-override", "no")
-                        MpvNative.setPropertyDouble(handle, "panscan", 0.0)
-                    }
-                }
+                AspectOptions.of(aspect).forEach { (k, v) -> MpvNative.setPropertyString(handle, k, v) }
                 Log.i("VP", "setAspect: $aspect")
             }
         }

@@ -35,11 +35,11 @@ class DevicePolicyTest {
     }
 
     private fun resolve(
-        device: DeviceProfile, format: VideoFormat, clip: ClipInfo? = fhd.copy(format = format), software: Boolean = false,
+        device: DeviceProfile, format: VideoFormat, clip: ClipInfo? = fhd.copy(format = format), decoder: DecoderChoice = DecoderChoice.AUTO,
         mode: PlaybackMode = PlaybackMode.EFFICIENT, renderer: RendererSetting = RendererSetting.AUTO, vulkan: Boolean = true
     ): ResolvedConfiguration {
         PlaybackTuning.install(device, PlaybackTuning.samples)
-        return FormatProfileTable.resolve(format, mode, renderer, vulkan, clip, software)
+        return FormatProfileTable.resolve(format, mode, renderer, vulkan, clip, decoder)
     }
 
     private fun ResolvedConfiguration.setup() = Triple(decodeMode, renderer, vo)
@@ -93,7 +93,7 @@ class DevicePolicyTest {
         assertEquals(listOf(false, false, false, true), tried.map { it.light })
         assertEquals(tried.first().copy(light = true, reason = tried.last().reason), tried.last())
         val none = gen2.copy(decoders = threeCodecs)
-        val fhdAv1 = DevicePolicy.candidates(none, VideoFormat.AV1, fhd, tried.first(), vulkanAvailable = true, software = false)
+        val fhdAv1 = DevicePolicy.candidates(none, VideoFormat.AV1, fhd, tried.first(), vulkanAvailable = true, decoder = DecoderChoice.AUTO)
         assertFalse(fhdAv1.any { it.light })
     }
 
@@ -119,9 +119,9 @@ class DevicePolicyTest {
     fun `software can be chosen for every format`() {
         for (device in listOf(redwood, gen2, dimensity, sd845)) for (format in DevicePolicy.HARDWARE_FORMATS + VideoFormat.OTHER) {
             for (mode in PlaybackMode.entries) {
-                val r = resolve(device, format, software = true, mode = mode)
+                val r = resolve(device, format, decoder = DecoderChoice.SOFTWARE, mode = mode)
                 assertEquals(DecodeMode.SOFTWARE, r.decodeMode)
-                assertTrue(r.softwareChosen)
+                assertEquals(DecoderChoice.SOFTWARE, r.decoder)
             }
         }
     }
@@ -207,5 +207,29 @@ class DevicePolicyTest {
         assertEquals(samples, PlaybackTuning.decode(PlaybackTuning.encode(samples)))
         assertTrue(PlaybackTuning.decode("junk\n=1\na=b").isEmpty())
         assertFalse(TuningSample(29_000, 29_000).plus(2_000, 0).frames > TuningSample.FADE_FRAMES)
+    }
+
+    @Test
+    fun `copied hardware can be chosen where the direct way shows a broken picture`() {
+        val copied = resolve(dimensity, VideoFormat.HEVC, decoder = DecoderChoice.COPY)
+        assertEquals(Triple(DecodeMode.MEDIACODEC_COPY, Renderer.GLES, "gpu"), copied.setup())
+        assertEquals(DecoderChoice.COPY, copied.decoder)
+        assertNull(copied.tuning)
+        // 4K cannot be copied fast enough, and without a hardware decoder there is nothing to copy.
+        assertEquals(direct, resolve(gen2, VideoFormat.HEVC, uhd, DecoderChoice.COPY).setup())
+        assertEquals(DecodeMode.SOFTWARE, resolve(sd845, VideoFormat.AV1, decoder = DecoderChoice.COPY).decodeMode)
+    }
+
+    @Test
+    fun `dolby vision 5 is decoded in software and drawn by gpu-next`() {
+        val clip = uhd.copy(dolbyVision = 5)
+        for (device in listOf(redwood, gen2)) for (mode in PlaybackMode.entries) for (choice in DecoderChoice.entries) {
+            assertEquals(Triple(DecodeMode.SOFTWARE, Renderer.VULKAN, "gpu-next"), resolve(device, VideoFormat.HEVC, clip, choice, mode).setup())
+        }
+        val gles = Triple(DecodeMode.SOFTWARE, Renderer.GLES, "gpu-next")
+        assertEquals(gles, resolve(gen2, VideoFormat.HEVC, clip, vulkan = false).setup())
+        assertEquals(gles, resolve(gen2, VideoFormat.HEVC, clip, renderer = RendererSetting.GLES).setup())
+        // Profile 8 has an HDR10 picture underneath: like any HEVC.
+        assertEquals(direct, resolve(gen2, VideoFormat.HEVC, uhd.copy(dolbyVision = 8)).setup())
     }
 }

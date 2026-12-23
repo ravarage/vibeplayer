@@ -1,6 +1,7 @@
 package com.vibeplayer
 
 import android.app.Application
+import android.system.Os
 import com.vibeplayer.data.prefs.AppSettingsRepository
 import com.vibeplayer.diagnostics.ExitDiagnostics
 import com.vibeplayer.profiling.ProfilingController
@@ -13,6 +14,9 @@ import kotlinx.coroutines.flow.map
 class VibePlayerApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // The library that finds subtitle fonts keeps its list of the system's fonts here; without a folder it may
+        // write to, it reads every font again on each start. Before anything native runs.
+        runCatching { Os.setenv("XDG_CACHE_HOME", cacheDir.path, true) }
         CoroutineScope(Dispatchers.IO).launch {
             ExitDiagnostics.checkAndLog(this@VibePlayerApp)
         }

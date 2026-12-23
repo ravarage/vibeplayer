@@ -5,7 +5,7 @@ import time
 
 from gi.repository import Gdk, GLib, Gtk
 
-from . import jellyfin, library, tracks
+from . import jellyfin, library, policy, tracks
 from .library import clock, frame_name, title_of
 from .panels import Panel, times
 from .player import ASPECTS, Player
@@ -50,7 +50,7 @@ class PlayerView(Gtk.Overlay):
         self._build()
         self._gestures()
         p = self.player
-        self._handlers = [p.connect("changed", lambda *_: self._changed()), p.connect("loaded", lambda *_: self._loaded()), p.connect("ended", lambda *_: self._ended()),
+        self._handlers = [p.connect("notice", lambda _, text: self.window.toast(text)), p.connect("changed", lambda *_: self._changed()), p.connect("loaded", lambda *_: self._loaded()), p.connect("ended", lambda *_: self._ended()),
                           p.connect("failed", lambda _, text: window.toast(f"Cannot play this: {text}"))]
         p.connect("resize", lambda *_: GLib.idle_add(self._resized))
         self._clocks = [GLib.timeout_add(250, self._tick), GLib.timeout_add_seconds(10, self.save_position)]
@@ -574,10 +574,12 @@ class PlayerView(Gtk.Overlay):
         self.refresh_panel()
         self.controls and self.show_controls(True)
 
-    def choose_decoder(self, software):
-        self.player.set_software(software)
+    def choose_decoder(self, way):
+        if way == self.player.choice == self.player.way:
+            return
+        self.player.choose(way)
         GLib.timeout_add(600, lambda: self.refresh_panel() and False)
-        if not software:
+        if way != policy.SOFTWARE:
             GLib.timeout_add_seconds(2, lambda: None if self.player.in_hardware else self.window.toast("This phone cannot decode this video in hardware"))
 
     def save_frame(self):

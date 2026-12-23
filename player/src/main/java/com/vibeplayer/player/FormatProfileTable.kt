@@ -199,13 +199,14 @@ object FormatProfileTable {
         rendererSetting: RendererSetting,
         isVulkanAvailableForFormat: Boolean,
         clip: ClipInfo? = null,
-        /** The user wants this format or file decoded in software. */
-        software: Boolean = false
+        decoder: DecoderChoice = DecoderChoice.AUTO
     ): ResolvedConfiguration {
+        if (clip?.needsDolbyReshaping == true) return dolbyReshaping(format, mode, rendererSetting, isVulkanAvailableForFormat, decoder)
+        val software = decoder == DecoderChoice.SOFTWARE
         val selection = active
         val quality = mode == PlaybackMode.QUALITY
         val tableRow = selection.rows[format] ?: getProfile(format)
-        val candidates = DevicePolicy.candidates(PlaybackTuning.device, format, clip, tableRow, isVulkanAvailableForFormat, software)
+        val candidates = DevicePolicy.candidates(PlaybackTuning.device, format, clip, tableRow, isVulkanAvailableForFormat, decoder)
         // Rows measured with this very driver need no trials; neither does a choice made by the user.
         val tunes = candidates.size > 1 && !quality && rendererSetting == RendererSetting.AUTO && selection.source == SOURCE_DEFAULT
         val case = PlaybackTuning.caseKey(format, clip, software)
@@ -252,7 +253,7 @@ object FormatProfileTable {
                 reason = "${clip?.width}x${clip?.height} is too large for copy-back, zero-copy on OpenGL ES",
                 isQualityMode = quality,
                 tableSource = source,
-                softwareChosen = software
+                decoder = decoder
             )
         }
 
@@ -265,15 +266,37 @@ object FormatProfileTable {
             reason = if (glesFallback) profile.glesReason ?: profile.reason else profile.reason,
             isQualityMode = quality,
             tableSource = source,
-            softwareChosen = software,
+            decoder = decoder,
             tuning = tuning
         )
     }
 
+    /** The only way with the right colors ([ClipInfo.needsDolbyReshaping]): decoded in software, drawn by libplacebo. */
+    private fun dolbyReshaping(
+        format: VideoFormat, mode: PlaybackMode, rendererSetting: RendererSetting, vulkan: Boolean, decoder: DecoderChoice
+    ): ResolvedConfiguration {
+        val renderer = if (vulkan && rendererSetting != RendererSetting.GLES) Renderer.VULKAN else Renderer.GLES
+        val why = "Dolby Vision profile 5 has the right colors only in software with gpu-next"
+        return ResolvedConfiguration(
+            format = format,
+            profile = FormatProfile(format, DecodeMode.SOFTWARE, renderer, "gpu-next", why, operatingRate = OperatingRatePolicy.OFF),
+            decodeMode = DecodeMode.SOFTWARE,
+            renderer = renderer,
+            vo = "gpu-next",
+            reason = why,
+            isQualityMode = mode == PlaybackMode.QUALITY,
+            tableSource = SOURCE_DEVICE,
+            decoder = decoder,
+            needsSoftware = true
+        )
+    }
+
     /** Above 2560x1440 pixels: copy-back drops frames there (rule 7). */
+    const val COPY_LIMIT_PIXELS = 2560L * 1440L
+
     internal fun isAboveCopyBackLimit(clip: ClipInfo?): Boolean {
         val w = clip?.width ?: return false
         val h = clip.height ?: return false
-        return w.toLong() * h > 2560L * 1440L
+        return w.toLong() * h > COPY_LIMIT_PIXELS
     }
 }

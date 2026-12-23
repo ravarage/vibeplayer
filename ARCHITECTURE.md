@@ -446,6 +446,18 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
 - A SurfaceView that replaces another gets its Surface in the window's next draw, so the view asks for one when it is attached.
 - mpv sets `vid=no` when a VO fails. The Vulkan check therefore looks for a video track in the file, not at `vid` alone.
 
+### Decoder choice, Dolby Vision, certificates, fonts (P28)
+
+- `DecoderChoice` (AUTO, COPY, SOFTWARE) replaces the software flag of `FormatProfileTable.resolve`. COPY is one fixed setup without
+  trials; dropped frames cannot show that a picture is green.
+- `ClipInfo.needsDolbyReshaping` (profile 5) comes before every table row, mode and choice: software with `gpu-next`. Local files say it in
+  `MediaExtractor` (`video/dolby-vision` and its profile bit); for the rest `PlayerEngine.switchForDolbyVision` asks mpv's track list at
+  `file-loaded` and opens the file again.
+- `tls-verify=yes` is a per-file option for https addresses with a sign-in (`NetOptions.needsCertificateCheck`), with
+  `CertificateList`'s PEM copy of Android's system authorities. FFmpeg refuses the whole file when mbedTLS cannot read one entry, so only
+  RSA and EC keys go in. Without a readable list playback goes on unchecked, as before.
+- fontconfig's built-in cache folder does not exist on Android: `VibePlayerApp` points `XDG_CACHE_HOME` to the app's cache.
+
 ## Versions
 See the Versions table in PROGRESS.md and the dependency policy in AGENT_RULES.md.
 

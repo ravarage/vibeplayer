@@ -13,8 +13,10 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Best settings for each phone (P15)**: the app reads the phone's video decoders and graphics chip, starts with what
   suits them, counts dropped frames and changes the setup for the next video when it stutters.
 - **AV1 in hardware** on phones that have a decoder for it.
-- **Hardware or software decoder**: per format in Settings > Playback > Video decoders, and for the current video in
-  More > Video decoder.
+- **Choice of decoder**: Hardware, Hardware copied (for phones that show a green, broken or black picture) or Software; per format in
+  Settings > Playback > Video decoders, and for the current video in More > Video decoder.
+- **Dolby Vision**: files with a normal picture underneath play like any HEVC video. Profile 5 files, green and purple before, are
+  decoded in software to get the right colors (Android only; the Linux app says that it cannot show them).
 - **One APK for every 64-bit phone**: it carries fast and generic libraries and picks the right ones at start.
 - **Android 8 and newer**: the app no longer needs Android 17. What needs a newer Android is used and shown only there.
 - **Linux phones** (experimental): a separate GTK 4 app for postmarketOS, Mobian and Ubuntu Touch in `linux/` with the same screens,

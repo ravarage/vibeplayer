@@ -1195,7 +1195,6 @@ class PlaybackService : Service() {
         val isUrlOpen = NetOptions.isUrl(path)
         val isProxiedOpen = identityKey?.startsWith("content://${com.vibeplayer.net.NetFileProvider.authority(packageName)}/") == true
         val isNetworkOpen = isUrlOpen || isProxiedOpen
-        val netOptions = NetOptions.build(isUrlOpen, isProxiedOpen, netHints)
         loadJob = serviceScope.launch {
             val resolvedFolderKey = folderKey ?: (File(path).parent ?: "")
             // The same folder may be opened as /sdcard/... or /storage/emulated/0/...: one key for the show settings.
@@ -1203,6 +1202,7 @@ class PlaybackService : Service() {
             // P7-02: key (File.exists/length), per-file row, folder row, app settings, and format detection in parallel,
             // none of it on the main thread; loadfile follows with everything at once.
             val keyDeferred = async(Dispatchers.IO) { computeKey(identityKey ?: path, sizeBytes) }
+            val caDeferred = if (NetOptions.needsCertificateCheck(path, netHints)) async(Dispatchers.IO) { CertificateList.file(this@PlaybackService) } else null
             val fileDeferred = async(Dispatchers.IO) {
                 val k = keyDeferred.await()
                 dao.getByKey(k)
@@ -1349,13 +1349,14 @@ class PlaybackService : Service() {
                 RendererOption.OPENGL -> RendererSetting.GLES
             }
 
+            val caFile = caDeferred?.await()
             val resolvedConfig = FormatProfileTable.resolve(
                 format = detectedFormat,
                 mode = targetMode,
                 rendererSetting = rendererSetting,
                 isVulkanAvailableForFormat = isVulkanAvailable,
                 clip = detectedClip,
-                software = detectedFormat.formatKey in appSettings.softwareFormats
+                decoder = appSettings.decoderFor(detectedFormat)
             )
             PlaybackConfig.softwareForUnknown =
                 if (detectedFormat != VideoFormat.OTHER) emptySet()
@@ -1432,7 +1433,7 @@ class PlaybackService : Service() {
                 audioDelayMs = audioDelayMs,
                 identity = identityKey ?: path,
                 clip = detectedClip,
-                netOptions = netOptions,
+                netOptions = NetOptions.build(isUrlOpen, isProxiedOpen, netHints, caFile),
                 deinterlace = fileSettings?.deinterlace == true
             )
             if (externalSub != null) {

@@ -138,10 +138,10 @@ def p15_decoder(ctx):
     _play(ctx, EP1)
     start = ctx.log.wait(r"hwdec=(\S+)", 8, since=ctx.log.mark(), tag="VP-Check")
     need(start and start[1].group(1).startswith("mediacodec"), "the clip did not start on the hardware decoder")
-    for wanted in ("no", "mediacodec"):
+    for choice, wanted in (("software", "no"), ("auto", "mediacodec")):
         _open_panel(ctx, "more", "More", "more_panel")
-        row = _find_desc_scroll(ctx, "video_decoder")
-        need(row, "no 'Video decoder' row in More")
+        row = _find_desc_scroll(ctx, f"decoder_{choice}")
+        need(row, f"no decoder choice '{choice}' in More")
         m = ctx.log.mark()
         ctx.phone.tap(*uix.center(row))
         need(ctx.log.wait(rf"hwdec={wanted}\S* vo=", 15, since=m, tag="VP-Check"), f"decoder did not change to {wanted}")

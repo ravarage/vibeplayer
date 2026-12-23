@@ -25,15 +25,15 @@ object DevicePolicy {
         clip: ClipInfo?,
         tableRow: FormatProfile,
         vulkanAvailable: Boolean,
-        /** The user chose software decoding for this format or this file. */
-        software: Boolean
+        decoder: DecoderChoice
     ): List<FormatProfile> {
         val vulkan = vulkanAvailable
-        if (software) return software(format, device, vulkan, "software decoding chosen")
+        if (decoder == DecoderChoice.SOFTWARE) return software(format, device, vulkan, "software decoding chosen")
         // Unknown format (network, odd containers): one row, mpv picks the decoder.
         if (device == null || format == VideoFormat.OTHER) return listOf(tableRow)
 
         val inHardware = format in HARDWARE_FORMATS && device.decoders[format]?.supports(clip) == true
+        if (inHardware && decoder == DecoderChoice.COPY) return listOf(copied(format))
         val found = when {
             inHardware -> hardware(format, clip, device, vulkan)
             // No decoder list at all means that reading it failed, not that the phone has none.
@@ -61,7 +61,7 @@ object DevicePolicy {
         }
         return buildList {
             add(direct)
-            add(FormatProfile(format, DecodeMode.MEDIACODEC_COPY, Renderer.GLES, "gpu", "hardware decoder with copy, OpenGL ES"))
+            add(copied(format))
             if (vulkan) {
                 add(FormatProfile(
                     format, DecodeMode.MEDIACODEC_COPY, Renderer.VULKAN, "gpu-next", "hardware decoder with copy, Vulkan",
@@ -70,6 +70,9 @@ object DevicePolicy {
             }
         }
     }
+
+    private fun copied(format: VideoFormat) =
+        FormatProfile(format, DecodeMode.MEDIACODEC_COPY, Renderer.GLES, "gpu", "hardware decoder with copy, OpenGL ES")
 
     private fun software(format: VideoFormat, device: DeviceProfile?, vulkan: Boolean, why: String): List<FormatProfile> {
         fun row(renderer: Renderer, vo: String) = FormatProfile(

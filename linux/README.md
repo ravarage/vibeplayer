@@ -45,7 +45,7 @@ When the Android app changes, change this one too. After a changed icon run `pyt
 which size. Qualcomm phones on a mainline kernel use `v4l2m2m-copy`, chips with stateless decoders use `drm`, everything
 else is left to mpv (`auto-safe`), which ends in software when nothing fits. When the hardware drops more than 1% of the
 frames of a kind of video, the next one like it plays in software, and the better of the two stays. Settings > Playback has a
-choice for each format; More > Video decoder in the player switches only the current video.
+choice for each format (Hardware, Hardware copied, Software); More > Video decoder in the player switches only the current video.
 
 ## Tests
 

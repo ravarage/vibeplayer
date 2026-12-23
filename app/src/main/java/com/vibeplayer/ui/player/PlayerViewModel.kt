@@ -28,6 +28,7 @@ import com.vibeplayer.player.Equalizer
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.PerfLog
 import com.vibeplayer.player.PictureAdjust
+import com.vibeplayer.player.DecoderChoice
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.PlaybackConfig
 import com.vibeplayer.player.RendererSetting
@@ -313,8 +314,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun togglePlaybackMode() = resolveAgain { engine, renderer, vulkan -> engine.togglePlaybackMode(renderer, vulkan) }
 
     /** The current file only; Settings > Playback decides for the next ones. */
-    fun setSoftwareDecoding(software: Boolean) =
-        resolveAgain { engine, renderer, vulkan -> engine.setSoftwareDecoding(software, renderer, vulkan) }
+    fun setDecoder(decoder: DecoderChoice) =
+        resolveAgain { engine, renderer, vulkan -> engine.setDecoder(decoder, renderer, vulkan) }
 
     private fun resolveAgain(apply: (PlayerEngine, RendererSetting, Boolean) -> Unit) {
         val engine = playerEngine

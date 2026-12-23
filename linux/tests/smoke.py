@@ -40,7 +40,7 @@ subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=720x57
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from vibeplayer.__main__ import App, GLib  # noqa: E402
 from gi.repository import Gdk, Gtk  # noqa: E402
-from vibeplayer import library  # noqa: E402
+from vibeplayer import library, policy  # noqa: E402
 from vibeplayer.network import NetworkPage, RemotePage  # noqa: E402
 from vibeplayer.settings import PAGES, SettingsPage  # noqa: E402
 from vibeplayer.window import FolderPage  # noqa: E402
@@ -246,9 +246,11 @@ if half != "library":
     wait("plays on with it", lambda: player.position > at + 0.5)
     view.toggle_quality()
     wait("no shader in Efficient mode", lambda: not player.mpv.glsl_shaders)
-    view.choose_decoder(True)
+    view.choose_decoder(policy.SOFTWARE)
     wait("software chosen", lambda: player.mpv.hwdec in ("no", ["no"]) and not player.in_hardware)
-    view.choose_decoder(False)
+    view.choose_decoder(policy.COPY)
+    wait("copying chosen", lambda: player.way == policy.COPY and "copy" in str(player.mpv.hwdec) and "auto-safe" not in str(player.mpv.hwdec))
+    view.choose_decoder(policy.HARDWARE)
     at = player.position
     wait("plays on after the switch", lambda: player.position > at + 1)
     view.set_locked(True)

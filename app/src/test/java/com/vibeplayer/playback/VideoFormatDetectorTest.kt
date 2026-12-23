@@ -72,4 +72,19 @@ class VideoFormatDetectorTest {
         // H.264 10-bit is its own format (parseFormat); an H.264 profile number alone is not read here.
         org.junit.Assert.assertFalse(VideoFormatDetector.isTenBit("video/avc", main10, null))
     }
+
+    @Test
+    fun `dolby vision goes by the codec underneath`() {
+        val dv = "video/dolby-vision"
+        assertEquals(5, VideoFormatDetector.dolbyProfile(0x20))
+        assertEquals(8, VideoFormatDetector.dolbyProfile(0x100))
+        assertEquals(null, VideoFormatDetector.dolbyProfile(0))
+        assertEquals(null, VideoFormatDetector.dolbyProfile(null))
+        assertEquals(VideoFormat.HEVC, VideoFormatDetector.parseFormat(dv, 0x20))
+        assertEquals(VideoFormat.HEVC, VideoFormatDetector.parseFormat(dv))
+        assertEquals(VideoFormat.H264_8BIT, VideoFormatDetector.parseFormat(dv, 0x200))
+        assertEquals(VideoFormat.AV1, VideoFormatDetector.parseFormat(dv, 0x400))
+        assertEquals(true, VideoFormatDetector.isTenBit(dv, 0x100, null))
+        assertEquals(false, VideoFormatDetector.isTenBit(dv, 0x200, null))
+    }
 }

@@ -5,7 +5,7 @@ import time
 
 from gi.repository import Gio, GLib, Gtk
 
-from . import VERSION, hardware
+from . import VERSION, hardware, policy
 from .page import Page
 from .panels import times
 from .player import SUB_COLORS, SUB_OUTLINES
@@ -122,14 +122,15 @@ class Settings:
                 rows.append(r.click(f"{title} decoder", None, "Software", f"This phone has no hardware decoder for {title}"))
                 continue
 
-            def choose(software, codec=codec):
-                (s.software.add if software else s.software.discard)(codec)
+            def choose(way, codec=codec):
+                s.choose_decoder(codec, way)
                 s.save()
                 self.changed()
-            rows.append(r.choice(f"{title} decoder", {False: "Hardware", True: "Software"}, codec in s.software, choose,
+            rows.append(r.choice(f"{title} decoder", policy.CHOICES, s.decoder_for(codec), choose,
                                  f"Hardware: up to {d.max_width}x{d.max_height}" if d.max_width else "Hardware",
-                                 {False: "Smoothest and saves battery. Videos it cannot decode still use software",
-                                  True: "The processor decodes. Needs more battery; for videos the hardware shows wrongly"}))
+                                 {policy.HARDWARE: "Smoothest and saves battery. Videos it cannot decode still use software",
+                                  policy.COPY: "For a green, broken or black picture with Hardware. Needs a little more battery; not for 4K",
+                                  policy.SOFTWARE: "The processor decodes. Needs more battery; for videos the hardware shows wrongly"}))
         if s.samples:
             def forget():
                 s.samples.clear()

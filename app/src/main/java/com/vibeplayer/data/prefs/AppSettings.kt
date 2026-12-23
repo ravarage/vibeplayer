@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.vibeplayer.player.DecoderChoice
+import com.vibeplayer.player.VideoFormat
 import androidx.datastore.preferences.preferencesDataStore
 import com.vibeplayer.data.subs.SubtitleCharset
 import com.vibeplayer.player.PictureAdjust
@@ -112,8 +114,24 @@ data class AppSettings(
     /** Language of a second subtitle shown at the top with the first; empty = off. */
     val secondSubtitleLanguage: String = "",
     /** Formats (VideoFormat.formatKey) always decoded in software although this phone has a hardware decoder. */
-    val softwareFormats: Set<String> = emptySet()
+    val softwareFormats: Set<String> = emptySet(),
+    /** Formats decoded in hardware with the frames copied through memory ([DecoderChoice.COPY]). */
+    val copiedFormats: Set<String> = emptySet()
 ) {
+
+    fun decoderFor(format: VideoFormat): DecoderChoice = when (format.formatKey) {
+        in softwareFormats -> DecoderChoice.SOFTWARE
+        in copiedFormats -> DecoderChoice.COPY
+        else -> DecoderChoice.AUTO
+    }
+
+    fun withDecoder(format: VideoFormat, choice: DecoderChoice): AppSettings {
+        val key = format.formatKey
+        return copy(
+            softwareFormats = if (choice == DecoderChoice.SOFTWARE) softwareFormats + key else softwareFormats - key,
+            copiedFormats = if (choice == DecoderChoice.COPY) copiedFormats + key else copiedFormats - key
+        )
+    }
 
     fun equalizer() = com.vibeplayer.player.Equalizer(eqEnabled, com.vibeplayer.player.Equalizer.parseGains(eqGains))
 
@@ -215,6 +233,7 @@ class AppSettingsRepository(private val context: Context) {
         private val KEY_SHOW_REMAINING = booleanPreferencesKey("show_remaining_time")
         private val KEY_SECOND_SUB_LANG = stringPreferencesKey("second_sub_lang")
         private val KEY_SOFTWARE_FORMATS = stringSetPreferencesKey("software_formats")
+        private val KEY_COPIED_FORMATS = stringSetPreferencesKey("copied_formats")
         private val KEY_AUTO_SKIP_CHAPTERS = booleanPreferencesKey("auto_skip_chapters")
     }
 
@@ -324,7 +343,8 @@ class AppSettingsRepository(private val context: Context) {
             hdrOutput = prefs[KEY_HDR_OUTPUT] ?: false,
             showRemainingTime = prefs[KEY_SHOW_REMAINING] ?: false,
             secondSubtitleLanguage = prefs[KEY_SECOND_SUB_LANG] ?: "",
-            softwareFormats = prefs[KEY_SOFTWARE_FORMATS] ?: emptySet()
+            softwareFormats = prefs[KEY_SOFTWARE_FORMATS] ?: emptySet(),
+            copiedFormats = prefs[KEY_COPIED_FORMATS] ?: emptySet()
         )
     }
 
@@ -379,6 +399,7 @@ class AppSettingsRepository(private val context: Context) {
             prefs[KEY_HDR_OUTPUT] = settings.hdrOutput
             prefs[KEY_COLLECT_SYSTEM_PROFILES] = settings.collectSystemProfiles
             prefs[KEY_SOFTWARE_FORMATS] = settings.softwareFormats
+            prefs[KEY_COPIED_FORMATS] = settings.copiedFormats
             prefs[KEY_EQ_GAINS] = settings.eqGains
             prefs[KEY_EQ_ENABLED] = settings.eqEnabled
             prefs[KEY_SUB_BOLD] = settings.subtitleBold

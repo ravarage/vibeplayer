@@ -4,7 +4,7 @@ import os
 import tempfile
 import time
 
-from . import sound
+from . import policy, sound
 from .policy import Sample
 
 MAX_FILES = 1000
@@ -60,14 +60,22 @@ class Store:
         self.hidden = _is(data.get("hidden"), list)
         self.links = _is(data.get("links"), list)
         self.sources = _is(data.get("sources"), list)
-        self.software = set(_is(data.get("software"), list))
+        self.software = set(_is(data.get("software"), list))   # codecs always decoded in software
+        self.copied = set(_is(data.get("copied"), list))       # codecs decoded in hardware by the copying way
         self.folders = _is(data.get("folders"), list)
         self.samples = {k: Sample(int(v[0]), int(v[1])) for k, v in _is(data.get("samples"), dict).items()}
 
     def dump(self):
         return {"version": 1, "settings": self.settings, "files": self.files, "shows": self.shows, "bookmarks": self.bookmarks, "hidden": self.hidden,
-                "links": self.links, "sources": self.sources, "software": sorted(self.software), "folders": self.folders,
+                "links": self.links, "sources": self.sources, "software": sorted(self.software), "copied": sorted(self.copied), "folders": self.folders,
                 "samples": {k: [s.frames, s.drops] for k, s in self.samples.items()}}
+
+    def decoder_for(self, codec):
+        return policy.SOFTWARE if codec in self.software else policy.COPY if codec in self.copied else policy.HARDWARE
+
+    def choose_decoder(self, codec, choice):
+        for way, codecs in ((policy.SOFTWARE, self.software), (policy.COPY, self.copied)):
+            (codecs.add if choice == way else codecs.discard)(codec)
 
     def save(self):
         folder = os.path.dirname(self.path)

@@ -32,9 +32,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.vibeplayer.R
 import com.vibeplayer.playback.FolderShow
+import com.vibeplayer.player.DecoderChoice
 import com.vibeplayer.player.DeviceProfile
 import com.vibeplayer.player.PictureAdjust
 import com.vibeplayer.playback.SleepTimer
+import com.vibeplayer.player.ResolvedConfiguration
 import com.vibeplayer.player.ShaderPreset
 import com.vibeplayer.player.ShaderUi
 import com.vibeplayer.player.VideoFormat
@@ -58,16 +60,31 @@ data class ShaderControls(
     val onSwitchToQuality: (() -> Unit)? = null
 )
 
-/** Hardware or software decoding of the current video. */
-data class DecoderControls(val software: Boolean, val onSet: (Boolean) -> Unit) {
+/** Who decodes the current video, and the ways this phone has for it. */
+data class DecoderControls(val selected: DecoderChoice, val options: List<DecoderChoice>, val onSet: (DecoderChoice) -> Unit) {
     companion object {
-        /** Null when there is no choice: this phone decodes the format in software only. */
+        /** Null when there is no choice: the phone decodes the format in software only, or the video needs it (Dolby Vision 5). */
         fun of(
-            hardwareActive: Boolean, softwareChosen: Boolean, format: VideoFormat,
-            device: DeviceProfile?, onSet: (Boolean) -> Unit
+            hwdec: String, config: ResolvedConfiguration?, format: VideoFormat, tooLargeToCopy: Boolean,
+            device: DeviceProfile?, onSet: (DecoderChoice) -> Unit
         ): DecoderControls? {
-            if (!hardwareActive && !softwareChosen && device?.decoders?.containsKey(format) != true) return null
-            return DecoderControls(software = !hardwareActive, onSet = onSet)
+            val hardwareActive = hwdec.isNotEmpty() && hwdec != "no"
+            val chosen = config?.decoder ?: DecoderChoice.AUTO
+            if (config?.needsSoftware == true) return null
+            if (!hardwareActive && chosen != DecoderChoice.SOFTWARE && device?.decoders?.containsKey(format) != true) return null
+            // Nothing to gain where the frames are copied anyway, and 4K is too much for it.
+            val copies = config?.isQualityMode == true || (chosen == DecoderChoice.AUTO && hwdec.endsWith("-copy"))
+            return DecoderControls(
+                selected = if (!hardwareActive) DecoderChoice.SOFTWARE else if (chosen == DecoderChoice.COPY) chosen else DecoderChoice.AUTO,
+                options = DecoderChoice.entries.filter { it != DecoderChoice.COPY || !(copies || tooLargeToCopy) },
+                onSet = onSet
+            )
+        }
+
+        fun label(choice: DecoderChoice): String = when (choice) {
+            DecoderChoice.AUTO -> "Hardware"
+            DecoderChoice.COPY -> "Hardware, copied"
+            DecoderChoice.SOFTWARE -> "Software"
         }
     }
 }
@@ -234,17 +251,21 @@ fun MoreSheet(
         }
         if (decoder != null) {
             item {
-                TrackRow(
-                    title = "Video decoder",
-                    subtitle = if (decoder.software) "Software: tap for hardware" else "Hardware: tap for software",
-                    isSelected = decoder.software,
-                    onClick = { decoder.onSet(!decoder.software) },
-                    icon = R.drawable.ic_video_settings,
-                    modifier = Modifier.semantics {
-                        contentDescription = "video_decoder"
-                        testTag = "video_decoder"
+                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp).semantics { testTag = "video_decoder" }) {
+                    PanelSectionLabel("Video decoder: try another if the picture is wrong")
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        decoder.options.forEach { choice ->
+                            PanelChip(
+                                text = DecoderControls.label(choice), selected = choice == decoder.selected,
+                                tag = "decoder_${choice.name.lowercase()}", onClick = { if (choice != decoder.selected) decoder.onSet(choice) }
+                            )
+                        }
                     }
-                )
+                }
             }
         }
         if (onSetDeinterlace != null) {
