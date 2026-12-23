@@ -63,6 +63,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Black picture with sound** when Vulkan does not start on a phone: the player now switches to OpenGL as intended.
 - **Linux: a hardware decoder that crashes the app** is remembered. Some FFmpeg versions do that on phones; the format then plays in
   software, and the app says so.
+- **All chip makers**: a new graphics driver is noticed on Mali, Xclipse and PowerVR phones too, not only on Snapdragon. On Linux, chips with
+  "stateless" decoders (Rockchip, Allwinner, NXP, MediaTek) use hardware also through the newer FFmpeg addition, and the app says when the
+  system's FFmpeg lacks it.
 - **After a restart of the engine** (stuck video, failed Vulkan, heat) the player judges the file by its own format, not by that of the
   video before, when both had played with the same setup.
 - **A file that could not be read at the first look** (slow start, busy phone) now plays with the setup found a moment later, instead of

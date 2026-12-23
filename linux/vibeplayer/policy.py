@@ -37,7 +37,7 @@ def hwdec_option(decoders):
     """mpv's `hwdec` list. `auto-safe` never tries v4l2m2m (Qualcomm phones), so it is named when the phone has it."""
     names = []
     if any(d.stateless for d in decoders.values()):
-        names += ["drm", "drm-copy"]
+        names += ["v4l2request", "v4l2request-copy", "drm", "drm-copy"]  # the newer and the older name of the same FFmpeg addition
     if any(not d.stateless for d in decoders.values()):
         names.append("v4l2m2m-copy")
     return ",".join(names + ["auto-safe"])

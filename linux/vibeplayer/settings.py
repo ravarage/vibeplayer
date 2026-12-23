@@ -121,6 +121,9 @@ class Settings:
             if not d:
                 rows.append(r.click(f"{title} decoder", None, "Software", f"This phone has no hardware decoder for {title}"))
                 continue
+            if d.stateless and not w.reads_frames:
+                rows.append(r.click(f"{title} decoder", None, "Software", f"The chip decodes {title}, but the FFmpeg of this system cannot use it"))
+                continue
 
             def choose(way, codec=codec):
                 s.choose_decoder(codec, way)

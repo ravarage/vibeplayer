@@ -64,7 +64,11 @@ class Hardware(unittest.TestCase):
     def test_stateless(self):
         found = hw.read_device(0, device(0x4000, [b"S264", b"AV1F"], size=(1920, 1088), discrete=True))
         self.assertEqual(found, [hw.Decoder("h264", True, 1920, 1088), hw.Decoder("av1", True, 1920, 1088)])
-        self.assertEqual(policy.hwdec_option({d.codec: d for d in found}), "drm,drm-copy,auto-safe")
+        self.assertEqual(policy.hwdec_option({d.codec: d for d in found}), "v4l2request,v4l2request-copy,drm,drm-copy,auto-safe")
+
+    def test_ffmpeg_with_the_stateless_decoders(self):
+        self.assertTrue(hw.ffmpeg_reads_frames("--enable-gpl --enable-v4l2-request --enable-libdrm"))
+        self.assertFalse(hw.ffmpeg_reads_frames("--enable-gpl --enable-v4l2-m2m"))
 
     def test_cameras_and_encoders_are_not_decoders(self):
         self.assertEqual(hw.read_device(0, device(0x1, [b"H264"])), [])

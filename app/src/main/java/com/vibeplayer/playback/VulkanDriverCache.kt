@@ -29,6 +29,17 @@ object VulkanDriverPolicy {
         return "${buildFingerprint}_$soMtime"
     }
 
+    /**
+     * Where the driver library can be: `vulkan.<name>.so`, named after the graphics chip (Mali, Xclipse, PowerVR) or after the
+     * processor ([chipNames]). Not reading any of them is fine: the build fingerprint alone then tells drivers apart.
+     */
+    fun driverPaths(chipNames: List<String>): List<String> {
+        val names = listOf("adreno", "mali", "samsung", "powervr") + chipNames.map { it.lowercase() }.filter { it.matches(Regex("[a-z0-9_.-]+")) }
+        return names.distinct().flatMap { name -> DRIVER_FOLDERS.map { "$it/vulkan.$name.so" } }
+    }
+
+    private val DRIVER_FOLDERS = listOf("/vendor/lib64/hw", "/vendor/lib/hw", "/system/vendor/lib64/hw", "/system/lib64/hw")
+
     /** What the cache remembers; everything in it belongs to [driverKey]. */
     data class Stored(
         val driverKey: String?,
@@ -61,7 +72,7 @@ object VulkanDriverPolicy {
 /**
  * Cache for Vulkan availability and remembered format failures per driver build.
  *
- * Keyed by Build.FINGERPRINT + vulkan.adreno.so mtime, NEVER checking the 1.1 system feature flag.
+ * Keyed by Build.FINGERPRINT + the driver library's mtime, NEVER checking the 1.1 system feature flag.
  * If the driver changes between sessions, cached failures are cleared to re-evaluate on the new driver.
  */
 object VulkanDriverCache {
@@ -71,12 +82,8 @@ object VulkanDriverCache {
     private const val KEY_DRIVER_FAILED = "driver_failed"
     private const val KEY_FORMAT_FAILURES = "format_failures"
 
-    val VULKAN_SO_PATHS = listOf(
-        "/vendor/lib64/hw/vulkan.adreno.so",
-        "/vendor/lib/hw/vulkan.adreno.so",
-        "/system/vendor/lib64/hw/vulkan.adreno.so",
-        "/system/lib64/hw/vulkan.adreno.so"
-    )
+    /** Adreno first, then the names of the other makers; Android itself looks for the driver by these names in these folders. */
+    val VULKAN_SO_PATHS by lazy { VulkanDriverPolicy.driverPaths(listOfNotNull(Build.HARDWARE, Build.BOARD, DeviceProfiler.socModel())) }
 
     fun getVulkanSoMtime(): Long {
         for (path in VULKAN_SO_PATHS) {

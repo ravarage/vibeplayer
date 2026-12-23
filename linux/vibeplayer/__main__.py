@@ -46,11 +46,14 @@ def main():
         return 0
     if "--decoders" in sys.argv:
         from . import hardware, policy
+        import mpv  # noqa: F401  loads the FFmpeg that is asked below
         found = hardware.decoders()
         print(hardware.phone_name())
         for codec, name in hardware.CODECS.items():
             print(f"{name}: {found.get(codec, 'software')}")
         print(f"mpv hwdec={policy.hwdec_option(found)}")
+        if any(d.stateless for d in found.values()) and not hardware.ffmpeg_reads_frames():
+            print("The FFmpeg of this system was built without --enable-v4l2-request: these decoders stay unused")
         return 0
     GLib.set_application_name("Vibe Player")
     return App().run(sys.argv)

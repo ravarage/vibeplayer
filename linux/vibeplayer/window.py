@@ -249,6 +249,7 @@ class Window(Adw.ApplicationWindow):
         super().__init__(application=app, title="Vibe Player", default_width=420, default_height=860)
         self.store = store
         self.decoders = hardware.decoders()
+        self.reads_frames = hardware.ffmpeg_reads_frames()
         self.phone = hardware.phone_name()
         self.folders = None       # [(folder, [Video])] once the first scan is done
         self.thumbs = Thumbs(GLib.idle_add, Gdk.Texture.new_from_filename)

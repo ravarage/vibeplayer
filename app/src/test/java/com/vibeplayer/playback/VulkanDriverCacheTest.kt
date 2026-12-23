@@ -106,4 +106,13 @@ class VulkanDriverCacheTest {
         assertTrue(after.driverFailed)
         assertEquals(setOf("h264_8bit", VideoFormat.AV1.formatKey), after.formatFailures)
     }
+
+    @Test
+    fun `the driver of every chip maker is looked for, Adreno first`() {
+        val paths = VulkanDriverPolicy.driverPaths(listOf("MT6893", "mali", "", "odd/name"))
+        assertEquals("/vendor/lib64/hw/vulkan.adreno.so", paths.first())
+        for (name in listOf("mali", "samsung", "powervr", "mt6893")) assertTrue(name, "/vendor/lib64/hw/vulkan.$name.so" in paths)
+        assertEquals(paths.distinct(), paths)
+        assertFalse(paths.any { "odd" in it || "vulkan..so" in it })
+    }
 }

@@ -1016,3 +1016,7 @@ notification sound works, also right after switching the decoder.
 
 **P29-02 Linux: crashing decoder** — a format whose hardware decoder closes the app twice is set to Software. *Accept*: on a phone with a
 V4L2 decoder, videos play and `decoder.json` says `"starting": null` afterwards; killing the app while a video starts, twice, has the effect.
+
+**P29-03 All chip makers** — Vulkan driver file of every maker; Linux stateless decoders as `v4l2request` too, and a message when FFmpeg lacks
+them. *Accept*: on a Mali, Xclipse or PowerVR phone a driver update starts the measurements over; a Linux phone with a stateless decoder
+plays in hardware with a patched FFmpeg, and Settings > Playback explains the software decoding with a normal one.
