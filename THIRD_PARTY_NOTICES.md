@@ -16,23 +16,23 @@ Most dependencies are linked statically into these.
 
 | Component | Version | Licence as built | Source |
 |---|---|---|---|
-| mpv | v0.41.0 | GPL-2.0-or-later (mpv is LGPL-2.1-or-later by default, but this build links FFmpeg configured with GPL options, so the combined work is GPL) | https://github.com/mpv-player/mpv |
-| FFmpeg | n9.0.2 | GPL-3.0-or-later as configured (`--enable-gpl --enable-version3`) | https://github.com/FFmpeg/FFmpeg |
-| dav1d | 1.5.4 | BSD-2-Clause | https://code.videolan.org/videolan/dav1d |
+| mpv | v0.42.0 | GPL-2.0-or-later (mpv is LGPL-2.1-or-later by default, but this build links FFmpeg configured with GPL options, so the combined work is GPL) | https://github.com/mpv-player/mpv |
+| FFmpeg | n9.1 | GPL-3.0-or-later as configured (`--enable-gpl --enable-version3`) | https://github.com/FFmpeg/FFmpeg |
+| dav1d | 1.5.5 | BSD-2-Clause | https://code.videolan.org/videolan/dav1d |
 | libass | 0.17.5 | ISC | https://github.com/libass/libass |
-| libplacebo | v7.360.1 | LGPL-2.1-or-later | https://github.com/haasn/libplacebo |
-| FreeType | 2.14.3 | FreeType License (FTL) or GPL-2.0, at the recipient's option. This work is distributed under GPL-3.0-or-later, so FreeType is used under the FTL (which is GPLv3-compatible; it is not compatible with GPLv2) | https://gitlab.freedesktop.org/freetype/freetype |
-| HarfBuzz | 14.6.0 | MIT (Old MIT) | https://github.com/harfbuzz/harfbuzz |
-| FriBidi | 1.0.17 | LGPL-2.1-or-later | https://github.com/fribidi/fribidi |
-| libunibreak | 8.0 | zlib-style licence | https://github.com/adah1972/libunibreak |
+| libplacebo | v7.387.0 | LGPL-2.1-or-later | https://github.com/haasn/libplacebo |
+| FreeType | 2.15.0 | FreeType License (FTL) or GPL-2.0, at the recipient's option. This work is distributed under GPL-3.0-or-later, so FreeType is used under the FTL (which is GPLv3-compatible; it is not compatible with GPLv2) | https://gitlab.freedesktop.org/freetype/freetype |
+| HarfBuzz | 15.2.0 | MIT (Old MIT) | https://github.com/harfbuzz/harfbuzz |
+| FriBidi | 1.0.18 | LGPL-2.1-or-later | https://github.com/fribidi/fribidi |
+| libunibreak | 8.0.1 | zlib-style licence | https://github.com/adah1972/libunibreak |
 | libxml2 | 2.15.4 | MIT | https://gitlab.gnome.org/GNOME/libxml2 |
-| Fontconfig | 2.18.3 | MIT-style (HPND-like) | https://gitlab.freedesktop.org/fontconfig/fontconfig |
-| Mbed TLS | 3.6.7 | Apache-2.0 OR GPL-2.0-or-later | https://github.com/Mbed-TLS/mbedtls |
+| Fontconfig | 2.18.4 | MIT-style (HPND-like) | https://gitlab.freedesktop.org/fontconfig/fontconfig |
+| Mbed TLS | 3.6.8 | Apache-2.0 OR GPL-2.0-or-later | https://github.com/Mbed-TLS/mbedtls |
 | Lua | 5.2.4 | MIT | https://www.lua.org/ |
 | LLVM libc++ (`libc++_shared.so`, from the NDK) | NDK r30 | Apache-2.0 WITH LLVM-exception | https://libcxx.llvm.org/ |
 | shaderc | 2022.3 (from Android NDK r30) | Apache-2.0 | https://github.com/google/shaderc |
 | glslang, SPIRV-Tools, SPIRV-Headers (inside shaderc) | as shipped in NDK r30 | glslang: BSD-3-Clause and others; SPIRV-Tools and SPIRV-Headers: Apache-2.0 / MIT-style | https://github.com/KhronosGroup/glslang, https://github.com/KhronosGroup/SPIRV-Tools |
-| mpv-android build scripts | commit c2e02fe111541e4063ab8f868bf629649ed937a3 (+ patches in `native/patches/`) | MIT | https://github.com/mpv-android/mpv-android |
+| mpv-android build scripts | commit 2353421a51399e751780e90ef594dd72f781ef26 (+ patches in `native/patches/`) | MIT | https://github.com/mpv-android/mpv-android |
 
 Notes:
 - shaderc, glslang and SPIRV-Tools are only linked in the Vulkan-enabled build, which is the default build
@@ -56,7 +56,7 @@ Notes:
 ## Android libraries (Maven)
 
 Apache-2.0, from Google (https://maven.google.com, https://developer.android.com/jetpack):
-AndroidX Activity, Lifecycle, Navigation, Core, Jetpack Compose (BOM 2026.09.00), Room 2.8.5,
+AndroidX Activity, Lifecycle, Navigation, Core, Jetpack Compose (BOM 2026.12.00), Room 2.8.5,
 DataStore 1.3.0, Media3 (media session) 1.11.2, Profile Installer 1.4.1. Kotlin and kotlinx libraries
 (Apache-2.0, https://github.com/JetBrains/kotlin). Exact artifacts: `gradle/libs.versions.toml`.
 
@@ -93,8 +93,8 @@ To obtain the complete corresponding source of the native libraries and rebuild 
    JNI sources (`app/`, `player/`), the build scripts (`native/fetch.sh`, `native/build.sh`) and all
    patches (`native/patches/*.patch`, `native/patches/optional/`).
 2. `native/fetch.sh` clones https://github.com/mpv-android/mpv-android.git, checks out the pinned commit
-   `c2e02fe111541e4063ab8f868bf629649ed937a3` and applies `native/patches/*.patch`. These patches pin
-   mpv v0.41.0, FFmpeg n9.0.2, dav1d 1.5.4, libass 0.17.5, libplacebo v7.360.1, HarfBuzz 14.6.0 and the
+   `2353421a51399e751780e90ef594dd72f781ef26` and applies `native/patches/*.patch`. These patches pin
+   mpv v0.42.0, FFmpeg n9.1, dav1d 1.5.5, libass 0.17.5, libplacebo v7.387.0, HarfBuzz 15.2.0 and the
    other versions listed above, trim and configure FFmpeg, and set the optimisation level.
 3. `native/build.sh` downloads the pinned dependency sources (`buildscripts/download.sh`) and builds the
    libraries (default: arm64-v8a, Vulkan-enabled, `-O2 -mcpu=cortex-a78 -flto=thin`). `TUNED=0` builds the second

@@ -984,3 +984,8 @@ mobile data it says why not; scrolling stays smooth.
 **P25-01 Review, library updates, documents** — code review of the network, download and saving code; libraries and Gradle at the newest
 versions that build with SDK 37.0; the engine (mpv, FFmpeg) stays until a phone is at hand. *Accept*: all checks pass, every drawn
 screen is the same as before; on the phone `tools/shower_check.sh` passes.
+
+## Phase 26: newest video engine and toolchain (user request 2026-12-23)
+**P26-01 mpv 0.42, FFmpeg 9.1, libplacebo 7.387, SDK 37.2, Compose 2026.12, Kotlin 2.5** — *Accept*: both library sets build from
+`native/` and the release APK builds with them; all checks pass; on the phone `tools/shower_check.sh` passes, `hevc10_4k` drops no more
+frames than 0.9.0, and an https address, an IPTV list and a Jellyfin film play.

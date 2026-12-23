@@ -10,6 +10,7 @@ import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
+import com.vibeplayer.player.quietly
 import java.io.Closeable
 import java.io.IOException
 import java.util.EnumSet
@@ -44,7 +45,7 @@ class SmbFs(
                 connection = client.connect(host, if (port > 0) port else 445)
                 session = connection.authenticate(auth)
             } catch (e: Exception) {
-                runCatching { client.close() }
+                quietly { client.close() }
                 throw e
             }
         }
@@ -52,10 +53,10 @@ class SmbFs(
         fun share(name: String): DiskShare = synchronized(shares) { shares.getOrPut(name) { session.connectShare(name) as DiskShare } }
 
         override fun close() {
-            synchronized(shares) { shares.values.forEach { runCatching { it.close() } } }
-            runCatching { session.close() }
-            runCatching { connection.close() }
-            runCatching { client.close() }
+            synchronized(shares) { shares.values.forEach { quietly { it.close() } } }
+            quietly { session.close() }
+            quietly { connection.close() }
+            quietly { client.close() }
         }
     }
 
@@ -107,8 +108,8 @@ class SmbFs(
             }
 
             private fun reopen(): com.hierynomus.smbj.share.File {
-                runCatching { f?.close() }
-                runCatching { link?.close() }
+                quietly { f?.close() }
+                quietly { link?.close() }
                 val l = Link(host, port, auth()).also { link = it }
                 return l.share(shareName).openFile(
                     file, EnumSet.of(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null
@@ -128,8 +129,8 @@ class SmbFs(
 
             @Synchronized
             override fun close() {
-                runCatching { f?.close() }
-                runCatching { link?.close() }
+                quietly { f?.close() }
+                quietly { link?.close() }
             }
         }
     }

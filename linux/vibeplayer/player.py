@@ -70,6 +70,8 @@ class Player(Gtk.GLArea):
             log_handler=lambda level, prefix, text: print(f"mpv {prefix}: {text.strip()}"), loglevel="warn")
         for name in ("pause", "duration", "track-list", "hwdec-current", "speed", "chapter", "chapter-list", "ab-loop-a", "ab-loop-b", "loop-file"):
             self.mpv.observe_property(name, self._queue_change)
+        if self.mpv.option_info("flatten-editions"):  # mpv 0.42: every quality and language of a stream in one list, as before
+            self.mpv["flatten-editions"] = "yes"
         self._knows_auto = "auto" in (self.mpv.option_info("deinterlace") or {}).get("choices", ())
         if not self._knows_auto:
             self.mpv.observe_property("video-frame-info/interlaced", self._interlaced)
@@ -117,7 +119,9 @@ class Player(Gtk.GLArea):
         self.set_aspect(mine.get("aspect", "fit"))
         self.reset_zoom()
         self._apply_picture()
-        m.loadfile(path, start=str(start))
+        # Not loadfile(path, start=...): mpv 0.38 moved the options of that command, older python-mpv sends them in the old place.
+        m["start"] = str(start)
+        m.command("loadfile", path)
 
     def stop(self):
         self._pending = None
@@ -162,6 +166,7 @@ class Player(Gtk.GLArea):
 
     @property
     def chapters(self):
+        """Read from mpv each time: take it once and use that, the next read may be another video's."""
         return self.mpv.chapter_list or []
 
     @property
@@ -252,10 +257,11 @@ class Player(Gtk.GLArea):
         self._mark = None
         if self.way != policy.SOFTWARE:
             self.mpv.hwdec = self.hwdec
-        self._apply_deinterlace()
+        self._apply_deinterlace(off="no")
 
-    def _apply_deinterlace(self):
-        self.mpv["deinterlace"] = "yes" if self.deinterlace else "auto" if self._knows_auto else "no"
+    def _apply_deinterlace(self, off="auto"):
+        """off: "auto" for a new file, "no" for one that plays (mpv 0.42 keeps the deinterlacer it has when it goes to "auto")."""
+        self.mpv["deinterlace"] = "yes" if self.deinterlace else off if self._knows_auto else "no"
 
     def _interlaced(self, _, interlaced):
         """mpv before 0.38 has no deinterlace=auto: the first frame that says it is interlaced switches it on."""

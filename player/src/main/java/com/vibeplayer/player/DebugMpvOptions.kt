@@ -4,7 +4,7 @@ package com.vibeplayer.player
  * Debug builds only: extra mpv options for device A/B runs (intent extra `mpv_opts`, also forwarded by
  * the benchmark receiver), e.g. `vd-queue-enable=yes;hwdec-extra-frames=12;vd-lavc-o=operating_rate=120`.
  * Entries are separated by ';' (values such as vd-lavc-o contain ',' and '='); the first '=' splits
- * name and value. Only names checked against mpv 0.41 / FFmpeg sources in native/ are accepted, so a typo
+ * name and value. Only names checked against mpv 0.42 / FFmpeg sources in native/ are accepted, so a typo
  * is dropped (and reported) instead of failing mpv initialisation. Applied last in the option table.
  * Nothing here is used in release builds or changes a default.
  */

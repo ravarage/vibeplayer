@@ -1,5 +1,6 @@
 package com.vibeplayer.net
 
+import com.vibeplayer.player.quietly
 import java.io.StringReader
 import org.w3c.dom.Element
 import org.w3c.dom.Node
@@ -11,7 +12,7 @@ internal object Xml {
         val f = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             // No external entities or DTDs from a server.
-            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            quietly { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
             isExpandEntityReferences = false
         }
         f.newDocumentBuilder().parse(org.xml.sax.InputSource(StringReader(text))).documentElement

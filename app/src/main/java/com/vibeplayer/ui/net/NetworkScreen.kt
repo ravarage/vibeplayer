@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -36,6 +38,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -57,7 +60,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,6 +72,7 @@ import com.vibeplayer.net.MediaNames
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.NetSource
 import com.vibeplayer.net.NetType
+import com.vibeplayer.player.quietly
 import com.vibeplayer.ui.common.IconAction
 import com.vibeplayer.ui.common.IconTile
 import com.vibeplayer.ui.common.VibeIcon
@@ -366,7 +369,7 @@ internal fun SourceRow(
 /** Add or edit a source. The password field left empty keeps the saved one. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SourceDialog(initial: NetSource, onDismiss: () -> Unit, onSave: (NetSource, String?) -> Unit) {
+internal fun SourceDialog(initial: NetSource, onDismiss: () -> Unit, onSave: (NetSource, String?) -> Unit) {
     val context = LocalContext.current
     var type by remember { mutableStateOf(initial.netType ?: NetType.SFTP) }
     var name by remember { mutableStateOf(initial.name) }
@@ -374,11 +377,12 @@ private fun SourceDialog(initial: NetSource, onDismiss: () -> Unit, onSave: (Net
     var port by remember { mutableStateOf(if (initial.port > 0) initial.port.toString() else "") }
     var path by remember { mutableStateOf(initial.path) }
     var user by remember { mutableStateOf(initial.username) }
-    var password by remember { mutableStateOf("") }
+    // Not rememberTextFieldState: that one writes the text into the saved state of the screen.
+    val password = remember { TextFieldState() }
     val editingSaved = initial.id != 0L
     val pickPlaylist = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            quietly { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             host = uri.toString()
             if (name.isBlank()) name = uri.lastPathSegment?.substringAfterLast('/') ?: "Playlist"
         }
@@ -430,10 +434,8 @@ private fun SourceDialog(initial: NetSource, onDismiss: () -> Unit, onSave: (Net
                                 else -> "User (optional)"
                             })
                         })
-                    OutlinedTextField(
-                        password, { password = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    OutlinedSecureTextField(
+                        password, modifier = Modifier.fillMaxWidth(), textObfuscationMode = TextObfuscationMode.Hidden,
                         label = { Text(if (editingSaved && initial.secret != null) "Password (empty = keep)" else "Password") }
                     )
                     Text("Passwords are stored encrypted with a key kept in the phone's secure hardware.", fontSize = 11.sp,
@@ -455,7 +457,7 @@ private fun SourceDialog(initial: NetSource, onDismiss: () -> Unit, onSave: (Net
                         username = user.trim()
                     )
                     // Empty = keep the saved password; a new source with no password has none.
-                    onSave(source, if (password.isEmpty() && editingSaved) null else password)
+                    onSave(source, if (password.text.isEmpty() && editingSaved) null else password.text.toString())
                 }
             ) { Text("Save") }
         },

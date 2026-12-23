@@ -1,6 +1,7 @@
 package com.vibeplayer.net
 
 import com.sun.net.httpserver.HttpServer
+import com.vibeplayer.player.quietly
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -29,10 +30,10 @@ class DownloadsTest {
             if (!ignoreRange) x.responseHeaders.add("Content-Range", "bytes $from-${file.size - 1}/${file.size}")
             x.sendResponseHeaders(if (ignoreRange) 200 else 206, (file.size - from).toLong())
             val n = if (cutAfter > 0) minOf(cutAfter, file.size - from) else file.size - from
-            runCatching { x.responseBody.write(file, from, n); x.responseBody.flush() }
-            runCatching { x.close() }
+            quietly { x.responseBody.write(file, from, n); x.responseBody.flush() }
+            quietly { x.close() }
         }
-        createContext("/secret.mkv") { x -> x.sendResponseHeaders(if (x.requestHeaders.getFirst("Authorization") == "Basic x") 200 else 401, 5); runCatching { x.responseBody.write(ByteArray(5)) }; runCatching { x.close() } }
+        createContext("/secret.mkv") { x -> x.sendResponseHeaders(if (x.requestHeaders.getFirst("Authorization") == "Basic x") 200 else 401, 5); quietly { x.responseBody.write(ByteArray(5)) }; quietly { x.close() } }
         createContext("/endless") { x -> x.sendResponseHeaders(200, 0); x.close() }
         start()
     }

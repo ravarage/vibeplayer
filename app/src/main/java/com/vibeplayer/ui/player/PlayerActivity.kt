@@ -34,6 +34,7 @@ import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.NetOptions
 import com.vibeplayer.player.Renderer
 import com.vibeplayer.player.ShaderPreset
+import com.vibeplayer.player.quietly
 import com.vibeplayer.ui.theme.VibeTheme
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -1034,7 +1035,7 @@ class PlayerActivity : ComponentActivity() {
                 pendingContentUri = null
             } else {
                 path.removePrefix("fdclose://").takeIf { path.startsWith("fdclose://") }?.toIntOrNull()
-                    ?.let { runCatching { ParcelFileDescriptor.adoptFd(it).close() } }
+                    ?.let { quietly { ParcelFileDescriptor.adoptFd(it).close() } }
             }
         } else if (!currentVideoPath.startsWith("fdclose://")) {
             val file = File(currentVideoPath)

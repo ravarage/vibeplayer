@@ -34,13 +34,9 @@ if git ls-remote --exit-code --tags origin "v$VERSION" >/dev/null 2>&1; then
   echo "v$VERSION is already released"; exit 1
 fi
 
-# The APK carries a second set of libraries for older processors. Built once, and again when native/ changes.
-if [ "$(cat native/out/generic/SOURCES 2>/dev/null)" != "$(native/build.sh sources)" ]; then
-  echo "== Build the libraries for older processors (once, takes a while)"
-  TUNED=0 native/build.sh
-else
-  native/pack_generic.sh
-fi
+# Both sets of libraries in the APK, the second one for older processors, come from the same sources.
+native/build.sh update
+TUNED=0 native/build.sh update
 
 echo "== Build $VERSION (release)"
 ./gradlew :app:assembleRelease 2>&1 | tail -3

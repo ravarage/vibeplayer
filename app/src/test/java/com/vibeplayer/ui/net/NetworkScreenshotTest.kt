@@ -1,7 +1,16 @@
 package com.vibeplayer.ui.net
 
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import android.Manifest
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
@@ -11,6 +20,7 @@ import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.NetSource
 import com.vibeplayer.net.NetType
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,5 +59,24 @@ class NetworkScreenshotTest {
         }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/network_screen.png")
+    }
+
+    /** What is typed is what is saved, it is marked as a password, and an empty field keeps the saved password (null). */
+    @Test
+    fun passwordField() {
+        val saved = ArrayList<String?>()
+        val source = NetSource(id = 7, type = NetType.SFTP.name, name = "Home PC", host = "192.168.1.10", username = "me", secret = "x")
+        compose.setContent {
+            com.vibeplayer.ui.theme.VibeTheme { SourceDialog(source, onDismiss = {}, onSave = { _, password -> saved += password }) }
+        }
+        compose.onNodeWithText("Save").performClick()
+        val field = compose.onNode(hasText("Password", substring = true) and hasSetTextAction())
+        field.performTextInput("p\u00e4ss word")
+        compose.waitForIdle()
+        field.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+        compose.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/network_password.png")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(null, "p\u00e4ss word"), saved)
     }
 }

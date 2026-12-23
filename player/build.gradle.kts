@@ -6,7 +6,9 @@ val hasGenericLibs = file("../native/out/generic-apk/arm64-v8a/libmpv_generic.so
 
 android {
     namespace = "com.vibeplayer.player"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     ndkVersion = "30.0.16248370"
 
     defaultConfig {

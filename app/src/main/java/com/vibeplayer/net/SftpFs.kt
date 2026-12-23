@@ -3,6 +3,7 @@ package com.vibeplayer.net
 import com.jcraft.jsch.ChannelSftp
 import com.jcraft.jsch.JSch
 import com.jcraft.jsch.Session
+import com.vibeplayer.player.quietly
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -74,8 +75,8 @@ class SftpFs(
 
     @Synchronized
     override fun close() {
-        runCatching { channel?.disconnect() }
-        runCatching { session?.disconnect() }
+        quietly { channel?.disconnect() }
+        quietly { session?.disconnect() }
         channel = null
         session = null
     }
@@ -96,8 +97,8 @@ class SftpFs(
         }
 
         private fun reconnectChannel(): ChannelSftp {
-            runCatching { ch?.disconnect() }
-            runCatching { s?.disconnect() }
+            quietly { ch?.disconnect() }
+            quietly { s?.disconnect() }
             val session = connect().also { s = it }
             return (session.openChannel("sftp") as ChannelSftp).also { it.connect(Http.TIMEOUT_MS); ch = it }
         }
@@ -110,8 +111,8 @@ class SftpFs(
 
         override fun close() {
             super.close()
-            runCatching { ch?.disconnect() }
-            runCatching { s?.disconnect() }
+            quietly { ch?.disconnect() }
+            quietly { s?.disconnect() }
         }
     }
 

@@ -9,6 +9,7 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
+import com.vibeplayer.player.quietly
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -21,8 +22,8 @@ class VideoTarget private constructor(val out: OutputStream, private val onCommi
     }
 
     fun discard() {
-        runCatching { out.close() }
-        runCatching { onDiscard() }
+        quietly { out.close() }
+        quietly { onDiscard() }
     }
 
     companion object {

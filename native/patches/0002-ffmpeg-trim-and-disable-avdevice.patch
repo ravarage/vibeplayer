@@ -1,3 +1,16 @@
+diff --git a/buildscripts/include/depinfo.sh b/buildscripts/include/depinfo.sh
+index 6272a4d..203a7bb 100755
+--- a/buildscripts/include/depinfo.sh
++++ b/buildscripts/include/depinfo.sh
+@@ -41,7 +41,7 @@ dep_libass=(freetype2 fontconfig fribidi harfbuzz unibreak)
+ dep_lua=()
+ dep_libplacebo=()
+ dep_curl=(mbedtls)
+-dep_mpv=(ffmpeg libass lua libplacebo curl)
++dep_mpv=(ffmpeg libass lua libplacebo)
+ dep_mpv_android=(mpv)
+ 
+ 
 diff --git a/buildscripts/scripts/ffmpeg.sh b/buildscripts/scripts/ffmpeg.sh
 index c7e9567..3e63137 100755
 --- a/buildscripts/scripts/ffmpeg.sh
@@ -22,7 +35,7 @@ index c7e9567..3e63137 100755
  ../configure "${args[@]}"
  
 diff --git a/buildscripts/scripts/mpv.sh b/buildscripts/scripts/mpv.sh
-index b1ad44a..f11dd5d 100755
+index b1ad44a..058cff4 100755
 --- a/buildscripts/scripts/mpv.sh
 +++ b/buildscripts/scripts/mpv.sh
 @@ -17,8 +17,9 @@ unset CC CXX # meson wants these unset
@@ -30,7 +43,7 @@ index b1ad44a..f11dd5d 100755
  meson setup $build --cross-file "$prefix_dir"/crossfile.txt \
  	--default-library shared \
 -	-Diconv=disabled -D{lua,libcurl}=enabled \
-+	-Diconv=disabled -Dlua=enabled \
++	-Diconv=disabled -Dlua=enabled -Dlibcurl=disabled \
  	-Dlibmpv=true -Dcplayer=false \
 +	-Dlibavdevice=disabled \
  	-Dmanpage-build=disabled

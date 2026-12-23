@@ -144,7 +144,8 @@ class PlayerView(Gtk.Overlay):
         """Portrait has no room: speed, chapters, aspect and the mini player are in the More panel there."""
         clear(self.top)
         p, wide = self.player, not self.compact
-        chapter = tracks.chapter_title(p.chapters, p.chapter) if 0 <= p.chapter < len(p.chapters) else None
+        chapters, at = p.chapters, p.chapter
+        chapter = tracks.chapter_title(chapters, at) if 0 <= at < len(chapters) else None
         text = box(V, label(self.name, *(("body-m",) if self.compact else ("title-m",)), "semi", lines=2 if self.compact else 1),
                    label(chapter, "body-s", "muted") if chapter else None, hexpand=True, valign=CENTER, margin_start=8)
         panel = lambda kind: lambda: self.open_panel(kind)  # noqa: E731
@@ -152,7 +153,7 @@ class PlayerView(Gtk.Overlay):
         for w in (icon_button("arrow-back", "Back", self.leave, 26), text,
                   self._chip("QUALITY" if self.store["quality"] else "EFFICIENT", self.toggle_quality, self.store["quality"]) if wide else None,
                   self._chip(times(p.speed), panel("speed"), p.speed != 1.0) if wide else None,
-                  icon_button("toc", "Chapters", panel("chapters")) if wide and len(p.chapters) > 1 else None,
+                  icon_button("toc", "Chapters", panel("chapters")) if wide and len(chapters) > 1 else None,
                   icon_button("audiotrack", "Audio", panel("audio")),
                   icon_button("subtitles", "Subtitles", panel("subtitles"), 24, *(("accent",) if p.selected("sub") != "no" else ())),
                   icon_button("aspect-ratio", "Aspect", self.cycle_aspect) if wide else None,
@@ -252,7 +253,8 @@ class PlayerView(Gtk.Overlay):
             self.resume_text.set_label(f"Resumed at {clock(self._resume)}")
             self.resume_card.set_visible(not self.mini)
             self._later("resume", RESUME_CHIP_MS, lambda: self.resume_card.set_visible(False))
-        self.seek.ticks = [c["time"] / self.player.duration for c in self.player.chapters if c.get("time") and self.player.duration]
+        duration = self.player.duration
+        self.seek.ticks = [c["time"] / duration for c in self.player.chapters if c.get("time") and duration]
         self._changed()
 
     def _start_over(self):
@@ -426,8 +428,9 @@ class PlayerView(Gtk.Overlay):
         if p.duration:
             p.seek_to(value, exact=False)
         self._show_time(value)
-        i = max((i for i, c in enumerate(p.chapters) if c.get("time", 0) <= value), default=None)
-        self.scrub_label.set_label(clock(value) + (f"\n{tracks.chapter_title(p.chapters, i)}" if i is not None else ""))
+        chapters = p.chapters
+        i = max((i for i, c in enumerate(chapters) if c.get("time", 0) <= value), default=None)
+        self.scrub_label.set_label(clock(value) + (f"\n{tracks.chapter_title(chapters, i)}" if i is not None else ""))
         self.scrub_label.set_opacity(1)
         width, own = self.seek.get_width(), max(64, self.scrub_label.get_width())
         self.scrub_label.set_margin_start(int(min(max(self.seek.fraction * width - own / 2, 0), max(0, width - own))))
@@ -467,7 +470,8 @@ class PlayerView(Gtk.Overlay):
         if p.chapter == self._chapter:
             return
         self._chapter = p.chapter
-        kind = tracks.chapter_kind(p.chapters[p.chapter].get("title")) if 0 <= p.chapter < len(p.chapters) else None
+        chapters, at = p.chapters, p.chapter
+        kind = tracks.chapter_kind(chapters[at].get("title")) if 0 <= at < len(chapters) else None
         self._skippable = kind
         self._fresh = bool(kind)
         if kind:
@@ -485,11 +489,14 @@ class PlayerView(Gtk.Overlay):
 
     def _skip_chapter(self):
         p = self.player
-        later = [c["time"] for c in p.chapters if c.get("time", 0) > p.chapters[p.chapter].get("time", 0)] if 0 <= p.chapter < len(p.chapters) else []
+        chapters, at = p.chapters, p.chapter
+        later = [c["time"] for c in chapters if c.get("time", 0) > chapters[at].get("time", 0)] if 0 <= at < len(chapters) else []
         p.seek_to(min(later) if later else p.duration)
 
     def go_to_chapter(self, i):
-        self.player.seek_to(self.player.chapters[i].get("time", 0))
+        chapters = self.player.chapters
+        if i < len(chapters):
+            self.player.seek_to(chapters[i].get("time", 0))
 
     # Panels and what they change
 

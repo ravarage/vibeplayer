@@ -34,6 +34,7 @@ echo "commit: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD
 
 if [ "$BUILD" = 1 ]; then
   say "Build and install (debug)"
+  native/build.sh update  # the engine this version was made for
   ./gradlew :app:assembleDebug 2>&1 | tee "$OUT/build.log" | tail -3
   adb install -r app/build/outputs/apk/debug/app-debug.apk | tail -1
 fi

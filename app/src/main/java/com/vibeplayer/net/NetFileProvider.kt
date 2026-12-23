@@ -15,6 +15,7 @@ import android.system.ErrnoException
 import android.system.OsConstants
 import android.util.Log
 import android.webkit.MimeTypeMap
+import com.vibeplayer.player.quietly
 import kotlinx.coroutines.runBlocking
 import java.io.FileNotFoundException
 
@@ -48,7 +49,7 @@ class NetFileProvider : ContentProvider() {
         val source = runBlocking { repo.get(id) } ?: throw FileNotFoundException("network source $id was removed")
         val reader = try {
             val fs = repo.connect(source) as? ReadableFs ?: throw FileNotFoundException("${source.type} files are streamed by URL")
-            try { fs.open(path) } finally { runCatching { fs.close() } }
+            try { fs.open(path) } finally { quietly { fs.close() } }
         } catch (e: FileNotFoundException) {
             throw e
         } catch (e: Exception) {
@@ -61,7 +62,7 @@ class NetFileProvider : ContentProvider() {
         return try {
             sm.openProxyFileDescriptor(ParcelFileDescriptor.MODE_READ_ONLY, ReaderCallback(reader, thread), Handler(thread.looper))
         } catch (e: Exception) {
-            runCatching { reader.close() }
+            quietly { reader.close() }
             thread.quitSafely()
             throw FileNotFoundException("cannot hand out $path: ${e.message}")
         }
@@ -86,7 +87,7 @@ class NetFileProvider : ContentProvider() {
         }
 
         override fun onRelease() {
-            runCatching { reader.close() }
+            quietly { reader.close() }
             thread.quitSafely()
         }
     }
