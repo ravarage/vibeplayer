@@ -645,6 +645,11 @@ class PlayerEngine(
                     executeCommand { maybeAutoSkipChapter() }
                 }
                 "chapter-list/count" -> updateChapters()
+                // Not an mpv property: mpv_jni.c reports a file that could not be opened or read this way.
+                "end-file-error" -> {
+                    Log.w("VP", "Playback failed: $value")
+                    _onScreenMessage.tryEmit("Cannot play this: $value")
+                }
                 "container-fps" -> {
                     val f = (value as? Number)?.toDouble() ?: (value as? String)?.toDoubleOrNull()
                     if (SurfaceFrameRateHelper.isValidFps(f)) {

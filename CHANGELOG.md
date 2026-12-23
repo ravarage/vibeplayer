@@ -54,6 +54,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- A video that cannot be opened says so instead of leaving a black screen; a user name and password in an address stay out of the log.
+- An https video that needs a sign-in is played only from a server with a valid certificate.
+- The list of subtitle fonts is kept instead of being built again on every start.
 - **Black picture with sound** when Vulkan does not start on a phone: the player now switches to OpenGL as intended.
 - **After a stuck video is restarted by the player**, the picture comes back by itself (it could stay black until a touch, or for the
   whole video) and the old sound no longer plays along.

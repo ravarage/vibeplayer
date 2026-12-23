@@ -104,6 +104,22 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     return JNI_VERSION_1_6;
 }
 
+/* mpv logs whole addresses: "https://user:password@host" becomes "https://***@host" in place. */
+static void hide_sign_in(char *text) {
+    char *at = text;
+    while ((at = strstr(at, "://"))) {
+        char *start = at + 3;
+        char *end = start + strcspn(start, "/?# \t\r\n'\"");
+        char *sign = NULL;
+        for (char *p = start; p < end; p++) if (*p == '@') sign = p;
+        if (sign && sign - start >= 3) {
+            memcpy(start, "***", 3);
+            memmove(start + 3, sign, strlen(sign) + 1);
+        }
+        at = start;
+    }
+}
+
 static void *event_thread_func(void *arg) {
     mpv_holder_t *holder = (mpv_holder_t *)arg;
     JNIEnv *env = NULL;
@@ -134,14 +150,12 @@ static void *event_thread_func(void *arg) {
             }
             char text_buf[512];
             size_t len = strlen(msg->text);
-            if (len > 0 && msg->text[len - 1] == '\n') {
-                size_t copy_len = len - 1 < sizeof(text_buf) - 1 ? len - 1 : sizeof(text_buf) - 1;
-                memcpy(text_buf, msg->text, copy_len);
-                text_buf[copy_len] = '\0';
-                __android_log_print(prio, LOG_TAG, "[%s] %s", msg->prefix, text_buf);
-            } else {
-                __android_log_print(prio, LOG_TAG, "[%s] %s", msg->prefix, msg->text);
-            }
+            if (len > 0 && msg->text[len - 1] == '\n') len--;
+            if (len > sizeof(text_buf) - 1) len = sizeof(text_buf) - 1;
+            memcpy(text_buf, msg->text, len);
+            text_buf[len] = '\0';
+            hide_sign_in(text_buf);
+            __android_log_print(prio, LOG_TAG, "[%s] %s", msg->prefix, text_buf);
             continue;
         }
 
@@ -224,6 +238,18 @@ static void *event_thread_func(void *arg) {
             } else {
                 if ((*env)->ExceptionCheck(env)) {
                     (*env)->ExceptionClear(env);
+                }
+                mpv_event_end_file *end = event->event_id == MPV_EVENT_END_FILE ? (mpv_event_end_file *)event->data : NULL;
+                if (end && end->reason == MPV_END_FILE_REASON_ERROR) {
+                    jstring jname = (*env)->NewStringUTF(env, "end-file-error");
+                    jstring jtext = jname ? (*env)->NewStringUTF(env, mpv_error_string(end->error)) : NULL;
+                    if (jtext) (*env)->CallVoidMethod(env, callback, g_cb_on_prop, jname, jtext);
+                    if ((*env)->ExceptionCheck(env)) {
+                        (*env)->ExceptionDescribe(env);
+                        (*env)->ExceptionClear(env);
+                    }
+                    if (jtext) (*env)->DeleteLocalRef(env, jtext);
+                    if (jname) (*env)->DeleteLocalRef(env, jname);
                 }
                 (*env)->CallVoidMethod(env, callback, g_cb_on_event, (jint)event->event_id);
                 if ((*env)->ExceptionCheck(env)) {

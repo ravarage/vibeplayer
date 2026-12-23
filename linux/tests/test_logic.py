@@ -127,6 +127,10 @@ class Files(unittest.TestCase):
         self.assertEqual(len(library.scan([d, d])), 1)
         self.assertEqual(library.scan(["/nonexistent"]), [])
 
+    def test_log_hides_the_sign_in(self):
+        self.assertEqual(net.hide_sign_in("Failed to open https://user:p@w@nas:1/a@b.mkv."), "Failed to open https://***@nas:1/a@b.mkv.")
+        self.assertEqual(net.hide_sign_in("Failed to open http://tv/@one/1.m3u8"), "Failed to open http://tv/@one/1.m3u8")
+
     def test_decoder_ways(self):
         every, two = [policy.HARDWARE, policy.COPY, policy.SOFTWARE], [policy.HARDWARE, policy.SOFTWARE]
         self.assertEqual(policy.ways("drm", policy.HARDWARE, False, 1920 * 1080), every)

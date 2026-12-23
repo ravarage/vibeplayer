@@ -79,6 +79,8 @@ data class PlaybackConfig(
         options["deinterlace"] = "auto"
         options["sub-auto"] = "fuzzy"
         options["audio-pitch-correction"] = "yes"
+        // mpv would look for youtube-dl for every address it cannot open.
+        options["ytdl"] = "no"
         // As before mpv 0.42: all tracks of a stream or channel in one list, not split into "editions" the app does not show.
         options["flatten-editions"] = "yes"
         // Switched on per file for addresses with a sign-in (NetOptions.needsCertificateCheck). The app's own listings,
