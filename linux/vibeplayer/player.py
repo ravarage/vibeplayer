@@ -355,10 +355,13 @@ class Player(Gtk.GLArea):
             self.guard.done()
         else:
             self.guard.begin(codec)
-            GLib.timeout_add_seconds(_STARTED_S, self._started, self._generation)
         # A codec the user keeps in software is taken off the list, so it holds for links as well.
         self.mpv["hwdec-codecs"] = ",".join(["mpeg2video", "vc1"] + [c for c in ("h264", "hevc", "vp9", "av1", "vp8") if c not in self.store.software])
         self.mpv.hwdec = "no" if way == policy.SOFTWARE else self.hwdec
+
+    def _watch_start(self):
+        """From the moment the file is there: a slow address takes its time before any decoder starts."""
+        GLib.timeout_add_seconds(_STARTED_S, self._started, self._generation)
 
     def _started(self, generation):
         if generation == self._generation:
@@ -377,6 +380,7 @@ class Player(Gtk.GLArea):
         self._forced = way
         self._mark = None
         self._set_decoder(way, (self._video_track() or {}).get("codec") or crashguard.UNKNOWN)
+        self._watch_start()
         if way != policy.SOFTWARE:
             self.mpv["hwdec-codecs"] = "all"
 
@@ -406,6 +410,7 @@ class Player(Gtk.GLArea):
                 self._set_decoder(way, codec)
             print(f"{codec} {w}x{h}: {way}, hwdec={self.mpv.hwdec}")
         self._mark = None
+        self._watch_start()
         if self.guard.crashed:
             self.emit("notice", f"The app closed while decoding {self.guard.crashed} in hardware: it is on Software now (Settings > Playback)")
             self.guard.crashed = None
