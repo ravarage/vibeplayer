@@ -178,7 +178,8 @@ def p19_save_frame(ctx):
     hit = ctx.log.wait(r"Save frame: saved=(\w+) (\d+)x(\d+)", 10, since=m, tag="VP")
     _close_panel(ctx)
     need(hit and hit[1].group(1) == "true", "the frame was not saved")
-    return f"saved, {hit[1].group(2)}x{hit[1].group(3)}"
+    kind = ctx.log.wait(r"Frame: (AVIF|PNG), (\d+) bytes", 2, since=m, tag="VP")
+    return f"saved, {hit[1].group(2)}x{hit[1].group(3)}" + (f", {kind[1].group(1)} of {int(kind[1].group(2)) // 1024} KB" if kind else "")
 
 
 @check("p20_no_video", "The player opened without a video goes to the library instead of a test file (P20)")

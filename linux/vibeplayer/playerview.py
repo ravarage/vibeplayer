@@ -10,7 +10,7 @@ from .library import clock, frame_name, title_of
 from .panels import Panel, times
 from .player import ASPECTS, Player
 from .system import Backlight, LockScreen
-from .widgets import CENTER, END, FILL, H, START, V, Slider, box, button, clear, icon, icon_button, label, name
+from .widgets import CENTER, END, FILL, H, START, V, Slider, box, button, clear, icon, icon_button, in_thread, label, name
 
 HIDE_MS = 3000
 RESUME_CHIP_MS = 8000
@@ -576,14 +576,17 @@ class PlayerView(Gtk.Overlay):
         if not p.path:
             return
         folder = os.path.join(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or os.path.expanduser("~/Pictures"), "Vibe Player")
-        try:
+        path, png = os.path.join(folder, frame_name(self.name, p.position)), self.store["frames_png"]
+
+        def work():
             os.makedirs(folder, exist_ok=True)
-            p.save_frame(os.path.join(folder, frame_name(self.name, p.position)))
-        except (OSError, RuntimeError, SystemError) as e:
-            print("save frame:", e)
-            self.window.toast("The frame could not be saved")
-        else:
-            self.window.toast("Saved to Pictures/Vibe Player")
+            p.save_frame(path, png)
+
+        def done(_, error):
+            if error:
+                print("save frame:", error)
+            self.window.toast("The frame could not be saved" if error else "Saved to Pictures/Vibe Player")
+        in_thread(work, done)
 
     def _change_speed(self, step):
         speed = min(max((self.player.mpv.speed or 1.0) + step, 0.25), 4.0)

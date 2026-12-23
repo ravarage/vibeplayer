@@ -32,8 +32,8 @@ class PlayerKeysTest {
 
     @Test
     fun `saved frames get a usable name`() {
-        assertEquals("A_B_ C 01-02-03.png", FrameSaver.fileName("A/B: C.mkv", 3_723_900))
-        assertEquals("Show S01.E02 00-00-00.png", FrameSaver.fileName("Show S01.E02", 0))
-        assertEquals("Video 00-00-00.png", FrameSaver.fileName("", -5))
+        assertEquals("A_B_ C 01-02-03", FrameSaver.fileName("A/B: C.mkv", 3_723_900))
+        assertEquals("Show S01.E02 00-00-00", FrameSaver.fileName("Show S01.E02", 0))
+        assertEquals("Video 00-00-00", FrameSaver.fileName("", -5))
     }
 }

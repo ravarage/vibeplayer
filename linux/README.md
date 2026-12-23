@@ -22,7 +22,7 @@ Everything of the Android app but this:
 
 - One renderer (OpenGL) and one frame rate: no renderer, HDR or refresh rate settings.
 - No Rotate button (the phone's shell turns the screen) and no vibration on gestures.
-- A saved frame has the size of the video and no shaders on it; Android saves what the screen shows.
+- A saved frame is AVIF where mpv (0.36) and FFmpeg can write it, else PNG. It has the size of the video and no shaders on it; Android saves what the screen shows.
 - The mini player stays inside the app instead of floating over others.
 - SFTP, SMB, FTP and WebDAV go through GVfs (`gvfs-backends`, `gvfs-fuse`). The system asks for the password and can keep it in its
   keyring; the app never sees it. After a restart, open the server under Network once before continuing one of its videos.

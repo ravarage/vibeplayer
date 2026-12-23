@@ -277,7 +277,8 @@ class PlayerActivity : ComponentActivity() {
             val frame = playerEngine.copyFrame()
             val saved = frame != null && withContext(Dispatchers.IO) {
                 try {
-                    FrameSaver.save(applicationContext, frame, name)
+                    val png = viewModel.appSettingsRepository.appSettingsFlow.first().framesAsPng
+                    FrameSaver.save(applicationContext, frame, name, png)
                     true
                 } catch (e: Exception) { // IOException, or whatever a ROM's media provider throws
                     Log.w("VP", "Frame not saved: ${e.message}")

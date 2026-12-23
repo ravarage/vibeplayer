@@ -964,3 +964,6 @@ with every other setup drops fewer.
 ## Phase 20: recheck (user request 2026-12-23)
 **P20-01 Recheck of the code** — no test file as the player's default video, old self-tests out of the player screen, chapter keys on
 both apps, a frame that could not be written says so. *Accept*: `p20_no_video`; page up and down change the chapter.
+
+**P20-02 Saved frames as AVIF** (user request 2026-12-23) — default AVIF, PNG by choice or where AVIF cannot be written.
+*Accept*: `p19_save_frame` reports AVIF on the reference phone; Gallery opens the file with the right colors.

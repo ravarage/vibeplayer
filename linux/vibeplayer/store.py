@@ -16,7 +16,7 @@ DEFAULTS = {
     "audio_languages": ["en"], "night_mode": False, "volume_max": 100, "eq_on": False, "eq_gains": sound.FLAT,
     "subtitle_languages": ["en"], "subtitle_mode": "FORCED_ONLY", "sub_scale": 1.0, "sub_pos": 100, "sub_color": "WHITE", "sub_outline": "NORMAL",
     "sub_box": False, "sub_bold": False, "sub_ass": False, "sub_folders": [], "sub_encoding": "", "sub_second": "",
-    "shader": "NONE", "deband": False, "brightness": 0, "contrast": 0, "saturation": 0, "gamma": 0,
+    "shader": "NONE", "deband": False, "frames_png": False, "brightness": 0, "contrast": 0, "saturation": 0, "gamma": 0,
     "grid_home": True, "grid_folder": False, "sort": "DATE_DESC",
 }
 

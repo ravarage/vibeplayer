@@ -166,9 +166,9 @@ class Library(unittest.TestCase):
         self.assertEqual((library.resolution(1920, 1080), library.file_size(512 << 20)), ("1080p", "512.0 MB"))
 
     def test_frame_name(self):
-        self.assertEqual(library.frame_name("A/B: C.mkv", 3723.9), "A_B_ C 01-02-03.png")
-        self.assertEqual(library.frame_name("Show S01.E02", -1), "Show S01.E02 00-00-00.png")
-        self.assertEqual(library.frame_name("", 0), "Video 00-00-00.png")
+        self.assertEqual(library.frame_name("A/B: C.mkv", 3723.9), "A_B_ C 01-02-03")
+        self.assertEqual(library.frame_name("Show S01.E02", -1), "Show S01.E02 00-00-00")
+        self.assertEqual(library.frame_name("", 0), "Video 00-00-00")
 
     def test_search_and_sort(self):
         videos = [library.Video("/a/[Group] Frieren_Ep.10.mkv", 5, 1), library.Video("/a/Frieren Ep 2.mkv", 9, 3)]
@@ -291,7 +291,7 @@ class SameAsAndroid(unittest.TestCase):
         android = dict(re.findall(r"val (\w+): [^=\n]+ = ([^,\n]+)", block))
         for theirs, ours in {"gesturesEnabled": "gestures", "skipSeconds": "skip_seconds", "holdSpeed": "hold_speed", "backgroundAudio": "background_audio",
                              "autoPlayNext": "auto_next", "nextCountdownSeconds": "countdown", "showRemainingTime": "show_remaining", "eqEnabled": "eq_on",
-                             "subtitleBox": "sub_box", "subtitleBold": "sub_bold", "subtitlePos": "sub_pos", "subtitleAssOverride": "sub_ass"}.items():
+                             "subtitleBox": "sub_box", "subtitleBold": "sub_bold", "subtitlePos": "sub_pos", "subtitleAssOverride": "sub_ass", "framesAsPng": "frames_png"}.items():
             self.assertIn(theirs, android)
             value = DEFAULTS[ours]
             self.assertEqual(android[theirs], str(value).lower() if isinstance(value, bool) else str(value), theirs)

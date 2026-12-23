@@ -109,6 +109,8 @@ dependencies {
 
     implementation(libs.androidx.datastore.preferences)
 
+    implementation(libs.androidx.heifwriter)
+
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.common)
 
