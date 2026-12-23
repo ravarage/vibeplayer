@@ -1,5 +1,6 @@
 package com.vibeplayer.playback
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.media.MediaCodecInfo
 import android.media.MediaExtractor
@@ -57,7 +58,7 @@ object VideoFormatDetector {
      * profile of HEVC (Main10, Main10 HDR10/HDR10+), VP9 (Profile 2/3) or AV1 (Main10 / HDR10 / HDR10+).
      * Pure, for host unit tests.
      */
-    @android.annotation.SuppressLint("InlinedApi") // plain numbers, compiled in
+    @SuppressLint("InlinedApi") // plain numbers, compiled in
     fun isTenBit(mime: String?, profile: Int?, bitDepth: Int?): Boolean {
         if (bitDepth != null && bitDepth >= 10) return true
         if (profile == null || mime == null) return false

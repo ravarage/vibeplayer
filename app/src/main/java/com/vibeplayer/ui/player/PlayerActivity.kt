@@ -10,11 +10,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
-import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.util.Log
 import android.view.InputDevice
-import android.view.MotionEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -22,6 +20,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
+import com.vibeplayer.MainActivity
 import com.vibeplayer.data.prefs.PlaybackModeOption
 import com.vibeplayer.data.prefs.RendererOption
 import com.vibeplayer.playback.DeviceProfiler
@@ -128,9 +127,9 @@ class PlayerActivity : ComponentActivity() {
     val viewModel: PlayerViewModel by viewModels()
     val playerEngine: PlayerEngine get() = viewModel.playerEngine
     private var playbackStarted = false
-    @Volatile private var currentVideoPath: String = "/sdcard/Movies/vibeplayer-test/ichiban.mp4"
+    @Volatile private var currentVideoPath: String = ""
     // State: a content:// title is resolved off the main thread after the first composition.
-    private var currentVideoTitle: String by mutableStateOf("ichiban.mp4")
+    private var currentVideoTitle: String by mutableStateOf("")
 
     private var controlsVisible by mutableStateOf(true)
     private var isLocked by mutableStateOf(false)
@@ -236,6 +235,12 @@ class PlayerActivity : ComponentActivity() {
             PlayerKey.PREVIOUS -> viewModel.skipToNeighbour(forward = false)
             PlayerKey.FRAME_BACK -> playerEngine.frameStep(false)
             PlayerKey.FRAME_FORWARD -> playerEngine.frameStep(true)
+            PlayerKey.CHAPTER_BACK -> playerEngine.previousChapter()
+            PlayerKey.CHAPTER_FORWARD -> {
+                val state = playerEngine.state.value
+                // Past the last chapter mpv would end the file.
+                if (state.currentChapter < state.chapters.lastIndex) playerEngine.nextChapter()
+            }
             PlayerKey.VOLUME_UP -> volume(1)
             PlayerKey.VOLUME_DOWN -> volume(-1)
             PlayerKey.SLOWER, PlayerKey.FASTER -> {
@@ -515,6 +520,13 @@ class PlayerActivity : ComponentActivity() {
             finish()
             return
         }
+        if (!hasTarget(intent) && PlaybackService.currentInstance?.currentPath?.value == null) {
+            // An old notification, or the app was closed by Android: there is nothing to come back to.
+            Log.i("VP", "PlayerActivity without a video: opening the library")
+            startActivity(Intent(this, MainActivity::class.java))
+            finish()
+            return
+        }
         Log.i("VP", "PlayerActivity onCreate")
         // Before the ViewModel exists: it decides whether the service may post a notification.
         PlaybackService.benchmarkRun = intent.getBooleanExtra("benchmark", false)
@@ -598,14 +610,6 @@ class PlayerActivity : ComponentActivity() {
         }
 
         checkPermissionAndProceed()
-
-        // Test hooks: debug builds only (the activity is exported).
-        if (com.vibeplayer.BuildConfig.DEBUG && intent.getStringExtra("test") == "p1_02") {
-            runP102Test()
-        }
-        if (com.vibeplayer.BuildConfig.DEBUG && intent.getStringExtra("test") == "p3_06") {
-            runP306Test()
-        }
 
         setContent {
             val playerState by playerEngine.state.collectAsState()
@@ -943,7 +947,6 @@ class PlayerActivity : ComponentActivity() {
         if (!forceHwdec.isNullOrEmpty()) {
             playerEngine.setHwdec(forceHwdec)
         }
-        val hasExplicitTarget = !intent.getStringExtra("path").isNullOrEmpty() || intent.data != null
         if (currentVideoPath != oldPath) {
             // openVideo resolves the per-format configuration and reconfigures at most once.
             // playbackStarted: a cold-start open still waiting for a permission result must not
@@ -957,9 +960,11 @@ class PlayerActivity : ComponentActivity() {
                 val config = resolveConfig()
                 if (config != playerEngine.playbackConfig) playerEngine.reconfigure(config)
             }
-            if (hasExplicitTarget && playerEngine.state.value.paused) playerEngine.play()
+            if (hasTarget(intent) && playerEngine.state.value.paused) playerEngine.play()
         }
     }
+
+    private fun hasTarget(intent: Intent): Boolean = !intent.getStringExtra("path").isNullOrEmpty() || intent.data != null
 
     private fun hasConfigExtras(intent: Intent): Boolean = listOf(
         "mode", "playback_mode", "renderer", "efficient_path", "path_mode", "decoder",
@@ -1005,7 +1010,7 @@ class PlayerActivity : ComponentActivity() {
             intent.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() }?.let { currentVideoTitle = it }
         } else {
             // Launched without a target (notification tap after the player was closed with background
-            // audio on): show the file the service is playing, not the built-in default.
+            // audio on): show the file the service is playing.
             PlaybackService.currentInstance?.let { s ->
                 s.currentPath.value?.let { currentVideoPath = it }
                 currentVideoTitle = s.currentVideoTitle.value
@@ -1161,60 +1166,11 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         playbackStarted = true
-        val noExplicitTarget = intent.getStringExtra("path").isNullOrEmpty() && intent.data == null
-        if (noExplicitTarget && PlaybackService.currentInstance?.currentPath?.value == currentVideoPath) {
+        if (!hasTarget(intent) && PlaybackService.currentInstance?.currentPath?.value == currentVideoPath) {
             Log.i("VP", "PlayerActivity re-attached to the running session of $currentVideoPath; not reloading")
             return
         }
         openResolvedVideo(useStartup = true)
-    }
-
-    private fun runP102Test() {
-        lifecycleScope.launch(Dispatchers.Default) {
-            Log.i("VP", "=== Starting P1-02 verification test in PlayerActivity ===")
-            var threadAssertPassed = false
-            try {
-                withContext(Dispatchers.Main) {
-                    playerEngine.assertCommandThread()
-                }
-            } catch (e: IllegalStateException) {
-                Log.i("VP", "Main thread assertion check PASSED: caught expected exception: ${e.message}")
-                threadAssertPassed = true
-            }
-
-            if (!threadAssertPassed) {
-                Log.e("VP", "FAILED: Calling assertCommandThread on main thread did not throw!")
-                return@launch
-            }
-
-            val testClip = currentVideoPath
-            val runtime = Runtime.getRuntime()
-            System.gc()
-            val startMem = runtime.totalMemory() - runtime.freeMemory()
-
-            var allSuccess = true
-            for (i in 1..100) {
-                try {
-                    val testEngine = PlayerEngine()
-                    testEngine.load(testClip)
-                    testEngine.seekTo(5000, exact = false)
-                    testEngine.seekTo(15000, exact = true)
-                    testEngine.release(sync = true)
-                    if (i % 20 == 0 || i == 100) {
-                        val currentMem = runtime.totalMemory() - runtime.freeMemory()
-                        Log.i("VP", "P1-02 loop progress: $i/100 completed. Used memory: ${currentMem / 1024} KB")
-                    }
-                } catch (e: Throwable) {
-                    Log.e("VP", "P1-02 loop iteration $i failed: ${e.message}", e)
-                    allSuccess = false
-                    break
-                }
-            }
-
-            System.gc()
-            val endMem = runtime.totalMemory() - runtime.freeMemory()
-            Log.i("VP", "=== P1-02 test completed. success=$allSuccess, memDelta=${(endMem - startMem) / 1024} KB ===")
-        }
     }
 
     private fun windowBounds(): Rect =
@@ -1493,77 +1449,6 @@ class PlayerActivity : ComponentActivity() {
         lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         window.attributes = lp
         Log.i("VP", "Reset window brightness override on exit")
-    }
-
-    private fun runP306Test() {
-        lifecycleScope.launch(Dispatchers.Main) {
-            delay(1500)
-            Log.i("VP", "=== Starting P3-06 Multi-touch Pinch Zoom & Pan Test ===")
-
-            val downTime = SystemClock.uptimeMillis()
-            val pp0 = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER }
-            val pp1 = MotionEvent.PointerProperties().apply { id = 1; toolType = MotionEvent.TOOL_TYPE_FINGER }
-            val properties = arrayOf(pp0, pp1)
-
-            val pc0 = MotionEvent.PointerCoords().apply { x = 1000f; y = 500f }
-            val pc1 = MotionEvent.PointerCoords().apply { x = 1400f; y = 500f }
-            val coords = arrayOf(pc0, pc1)
-
-            // Pointer 0 DOWN
-            var eventTime = SystemClock.uptimeMillis()
-            var event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_DOWN, 1, arrayOf(pp0), arrayOf(pc0), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
-            window.decorView.dispatchTouchEvent(event)
-            event.recycle()
-
-            delay(30)
-            // Pointer 1 POINTER_DOWN (pointer index 1)
-            eventTime = SystemClock.uptimeMillis()
-            val actionPointerDown = MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-            event = MotionEvent.obtain(downTime, eventTime, actionPointerDown, 2, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
-            window.decorView.dispatchTouchEvent(event)
-            event.recycle()
-
-            // Move apart: pinch zoom in
-            for (step in 1..10) {
-                delay(30)
-                eventTime = SystemClock.uptimeMillis()
-                pc0.x = 1000f - step * 30f
-                pc1.x = 1400f + step * 30f
-                event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_MOVE, 2, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
-                window.decorView.dispatchTouchEvent(event)
-                event.recycle()
-            }
-
-            // Two-finger pan
-            for (step in 1..5) {
-                delay(30)
-                eventTime = SystemClock.uptimeMillis()
-                pc0.x += 20f
-                pc0.y += 15f
-                pc1.x += 20f
-                pc1.y += 15f
-                event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_MOVE, 2, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
-                window.decorView.dispatchTouchEvent(event)
-                event.recycle()
-            }
-
-            // Pointer 1 POINTER_UP (pointer index 1)
-            delay(30)
-            eventTime = SystemClock.uptimeMillis()
-            val actionPointerUp = MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-            event = MotionEvent.obtain(downTime, eventTime, actionPointerUp, 2, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
-            window.decorView.dispatchTouchEvent(event)
-            event.recycle()
-
-            // Pointer 0 UP
-            delay(30)
-            eventTime = SystemClock.uptimeMillis()
-            event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_UP, 1, arrayOf(pp0), arrayOf(pc0), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
-            window.decorView.dispatchTouchEvent(event)
-            event.recycle()
-
-            Log.i("VP", "=== P3-06 Multi-touch Pinch Zoom Dispatched; ZoomState=${playerEngine.zoomState.value} ===")
-        }
     }
 
     override fun onDestroy() {

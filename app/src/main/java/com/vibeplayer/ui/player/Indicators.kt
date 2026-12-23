@@ -1,5 +1,6 @@
 package com.vibeplayer.ui.player
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -51,7 +52,7 @@ import kotlinx.coroutines.flow.StateFlow
 @Composable
 private fun LevelIndicator(
     visible: Boolean,
-    @androidx.annotation.DrawableRes icon: Int,
+    @DrawableRes icon: Int,
     percent: Int,
     fraction: Float,
     modifier: Modifier = Modifier,

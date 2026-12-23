@@ -181,10 +181,19 @@ def p19_save_frame(ctx):
     return f"saved, {hit[1].group(2)}x{hit[1].group(3)}"
 
 
+@check("p20_no_video", "The player opened without a video goes to the library instead of a test file (P20)")
+def p20_no_video(ctx):
+    ctx.stop_app()
+    m = ctx.log.mark()
+    ctx.phone.start_activity(".ui.player.PlayerActivity")
+    need(ctx.log.wait(r"PlayerActivity without a video: opening the library", 10, since=m, tag="VP"), "the player stayed open")
+    return "library"
+
+
 MANUAL.extend([
     ("p19_keys", "Keyboard or gamepad (P19)",
      "Connect a Bluetooth keyboard while a video plays: it plays on without a restart. Space pauses, arrows seek and change the volume, "
-     "[ and ] change the speed, c saves the frame. With a gamepad the arrows walk through the buttons while they show."),
+     "page up and page down change the chapter, [ and ] change the speed, c saves the frame. With a gamepad the arrows walk through the buttons while they show."),
     ("p19_interlaced", "A real interlaced video (P19)",
      "Play a TV recording or a 1080i channel with comb lines, More > Deinterlace: the lines go away and motion gets smoother."),
     ("p15_devices", "Decoder choice on another phone (P15)",

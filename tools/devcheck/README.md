@@ -80,6 +80,7 @@ streams, pipes/redirects) raises `Refused` and the check FAILs.
 | p15_decoder | More > Video decoder switches the playing file to software and back (P15) |
 | p19_deinterlace | More > Deinterlace switches on and off while the picture keeps moving (P19) |
 | p19_save_frame | More > Save this frame puts a picture into Pictures/Vibe Player (P19; leaves one small picture there) |
+| p20_no_video | The player opened without a video goes to the library instead of a test file (P20) |
 | no_fatal | no `FATAL EXCEPTION` / `ANR in com.vibeplayer` / native crash seen in logcat or the crash buffer (scanned before every logcat clear and after each check) |
 
 Manual (printed in summary.md, never faked): pinch zoom, haptics, audio quality.

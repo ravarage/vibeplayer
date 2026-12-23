@@ -1,6 +1,7 @@
 package com.vibeplayer.ui.player
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -581,7 +582,7 @@ private enum class Panel { AUDIO, SUBTITLES, SUBTITLE_STYLE, SYNC, BOOKMARKS, CH
 /** A button of the player's top bar. */
 @Composable
 private fun BarIcon(
-    @androidx.annotation.DrawableRes icon: Int,
+    @DrawableRes icon: Int,
     tag: String,
     onClick: () -> Unit,
     size: Dp = 24.dp,
@@ -725,7 +726,7 @@ private fun SeekControls(
 
 
 @Composable
-private fun FrameStepButton(@androidx.annotation.DrawableRes icon: Int, tag: String, onClick: () -> Unit) {
+private fun FrameStepButton(@DrawableRes icon: Int, tag: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))

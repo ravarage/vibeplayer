@@ -1,6 +1,7 @@
 package com.vibeplayer.ui.player
 
 import android.os.SystemClock
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -129,7 +130,7 @@ private fun CardButton(
     text: String,
     tag: String,
     accent: Boolean,
-    @androidx.annotation.DrawableRes icon: Int? = null,
+    @DrawableRes icon: Int? = null,
     onClick: () -> Unit
 ) {
     val color = if (accent) MaterialTheme.colorScheme.onPrimary else Color.White

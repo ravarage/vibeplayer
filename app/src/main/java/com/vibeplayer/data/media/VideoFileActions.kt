@@ -6,6 +6,7 @@ import android.content.IntentSender
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.Log
+import androidx.annotation.RequiresApi
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.ui.normalizeMediaPath
 import java.io.File
@@ -43,11 +44,11 @@ object VideoFileActions {
         false
     }
 
-    @androidx.annotation.RequiresApi(30)
+    @RequiresApi(30)
     fun deleteRequest(resolver: ContentResolver, uri: Uri): IntentSender =
         MediaStore.createDeleteRequest(resolver, listOf(uri)).intentSender
 
-    @androidx.annotation.RequiresApi(30)
+    @RequiresApi(30)
     fun writeRequest(resolver: ContentResolver, uri: Uri): IntentSender =
         MediaStore.createWriteRequest(resolver, listOf(uri)).intentSender
 

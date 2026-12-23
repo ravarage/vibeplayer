@@ -373,6 +373,7 @@ _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `en
 ## Keys and saved frames (P19)
 - `PlayerActivity.dispatchKeyEvent` asks `PlayerKey.of` before the views see a key, except while a panel is open or the player is
   locked. Arrows of a remote or gamepad belong to the buttons while the controls show. Volume and media keys stay with Android.
+- `PlayerActivity` started without a video while nothing plays (an old notification) opens the library and closes (P20).
 - `PlayerEngine.copyFrame` reads the surface back with `PixelCopy` (the libmpv build has no image encoders), cropped to the video;
   `FrameSaver` writes the PNG through MediaStore.
 

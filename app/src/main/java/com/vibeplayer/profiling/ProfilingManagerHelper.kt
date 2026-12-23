@@ -1,15 +1,17 @@
 package com.vibeplayer.profiling
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.os.ProfilingManager
 import android.os.ProfilingResult
 import android.os.ProfilingTrigger
+import androidx.annotation.RequiresApi
 
 /**
  * Pure helper and constants for Android 17 (API 37) ProfilingManager integration (P10-07).
  */
 // The trigger numbers are compiled in; the ones Android does not know yet are ignored there.
-@android.annotation.SuppressLint("InlinedApi")
+@SuppressLint("InlinedApi")
 object ProfilingManagerHelper {
     const val TAG = "VP-Prof"
 
@@ -73,7 +75,7 @@ object ProfilingManagerHelper {
         return "Profiling result: path=$pathStr errorCode=$errStr ($errorCode) errorMsg=$msgStr tag=$tagStr trigger=$triggerStr ($triggerType)"
     }
 
-    @androidx.annotation.RequiresApi(36)
+    @RequiresApi(36)
     fun buildTriggers(
         triggerTypes: List<Int> = DEFAULT_TRIGGER_TYPES,
         rateLimitingPeriodHours: Int? = null
