@@ -52,6 +52,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Black picture with sound** when Vulkan does not start on a phone: the player now switches to OpenGL as intended.
+- **After a stuck video is restarted by the player**, the picture comes back by itself (it could stay black until a touch, or for the
+  whole video) and the old sound no longer plays along.
 - Network videos were always decoded in software; they now use the hardware decoder.
 - Less work while playing: the media session is not rebuilt for every frame while the controls show, and a paused
   player no longer wakes up twice a second.

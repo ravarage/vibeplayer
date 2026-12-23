@@ -36,6 +36,14 @@ internal class CommandExecutor(
     /** How long the running task has been running, 0 when idle. */
     fun busyForMs(): Long = busySinceMs.let { if (it == 0L) 0L else (clock() - it).coerceAtLeast(0L) }
 
+    /** Runs once after [shutdownNow] when the running task has returned, which for a stuck one may be never. */
+    @Volatile var onTerminated: (() -> Unit)? = null
+
+    override fun terminated() {
+        super.terminated()
+        onTerminated?.invoke()
+    }
+
     /**
      * Stops the executor and drops its queue like [shutdownNow]; the descriptor of every dropped
      * [FdOwningTask] is handed to [close], since that task can no longer pass it to mpv or close it.

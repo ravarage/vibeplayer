@@ -5,6 +5,7 @@ import android.util.Log
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -173,6 +174,15 @@ fun VideoSurface(
             factory = { context ->
                 SurfaceView(context).apply {
                     keepScreenOn = true
+                    // The Surface is created in the window's next draw. A view that replaces another while the
+                    // picture stands still (B-08 recovery) causes none, and stayed black until a touch.
+                    addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                        override fun onViewAttachedToWindow(v: View) {
+                            v.post { v.rootView.invalidate() }
+                        }
+
+                        override fun onViewDetachedFromWindow(v: View) = Unit
+                    })
                     holder.addCallback(object : SurfaceHolder.Callback {
                         override fun surfaceCreated(holder: SurfaceHolder) {
                             Log.i("VP", "VideoSurface surfaceCreated: ${holder.surface}")

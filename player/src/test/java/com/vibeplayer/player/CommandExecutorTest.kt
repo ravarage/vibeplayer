@@ -74,4 +74,24 @@ class CommandExecutorTest {
             executor.shutdownNow()
         }
     }
+
+    @Test(timeout = 5_000L)
+    fun anAbandonedThreadCleansUpAfterItsStuckTaskReturned() {
+        val executor = CommandExecutor("VP-Command-stuck") { 0L }
+        val stuck = CountDownLatch(1)
+        val started = CountDownLatch(1)
+        val order = java.util.Collections.synchronizedList(mutableListOf<String>())
+        executor.execute {
+            started.countDown()
+            while (stuck.count > 0) try { stuck.await() } catch (_: InterruptedException) { } // mpv ignores interrupts
+            order.add("returned on ${Thread.currentThread().name}")
+        }
+        assertTrue(started.await(2, TimeUnit.SECONDS))
+        executor.onTerminated = { order.add("destroyed on ${Thread.currentThread().name}") }
+        executor.shutdownNowClosingFds { }
+        assertEquals(emptyList<String>(), order.toList())
+        stuck.countDown()
+        assertTrue(executor.awaitTermination(2, TimeUnit.SECONDS))
+        assertEquals(listOf("returned on VP-Command-stuck", "destroyed on VP-Command-stuck"), order.toList())
+    }
 }

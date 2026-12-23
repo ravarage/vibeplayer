@@ -437,6 +437,15 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
 - Still true in the new sources: thread names (`AdpfHintPolicy`), libplacebo's messages (`VulkanFailureClassifier`) and Vulkan 1.2 minimum,
   the `operating_rate` option, every option and property name the app uses.
 
+### Recovery and fallback, as found on an emulator (P27)
+
+- An abandoned handle (B-08) may come back. Its command thread then destroys it as its last act (`CommandExecutor.onTerminated`),
+  otherwise two engines play at once. A core that never returns is still leaked until the process ends.
+- A surface attached between `loadfile` and the file's start sets `vid=auto` too early: the load's own `vid=no` wins.
+  `file-loaded` sets it again.
+- A SurfaceView that replaces another gets its Surface in the window's next draw, so the view asks for one when it is attached.
+- mpv sets `vid=no` when a VO fails. The Vulkan check therefore looks for a video track in the file, not at `vid` alone.
+
 ## Versions
 See the Versions table in PROGRESS.md and the dependency policy in AGENT_RULES.md.
 
