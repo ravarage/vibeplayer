@@ -12,6 +12,7 @@ class EnginePartsTest {
         override fun command(vararg args: String): Int { commands += args.joinToString(" "); return 0 }
         override fun set(name: String, value: Double): Int { properties[name] = value; return 0 }
         override fun set(name: String, value: Long): Int { properties[name] = value; return 0 }
+        override fun set(name: String, value: String): Int { properties[name] = value; return 0 }
         override fun string(name: String) = properties[name] as? String
         override fun double(name: String) = properties[name] as? Double
         override fun long(name: String) = properties[name] as? Long
@@ -86,5 +87,24 @@ class EnginePartsTest {
         stale = true
         list("Part A")
         assertTrue(state.value.chapters.isEmpty())
+    }
+
+    @Test
+    fun `a new engine starts as loud and filtered as the one before, also while another app speaks`() {
+        val sound = SoundControl { it(mpv) }
+        sound.setBoost(150.0)
+        sound.duck(true)
+        assertEquals(45.0, mpv.properties["volume"])
+        sound.setNightMode(true)
+        val next = FakeMpv()
+        sound.applyTo(next)
+        assertEquals(45.0, next.properties["volume"])
+        assertEquals(mpv.properties["af"], next.properties["af"])
+        sound.setBoost(120.0)
+        assertEquals(36.0, mpv.properties["volume"])
+        sound.duck(false)
+        assertEquals(120.0, mpv.properties["volume"])
+        sound.setBoost(5_000.0)
+        assertEquals(VolumeBoost.MPV_VOLUME_MAX.toDouble(), mpv.properties["volume"])
     }
 }

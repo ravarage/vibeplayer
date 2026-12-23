@@ -1009,3 +1009,7 @@ played. *Accept*: a slow address shows the ring until the picture comes; a dead 
 
 **P28-05 Headset buttons and one skip length** — earbuds' next and previous can skip in the video; notification and mini player use the
 double-tap length. *Accept*: with the setting on, the earbuds skip and the lock screen still changes the video; with it off, as before.
+
+**P29-01 Engine in parts** — zoom, chapters and sound leave `PlayerEngine`; each file's format reaches the engine also when the setup stays.
+*Accept*: tools/devcheck p11_chapters, p11_skip and the night mode, zoom and volume boost checks pass on the phone as before; ducking for a
+notification sound works, also right after switching the decoder.

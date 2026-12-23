@@ -853,9 +853,6 @@ class PlayerEngine(
                 // Like reconfigure: a hold ends with the handle, an audio-focus duck carries over.
                 speedOverride = null
                 if (!initHandle()) return@execute
-                if (isDucked && handle != 0L) {
-                    MpvNative.setPropertyDouble(handle, "volume", (preDuckVolume ?: boostVolume) * 0.3)
-                }
                 Log.w("VP", "$why: new mpv handle (${if (handle != 0L) "ok" else "failed"}) with ${playbackConfig.mode}/${playbackConfig.renderer}; asking the UI for a fresh surface")
                 // The old Surface still belongs to the abandoned handle's video output.
                 _surfaceEpoch.update { it + 1 }
@@ -1172,8 +1169,7 @@ class PlayerEngine(
 
         // Volume boost: mpv may go above 100 %; a new handle starts at the current boost.
         MpvNative.setPropertyLong(handle, "volume-max", VolumeBoost.MPV_VOLUME_MAX.toLong())
-        MpvNative.setPropertyDouble(handle, "volume", boostVolume)
-        if (nightMode || equalizer.isActive) MpvNative.setPropertyString(handle, "af", AudioFilters.chain(nightMode, equalizer))
+        sound.applyTo(NativeMpv(handle))
         if (audioSessionId > 0) MpvNative.setPropertyString(handle, "audiotrack-session-id", audioSessionId.toString())
         if (!pictureAdjust.isDefault) pictureAdjust.mpvProperties().forEach { (k, v) -> MpvNative.setPropertyString(handle, k, v) }
         if (deband) MpvNative.setPropertyString(handle, "deband", "yes")
@@ -1811,10 +1807,6 @@ class PlayerEngine(
             if (surface != null && handle != 0L) {
                 MpvNative.attachSurface(handle, surface)
                 savedVid = null
-            }
-            // P5-03: the new handle starts at full volume; keep an audio-focus duck in progress.
-            if (isDucked && handle != 0L) {
-                MpvNative.setPropertyDouble(handle, "volume", (preDuckVolume ?: boostVolume) * 0.3)
             }
 
             if (curPath.isNotEmpty() && reloadCurrentFile) {
@@ -2538,9 +2530,6 @@ class PlayerEngine(
         }
     }
 
-    @Volatile private var isDucked = false
-    @Volatile private var preDuckVolume: Double? = null
-
     /**
      * The audio session mpv's AudioTrack uses (`audiotrack-session-id`), announced to effect apps by
      * the service; 0 lets Android pick a new one for every AudioTrack, which no effect app can find.
@@ -2595,81 +2584,17 @@ class PlayerEngine(
         }
     }
 
-    fun setNightMode(on: Boolean) {
-        if (on == nightMode) return
-        nightMode = on
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            val res = MpvNative.setPropertyString(handle, "af", AudioFilters.chain(on, equalizer))
-            Log.i("VP", "setNightMode $on res=$res")
-        }
-    }
+    private val sound = SoundControl(::onMpv)
+    val boostVolume: Double get() = sound.boost
 
-    /** The 10-band equalizer, kept for every file and new handle (in the same af chain as night mode). */
-    @Volatile var equalizer: Equalizer = Equalizer()
-        private set
+    fun setNightMode(on: Boolean) = sound.setNightMode(on)
+    fun setEqualizer(eq: Equalizer) = sound.setEqualizer(eq)
 
-    fun setEqualizer(eq: Equalizer) {
-        val e = eq.normalized()
-        if (e == equalizer) return
-        equalizer = e
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            val res = MpvNative.setPropertyString(handle, "af", AudioFilters.chain(nightMode, e))
-            Log.i("VP", "setEqualizer enabled=${e.enabled} gains=${e.gains} res=$res")
-        }
-    }
+    /** mpv's own volume (100..[VolumeBoost.MPV_VOLUME_MAX]), on top of the phone's. */
+    fun setBoostVolume(percent: Double) = sound.setBoost(percent)
 
-    /** mpv volume in percent: 100, or more while the volume is boosted above the media maximum. */
-    @Volatile var boostVolume: Double = VolumeBoost.NONE.toDouble()
-        private set
-
-    /** Sets mpv's own volume (100..[VolumeBoost.MPV_VOLUME_MAX]); an audio-focus duck in progress stays ducked. */
-    fun setBoostVolume(percent: Double) {
-        val v = percent.coerceIn(VolumeBoost.NONE.toDouble(), VolumeBoost.MPV_VOLUME_MAX.toDouble())
-        if (v == boostVolume) return
-        boostVolume = v
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            if (isDucked) {
-                preDuckVolume = v
-                MpvNative.setPropertyDouble(handle, "volume", v * 0.3)
-            } else {
-                MpvNative.setPropertyDouble(handle, "volume", v)
-            }
-            Log.i("VP", "setBoostVolume $v (ducked=$isDucked)")
-        }
-    }
-
-    /**
-     * Lowers mpv volume to 30% of its current value on transient audio focus loss (CAN_DUCK),
-     * and restores it when focus is regained.
-     */
-    fun setDuck(duck: Boolean) {
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            if (duck) {
-                if (isDucked) return@executeCommand
-                val cur = MpvNative.getPropertyDouble(handle, "volume") ?: boostVolume
-                preDuckVolume = cur
-                isDucked = true
-                val ducked = cur * 0.3
-                MpvNative.setPropertyDouble(handle, "volume", ducked)
-                Log.i("VP", "PlayerEngine ducking audio: volume $cur -> $ducked")
-            } else {
-                if (!isDucked) return@executeCommand
-                val restore = preDuckVolume ?: boostVolume
-                MpvNative.setPropertyDouble(handle, "volume", restore)
-                Log.i("VP", "PlayerEngine unducking audio: volume restored to $restore")
-                preDuckVolume = null
-                isDucked = false
-            }
-        }
-    }
+    /** Quieter while another app plays a short sound (CAN_DUCK), and back. */
+    fun setDuck(duck: Boolean) = sound.duck(duck)
 
     @Volatile
     private var lastKeyframeSeekTime: Long = 0L
@@ -2754,8 +2679,6 @@ class PlayerEngine(
         }
         speedOverride = null
         savedVid = null
-        isDucked = false
-        preDuckVolume = null
         pendingSubtitle.getAndSet(null)?.let { closeFdPath(it.fdPath) }
         watchdog.shutdownNow()
         vulkanCheckJob?.cancel()
