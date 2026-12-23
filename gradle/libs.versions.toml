@@ -18,6 +18,7 @@ junit = "4.13.2"
 core-ktx = "1.19.1"
 ksp = "2.3.12"
 datastore = "1.2.1"
+heifwriter = "1.2.0"
 robolectric = "4.17"
 roborazzi = "1.76.0"
 # P13 network sources
@@ -54,6 +55,9 @@ androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = 
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+
+# Saved frames as AVIF
+androidx-heifwriter = { group = "androidx.heifwriter", name = "heifwriter", version.ref = "heifwriter" }
 
 androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 androidx-media3-common = { group = "androidx.media3", name = "media3-common", version.ref = "media3" }

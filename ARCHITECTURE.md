@@ -375,7 +375,8 @@ _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `en
   locked. Arrows of a remote or gamepad belong to the buttons while the controls show. Volume and media keys stay with Android.
 - `PlayerActivity` started without a video while nothing plays (an old notification) opens the library and closes (P20).
 - `PlayerEngine.copyFrame` reads the surface back with `PixelCopy` (the libmpv build has no image encoders), cropped to the video;
-  `FrameSaver` writes the PNG through MediaStore.
+  `FrameSaver` writes it through MediaStore: AVIF from the AV1 encoder of the phone (`AvifFile`, androidx.heifwriter, Android 14 and
+  newer; the file is read back before it counts), else PNG. Linux: mpv writes it with the AV1 encoder of FFmpeg, else PNG.
 
 ## Data layer
 - **MediaStore** (`data.media`): query `MediaStore.Video.Media` (id, data path, bucket id/name,

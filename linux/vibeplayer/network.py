@@ -1,6 +1,5 @@
 """Network: open a link, saved sources, DLNA servers on this Wi-Fi, and browsing them (NetworkScreen.kt, RemoteBrowserScreen.kt)."""
 import os
-import threading
 from urllib.parse import urlsplit
 
 from gi.repository import Gio, GLib, GObject, Gtk
@@ -8,18 +7,7 @@ from gi.repository import Gio, GLib, GObject, Gtk
 from . import library, net
 from .net import Entry
 from .page import Page
-from .widgets import CENTER, H, V, Wrap, box, button, chip, empty_state, icon, icon_button, icon_tile, label, on_hold, pill, scroller, text_button
-
-
-def _in_thread(work, done):
-    """[done] gets (result, error text) on the main thread."""
-    def run():
-        try:
-            result = work(), None
-        except Exception as e:  # whatever a server sends must end as a message, not as a spinner that never stops
-            result = None, str(getattr(e, "reason", None) or getattr(e, "strerror", None) or e) or type(e).__name__
-        GLib.idle_add(lambda: done(*result) and False)
-    threading.Thread(target=run, daemon=True).start()
+from .widgets import CENTER, H, V, Wrap, box, button, chip, empty_state, icon, icon_button, icon_tile, in_thread, label, on_hold, pill, scroller, text_button
 
 
 def _heading(text, *actions):
@@ -110,7 +98,7 @@ class NetworkPage(Page):
             self.refresh()
         self.searching = True
         self.refresh()
-        _in_thread(net.discover, done)
+        in_thread(net.discover, done)
 
     def _actions(self, source):
         def delete():
@@ -200,7 +188,7 @@ class RemotePage(Page):
     def load(self):
         self.show(Gtk.Spinner(spinning=True, halign=CENTER, valign=CENTER, vexpand=True, width_request=48, height_request=48))
         if self.source["type"] in ("HTTP", "DLNA", "M3U"):
-            _in_thread(lambda: net.browse(self.source, self.path), self._loaded)
+            in_thread(lambda: net.browse(self.source, self.path), self._loaded)
             return
         folder = Gio.File.new_for_uri(self.path or net.gio_uri(self.source))
 
@@ -211,9 +199,9 @@ class RemotePage(Page):
                 if not e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.ALREADY_MOUNTED):
                     self._loaded(None, "This phone has no support for it: install gvfs-backends" if e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_SUPPORTED) else e.message)
                     return
-            _in_thread(lambda: self._list(f), self._loaded)
+            in_thread(lambda: self._list(f), self._loaded)
         if self.path:
-            _in_thread(lambda: self._list(folder), self._loaded)
+            in_thread(lambda: self._list(folder), self._loaded)
         else:
             folder.mount_enclosing_volume(Gio.MountMountFlags.NONE, Gtk.MountOperation(parent=self.window), None, mounted)
 

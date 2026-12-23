@@ -81,6 +81,8 @@ data class AppSettings(
     val nightMode: Boolean = false,
     /** P13 extra: libplacebo debanding (with its light grain) in Quality mode; off by default. */
     val deband: Boolean = false,
+    /** Saved frames as PNG instead of AVIF. */
+    val framesAsPng: Boolean = false,
     /** Folders (SAF tree URIs) searched for subtitle files next to a video, loaded automatically. */
     val subtitleFolders: List<String> = emptyList(),
     /** Code page for external subtitle files that are not UTF-8 (converted before mpv reads them). */
@@ -208,6 +210,7 @@ class AppSettingsRepository(private val context: Context) {
         private val KEY_SUBTITLE_FOLDERS = stringPreferencesKey("subtitle_folders")
         private val KEY_NIGHT_MODE = booleanPreferencesKey("night_mode")
         private val KEY_DEBAND = booleanPreferencesKey("deband")
+        private val KEY_FRAMES_AS_PNG = booleanPreferencesKey("frames_as_png")
         private val KEY_VOLUME_BOOST_MAX = intPreferencesKey("volume_boost_max")
         private val KEY_SHOW_REMAINING = booleanPreferencesKey("show_remaining_time")
         private val KEY_SECOND_SUB_LANG = stringPreferencesKey("second_sub_lang")
@@ -305,6 +308,7 @@ class AppSettingsRepository(private val context: Context) {
             volumeBoostMax = VolumeBoost.normalizeMax(prefs[KEY_VOLUME_BOOST_MAX] ?: 100),
             nightMode = prefs[KEY_NIGHT_MODE] ?: false,
             deband = prefs[KEY_DEBAND] ?: false,
+            framesAsPng = prefs[KEY_FRAMES_AS_PNG] ?: false,
             subtitleFolders = (prefs[KEY_SUBTITLE_FOLDERS] ?: "").split("\n").filter { it.isNotBlank() },
             subtitleEncoding = SubtitleCharset.normalize(prefs[KEY_SUBTITLE_ENCODING]),
             pictureBrightness = PictureAdjust.clamp(prefs[KEY_PICTURE_BRIGHTNESS] ?: 0),
@@ -389,6 +393,7 @@ class AppSettingsRepository(private val context: Context) {
             prefs[KEY_SUBTITLE_FOLDERS] = settings.subtitleFolders.joinToString("\n")
             prefs[KEY_NIGHT_MODE] = settings.nightMode
             prefs[KEY_DEBAND] = settings.deband
+            prefs[KEY_FRAMES_AS_PNG] = settings.framesAsPng
             prefs[KEY_VOLUME_BOOST_MAX] = settings.volumeBoostMax
             prefs[KEY_AUTO_SKIP_CHAPTERS] = settings.autoSkipChapters
             prefs[KEY_SHOW_REMAINING] = settings.showRemainingTime

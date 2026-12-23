@@ -1,4 +1,6 @@
 """The building blocks of the Android app's screens in GTK: icons, chips, rows, the slider, dialogs and bottom sheets."""
+import threading
+
 from gi.repository import Gdk, GLib, GObject, Graphene, Gsk, Gtk, Pango
 
 from .theme import COLORS
@@ -463,3 +465,14 @@ class Layers(Gtk.Overlay):
 
 def idle(action, *args):
     GLib.idle_add(lambda: action(*args) and False)
+
+
+def in_thread(work, done):
+    """[done] gets (result, error text) on the main thread."""
+    def run():
+        try:
+            result = work(), None
+        except Exception as e:  # whatever a server sends must end as a message, not as a spinner that never stops
+            result = None, str(getattr(e, "reason", None) or getattr(e, "strerror", None) or e) or type(e).__name__
+        GLib.idle_add(lambda: done(*result) and False)
+    threading.Thread(target=run, daemon=True).start()

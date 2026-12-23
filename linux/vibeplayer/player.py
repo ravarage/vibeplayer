@@ -261,9 +261,17 @@ class Player(Gtk.GLArea):
         if interlaced:
             GLib.idle_add(lambda path: path == self.path and self.mpv.__setitem__("deinterlace", "yes"), self.path)
 
-    def save_frame(self, path):
-        """The current frame with its subtitles, as a PNG."""
-        self.mpv.command("screenshot-to-file", path, "subtitles")
+    def save_frame(self, path, png):
+        """The current frame with its subtitles, as AVIF, or as PNG where mpv or FFmpeg cannot write that. Slow: call it off the main thread."""
+        # mpv before 0.36 would write a JPEG under the name.
+        if not png and "avif" in (self.mpv.option_info("screenshot-format") or {}).get("choices", ()):
+            try:
+                self.mpv["screenshot-avif-opts"] = "usage=allintra,crf=18,cpu-used=8,tune=ssim"
+                self.mpv.command("screenshot-to-file", path + ".avif", "subtitles")
+                return
+            except (OSError, RuntimeError, SystemError, ValueError) as e:
+                print("no AVIF:", e)
+        self.mpv.command("screenshot-to-file", path + ".png", "subtitles")
 
     def set_quality(self, quality):
         self.store["quality"] = quality

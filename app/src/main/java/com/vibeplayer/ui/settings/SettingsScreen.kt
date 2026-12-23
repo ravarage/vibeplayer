@@ -91,7 +91,7 @@ enum class SettingsPage(val title: String, val summary: String, @DrawableRes val
     CONTROLS("Gestures and controls", "Swipes, double tap, hold speed", R.drawable.ic_gesture),
     AUDIO("Audio", "Languages, night mode, volume boost", R.drawable.ic_volume_up),
     SUBTITLES("Subtitles", "Languages, size and look, folders, encoding", R.drawable.ic_subtitles),
-    PICTURE("Picture", "Shaders, debanding, HDR, refresh rate", R.drawable.ic_palette),
+    PICTURE("Picture", "Shaders, debanding, saved frames, HDR, refresh rate", R.drawable.ic_palette),
     LIBRARY("Library and backup", "Hidden folders, back up and restore", R.drawable.ic_library_books),
     DEVELOPER("Developer", "Debug builds only", R.drawable.ic_info);
 
@@ -517,6 +517,15 @@ private fun PicturePage(settings: AppSettings, onUpdate: Update) {
             description = "Smooths colour banding in dark scenes and gradients (adds a light grain). Quality mode only; off costs nothing",
             checked = settings.deband,
             onCheckedChange = { v -> onUpdate { it.copy(deband = v) } }
+        )
+    }
+    SettingsGroup("Saved frames") {
+        SettingsChoiceRow(
+            title = "Picture format", options = listOf(false, true), selected = settings.framesAsPng,
+            label = { if (it) "PNG" else "AVIF" },
+            description = "For More > Save this frame. PNG is used where AVIF cannot be written",
+            optionDescription = { if (it) "Exact and large, opens everywhere" else "Much smaller, looks the same" },
+            onSelect = { v -> onUpdate { it.copy(framesAsPng = v) } }
         )
     }
     SettingsGroup("Display") {

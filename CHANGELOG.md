@@ -21,7 +21,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
   gestures and settings. Tested on a PC only.
 - **Deinterlacing (P19)**: TV recordings and channels without comb lines. Automatic when decoded in software, More > Deinterlace for
   the rest.
-- **Save this frame**: More > Save this frame puts the picture, subtitles included, into Pictures/Vibe Player.
+- **Save this frame**: More > Save this frame puts the picture, subtitles included, into Pictures/Vibe Player, as a
+  small AVIF file (PNG before Android 14, or by choice in Settings > Picture).
 - **Keyboard, gamepad and remote** in the player: space, arrows, j k l, n, p, page up and down
   (chapters), comma, period, [ ], a and c. Connecting one no longer
   restarts the video.

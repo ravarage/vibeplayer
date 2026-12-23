@@ -16,7 +16,7 @@ PAGES = {
     "controls": ("Gestures and controls", "Swipes, double tap, hold speed", "gesture"),
     "audio": ("Audio", "Languages, night mode, volume boost", "volume-up"),
     "subtitles": ("Subtitles", "Languages, size and look, folders, encoding", "subtitles"),
-    "picture": ("Picture", "Shaders, debanding", "palette"),
+    "picture": ("Picture", "Shaders, debanding, saved frames", "palette"),
     "library": ("Library and backup", "Hidden folders, back up and restore", "library-books"),
 }
 MODES = {False: ("Efficient", "Hardware decoding, lowest battery"), True: ("Quality", "Copy-back decoding for custom shaders and high quality scaling")}
@@ -204,6 +204,9 @@ class Settings:
         yield group("Shaders", [
             self._choice("Shader preset", "shader", SHADERS, SHADERS[s["shader"]][1] + waiting, note="Shaders run in Quality mode only."),
             self._switch("Deband", "deband", "Smooths colour banding in dark scenes and gradients (adds a light grain). Quality mode only; off costs nothing")])
+        yield group("Saved frames", [
+            self._choice("Picture format", "frames_png", {False: ("AVIF", "Much smaller, looks the same"), True: ("PNG", "Exact and large, opens everywhere")},
+                         "For More > Save this frame. PNG is used where AVIF cannot be written")])
 
     def library(self):
         s, r, w = self.store, self.rows, self.window

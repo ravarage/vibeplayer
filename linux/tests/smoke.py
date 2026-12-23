@@ -243,7 +243,12 @@ if half != "library":
     wait("and off again", lambda: 20 < fps() < 28)
     view.key(Gdk.KEY_c)
     pictures = home + "/Pictures/Vibe Player"
-    wait("saves a frame", lambda: os.path.isdir(pictures) and [f for f in os.listdir(pictures) if f.startswith("Ep 2 00-00-") and os.path.getsize(f"{pictures}/{f}") > 1000])
+    wait("saves a frame", lambda: os.path.isdir(pictures) and [f for f in os.listdir(pictures) if f.startswith("Ep 2 00-00-") and f.endswith(".avif") and os.path.getsize(f"{pictures}/{f}") > 1000])
+    shots and subprocess.run(["cp", "-r", pictures, shots])
+    store["frames_png"] = True
+    view.save_frame()
+    wait("or as PNG", lambda: any(f.endswith(".png") for f in os.listdir(pictures)))
+    store["frames_png"] = False
     before = player.mpv.volume
     view.key(Gdk.KEY_Down)
     view.key(Gdk.KEY_bracketright)
