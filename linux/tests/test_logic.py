@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../tools"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fake_jellyfin import FakeJellyfin  # noqa: E402
 from fake_tv import FakeTv  # noqa: E402
-from vibeplayer import downloads, hardware as hw, jellyfin, library, net, policy, sound, theme, tracks, tv  # noqa: E402
+from vibeplayer import downloads, hardware as hw, jellyfin, library, net, policy, sound, theme, tracks, tv, zoom  # noqa: E402
 from vibeplayer.crashguard import CrashGuard  # noqa: E402
 from vibeplayer.policy import Sample  # noqa: E402
 from vibeplayer.store import DEFAULTS, Store  # noqa: E402
@@ -269,6 +269,25 @@ class Tracks(unittest.TestCase):
         kinds = {t: tracks.chapter_kind(t) for t in ("Opening", "OP2", "Intro", "Operation", "ED", "Ending", "Credits", "Part A", "Edward", None)}
         self.assertEqual(kinds, {"Opening": "opening", "OP2": "opening", "Intro": "opening", "Operation": None, "ED": "ending", "Ending": "ending", "Credits": "ending",
                                  "Part A": None, "Edward": None, None: None})
+
+
+class Zoom(unittest.TestCase):
+    def test_what_is_between_the_fingers_stays_there(self):
+        screen = (1920, 1080)
+        at = lambda area, spot: (spot + area[1]) * 1920 * 2 ** area[0]  # noqa: E731
+        twice = zoom.pinched((0, 0, 0), 2, (480, 0), (480, 0), screen, screen)
+        self.assertAlmostEqual(at(twice, 0.25), 480)
+        self.assertAlmostEqual(at(zoom.pinched(twice, 1, (0, 0), (100, 0), screen, screen), 0.25), 580)
+        self.assertAlmostEqual(zoom.pinched(twice, 1, (0, 0), (5000, 0), screen, screen)[1], 0.25)
+        self.assertEqual(zoom.pinched(twice, 1, (0, 0), (0, 90), (1080, 608), (1080, 2400))[2], 0)
+        self.assertEqual(zoom.pinched(twice, 0.1, (300, 20), (100, 50), screen, screen), (0, 0, 0))
+
+    def test_the_picture_on_the_screen(self):
+        self.assertEqual(zoom.fitted("fit", (1920, 1080), (1080, 2400)), (1080, 607.5))
+        self.assertEqual(zoom.fitted("crop", (1920, 1080), (1080, 2160)), (3840, 2160))
+        self.assertEqual(zoom.fitted("4:3", (1920, 1080), (2400, 1080)), (1440, 1080))
+        self.assertEqual(zoom.fitted("stretch", (1920, 1080), (1080, 2400)), (1080, 2400))
+        self.assertEqual(zoom.fitted("fit", (0, 0), (1080, 2400)), (1080, 2400))
 
 
 class Network(unittest.TestCase):

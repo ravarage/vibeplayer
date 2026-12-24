@@ -2431,8 +2431,7 @@ class PlayerEngine(
     val zoomState: StateFlow<Double> get() = videoZoom.zoom
     val zoomArea: StateFlow<ZoomArea> get() = videoZoom.area
 
-    fun setVideoZoom(zoom: Double, commit: Boolean = false) = videoZoom.zoomTo(zoom, commit)
-    fun setVideoPan(panX: Double, panY: Double, commit: Boolean = false) = videoZoom.panTo(panX, panY, commit)
+    fun setZoom(area: ZoomArea, commit: Boolean) = videoZoom.show(area, commit)
     fun resetZoomAndPan() = videoZoom.reset()
 
     fun seekTo(positionMs: Long, exact: Boolean = false) {

@@ -64,6 +64,7 @@ import com.vibeplayer.data.prefs.AppSettingsRepository
 import com.vibeplayer.playback.PlaybackService
 import com.vibeplayer.player.PerfLog
 import com.vibeplayer.player.HdrOutputPolicy
+import com.vibeplayer.player.DirectOutput
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.SubtitleCommands
 import com.vibeplayer.player.VolumeBoost
@@ -552,10 +553,10 @@ class PlayerActivity : ComponentActivity() {
                                 getCurrentPositionMs = { playerEngine.currentPositionMs() },
                                 durationMs = playerState.durationMs,
                                 zoomState = zoomState,
-                                onZoomChange = { z -> playerEngine.setVideoZoom(z, commit = false) },
-                                onPanChange = { px, py -> playerEngine.setVideoPan(px, py, commit = false) },
-                                onZoomCommit = { z -> playerEngine.setVideoZoom(z, commit = true) },
-                                onPanCommit = { px, py -> playerEngine.setVideoPan(px, py, commit = true) },
+                                onZoom = playerEngine::setZoom,
+                                pictureSize = { screen ->
+                                    DirectOutput.size(playerState.aspect, playerState.videoWidth, playerState.videoHeight, screen.width, screen.height)
+                                },
                                 onResetZoom = { playerEngine.resetZoomAndPan() },
                                 onSeekRelative = { deltaSec, exact ->
                                     playerEngine.seekRelative(deltaSec, exact)

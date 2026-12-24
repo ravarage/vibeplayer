@@ -1,5 +1,6 @@
 package com.vibeplayer.player
 
+import kotlin.math.pow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,18 +27,31 @@ class EnginePartsTest {
     fun `zoom follows the fingers in steps, stays in its limits and always ends where they lifted`() {
         var time = 1_000L
         val zoom = VideoZoom({ it(mpv) }, { time })
-        zoom.zoomTo(0.5, commit = false)
+        zoom.show(ZoomArea(0.5), commit = false)
         time += 10
-        zoom.zoomTo(0.6, commit = false)
+        zoom.show(ZoomArea(0.6), commit = false)
         assertEquals("shown at once", 0.6, zoom.zoom.value, 0.0)
         assertEquals("mpv is spared", 0.5, mpv.properties["video-zoom"])
-        zoom.zoomTo(9.0, commit = true)
+        zoom.show(ZoomArea(9.0, -7.0, 0.2), commit = true)
         assertEquals(3.0, mpv.properties["video-zoom"])
-        zoom.panTo(-7.0, 0.2, commit = true)
-        assertEquals(-1.5 to 0.2, mpv.properties["video-pan-x"] to mpv.properties["video-pan-y"])
+        assertEquals(-0.5 to 0.2, mpv.properties["video-pan-x"] to mpv.properties["video-pan-y"])
         zoom.reset()
         assertEquals(0.0, zoom.zoom.value, 0.0)
         assertTrue(listOf("video-zoom", "video-pan-x", "video-pan-y").all { mpv.properties[it] == 0.0 })
+    }
+
+    @Test
+    fun `what is between the fingers stays there`() {
+        // A spot of the picture on the screen, in pixels from the middle.
+        fun ZoomArea.at(spot: Double, size: Int) = (spot + panX) * size * 2.0.pow(zoom)
+        val twice = ZoomArea().pinched(2.0, 480.0, 0.0, 480.0, 0.0, 1920, 1080, 1920, 1080)
+        assertEquals(1.0, twice.zoom, 1e-9)
+        assertEquals(480.0, twice.at(0.25, 1920), 1e-6)
+        val moved = twice.pinched(1.0, 0.0, 0.0, 100.0, 0.0, 1920, 1080, 1920, 1080)
+        assertEquals("as far as the fingers", 580.0, moved.at(0.25, 1920), 1e-6)
+        assertEquals("not past the edge", 0.25, twice.pinched(1.0, 0.0, 0.0, 5000.0, 0.0, 1920, 1080, 1920, 1080).panX, 1e-9)
+        assertEquals("a wide film in the middle while there are bars", 0.0, twice.pinched(1.0, 0.0, 0.0, 0.0, 90.0, 1080, 608, 1080, 2400).panY, 1e-9)
+        assertEquals(ZoomArea(), twice.pinched(0.1, 300.0, 20.0, 100.0, 50.0, 1920, 1080, 1920, 1080))
     }
 
     private val state = MutableStateFlow(PlayerState())
