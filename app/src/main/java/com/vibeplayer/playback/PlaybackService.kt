@@ -2,7 +2,6 @@ package com.vibeplayer.playback
 
 import android.app.Notification
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioManager
@@ -20,7 +19,6 @@ import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.db.FolderSettings
 import com.vibeplayer.data.prefs.AppSettings
 import com.vibeplayer.data.prefs.AppSettingsRepository
-import com.vibeplayer.data.prefs.ShaderPresetOption
 import com.vibeplayer.data.subs.SubtitleFiles
 import com.vibeplayer.net.NetPlaylist
 import com.vibeplayer.net.NetRepository
@@ -312,7 +310,7 @@ class PlaybackService : Service() {
             shaderExtraction.start()
         }
         onSetting({ it.shaderPreset }) {
-            val preset = mapShaderPreset(it)
+            val preset = ShaderPreset.valueOf(it.name)
             // A preset picked in the player (P12-08) may come before the files are unpacked.
             if (preset != ShaderPreset.NONE) shaderExtraction.await()
             playerEngine.setShaderPreset(preset)
@@ -398,8 +396,7 @@ class PlaybackService : Service() {
 
                 if (turned) {
                     if (!state.paused) {
-                        pausedTimeoutJob?.cancel()
-                        pausedTimeoutJob = null
+                        cancelPausedTimeout()
                         startForegroundCompat()
                     }
                     updateNotification()
@@ -454,6 +451,11 @@ class PlaybackService : Service() {
     }
 
     private var pausedTimeoutJob: Job? = null
+
+    private fun cancelPausedTimeout() {
+        pausedTimeoutJob?.cancel()
+        pausedTimeoutJob = null
+    }
 
     /** P12-01: set after a file opened at its saved position, for the "Resumed at ... Start over" chip. */
     private val _resumedFrom = MutableStateFlow<ResumeInfo?>(null)
@@ -545,16 +547,6 @@ class PlaybackService : Service() {
 
     @Volatile private var isForegroundService = false
 
-    private fun mapShaderPreset(option: ShaderPresetOption): ShaderPreset = when (option) {
-        ShaderPresetOption.NONE -> ShaderPreset.NONE
-        ShaderPresetOption.ANIME4K_A -> ShaderPreset.ANIME4K_A
-        ShaderPresetOption.ANIME4K_B -> ShaderPreset.ANIME4K_B
-        ShaderPresetOption.ANIME4K_C -> ShaderPreset.ANIME4K_C
-        ShaderPresetOption.SNAPDRAGON_GSR -> ShaderPreset.SNAPDRAGON_GSR
-        ShaderPresetOption.FSRCNNX -> ShaderPreset.FSRCNNX
-        ShaderPresetOption.RAVU -> ShaderPreset.RAVU
-    }
-
     /** The length of a double tap, also for the skips of the media session. */
     var skipSeconds = 10
         private set
@@ -577,43 +569,7 @@ class PlaybackService : Service() {
 
     /** Extracted from assets on first need; started early by the first load that uses a preset. */
     private val shaderExtraction = serviceScope.async(Dispatchers.IO, start = CoroutineStart.LAZY) {
-        ensureShadersExtracted(this@PlaybackService)
-    }
-
-    private fun ensureShadersExtracted(context: Context): File {
-        val targetDir = File(context.filesDir, "shaders")
-        val versionFile = File(targetDir, ".version")
-        val targetVersion = com.vibeplayer.BuildConfig.VERSION_CODE.toString()
-
-        if (targetDir.exists() && versionFile.exists()) {
-            val currentVersion = try { versionFile.readText().trim() } catch (_: Exception) { "" }
-            if (currentVersion == targetVersion) {
-                return targetDir
-            }
-        }
-
-        if (!targetDir.exists()) {
-            targetDir.mkdirs()
-        }
-
-        try {
-            val assetManager = context.assets
-            val assetFiles = assetManager.list("shaders") ?: emptyArray()
-            for (fileName in assetFiles) {
-                val outFile = File(targetDir, fileName)
-                assetManager.open("shaders/$fileName").use { input ->
-                    outFile.outputStream().use { output ->
-                        input.copyTo(output)
-                    }
-                }
-            }
-            versionFile.writeText(targetVersion)
-            Log.i("VP", "Extracted ${assetFiles.size} shaders to ${targetDir.absolutePath} (v$targetVersion)")
-        } catch (e: Exception) {
-            Log.e("VP", "Failed to extract shaders from assets", e)
-        }
-
-        return targetDir
+        ShaderFiles.extract(this@PlaybackService)
     }
 
     /**
@@ -657,8 +613,7 @@ class PlaybackService : Service() {
 
     /** Called by the MediaSession adapter before engine.play() (headset, lock screen, system media controls). */
     fun prepareAudioResume() {
-        pausedTimeoutJob?.cancel()
-        pausedTimeoutJob = null
+        cancelPausedTimeout()
         ensureForegroundForResume("media session play")
     }
 
@@ -684,8 +639,7 @@ class PlaybackService : Service() {
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> {
                 audioFocus.forgetInterruption()
-                pausedTimeoutJob?.cancel()
-                pausedTimeoutJob = null
+                cancelPausedTimeout()
                 playerEngine.togglePause()
             }
             ACTION_REWIND -> skip(-1)
@@ -695,8 +649,7 @@ class PlaybackService : Service() {
             ACTION_DISMISS -> {
                 Log.i("VP", "PlaybackService dismissed via notification deleteIntent -> stopping")
                 audioFocus.forgetInterruption()
-                pausedTimeoutJob?.cancel()
-                pausedTimeoutJob = null
+                cancelPausedTimeout()
                 saveCurrentPosition()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 isForegroundService = false
@@ -710,8 +663,7 @@ class PlaybackService : Service() {
     /** The user ended playback (notification stop, mini player closed): pause, save, remove the notification. */
     fun stopFromUser() {
         audioFocus.forgetInterruption()
-        pausedTimeoutJob?.cancel()
-        pausedTimeoutJob = null
+        cancelPausedTimeout()
         playerEngine.pause()
         saveCurrentPosition()
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -721,8 +673,7 @@ class PlaybackService : Service() {
 
     override fun onBind(intent: Intent?): IBinder {
         boundClients++
-        pausedTimeoutJob?.cancel()
-        pausedTimeoutJob = null
+        cancelPausedTimeout()
         Log.i("VP", "PlaybackService onBind, boundClients=$boundClients")
         return binder
     }
@@ -742,8 +693,7 @@ class PlaybackService : Service() {
     override fun onRebind(intent: Intent?) {
         super.onRebind(intent)
         boundClients++
-        pausedTimeoutJob?.cancel()
-        pausedTimeoutJob = null
+        cancelPausedTimeout()
         Log.i("VP", "PlaybackService onRebind, boundClients=$boundClients")
     }
 
@@ -759,8 +709,7 @@ class PlaybackService : Service() {
         )
         if (!keepPlaying) {
             Log.i("VP", "onTaskRemoved: stopping service and releasing engine")
-            pausedTimeoutJob?.cancel()
-            pausedTimeoutJob = null
+            cancelPausedTimeout()
             saveCurrentPosition()
             stopForeground(STOP_FOREGROUND_REMOVE)
             isForegroundService = false
@@ -794,8 +743,7 @@ class PlaybackService : Service() {
         // A TV plays our video: the position it reaches still has to be saved (continueFromTv).
         if (shouldStop && TvCast.shared.status.value == null && !movingOnTv) {
             Log.i("VP", "PlaybackService stopping itself: boundClients=$boundClients, bgAudio=$backgroundAudioEnabled, paused=${state.paused}, eof=${state.eof}, timeout=$isPausedTimeout")
-            pausedTimeoutJob?.cancel()
-            pausedTimeoutJob = null
+            cancelPausedTimeout()
             stopForeground(STOP_FOREGROUND_REMOVE)
             isForegroundService = false
             stopSelf()
@@ -806,8 +754,7 @@ class PlaybackService : Service() {
                 updateNotification()
                 schedulePausedTimeout()
             } else {
-                pausedTimeoutJob?.cancel()
-                pausedTimeoutJob = null
+                cancelPausedTimeout()
             }
         }
     }
@@ -1239,7 +1186,7 @@ class PlaybackService : Service() {
             // The new file is loaded below: the leaving one is not loaded again.
             playerEngine.prepareFor(targetConfig)
 
-            val effectivePreset = shaderPreset ?: mapShaderPreset(appSettings.shaderPreset)
+            val effectivePreset = shaderPreset ?: ShaderPreset.valueOf(appSettings.shaderPreset.name)
             if (effectivePreset != ShaderPreset.NONE) shaderExtraction.await()
             playerEngine.setShaderPreset(effectivePreset)
             playerEngine.setSubtitleStyle(appSettings.subtitleStyle())

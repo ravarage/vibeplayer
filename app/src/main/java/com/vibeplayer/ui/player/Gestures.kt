@@ -57,6 +57,7 @@ private class SwipeSeek(private val durationMs: Long, dx: Float) {
     var dx by mutableFloatStateOf(dx)
     var startMs by mutableStateOf<Long?>(null)
     var start: Job? = null
+    var dropped = false
 
     val targetMs: Long get() = ((startMs ?: 0L) + (dx * MS_PER_PIXEL).toLong()).coerceIn(0L, durationMs)
     val deltaSeconds: Long get() = startMs?.let { (targetMs - it) / 1000L } ?: 0L
@@ -68,6 +69,7 @@ private class SwipeSeek(private val durationMs: Long, dx: Float) {
 
 /** A swipe that begins this close to an edge of the screen is the system's. */
 private val EDGE = 24.dp
+private const val DOUBLE_TAP_MS = 250L
 
 @Composable
 fun GestureLayer(
@@ -86,6 +88,8 @@ fun GestureLayer(
     volumePercent: ((Int) -> Int)? = null,
     getCurrentPositionMs: suspend () -> Long = { 0L },
     durationMs: Long = 0L,
+    /** Which video this is: a swipe belongs to the one it began on. */
+    video: String? = null,
     zoomState: StateFlow<Double> = MutableStateFlow(0.0),
     onZoom: (area: ZoomArea, commit: Boolean) -> Unit = { _, _ -> },
     /** Width and height the picture has without zoom, on a layer of this size. */
@@ -137,6 +141,12 @@ fun GestureLayer(
     var swipeSeek by remember { mutableStateOf<SwipeSeek?>(null) }
     var showSwipeSeekIndicator by remember { mutableStateOf(false) }
     var hideSwipeSeekJob by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(video) {
+        // Another video opened under the finger: the place it was moving to was meant for the one before.
+        swipeSeek?.dropped = true
+        swipeSeek = null
+        showSwipeSeekIndicator = false
+    }
 
     var doubleTapStreakActive by remember { mutableStateOf(false) }
     var doubleTapIsLeft by remember { mutableStateOf(false) }
@@ -319,9 +329,9 @@ fun GestureLayer(
                                     val before = it.deltaSeconds
                                     it.dx += dx
                                     if (it.deltaSeconds != before) HapticFeedbackHelper.triggerTick(view, "swipe-seek step")
+                                    showSwipeSeekIndicator = true
+                                    hideSwipeSeekJob?.cancel()
                                 }
-                                showSwipeSeekIndicator = true
-                                hideSwipeSeekJob?.cancel()
                             }
                             GestureType.LEFT_VERTICAL -> {
                                 val deltaPercent = -dy / height
@@ -357,15 +367,21 @@ fun GestureLayer(
                         val now = SystemClock.uptimeMillis()
                         val isLeft = startPos.x < width / 2f
                         val step = latestSkipSeconds.coerceAtLeast(1)
-                        if (doubleTapStreakActive && isLeft == doubleTapIsLeft) {
-                            // Part of an ongoing streak on same side: accumulate!
+                        val streak = doubleTapStreakActive && isLeft == doubleTapIsLeft
+                        if (streak || (now - lastTapTime < DOUBLE_TAP_MS && isLeft == (lastTapPos.x < width / 2f))) {
+                            pendingSingleTapJob?.cancel()
+                            pendingSingleTapJob = null
+                            lastTapTime = 0L
                             doubleTapHideJob?.cancel()
-                            doubleTapAccumulatedSec += step
+                            doubleTapStreakActive = true
+                            doubleTapIsLeft = isLeft
+                            doubleTapAccumulatedSec = if (streak) doubleTapAccumulatedSec + step else step
                             doubleTapRippleTrigger = now
-                            val deltaSec = if (doubleTapIsLeft) -step.toDouble() else step.toDouble()
-                            Log.i("VP", "Double-tap streak accumulate: isLeft=$doubleTapIsLeft, sec=$doubleTapAccumulatedSec, deltaSec=$deltaSec")
+                            val deltaSec = if (isLeft) -step.toDouble() else step.toDouble()
+                            if (streak) Log.i("VP", "Double-tap streak accumulate: isLeft=$isLeft, sec=$doubleTapAccumulatedSec, deltaSec=$deltaSec")
+                            else Log.i("VP", "Gesture detected: ${if (isLeft) GestureType.DOUBLE_TAP_LEFT else GestureType.DOUBLE_TAP_RIGHT}, deltaSec=$deltaSec")
                             onSeekRelative(deltaSec, true)
-                            onDoubleTap(doubleTapIsLeft)
+                            onDoubleTap(isLeft)
                             HapticFeedbackHelper.triggerTick(view, "skip")
                             doubleTapHideJob = coroutineScope.launch {
                                 delay(700L)
@@ -373,44 +389,19 @@ fun GestureLayer(
                                 doubleTapAccumulatedSec = 0
                             }
                         } else {
-                            val doubleTapTimeout = 250L
-                            val isDoubleTap = (now - lastTapTime < doubleTapTimeout) && (isLeft == (lastTapPos.x < width / 2f))
-
-                            if (isDoubleTap) {
-                                pendingSingleTapJob?.cancel()
-                                pendingSingleTapJob = null
-                                lastTapTime = 0L
+                            if (doubleTapStreakActive) {
+                                doubleTapStreakActive = false
+                                doubleTapAccumulatedSec = 0
                                 doubleTapHideJob?.cancel()
-                                doubleTapStreakActive = true
-                                doubleTapIsLeft = isLeft
-                                doubleTapAccumulatedSec = step
-                                doubleTapRippleTrigger = now
-                                val deltaSec = if (isLeft) -step.toDouble() else step.toDouble()
-                                val gType = if (isLeft) GestureType.DOUBLE_TAP_LEFT else GestureType.DOUBLE_TAP_RIGHT
-                                Log.i("VP", "Gesture detected: $gType, deltaSec=$deltaSec")
-                                onSeekRelative(deltaSec, true)
-                                onDoubleTap(isLeft)
-                                HapticFeedbackHelper.triggerTick(view, "skip")
-                                doubleTapHideJob = coroutineScope.launch {
-                                    delay(700L)
-                                    doubleTapStreakActive = false
-                                    doubleTapAccumulatedSec = 0
-                                }
-                            } else {
-                                if (doubleTapStreakActive) {
-                                    doubleTapStreakActive = false
-                                    doubleTapAccumulatedSec = 0
-                                    doubleTapHideJob?.cancel()
-                                }
-                                lastTapTime = now
-                                lastTapPos = startPos
-                                pendingSingleTapJob?.cancel()
-                                Log.i("VP", "Gesture detected: TAP")
-                                onSingleTap()
-                                pendingSingleTapJob = coroutineScope.launch {
-                                    delay(doubleTapTimeout)
-                                    if (lastTapTime == now) lastTapTime = 0L
-                                }
+                            }
+                            lastTapTime = now
+                            lastTapPos = startPos
+                            pendingSingleTapJob?.cancel()
+                            Log.i("VP", "Gesture detected: TAP")
+                            onSingleTap()
+                            pendingSingleTapJob = coroutineScope.launch {
+                                delay(DOUBLE_TAP_MS)
+                                if (lastTapTime == now) lastTapTime = 0L
                             }
                         }
                     }
@@ -425,6 +416,7 @@ fun GestureLayer(
                         swipeSeek?.let { swipe ->
                             coroutineScope.launch {
                                 swipe.start?.join() // a quick flick ends before the engine has said where it is
+                                if (swipe.dropped) return@launch
                                 Log.i("VP", "Swipe seek commit: start=${swipe.startMs}, target=${swipe.targetMs}")
                                 onSeekTo(swipe.targetMs)
                             }

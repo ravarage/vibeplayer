@@ -74,6 +74,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **A swipe while the next video opens (P67)**: lifting the finger moved the new video to the place meant for the one before. The swipe ends with its video now, as in
+  the Linux app.
 - **A NAS out of reach (P66, Linux app)**: when a mounted server did not answer (the phone left the house), the home screen and the player could stand still while the
   app looked for its files. It does not ask a server on the way any more. A folder with many videos is no longer read again at every pause or chapter.
 - **Access to the videos (P65)**: after the question had been refused twice, Android does not show it again and "Grant Permission" did nothing. Now the button

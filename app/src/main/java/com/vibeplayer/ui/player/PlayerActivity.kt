@@ -549,6 +549,7 @@ class PlayerActivity : ComponentActivity() {
                                 volumePercent = { level -> VolumeBoost.percent(level, volume.systemMax, volumeBoostMax) },
                                 getCurrentPositionMs = { playerEngine.currentPositionMs() },
                                 durationMs = playerState.durationMs,
+                                video = activePath,
                                 zoomState = zoomState,
                                 onZoom = playerEngine::setZoom,
                                 pictureSize = { screen ->

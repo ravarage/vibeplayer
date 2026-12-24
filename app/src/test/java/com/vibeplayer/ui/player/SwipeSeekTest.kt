@@ -28,10 +28,11 @@ class SwipeSeekTest {
     private val seeks = ArrayList<Long>()
 
     private var locked by mutableStateOf(false)
+    private var video by mutableStateOf("a.mkv")
 
     private fun show(durationMs: Long) = compose.setContent {
         GestureLayer(
-            isLocked = locked,
+            isLocked = locked, video = video,
             modifier = Modifier.fillMaxSize().testTag("layer"), durationMs = durationMs,
             getCurrentPositionMs = { position.also { delay(200) } }, // a busy engine
             onSeekTo = { seeks += it }, onSeekRelative = { delta, _ -> error("relative seek by $delta") }
@@ -81,6 +82,40 @@ class SwipeSeekTest {
         compose.waitForIdle()
         compose.onNodeWithText("01:04", substring = true).assertDoesNotExist()
         assertEquals(emptyList<Long>(), seeks)
+    }
+
+    @Test
+    fun `a swipe does not move the video that opens under the finger`() {
+        show(durationMs = 600_000)
+        compose.onNodeWithTag("layer").performTouchInput {
+            down(center)
+            repeat(4) { moveBy(Offset(25f, 0f)) }
+        }
+        compose.mainClock.advanceTimeBy(300)
+        video = "b.mkv"
+        compose.waitForIdle()
+        compose.onNodeWithTag("layer").performTouchInput {
+            moveBy(Offset(25f, 0f))
+            up()
+        }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        swipe(100f)
+        assertEquals("only the swipe on the new one", listOf(64_000L), seeks)
+    }
+
+    @Test
+    fun `quick taps at one side skip further and further`() {
+        val skips = ArrayList<Double>()
+        var taps = 0
+        compose.setContent {
+            GestureLayer(modifier = Modifier.fillMaxSize().testTag("layer"), onSeekRelative = { s, _ -> skips += s }, onSingleTap = { taps++ })
+        }
+        repeat(3) { compose.onNodeWithTag("layer").performTouchInput { down(Offset(right - 60f, centerY)); up() } }
+        compose.onNodeWithText("20", substring = true).assertExists()
+        compose.onNodeWithTag("layer").performTouchInput { down(Offset(60f, centerY)); up() }
+        assertEquals(listOf(10.0, 10.0), skips.take(2))
+        assertEquals("the first tap, and the one on the other side", 2, taps)
     }
 
     @Test
