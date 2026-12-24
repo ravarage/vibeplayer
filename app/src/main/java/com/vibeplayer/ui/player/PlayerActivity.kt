@@ -1021,7 +1021,7 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private val debugReceiver = if (com.vibeplayer.BuildConfig.DEBUG) PlayerDebugReceiver(viewModel) else null
+    private val debugReceiver by lazy { if (com.vibeplayer.BuildConfig.DEBUG) PlayerDebugReceiver(viewModel) else null }
 
     private fun updatePipParams(state: PipState) {
         val bounds = windowBounds()
