@@ -13,6 +13,8 @@ import com.vibeplayer.player.quietly
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** A new video in Movies/Vibe Player: write to [out], then [commit] or [discard]. Until then no app shows it. */
 class VideoTarget private constructor(val out: OutputStream, private val onCommit: () -> String, private val onDiscard: () -> Unit) {
@@ -31,6 +33,7 @@ class VideoTarget private constructor(val out: OutputStream, private val onCommi
         const val FOLDER = "Vibe Player"
         /** Stays free, so that a download does not fill the phone. */
         private const val RESERVE = 300L shl 20
+        private const val SCAN_WAIT_S = 10L
 
         @Throws(IOException::class)
         fun create(context: Context, name: String, size: Long): VideoTarget {
@@ -63,11 +66,22 @@ class VideoTarget private constructor(val out: OutputStream, private val onCommi
             return VideoTarget(
                 out,
                 onCommit = {
+                    forgetGone(context, freeName(folder(), name))
                     resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
                     resolver.query(uri, arrayOf(MediaStore.Video.Media.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: name
                 },
                 onDiscard = { resolver.delete(uri, null, null) }
             )
+        }
+
+        /**
+         * A file deleted behind Android's back (as root, or on a PC) keeps its row in the media database, and a new file of
+         * that name is then refused ("UNIQUE constraint failed"). Scanning the missing file removes the row.
+         */
+        private fun forgetGone(context: Context, file: File) {
+            val scanned = CountDownLatch(1)
+            MediaScannerConnection.scanFile(context, arrayOf(file.path), null) { _, _ -> scanned.countDown() }
+            scanned.await(SCAN_WAIT_S, TimeUnit.SECONDS)
         }
 
         @Suppress("DEPRECATION")
@@ -79,7 +93,14 @@ class VideoTarget private constructor(val out: OutputStream, private val onCommi
          * players look at what is in the file.
          */
         @Throws(IOException::class)
-        fun saveSubtitle(name: String, bytes: ByteArray) = placeSubtitle(folder(), name) { it.writeBytes(bytes) }
+        fun saveSubtitle(context: Context, name: String, bytes: ByteArray) = placeSubtitle(folder(), name) { file ->
+            try {
+                file.writeBytes(bytes)
+            } catch (e: IOException) {
+                forgetGone(context, file)
+                file.writeBytes(bytes)
+            }
+        }
 
         internal fun placeSubtitle(dir: File, name: String, write: (File) -> Unit) {
             val own = File(dir, name)

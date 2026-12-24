@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -25,6 +24,7 @@ import androidx.core.graphics.toColorInt
 import com.vibeplayer.player.DecoderChoice
 import com.vibeplayer.player.DirectOutput
 import com.vibeplayer.player.SubtitleStyle
+import com.vibeplayer.ui.common.tag
 
 /**
  * The subtitles over a picture the decoder draws itself ([DecoderChoice.DIRECT]), in the user's own look for plain subtitles.
@@ -33,7 +33,7 @@ import com.vibeplayer.player.SubtitleStyle
 @Composable
 fun PlainSubtitles(first: String, second: String, style: SubtitleStyle, videoWidth: Int, videoHeight: Int, aspect: String?) {
     if (first.isBlank() && second.isBlank()) return
-    BoxWithConstraints(Modifier.fillMaxSize().semantics { testTag = "plain_subtitle" }) {
+    BoxWithConstraints(Modifier.fillMaxSize().semantics { tag("plain_subtitle") }) {
         val density = LocalDensity.current
         val picture = DirectOutput.size(aspect, videoWidth, videoHeight, constraints.maxWidth, constraints.maxHeight).second.coerceAtMost(constraints.maxHeight)
         // mpv's own size: 38 lines of 720. Small pictures in portrait keep a size that can be read.

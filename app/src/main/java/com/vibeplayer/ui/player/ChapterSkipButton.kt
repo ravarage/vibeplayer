@@ -21,9 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,6 +29,7 @@ import com.vibeplayer.R
 import com.vibeplayer.player.Chapter
 import com.vibeplayer.player.ChapterSkip
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.ui.common.tag
 import kotlinx.coroutines.delay
 
 /** How long the skip button stays up on its own after a skippable chapter starts (controls hidden). */
@@ -72,10 +71,7 @@ fun ChapterSkipButton(
                 .background(Color(0xB3000000))
                 .border(1.dp, Color(0x4DFFFFFF), RoundedCornerShape(8.dp))
                 .clickable { chapter?.let { onSkip(it.index) } }
-                .semantics {
-                    contentDescription = "skip_chapter"
-                    testTag = "skip_chapter"
-                }
+                .semantics { tag("skip_chapter") }
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             Text(text = label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)

@@ -2,6 +2,8 @@ package com.vibeplayer.ui.settings
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,13 +34,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vibeplayer.R
 import com.vibeplayer.ui.common.IconTile
 import com.vibeplayer.ui.common.VibeIcon
 import com.vibeplayer.ui.common.sliderState
+import com.vibeplayer.ui.common.tag
 
 /** The settings search text; null outside a search. Rows that do not match it leave themselves out. */
 internal val LocalSettingsQuery = compositionLocalOf<String?> { null }
@@ -116,13 +118,13 @@ fun SettingsSwitchRow(title: String, description: String? = null, checked: Boole
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         RowTexts(title, null, description, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = null, modifier = Modifier.minimumInteractiveComponentSize()) // the row is the control
     }
 }
 
@@ -149,7 +151,8 @@ fun SettingsSliderRow(
                 dragging = it
                 onChange(it)
             },
-            onValueChangeFinished = { onCommit(dragging) }
+            onValueChangeFinished = { onCommit(dragging) },
+            modifier = Modifier.semantics { contentDescription = title }
         )
     }
 }
@@ -276,10 +279,7 @@ internal fun SettingsPageRow(page: SettingsPage, onClick: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = "settings_${page.name.lowercase()}"
-                testTag = "settings_${page.name.lowercase()}"
-            }
+            .semantics { tag("settings_${page.name.lowercase()}") }
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)

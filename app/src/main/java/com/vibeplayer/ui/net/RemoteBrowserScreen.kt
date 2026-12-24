@@ -36,7 +36,6 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +55,7 @@ import com.vibeplayer.ui.browser.ActionSheet
 import com.vibeplayer.ui.common.ActionRow
 import com.vibeplayer.ui.common.EmptyState
 import com.vibeplayer.ui.common.IconAction
+import com.vibeplayer.ui.common.tag
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
@@ -205,7 +205,7 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
                                     value = filter, onValueChange = { filter = it }, singleLine = true,
                                     placeholder = { Text("Search ${list.size} items") },
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                                        .semantics { contentDescription = "net_filter" }
+                                        .semantics { tag("net_filter") }
                                 )
                             }
                         }

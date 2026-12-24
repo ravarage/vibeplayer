@@ -14,9 +14,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -41,6 +39,7 @@ import com.vibeplayer.player.ResolvedConfiguration
 import com.vibeplayer.player.ShaderPreset
 import com.vibeplayer.player.ShaderUi
 import com.vibeplayer.player.VideoFormat
+import com.vibeplayer.ui.common.tag
 import kotlinx.coroutines.delay
 
 /** P12-04: speed and auto-skip saved for the folder (a show), and the setters. */
@@ -162,10 +161,7 @@ fun MoreSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp)
-                        .semantics {
-                            contentDescription = "sleep_timer"
-                            testTag = "sleep_timer"
-                        },
+                        .semantics { tag("sleep_timer") },
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -195,10 +191,7 @@ fun MoreSheet(
                 isSelected = abLoopAMs != null,
                 onClick = onCycleAbLoop,
                 icon = R.drawable.ic_timer,
-                modifier = Modifier.semantics {
-                    contentDescription = "ab_repeat"
-                    testTag = "ab_repeat"
-                }
+                modifier = Modifier.semantics { tag("ab_repeat") }
             )
         }
         item {
@@ -208,10 +201,7 @@ fun MoreSheet(
                 isSelected = loopFile,
                 onClick = onToggleLoopFile,
                 icon = R.drawable.ic_replay,
-                modifier = Modifier.semantics {
-                    contentDescription = "loop_file"
-                    testTag = "loop_file"
-                }
+                modifier = Modifier.semantics { tag("loop_file") }
             )
         }
         if (onSaveFrame != null) {
@@ -222,10 +212,7 @@ fun MoreSheet(
                     isSelected = false,
                     onClick = onSaveFrame,
                     icon = R.drawable.ic_photo_camera,
-                    modifier = Modifier.semantics {
-                        contentDescription = "save_frame"
-                        testTag = "save_frame"
-                    }
+                    modifier = Modifier.semantics { tag("save_frame") }
                 )
             }
         }
@@ -237,10 +224,7 @@ fun MoreSheet(
                     isSelected = tvName != null,
                     onClick = onOpenTv,
                     icon = R.drawable.ic_cell_tower,
-                    modifier = Modifier.semantics {
-                        contentDescription = "play_on_tv"
-                        testTag = "play_on_tv"
-                    }
+                    modifier = Modifier.semantics { tag("play_on_tv") }
                 )
             }
         }
@@ -252,10 +236,7 @@ fun MoreSheet(
                     isSelected = false,
                     onClick = onOpenBookmarks,
                     icon = R.drawable.ic_bookmarks,
-                    modifier = Modifier.semantics {
-                        contentDescription = "bookmarks"
-                        testTag = "bookmarks"
-                    }
+                    modifier = Modifier.semantics { tag("bookmarks") }
                 )
             }
         }
@@ -267,16 +248,13 @@ fun MoreSheet(
                     isSelected = false,
                     onClick = onOpenQueue,
                     icon = R.drawable.ic_playlist_play,
-                    modifier = Modifier.semantics {
-                        contentDescription = "queue"
-                        testTag = "queue"
-                    }
+                    modifier = Modifier.semantics { tag("queue") }
                 )
             }
         }
         if (decoder != null) {
             item {
-                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp).semantics { testTag = "video_decoder" }) {
+                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp).semantics { tag("video_decoder") }) {
                     PanelSectionLabel("Video decoder: try another if the picture is wrong")
                     FlowRow(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -301,10 +279,7 @@ fun MoreSheet(
                     isSelected = deinterlace,
                     onClick = { onSetDeinterlace(!deinterlace) },
                     icon = R.drawable.ic_live_tv,
-                    modifier = Modifier.semantics {
-                        contentDescription = "deinterlace"
-                        testTag = "deinterlace"
-                    }
+                    modifier = Modifier.semantics { tag("deinterlace") }
                 )
             }
         }
@@ -324,10 +299,7 @@ fun MoreSheet(
                 isSelected = rotationMode != RotationMode.AUTO,
                 onClick = onCycleRotation,
                 icon = R.drawable.ic_screen_rotation,
-                modifier = Modifier.semantics {
-                    contentDescription = "rotate"
-                    testTag = "rotate"
-                }
+                modifier = Modifier.semantics { tag("rotate") }
             )
         }
     }
@@ -356,10 +328,7 @@ private fun PictureSection(
                             current = PictureAdjust()
                             onSave(current)
                         }
-                        .semantics {
-                            contentDescription = "picture_reset"
-                            testTag = "picture_reset"
-                        }
+                        .semantics { tag("picture_reset") }
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
@@ -377,12 +346,13 @@ private fun PictureSlider(label: String, value: Int, onChange: (Int) -> Unit, on
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 12.dp, end = 8.dp)
-            .semantics { contentDescription = "picture_${label.lowercase()}" },
+            .semantics { tag("picture_${label.lowercase()}") },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text = label, fontSize = 12.sp, color = Color.White, modifier = Modifier.width(76.dp))
         PanelSlider(
             value = value.toFloat(),
+            spoken = label,
             onValueChange = { onChange((it / 5f).toInt() * 5) },
             onValueChangeFinished = onDone,
             valueRange = -100f..100f,

@@ -74,6 +74,10 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Saving to the phone again (P53)**: a video whose old file was deleted as root or from a PC failed with "UNIQUE constraint failed", and its
+  subtitles were left out. Saved subtitles in an old encoding are converted with the "Subtitle encoding" setting.
+- **Screen readers (P53)**: TalkBack reads "Play or pause", "Previous video", "Close" and the names of the videos instead of technical names such as
+  "play_pause"; sliders say what they set, the seek bar says the time (in the Linux app too), and a panel is no longer one big button.
 - **Rename and delete (P52)**: the subtitle files of a video get its new name too, and saved ones are deleted with the video. On Android 11 and newer
   only those that the app saved itself: it may not see others.
 - **Linux app (P51)**: subtitle files show up and load on SFTP, SMB, FTP and WebDAV folders too.

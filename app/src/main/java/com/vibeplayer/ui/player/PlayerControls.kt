@@ -75,11 +75,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.testTag
+import com.vibeplayer.ui.common.spokenOf
+import com.vibeplayer.ui.common.tag
 
 @Composable
 fun PlayerControls(
@@ -250,10 +250,7 @@ fun PlayerControls(
                                     fontSize = 12.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.semantics {
-                                        contentDescription = "current_chapter"
-                                        testTag = "current_chapter"
-                                    }
+                                    modifier = Modifier.semantics { tag("current_chapter") }
                                 )
                             }
                         }
@@ -297,7 +294,7 @@ fun PlayerControls(
                                 touched()
                                 onCycleAspect?.invoke()
                             })
-                            BarIcon(R.drawable.ic_pip, "pip", {
+                            BarIcon(R.drawable.ic_pip, "pip", spoken = "Mini player", onClick = {
                                 touched()
                                 onEnterPip()
                             })
@@ -328,10 +325,7 @@ fun PlayerControls(
                         modifier = Modifier
                             .size(56.dp)
                             .background(Color(0x88000000), shape = CircleShape)
-                            .semantics {
-                                contentDescription = "prev"
-                                testTag = "prev"
-                            }
+                            .semantics { tag("prev", "Previous video") }
                     ) {
                         VibeIcon(R.drawable.ic_previous, size = 34.dp, tint = Color.White.copy(alpha = if (canSkipPrevious) 1f else 0.35f))
                     }
@@ -345,8 +339,7 @@ fun PlayerControls(
                                 playerEngine.togglePause()
                             }
                             .semantics {
-                                contentDescription = "play_pause"
-                                testTag = "play_pause"
+                                tag("play_pause", "Play or pause")
                                 stateDescription = if (playerState.paused) "Paused" else "Playing"
                             },
                         contentAlignment = Alignment.Center
@@ -367,10 +360,7 @@ fun PlayerControls(
                         modifier = Modifier
                             .size(56.dp)
                             .background(Color(0x88000000), shape = CircleShape)
-                            .semantics {
-                                contentDescription = "next"
-                                testTag = "next"
-                            }
+                            .semantics { tag("next", "Next video") }
                     ) {
                         VibeIcon(R.drawable.ic_next, size = 34.dp, tint = Color.White.copy(alpha = if (canSkipNext) 1f else 0.35f))
                     }
@@ -540,14 +530,12 @@ private fun BarIcon(
     tag: String,
     onClick: () -> Unit,
     size: Dp = 24.dp,
-    tint: Color = Color.White
+    tint: Color = Color.White,
+    spoken: String = spokenOf(tag)
 ) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(48.dp).semantics {
-            contentDescription = tag
-            testTag = tag
-        }
+        modifier = Modifier.size(48.dp).semantics { tag(tag, spoken) }
     ) { VibeIcon(icon, size = size, tint = tint) }
 }
 
@@ -560,10 +548,7 @@ private fun BarChip(text: String, tag: String, selected: Boolean, onClick: () ->
             .clip(RoundedCornerShape(10.dp))
             .background(if (selected) accent.copy(alpha = 0.22f) else Color(0x22FFFFFF))
             .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = tag
-                testTag = tag
-            }
+            .semantics { tag(tag) }
             .padding(horizontal = 10.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -633,8 +618,8 @@ private fun SeekControls(
             // Frame by frame while paused (mpv frame-back-step / frame-step).
             if (paused) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FrameStepButton(R.drawable.ic_navigate_before, "frame_back") { onFrameStep(false) }
-                    FrameStepButton(R.drawable.ic_navigate_next, "frame_forward") { onFrameStep(true) }
+                    FrameStepButton(R.drawable.ic_navigate_before, "frame_back", "One picture back") { onFrameStep(false) }
+                    FrameStepButton(R.drawable.ic_navigate_next, "frame_forward", "One picture forward") { onFrameStep(true) }
                 }
             }
             Text(
@@ -645,10 +630,7 @@ private fun SeekControls(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .clickable(onClick = onToggleRemaining)
-                    .semantics {
-                        contentDescription = "duration"
-                        testTag = "duration"
-                    }
+                    .semantics { tag("duration") }
                     .padding(horizontal = 6.dp, vertical = 4.dp)
             )
         }
@@ -670,26 +652,20 @@ private fun SeekControls(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .semantics {
-                    contentDescription = "seek_bar"
-                    testTag = "seek_bar"
-                }
+                .semantics { tag("seek_bar") }
         )
     }
 }
 
 
 @Composable
-private fun FrameStepButton(@DrawableRes icon: Int, tag: String, onClick: () -> Unit) {
+private fun FrameStepButton(@DrawableRes icon: Int, tag: String, spoken: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .background(Color(0x33FFFFFF))
             .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = tag
-                testTag = tag
-            }
+            .semantics { tag(tag, spoken) }
             .padding(horizontal = 14.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {

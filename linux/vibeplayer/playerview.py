@@ -475,6 +475,8 @@ class PlayerView(Gtk.Overlay):
         at, duration = p.position if at is None else at, p.duration
         if not self.seek.dragging:
             self.seek.set(at, max(1, duration))
+        if clock(at) != self.now.get_label():
+            self.seek.update_property([Gtk.AccessibleProperty.VALUE_TEXT], [clock(at)])
         self.now.set_label(clock(at))
         self.end.set_label(f"-{clock(int(duration) - int(at))}" if self.store["show_remaining"] and duration else clock(duration))
 

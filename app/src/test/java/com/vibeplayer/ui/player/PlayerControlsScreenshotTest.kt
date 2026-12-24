@@ -8,7 +8,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import com.vibeplayer.ui.assertSpoken
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.vibeplayer.player.Chapter
 import com.vibeplayer.player.PlayerEngine
@@ -54,6 +56,9 @@ class PlayerControlsScreenshotTest {
             }
         }
         compose.waitForIdle()
+        compose.assertSpoken()
+        // What tools/devcheck looks for.
+        for (tag in listOf("play_pause", "prev", "next", "lock", "duration", "seek_bar")) compose.onNodeWithTag(tag, useUnmergedTree = true).assertExists()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 

@@ -8,6 +8,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +51,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -56,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.vibeplayer.R
 import com.vibeplayer.ui.common.VibeIcon
 import com.vibeplayer.ui.common.sliderState
+import com.vibeplayer.ui.common.tag
 
 /** Colours shared by the player panels. */
 internal object PanelColors {
@@ -85,13 +89,15 @@ fun PlayerPanel(
     headerActions: (@Composable RowScope.() -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
+    val dismiss by rememberUpdatedState(onDismiss)
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(PanelColors.scrim)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
+                // Not clickable(): a screen reader would find a button without a name; it has the panel's Close.
+                .pointerInput(Unit) { detectTapGestures { dismiss() } }
         )
         val visible = remember { MutableTransitionState(false).apply { targetState = true } }
         AnimatedVisibility(
@@ -110,8 +116,8 @@ fun PlayerPanel(
                 modifier = size
                     .clip(shape)
                     .background(PanelColors.background)
-                    // Taps inside the panel never reach the scrim.
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    // Taps inside the panel never reach the scrim. Not clickable(): that makes the whole panel one button.
+                    .pointerInput(Unit) { detectTapGestures { } }
                     .windowInsetsPadding(WindowInsets.navigationBars)
             ) {
                 Row(
@@ -142,10 +148,7 @@ fun PlayerPanel(
                             .size(32.dp)
                             .clip(CircleShape)
                             .clickable(onClick = onDismiss)
-                            .semantics {
-                                contentDescription = "close_panel"
-                                testTag = "close_panel"
-                            },
+                            .semantics { tag("close_panel", "Close") },
                         contentAlignment = Alignment.Center
                     ) {
                         VibeIcon(R.drawable.ic_close, size = 18.dp, tint = PanelColors.secondaryText)
@@ -236,12 +239,10 @@ fun PanelChip(
             .clip(RoundedCornerShape(8.dp))
             .background(if (selected) PanelColors.accent else PanelColors.chip)
             .clickable(onClick = onClick)
-            .then(
-                if (tag != null) Modifier.semantics {
-                    contentDescription = tag
-                    testTag = tag
-                } else Modifier
-            )
+            .semantics {
+                if (tag != null) tag(tag)
+                if (selected) this.selected = true
+            }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -277,6 +278,7 @@ fun PanelSectionLabel(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun PanelSlider(
     value: Float,
+    spoken: String,
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float>,
     modifier: Modifier = Modifier,
@@ -310,6 +312,6 @@ fun PanelSlider(
                 thumbTrackGapSize = 2.dp
             )
         },
-        modifier = modifier.heightIn(max = 32.dp)
+        modifier = modifier.semantics { contentDescription = spoken }.heightIn(max = 32.dp)
     )
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import com.vibeplayer.ui.assertSpoken
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.vibeplayer.player.Chapter
 import com.vibeplayer.player.Track
@@ -67,6 +68,7 @@ open class PanelScreenshotTest {
             }
         } }
         compose.waitForIdle()
+        compose.assertSpoken()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$prefix$name.png")
     }
 

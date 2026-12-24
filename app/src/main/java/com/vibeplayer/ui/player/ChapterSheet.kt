@@ -4,11 +4,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import com.vibeplayer.player.Chapter
 import com.vibeplayer.player.Chapters
+import com.vibeplayer.ui.common.tag
 
 /** P4-15: list of the file's chapters; tapping one seeks to its start and closes the panel. */
 @Composable
@@ -33,10 +32,7 @@ fun ChapterSheet(
                     onSelectChapter(chapter.index)
                     onDismiss()
                 },
-                modifier = Modifier.semantics {
-                    contentDescription = "chapter_${chapter.index}"
-                    testTag = "chapter_${chapter.index}"
-                }
+                modifier = Modifier.semantics { tag("chapter_${chapter.index}") }
             )
         }
     }

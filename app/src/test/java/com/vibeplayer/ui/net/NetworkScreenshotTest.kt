@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTextInput
 import android.Manifest
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.vibeplayer.ui.assertSpoken
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.vibeplayer.data.prefs.BrowserPreferences
 import com.vibeplayer.net.NetRepository
@@ -58,6 +59,7 @@ class NetworkScreenshotTest {
             }
         }
         compose.waitForIdle()
+        compose.assertSpoken()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/network_screen.png")
     }
 
@@ -74,6 +76,7 @@ class NetworkScreenshotTest {
         field.performTextInput("p\u00e4ss word")
         compose.waitForIdle()
         field.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+        compose.assertSpoken()
         compose.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/network_password.png")
         compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
