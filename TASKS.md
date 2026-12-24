@@ -1033,3 +1033,6 @@ running out during a call, the video stays paused when the call ends.
 
 **P32-01 Second subtitle survives a new setup** — *Accept*: pick a second subtitle by hand, switch to Quality mode and back: it is still shown;
 the next video chooses by language again. Countdown, Play now, Cancel, sleep timer, picture settings and subtitle style work as before.
+
+**P33-01 Tracks, volume and setup in their own classes** — *Accept*: audio and subtitle choice by language and by hand, volume swipe, keys and boost,
+the Quality and Efficient setups and `tools/devcheck.py` work as before.

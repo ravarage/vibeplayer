@@ -1,8 +1,9 @@
 package com.vibeplayer.player
 
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** The parts of the engine that need no real mpv: zoom and chapters. */
@@ -16,6 +17,7 @@ class EnginePartsTest {
         override fun string(name: String) = properties[name] as? String
         override fun double(name: String) = properties[name] as? Double
         override fun long(name: String) = properties[name] as? Long
+        override fun flag(name: String): Boolean? = properties[name] as? Boolean
     }
 
     private val mpv = FakeMpv()
@@ -123,5 +125,64 @@ class EnginePartsTest {
         assertEquals(mpv.properties, next.properties)
         picture.setSubtitles(SubtitleStyle(scale = 1.5))
         for ((name, value) in picture.subtitles.mpvOptions()) assertEquals(value, mpv.properties[name])
+    }
+
+    /** Sound 1 (ja), subtitles 1 (en), 2 (ja), 3 (de), as mpv lists them. */
+    private fun FakeMpv.withTracks() = apply {
+        properties["track-list/count"] = 4L
+        listOf("audio" to "ja", "sub" to "en", "sub" to "ja", "sub" to "de").forEachIndexed { i, (type, lang) ->
+            properties["track-list/$i/id"] = if (type == "audio") 1L else i.toLong()
+            properties["track-list/$i/type"] = type
+            properties["track-list/$i/lang"] = lang
+        }
+        properties.putAll(mapOf("aid" to "1", "sid" to "1", "secondary-sid" to "no"))
+    }
+
+    @Test
+    fun `tracks are chosen when the file has loaded, and only then`() {
+        val state = MutableStateFlow(PlayerState())
+        mpv.withTracks()
+        val tracks = TrackControl({ it(mpv) }, state, { true }, { false })
+        tracks.selectWhenLoaded(null, null, LanguagePreferences(preferredSubtitleLanguages = listOf("de"), subtitleMode = SubtitleMode.FULL))
+        tracks.setSecondLanguages(listOf("ja"))
+        tracks.update()
+        assertEquals(4, state.value.tracks.size)
+        assertEquals("not yet", 1, state.value.selectedSubTrackId)
+        tracks.update(select = true)
+        assertEquals("3", mpv.properties["sid"])
+        assertEquals(3, state.value.selectedSubTrackId)
+        assertEquals("2", mpv.properties["secondary-sid"])
+        assertEquals("1", mpv.properties["aid"])
+
+        tracks.setSubtitle(2)
+        assertEquals("never the same twice", "no", mpv.properties["secondary-sid"])
+        tracks.setSubtitle(1)
+        assertEquals("2", mpv.properties["secondary-sid"])
+        tracks.setSubtitle(null)
+        assertEquals("no" to "no", mpv.properties["sid"] to mpv.properties["secondary-sid"])
+    }
+
+    @Test
+    fun `a second subtitle picked by hand survives a new mpv handle, not another file`() {
+        val state = MutableStateFlow(PlayerState())
+        var handle = mpv.withTracks()
+        val tracks = TrackControl({ it(handle) }, state, { true }, { false })
+        tracks.setSecondLanguages(listOf("ja"))
+        tracks.update(select = true)
+        tracks.setSecondSubtitle(3)
+        handle = FakeMpv().withTracks()
+        tracks.update(select = true)
+        assertEquals("3", handle.properties["secondary-sid"])
+        tracks.onNewFile()
+        handle = FakeMpv().withTracks()
+        tracks.update(select = true)
+        assertEquals("2", handle.properties["secondary-sid"])
+    }
+
+    @Test
+    fun `an abandoned thread changes nothing`() {
+        val state = MutableStateFlow(PlayerState())
+        TrackControl({ it(mpv.withTracks()) }, state, { true }, { true }).update(select = true)
+        assertEquals(PlayerState(), state.value)
     }
 }

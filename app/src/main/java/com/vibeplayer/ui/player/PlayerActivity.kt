@@ -27,12 +27,9 @@ import com.vibeplayer.playback.DeviceProfiler
 import com.vibeplayer.playback.FormatTableLoader
 import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.player.ClipInfo
-import com.vibeplayer.player.DebugMpvOptions
-import com.vibeplayer.player.MemoryBudget
 import com.vibeplayer.player.NativeLibs
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.NetOptions
-import com.vibeplayer.player.Renderer
 import com.vibeplayer.player.ShaderPreset
 import com.vibeplayer.player.quietly
 import com.vibeplayer.ui.theme.VibeTheme
@@ -58,7 +55,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.vibeplayer.data.prefs.AppSettingsRepository
@@ -84,14 +80,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 import com.vibeplayer.playback.VideoFormatDetector
-import com.vibeplayer.playback.VulkanDriverCache
-import com.vibeplayer.player.DecoderChoice
-import com.vibeplayer.player.EfficientPath
-import com.vibeplayer.player.FormatProfileTable
 import com.vibeplayer.player.PlaybackConfig
-import com.vibeplayer.player.RendererSetting
-import com.vibeplayer.player.VideoFormat
-import com.vibeplayer.player.PlaybackMode
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -101,7 +90,6 @@ import android.content.res.Configuration
 import android.media.AudioManager
 import android.view.KeyEvent
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.combine
@@ -128,6 +116,7 @@ class PlayerActivity : ComponentActivity() {
 
     val viewModel: PlayerViewModel by viewModels()
     val playerEngine: PlayerEngine get() = viewModel.playerEngine
+    private val setup by lazy { PlaybackSetup(applicationContext) { playerEngine } }
     private var playbackStarted = false
     @Volatile private var currentVideoPath: String = ""
     // State: a content:// title is resolved off the main thread after the first composition.
@@ -151,14 +140,16 @@ class PlayerActivity : ComponentActivity() {
 
     private val _isInPipFlow = MutableStateFlow(false)
 
-    private lateinit var audioManager: AudioManager
-    private val _volumeFlow = MutableStateFlow(0)
     /** Rotate button in the More sheet; Auto follows the video. For this player screen only. */
     private val rotationMode = MutableStateFlow(RotationMode.AUTO)
-    private val _triggerVolumeIndicatorFlow = MutableStateFlow(0L)
-    private val volumeFlow = _volumeFlow.asStateFlow()
-    private val triggerVolumeIndicatorFlow = _triggerVolumeIndicatorFlow.asStateFlow()
-    private val maxMusicVolume by lazy { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
+    private val volume by lazy {
+        VolumeControl(
+            getSystemService(AudioManager::class.java),
+            boost = { playerEngine.boostVolume },
+            setBoost = { playerEngine.setBoostVolume(it) },
+            boostMax = { viewModel.volumeBoostMax.value }
+        )
+    }
 
     private val pipReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -179,33 +170,16 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private val volumeReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == "android.media.VOLUME_CHANGED_ACTION") {
-                val streamType = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1)
-                if (streamType == AudioManager.STREAM_MUSIC) {
-                    val vol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                    // Turned down elsewhere (shade, another app): the boost ends with it.
-                    if (vol < maxMusicVolume) playerEngine.setBoostVolume(VolumeBoost.NONE.toDouble())
-                    _volumeFlow.value = currentVolumeLevel()
-                    _triggerVolumeIndicatorFlow.value = System.currentTimeMillis()
-                }
-            }
-        }
-    }
-
     // P10-04: Volume keys handled here. Back navigation does not rely on KEYCODE_BACK (not delivered on
     // targetSdk 37 predictive back); all back paths use BackHandler / OnBackPressedDispatcher.
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> {
-                applyVolumeLevel(currentVolumeLevel() + 1)
-                _triggerVolumeIndicatorFlow.value = System.currentTimeMillis()
+                volume.step(1)
                 return true
             }
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                applyVolumeLevel(currentVolumeLevel() - 1)
-                _triggerVolumeIndicatorFlow.value = System.currentTimeMillis()
+                volume.step(-1)
                 return true
             }
         }
@@ -224,10 +198,6 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun onPlayerKey(key: PlayerKey) {
-        fun volume(steps: Int) {
-            applyVolumeLevel(currentVolumeLevel() + steps)
-            _triggerVolumeIndicatorFlow.value = System.currentTimeMillis()
-        }
         val step = viewModel.skipSeconds.value.toDouble()
         when (key) {
             PlayerKey.PLAY_PAUSE -> playerEngine.togglePause()
@@ -243,8 +213,8 @@ class PlayerActivity : ComponentActivity() {
                 // Past the last chapter mpv would end the file.
                 if (state.currentChapter < state.chapters.lastIndex) playerEngine.nextChapter()
             }
-            PlayerKey.VOLUME_UP -> volume(1)
-            PlayerKey.VOLUME_DOWN -> volume(-1)
+            PlayerKey.VOLUME_UP -> volume.step(1)
+            PlayerKey.VOLUME_DOWN -> volume.step(-1)
             PlayerKey.SLOWER, PlayerKey.FASTER -> {
                 val speed = (playerEngine.state.value.speed + if (key == PlayerKey.FASTER) 0.25 else -0.25).coerceIn(0.25, 4.0)
                 viewModel.setSpeed(speed)
@@ -258,8 +228,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun cycleAspect() {
-        val modes = listOf("fit", "crop", "stretch", "16:9", "4:3")
-        val next = modes[(modes.indexOf(playerEngine.state.value.aspect ?: "fit").coerceAtLeast(0) + 1) % modes.size]
+        val next = nextAspect(playerEngine.state.value.aspect)
         viewModel.setAspect(next)
         aspectIndicatorText = next
         aspectIndicatorTrigger = System.currentTimeMillis()
@@ -290,173 +259,6 @@ class PlayerActivity : ComponentActivity() {
             Log.i("VP", "Save frame: saved=$saved ${frame?.width}x${frame?.height}")
             playerEngine.showOnScreenMessage(if (saved) "Saved to Pictures/Vibe Player" else "The frame could not be saved")
         }
-    }
-
-    /** Media volume plus the mpv boost as one level (0..[VolumeBoost.totalLevels]). */
-    private fun currentVolumeLevel(): Int = VolumeBoost.level(
-        audioManager.getStreamVolume(AudioManager.STREAM_MUSIC), playerEngine.boostVolume,
-        maxMusicVolume, viewModel.volumeBoostMax.value
-    )
-
-    /** Sets one level of the combined scale: the media volume, then mpv's volume above 100 %. */
-    private fun applyVolumeLevel(level: Int) {
-        val boostMax = viewModel.volumeBoostMax.value
-        val l = level.coerceIn(0, VolumeBoost.totalLevels(maxMusicVolume, boostMax))
-        val split = VolumeBoost.split(l, maxMusicVolume, boostMax)
-        if (audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) != split.systemVolume) {
-            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, split.systemVolume, 0)
-        }
-        // Android may hold the media volume below its maximum (safe headphone volume): no boost then.
-        val actual = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-        val mpvVolume = if (actual < maxMusicVolume) VolumeBoost.NONE.toDouble() else split.mpvVolume
-        playerEngine.setBoostVolume(mpvVolume)
-        _volumeFlow.value = if (actual == split.systemVolume) l else VolumeBoost.level(actual, mpvVolume, maxMusicVolume, boostMax)
-    }
-
-    /**
-     * The boost lives in the engine across files and player screens, while the media volume may have
-     * been lowered meanwhile without this screen seeing it (its receiver runs only while started).
-     */
-    private fun reconcileVolumeBoost() {
-        if (audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) < maxMusicVolume) {
-            playerEngine.setBoostVolume(VolumeBoost.NONE.toDouble())
-        }
-        _volumeFlow.value = currentVolumeLevel()
-    }
-
-    private fun resolveConfig(
-        appSettings: AppSettings,
-        clip: ClipInfo? = null
-    ): PlaybackConfig =
-        resolveConfig(appSettings.playbackMode, appSettings.renderer, clip, appSettings::decoderFor)
-
-    /** Null mode/renderer (no settings yet): keep what the service-owned engine runs. */
-    private fun resolveConfig(
-        modeSetting: PlaybackModeOption? = null,
-        rendererSetting: RendererOption? = null,
-        clip: ClipInfo? = null,
-        decoderFor: (VideoFormat) -> DecoderChoice = { DecoderChoice.AUTO }
-    ): PlaybackConfig {
-        val format = clip?.format
-        val modeArg = intent.getStringExtra("mode") ?: intent.getStringExtra("playback_mode")
-        val mode = when (modeArg?.lowercase()) {
-            "quality" -> PlaybackMode.QUALITY
-            "efficient" -> PlaybackMode.EFFICIENT
-            // Without settings (onCreate/onNewIntent) keep what the service-owned engine already
-            // runs, so reopening from the notification never flips a playing file's mode.
-            else -> when {
-                modeSetting == null -> playerEngine.playbackConfig.mode
-                modeSetting == PlaybackModeOption.QUALITY -> PlaybackMode.QUALITY
-                else -> PlaybackMode.EFFICIENT
-            }
-        }
-
-        val rendererArg = intent.getStringExtra("renderer")
-        val targetRendererSetting = when (rendererArg?.lowercase()) {
-            "vulkan" -> RendererSetting.VULKAN
-            "gles", "opengl" -> RendererSetting.GLES
-            "auto" -> RendererSetting.AUTO
-            else -> when (rendererSetting) {
-                RendererOption.VULKAN -> RendererSetting.VULKAN
-                RendererOption.OPENGL -> RendererSetting.GLES
-                RendererOption.AUTO -> RendererSetting.AUTO
-                null -> RendererSetting.AUTO
-            }
-        }
-
-        val libMpvChoices = playerEngine.availableGpuApis.ifEmpty {
-            PlayerEngine.cachedGpuApis.ifEmpty {
-                PlayerEngine.getGpuApiChoices()
-            }
-        }
-        val libMpvHasVulkan = libMpvChoices.any { it.equals("vulkan", ignoreCase = true) }
-        val effectiveFormat = format ?: VideoFormat.OTHER
-        val isVulkanAvailable = VulkanDriverCache.isVulkanAvailable(
-            context = applicationContext,
-            format = effectiveFormat,
-            libMpvHasVulkan = libMpvHasVulkan
-        ) && !PlayerEngine.sessionVulkanFailed
-
-        val resolvedProfile = if (format != null) {
-            FormatProfileTable.resolve(
-                format = format,
-                mode = mode,
-                rendererSetting = targetRendererSetting,
-                isVulkanAvailableForFormat = isVulkanAvailable,
-                clip = clip,
-                decoder = decoderFor(format)
-            )
-        } else null
-
-        val pathArg = intent.getStringExtra("efficient_path") ?: intent.getStringExtra("path_mode")
-        val path = when (pathArg?.lowercase()) {
-            "path_a", "a" -> EfficientPath.PATH_A
-            else -> EfficientPath.PATH_B
-        }
-        MemoryBudget.useLegacyCache =
-            com.vibeplayer.BuildConfig.DEBUG && intent.getBooleanExtra("legacy_cache", false) // P7-07 A/B
-        // Debug-only test hooks (B-08 comparison): renderer probe and mpv log detail.
-        val debugMsgLevel = if (com.vibeplayer.BuildConfig.DEBUG) {
-            intent.getStringExtra("mpv_msg_level")?.takeIf { it.isNotBlank() }
-        } else null
-        val shaderCache = File(cacheDir, "gpu-shader-cache").apply { mkdirs() }.absolutePath
-        PlaybackConfig.defaultShaderCacheDir = shaderCache
-
-        val fastProfile = intent.getBooleanExtra("fast_profile", false) ||
-            intent.getBooleanExtra("profile_fast", false) ||
-            intent.getStringExtra("profile")?.lowercase() == "fast"
-        // Debug-only A/B hook (HEVC 10-bit 4K drop investigation, docs/BENCHMARK.md): extra mpv options.
-        val debugMpvOptions = if (com.vibeplayer.BuildConfig.DEBUG) {
-            DebugMpvOptions.parse(intent.getStringExtra("mpv_opts")).also {
-                if (it.options.isNotEmpty()) Log.i("VP", "Debug mpv_opts: ${it.options}")
-                if (it.rejected.isNotEmpty()) Log.w("VP", "Debug mpv_opts rejected (not in the allowlist): ${it.rejected}")
-            }.options
-        } else emptyMap()
-        val decoderExtra = intent.getStringExtra("decoder")?.lowercase()
-        val hwdecOverride = when (decoderExtra) {
-            "software", "sw", "no" -> "no"
-            "auto" -> null
-            else -> intent.getStringExtra("force_hwdec") ?: intent.getStringExtra("hwdec")
-                ?: resolvedProfile?.decodeMode?.hwdec
-        }
-
-        if (com.vibeplayer.BuildConfig.DEBUG) {
-            val probeVo = intent.getStringExtra("probe_vo")
-            val probeRenderer = intent.getStringExtra("probe_renderer")
-            if (probeVo in setOf("gpu", "gpu-next") && probeRenderer in setOf("vulkan", "opengl")) {
-                return PlaybackConfig(
-                    mode = PlaybackMode.QUALITY,
-                    renderer = if (probeRenderer == "vulkan") Renderer.VULKAN
-                    else Renderer.GLES,
-                    voOverride = probeVo,
-                    debugMsgLevel = debugMsgLevel,
-                    shaderCacheDir = shaderCache,
-                    fastProfile = fastProfile,
-                    hwdecOverride = hwdecOverride,
-                    formatProfile = resolvedProfile,
-                    debugMpvOptions = debugMpvOptions
-                )
-            }
-        }
-
-        val effectiveRenderer = resolvedProfile?.renderer ?: when (targetRendererSetting) {
-            RendererSetting.VULKAN -> if (isVulkanAvailable) Renderer.VULKAN else Renderer.GLES
-            RendererSetting.GLES -> Renderer.GLES
-            RendererSetting.AUTO -> if (mode == PlaybackMode.QUALITY && isVulkanAvailable) Renderer.VULKAN else Renderer.GLES
-        }
-
-        return PlaybackConfig(
-            mode = mode,
-            efficientPath = path,
-            renderer = effectiveRenderer,
-            voOverride = resolvedProfile?.vo,
-            debugMsgLevel = debugMsgLevel,
-            shaderCacheDir = shaderCache,
-            fastProfile = fastProfile,
-            hwdecOverride = hwdecOverride,
-            formatProfile = resolvedProfile,
-            debugMpvOptions = debugMpvOptions
-        )
     }
 
     private val requestPermissionLauncher = registerForActivityResult(
@@ -549,9 +351,8 @@ class PlayerActivity : ComponentActivity() {
         resolveVideoPath(deferContent = true)
         startStartupWork(engine)
 
-        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         volumeControlStream = AudioManager.STREAM_MUSIC
-        reconcileVolumeBoost()
+        volume.reconcile()
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -640,13 +441,7 @@ class PlayerActivity : ComponentActivity() {
             val subtitleStyle by viewModel.subtitleStyle.collectAsState()
             val queue by PlayQueue.shared.items.collectAsState()
             val currentRotation by rotationMode.collectAsState()
-            // A lower boost setting takes effect at once (the level may now be past the new top).
-            // Only mpv's volume is lowered: the media volume is never raised here (the first value can be
-            // the StateFlow's initial 100 before the settings load, with the media volume turned down).
-            LaunchedEffect(volumeBoostMax) {
-                if (playerEngine.boostVolume > volumeBoostMax) playerEngine.setBoostVolume(volumeBoostMax.toDouble())
-                _volumeFlow.value = currentVolumeLevel()
-            }
+            LaunchedEffect(volumeBoostMax) { volume.limitBoost(volumeBoostMax) }
             val zoomState = playerEngine.zoomState
 
             val isInPip by _isInPipFlow.collectAsState()
@@ -709,11 +504,11 @@ class PlayerActivity : ComponentActivity() {
                                     lp.screenBrightness = b
                                     window.attributes = lp
                                 },
-                                volumeFlow = volumeFlow,
-                                maxVolume = VolumeBoost.totalLevels(maxMusicVolume, volumeBoostMax),
-                                triggerVolumeIndicatorFlow = triggerVolumeIndicatorFlow,
-                                onVolumeChanged = { level -> applyVolumeLevel(level) },
-                                volumePercent = { level -> VolumeBoost.percent(level, maxMusicVolume, volumeBoostMax) },
+                                volumeFlow = volume.level,
+                                maxVolume = VolumeBoost.totalLevels(volume.systemMax, volumeBoostMax),
+                                triggerVolumeIndicatorFlow = volume.changed,
+                                onVolumeChanged = volume::set,
+                                volumePercent = { level -> VolumeBoost.percent(level, volume.systemMax, volumeBoostMax) },
                                 getCurrentPositionMs = { playerEngine.currentPositionMs() },
                                 durationMs = playerState.durationMs,
                                 zoomState = zoomState,
@@ -895,7 +690,7 @@ class PlayerActivity : ComponentActivity() {
                 softwareFormats = startupHints.getStringSet("software", null).orEmpty(),
                 copiedFormats = startupHints.getStringSet("copied", null).orEmpty()
             )
-            val hinted = resolveConfig(modeHint, rendererHint, detectedClip, decoderHint::decoderFor)
+            val hinted = setup.resolve(intent, modeHint, rendererHint, detectedClip, decoderHint::decoderFor)
             // false: the handle exists already (running session, or init stopped waiting). No
             // reconfigure here: an open applies the configuration from settings in
             // PlaybackService.openVideo, and a re-attach must not touch the playing file (a config
@@ -918,18 +713,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun computeStartup(settings: AppSettings, clip: ClipInfo? = null): Startup {
-        val shaderArg = intent.getStringExtra("shader") ?: intent.getStringExtra("shader_preset")
-        val preset = when (shaderArg?.lowercase()) {
-            "anime4k_a", "a" -> ShaderPreset.ANIME4K_A
-            "anime4k_b", "b" -> ShaderPreset.ANIME4K_B
-            "anime4k_c", "c" -> ShaderPreset.ANIME4K_C
-            "snapdragon_gsr", "gsr" -> ShaderPreset.SNAPDRAGON_GSR
-            "fsrcnnx" -> ShaderPreset.FSRCNNX
-            "ravu" -> ShaderPreset.RAVU
-            "none" -> ShaderPreset.NONE
-            else -> null
-        }
-        return Startup(resolveConfig(settings, clip), preset)
+        val preset = shaderPresetNamed(intent.getStringExtra("shader") ?: intent.getStringExtra("shader_preset"))
+        return Startup(setup.resolve(intent, settings, clip), preset)
     }
 
     private fun hideSystemBars() {
@@ -965,10 +750,10 @@ class PlayerActivity : ComponentActivity() {
             playbackStarted = true
             openResolvedVideo()
         } else {
-            // Same file (notification tap, re-launch): resolveConfig() without settings and format
+            // Same file (notification tap, re-launch): setup.resolve() without settings and format
             // never equals the engine's per-format config, so reconfigure only on explicit extras.
             if (hasConfigExtras(intent)) {
-                val config = resolveConfig()
+                val config = setup.resolve(intent)
                 if (config != playerEngine.playbackConfig) playerEngine.reconfigure(config)
             }
             if (hasTarget(intent) && playerEngine.state.value.paused) playerEngine.play()
@@ -1209,91 +994,7 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private val debugReceiver = if (com.vibeplayer.BuildConfig.DEBUG) {
-        object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent == null) return
-                val action = intent.getStringExtra("action")
-                    ?: intent.action?.removePrefix("com.vibeplayer.")?.removePrefix("DEBUG_")?.lowercase()
-                    ?: return
-                Log.i("VP", "PlayerActivity debugReceiver: action=$action")
-                when {
-                    action == "pause" -> playerEngine.pause()
-                    action == "play" -> playerEngine.play()
-                    action == "toggle_pause" -> playerEngine.togglePause()
-                    action == "next" -> viewModel.skipToNeighbour(true)
-                    action == "prev" -> viewModel.skipToNeighbour(false)
-                    action.startsWith("seek:") -> {
-                        action.substringAfter("seek:").toLongOrNull()?.let { playerEngine.seekTo(it, exact = true) }
-                    }
-                    action == "seek" -> {
-                        val ms = intent.getLongExtra("ms", -1L).takeIf { it >= 0 }
-                            ?: intent.getLongExtra("position_ms", -1L).takeIf { it >= 0 }
-                            ?: intent.getStringExtra("ms")?.toLongOrNull()
-                        if (ms != null) {
-                            playerEngine.seekTo(ms, exact = true)
-                        } else {
-                            val deltaSec = intent.getDoubleExtra("delta_s", 0.0)
-                            if (deltaSec != 0.0) playerEngine.seekRelative(deltaSec, exact = true)
-                        }
-                    }
-                    action.startsWith("aspect:") -> {
-                        viewModel.setAspect(action.substringAfter("aspect:"))
-                    }
-                    action == "aspect" -> {
-                        val mode = intent.getStringExtra("mode") ?: intent.getStringExtra("aspect")
-                        if (mode != null) {
-                            viewModel.setAspect(mode)
-                        } else {
-                            val modes = listOf("fit", "crop", "stretch", "16:9", "4:3")
-                            val cur = playerEngine.state.value.aspect ?: "fit"
-                            val nextMode = modes[(modes.indexOf(cur) + 1) % modes.size]
-                            viewModel.setAspect(nextMode)
-                        }
-                    }
-                    action.startsWith("speed:") -> {
-                        action.substringAfter("speed:").toDoubleOrNull()?.let {
-                            viewModel.setSpeed(it)
-                            viewModel.persistSpeed(it)
-                        }
-                    }
-                    action == "speed" -> {
-                        val sp = intent.getDoubleExtra("speed", -1.0).takeIf { it > 0 }
-                            ?: intent.getStringExtra("speed")?.toDoubleOrNull()
-                        if (sp != null) {
-                            viewModel.setSpeed(sp)
-                            viewModel.persistSpeed(sp)
-                        }
-                    }
-                    action == "double_tap" || intent.action == "com.vibeplayer.DEBUG_DOUBLE_TAP" -> {
-                        val side = intent.getStringExtra("side")?.lowercase() ?: "right"
-                        playerEngine.seekRelative(if (side == "left") -10.0 else 10.0, exact = true)
-                    }
-                    // Debug-only runtime shader toggle (P8-01 controlled same-frame check): applies the
-                    // preset to the running engine without reloading the file, so a paused frame stays
-                    // identical and only the shader differs. Does not touch the persisted setting.
-                    action.startsWith("shader:") -> {
-                        val name = action.substringAfter("shader:").lowercase()
-                        val preset = when (name) {
-                            "none" -> ShaderPreset.NONE
-                            "anime4k_a", "a" -> ShaderPreset.ANIME4K_A
-                            "anime4k_b", "b" -> ShaderPreset.ANIME4K_B
-                            "anime4k_c", "c" -> ShaderPreset.ANIME4K_C
-                            "snapdragon_gsr", "gsr" -> ShaderPreset.SNAPDRAGON_GSR
-                            "fsrcnnx" -> ShaderPreset.FSRCNNX
-                            "ravu" -> ShaderPreset.RAVU
-                            else -> null
-                        }
-                        if (preset != null) {
-                            Log.i("VP", "debugReceiver: runtime shader preset -> $preset")
-                            playerEngine.setShaderPreset(preset)
-                        }
-                    }
-                }
-
-            }
-        }
-    } else null
+    private val debugReceiver = if (com.vibeplayer.BuildConfig.DEBUG) PlayerDebugReceiver(viewModel) else null
 
     private fun updatePipParams(state: PipState) {
         val bounds = windowBounds()
@@ -1359,10 +1060,10 @@ class PlayerActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Log.i("VP", "PlayerActivity onStart")
-        reconcileVolumeBoost()
+        volume.reconcile()
         try {
-            val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
-            ContextCompat.registerReceiver(this, volumeReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            val filter = IntentFilter(VolumeControl.CHANGED)
+            ContextCompat.registerReceiver(this, volume.receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         } catch (e: Exception) {
             Log.w("VP", "Failed to register volume receiver: ${e.message}")
         }
@@ -1446,7 +1147,7 @@ class PlayerActivity : ComponentActivity() {
         }
         viewModel.saveCurrentPosition()
         try {
-            unregisterReceiver(volumeReceiver)
+            unregisterReceiver(volume.receiver)
         } catch (_: Exception) {}
         try {
             unregisterReceiver(pipReceiver)

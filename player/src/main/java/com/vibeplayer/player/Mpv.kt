@@ -9,6 +9,7 @@ internal interface Mpv {
     fun string(name: String): String?
     fun double(name: String): Double?
     fun long(name: String): Long?
+    fun flag(name: String): Boolean?
 }
 
 internal class NativeMpv(private val handle: Long) : Mpv {
@@ -19,4 +20,5 @@ internal class NativeMpv(private val handle: Long) : Mpv {
     override fun string(name: String): String? = MpvNative.getPropertyString(handle, name)
     override fun double(name: String): Double? = MpvNative.getPropertyDouble(handle, name)
     override fun long(name: String): Long? = MpvNative.getPropertyLong(handle, name)
+    override fun flag(name: String): Boolean? = MpvNative.getPropertyBoolean(handle, name)
 }
