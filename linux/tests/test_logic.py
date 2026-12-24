@@ -278,6 +278,7 @@ http://a.example/live
 #EXTINF:0,Film
 films/a.mp4
 file:///etc/passwd
+http://[x/live
 """, "http://b.example/list.m3u")
         self.assertEqual([(e.name, e.play, e.group, e.live, e.agent) for e in found],
                          [("Channel, one", "http://a.example/live", "News, world", True, "Test"), ("Film", "http://b.example/films/a.mp4", "", False, "")])
@@ -321,6 +322,12 @@ file:///etc/passwd
         page = """<a href="../">up</a><a href="?C=N">Name</a><a href="Ep%2010.mkv">x</a><a href="Ep%202.mkv">x</a><a href="S2/">x</a><a href=".hidden.mkv">x</a>
                   <a href="http://other.example/v/x.mkv">x</a><a href="/v/readme.txt">x</a>"""
         self.assertEqual([(e.name, e.folder) for e in net.parse_index(page, "http://h.example/v/")], [("S2", True), ("Ep 2.mkv", False), ("Ep 10.mkv", False)])
+
+    def test_web_folder_names(self):
+        page = """<a href="It's%20A.mkv">x</a><a href='Tom%20&amp;%20Jerry.mkv'>x</a><a href="http://[x/b.mkv">x</a><a class="n" href="C&#39;s.mkv">x</a><a href="d.mkv?x=1">x</a>"""
+        self.assertEqual([(e.name, e.play) for e in net.parse_index(page, "http://h.example/v/")],
+                         [("C's.mkv", "http://h.example/v/C's.mkv"), ("It's A.mkv", "http://h.example/v/It's%20A.mkv"),
+                          ("Tom & Jerry.mkv", "http://h.example/v/Tom%20&%20Jerry.mkv")])
 
     def test_dlna(self):
         device = """<root xmlns="urn:schemas-upnp-org:device-1-0"><device><friendlyName>TV</friendlyName><serviceList><service>

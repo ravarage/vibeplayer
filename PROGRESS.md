@@ -212,6 +212,9 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P45-07 | Network lists of real servers | IN PROGRESS | CLAUDE-CLOUD | see git log (P45) | 2026-12-24, cloud: both parsers; tests `RealServersTest`, `test_web_folder_names`. Next: on the phone. |
+| P45-06 | Linux: hidden window, Up next, slow Jellyfin | IN PROGRESS | CLAUDE-CLOUD | see git log (P45) | 2026-12-24, cloud: five new smoke checks pass on mpv 0.42. Next: on a Linux phone. |
+| P45-05 | Rename with a dot | IN PROGRESS | CLAUDE-CLOUD | see git log (P45) | 2026-12-24, cloud: "Dr. Who" lost the .mkv; test `VideoFileActionsTest`. Next: on the phone. |
 | P45-04 | Wi-Fi away while an SFTP video plays | IN PROGRESS | CLAUDE-CLOUD | see git log (P45) | 2026-12-24, cloud: JSch errors are no IOException and were not answered with a new connection; test `ReopeningReaderTest`. Next: on the phone. |
 | P45-03 | Network folders after a break | IN PROGRESS | CLAUDE-CLOUD | see git log (P45) | 2026-12-24, cloud: one new connection by itself; test `RemoteSessionTest`. Next: on the phone with a real server. |
 | P45-02 | Restore keeps what is there | IN PROGRESS | CLAUDE-CLOUD | see git log (P45) | 2026-12-24, cloud: copies first, then swaps; tests in `BackupTest` and the Linux logic tests. Next: once on the phone. |

@@ -136,6 +136,31 @@ class HttpIndexTest {
     }
 }
 
+class RealServersTest {
+    @Test
+    fun apacheNamesWithAnApostropheOrAnAmpersand() {
+        val html = """<a href="It's%20A.mkv">x</a><a href='Tom%20&amp;%20Jerry.mkv'>x</a><a href="http://[x/b.mkv">x</a><a href="C&#39;s.mkv">x</a>
+            <a href="[Group] Ep 1.mkv">x</a><a href="d.mkv?x=1">x</a>"""
+        val e = HttpIndex.parse(html, "http://h.example/v/")
+        assertEquals(listOf("It's A.mkv", "Tom & Jerry.mkv", "C's.mkv", "[Group] Ep 1.mkv"), e.map { it.name })
+        assertEquals("http://h.example/v/Tom%20&%20Jerry.mkv", e[1].playUrl)
+        assertEquals("http://h.example/v/%5BGroup%5D%20Ep%201.mkv", e[3].playUrl)
+    }
+
+    @Test
+    fun aChannelNameMayHaveAComma() {
+        assertEquals(listOf("News, World"), M3u.parse("#EXTINF:-1 group-title=\"A, B\",News, World\nhttp://h/1").map { it.name })
+    }
+
+    @Test
+    fun webDavPropertiesInAnyOrder() {
+        val xml = """<d:multistatus xmlns:d="DAV:"><d:response><d:href>/v/S1/</d:href><d:propstat><d:prop><d:getcontentlength/></d:prop></d:propstat>
+            <d:propstat><d:prop><d:displayname>Season 1</d:displayname><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response></d:multistatus>"""
+        val e = WebDav.parse(xml, "/v/").single()
+        assertEquals("Season 1" to true, e.name to e.isDir)
+    }
+}
+
 class OriginTest {
     @Test
     fun rootFolderKeepsOnlyItsOwnServer() {

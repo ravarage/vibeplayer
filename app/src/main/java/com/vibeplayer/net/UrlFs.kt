@@ -62,7 +62,8 @@ class DlnaFs(private val location: String) : RemoteFs {
             val page = Dlna.parseBrowse(reply.text)
             out += page.entries
             start += page.returned
-            if (page.returned == 0 || start >= page.total || start >= MAX_ITEMS) break
+            // A total of 0 is "not known": the next page tells.
+            if (page.returned == 0 || page.total in 1..start || start >= MAX_ITEMS) break
         }
         // A server's own order is meaningful (seasons, episodes): kept, folders first.
         return out.filter { it.isDir } + out.filter { !it.isDir }

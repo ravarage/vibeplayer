@@ -20,10 +20,12 @@ object WebDav {
             val href = decodePath(hrefRaw)
             if (normalize(href) == self) continue
             val rawPath = if (hrefRaw.contains("://")) "/" + hrefRaw.substringAfter("://").substringAfter('/', "") else hrefRaw
-            val prop = Xml.all(resp, "prop").firstOrNull()
-            val isDir = prop?.let { Xml.all(it, "collection").isNotEmpty() } ?: hrefRaw.endsWith("/")
-            val size = prop?.let { Xml.text(it, "getcontentlength")?.toLongOrNull() } ?: -1L
-            val name = prop?.let { Xml.text(it, "displayname") }?.ifBlank { null }
+            // One block of properties the server has and one of those it has not, in any order.
+            val props = Xml.all(resp, "prop")
+            fun value(property: String) = props.firstNotNullOfOrNull { Xml.text(it, property)?.ifBlank { null } }
+            val isDir = if (props.isEmpty()) hrefRaw.endsWith("/") else Xml.all(resp, "collection").isNotEmpty()
+            val size = value("getcontentlength")?.toLongOrNull() ?: -1L
+            val name = value("displayname")
                 ?: href.trimEnd('/').substringAfterLast('/')
             out += RemoteEntry(name = name, path = rawPath, isDir = isDir, size = size)
         }
