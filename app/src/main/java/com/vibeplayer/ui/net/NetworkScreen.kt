@@ -58,7 +58,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -80,6 +79,7 @@ import com.vibeplayer.ui.common.IconAction
 import com.vibeplayer.ui.common.IconTile
 import com.vibeplayer.ui.common.VibeIcon
 import com.vibeplayer.player.NetOptions
+import com.vibeplayer.ui.common.tag
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -175,7 +175,7 @@ fun NetworkScreen(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.errorContainer,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                            .semantics { contentDescription = "net_blocked" }
+                            .semantics { tag("net_blocked") }
                     ) {
                         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             VibeIcon(R.drawable.ic_wifi_off, size = 24.dp, tint = MaterialTheme.colorScheme.onErrorContainer)
@@ -214,10 +214,10 @@ fun NetworkScreen(
                         singleLine = true,
                         placeholder = { Text("Video, .m3u8, .m3u or rtsp:// link", maxLines = 1) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                        modifier = Modifier.weight(1f).semantics { contentDescription = "net_link" }
+                        modifier = Modifier.weight(1f).semantics { tag("net_link") }
                     )
                     Spacer(Modifier.width(8.dp))
-                    Button(onClick = { openLink(link) }, modifier = Modifier.semantics { contentDescription = "net_link_open" }) { Text("Open") }
+                    Button(onClick = { openLink(link) }, modifier = Modifier.semantics { tag("net_link_open") }) { Text("Open") }
                 }
             }
             items(recent, key = { "r:$it" }) { r ->
@@ -240,7 +240,7 @@ fun NetworkScreen(
                 Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Section("Saved", Modifier.weight(1f))
                     TextButton(onClick = { editing = NetSource(type = NetType.SFTP.name, name = "", host = "") },
-                        modifier = Modifier.semantics { contentDescription = "net_add" }) {
+                        modifier = Modifier.semantics { tag("net_add") }) {
                         VibeIcon(R.drawable.ic_add, size = 18.dp)
                         Spacer(Modifier.width(4.dp))
                         Text("Add")
@@ -278,7 +278,7 @@ fun NetworkScreen(
                                 searching = false
                             }
                         },
-                        modifier = Modifier.semantics { contentDescription = "net_dlna_search" }
+                        modifier = Modifier.semantics { tag("net_dlna_search") }
                     ) { Text(if (searching) "Searching…" else "Search") }
                 }
             }
@@ -325,7 +325,7 @@ fun NetworkScreen(
             onDismissRequest = { passwordFor = null },
             title = { Text("Sign in") },
             text = {
-                OutlinedSecureTextField(password, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "net_link_password" },
+                OutlinedSecureTextField(password, modifier = Modifier.fillMaxWidth().semantics { tag("net_link_password") },
                     textObfuscationMode = TextObfuscationMode.Hidden, label = { Text("The password of ${SignIns.userWithoutPassword(address)}") })
             },
             confirmButton = {
@@ -378,7 +378,7 @@ internal fun SourceRow(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
-            .semantics { contentDescription = "net_row_$title" }
+            .semantics { tag("net_row_$title") }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

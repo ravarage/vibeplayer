@@ -27,16 +27,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibeplayer.R
 import com.vibeplayer.player.Log
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.ui.common.tag
 import kotlinx.coroutines.delay
 
 /** Takes every touch. The way out shows for a moment, and again after a touch or Back: it must not stay on the film. */
@@ -78,10 +77,7 @@ internal fun LockedScreen(onUnlock: () -> Unit) {
                     .clip(RoundedCornerShape(24.dp))
                     .background(Color(0xCC1E1E1E))
                     .clickable { onUnlock() }
-                    .semantics {
-                        contentDescription = "unlock"
-                        testTag = "unlock"
-                    }
+                    .semantics { tag("unlock", "Unlock") }
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 VibeIcon(R.drawable.ic_lock, size = 22.dp, tint = Color.White)

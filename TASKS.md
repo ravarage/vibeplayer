@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P53-01 TalkBack** — *Accept*: with TalkBack on, go through the library, the player's buttons and one panel: every button has a name in words.
+`tools/shower_check.sh` still finds everything (the names are resource ids now).
+
 **P52-01 Subtitles follow** — *Accept*: rename the saved video of P51-01: it still has its subtitles. Delete it: nothing is left in Movies/Vibe Player.
 
 **P51-01 Subtitles come along** — *Accept*: save a network video that has "Name.srt" and "Name.en.ass" next to it, turn the network off, play it from

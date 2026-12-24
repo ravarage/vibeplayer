@@ -66,6 +66,7 @@ fun SpeedSheet(
                 RoundStepButton("−") { step(-0.1) }
                 PanelSlider(
                     value = sliderSpeed,
+                    spoken = "Speed",
                     onValueChange = { newFloat ->
                         val speed = ((newFloat * 20).roundToInt() / 20.0).coerceIn(0.25, 4.0) // 0.05 steps
                         sliderSpeed = speed.toFloat()

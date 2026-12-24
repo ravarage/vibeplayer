@@ -97,7 +97,8 @@ The checks up to P13 have run on the POCO X5 Pro 5G; the P14 to P17 ones were wr
 
 ## Hooks implemented to make checks reliable
 The app provides the following hooks for devcheck and automated testing, with devcheck keeping fallbacks when running against older builds:
-1. `contentDescription` and `Modifier.testTag` on interactive controls:
+1. A name on interactive controls (`tag()` in `ui/common/Tags.kt`): a resource id for uiautomator; builds before P53 had it as `contentDescription`,
+   which now holds words for screen readers:
    - Track-sheet rows: `audio_track_<id>`, `sub_track_<id>`, `audio_track_off`, `sub_track_off`
    - Speed presets: `speed_<x>` (e.g. `speed_1.0`, `speed_1.5`)
    - Play/pause: `play_pause`

@@ -29,6 +29,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -186,7 +189,10 @@ fun VideoSeekBar(
                     disabledActiveTrackColor = MaterialTheme.colorScheme.primary,
                     disabledInactiveTrackColor = Color(0x66FFFFFF)
                 ),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().semantics {
+                    contentDescription = "Position"
+                    stateDescription = formatTime((currentProgress * durationMs).toLong()) // not "43 percent"
+                }
             )
             if (tickFractions.isNotEmpty()) {
                 // P4-15: chapter start ticks over the track; drawn in the draw phase only.

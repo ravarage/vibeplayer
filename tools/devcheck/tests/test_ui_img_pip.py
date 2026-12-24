@@ -16,6 +16,9 @@ class UiTests(unittest.TestCase):
     def test_find_and_center(self):
         ns = uix.parse_dump("UI hierarchy dumped to: /x\n" + XML)
         self.assertEqual(len(ns), 5)
+        named = uix.parse_dump('<hierarchy><node text="" resource-id="play_pause" content-desc="Play or pause" bounds="[0,0][9,9]"/>'
+                               '<node text="" resource-id="android:id/content" content-desc="old_name" bounds="[0,0][9,9]"/></hierarchy>')
+        self.assertEqual(["play_pause", "old_name"], [x.desc for x in named])
         n = uix.find(ns, desc="Aspect ratio")
         self.assertEqual(uix.center(n), (1750, 80))
         self.assertEqual(uix.center(uix.find(ns, text="❚❚")), (1200, 540))

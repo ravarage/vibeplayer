@@ -22,7 +22,10 @@ def parse_dump(xml_text):
         m = _B.match(e.get("bounds", ""))
         if not m:
             continue
-        out.append(Node(e.get("text", ""), e.get("content-desc", ""), e.get("resource-id", ""),
+        # Our controls carry their name as a resource id, and words for screen readers as the description. Builds
+        # before P53 had the name in both.
+        rid = e.get("resource-id", "")
+        out.append(Node(e.get("text", ""), rid if rid and "/" not in rid else e.get("content-desc", ""), rid,
                         e.get("class", ""), e.get("clickable") == "true", tuple(map(int, m.groups())),
                         # Compose reports a selected row as checked (only tabs use the selected attribute)
                         e.get("selected") == "true" or e.get("checked") == "true"))

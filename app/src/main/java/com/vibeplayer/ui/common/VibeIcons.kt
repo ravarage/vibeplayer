@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -26,7 +25,7 @@ fun VibeIcon(
     Icon(painter = painterResource(id), contentDescription = null, tint = tint, modifier = modifier.size(size))
 }
 
-/** An icon button; [tag] is its contentDescription, which TalkBack reads and tools/devcheck looks up. */
+/** An icon button; [tag] is what tools/devcheck looks up, [spoken] what TalkBack reads. */
 @Composable
 fun IconAction(
     @DrawableRes id: Int,
@@ -35,15 +34,13 @@ fun IconAction(
     modifier: Modifier = Modifier,
     size: Dp = 24.dp,
     tint: Color = LocalContentColor.current,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    spoken: String = spokenOf(tag)
 ) {
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.semantics {
-            contentDescription = tag
-            testTag = tag
-        }
+        modifier = modifier.semantics { tag(tag, spoken) }
     ) {
         VibeIcon(id, size = size, tint = tint)
     }

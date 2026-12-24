@@ -15,9 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vibeplayer.R
@@ -26,6 +24,7 @@ import com.vibeplayer.data.thumbs.AsyncThumbnail
 import com.vibeplayer.data.thumbs.ThumbnailCache
 import com.vibeplayer.ui.common.ThumbLabel
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.ui.common.tag
 
 /**
  * A video's picture with its duration, watch progress, watched mark and NEW label; the size comes from
@@ -49,10 +48,7 @@ fun VideoThumb(
         modifier = modifier
             .clip(RoundedCornerShape(corner))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .semantics {
-                contentDescription = "thumb_${video.displayName}"
-                testTag = "thumb_${video.displayName}"
-            },
+            .semantics { tag("thumb_${video.displayName}") },
         contentAlignment = Alignment.Center
     ) {
         val placeholder: @Composable () -> Unit = {
@@ -82,7 +78,7 @@ fun VideoThumb(
                     .padding(4.dp)
                     .size(18.dp)
                     .background(MaterialTheme.colorScheme.primary, CircleShape)
-                    .semantics { contentDescription = "watched_${video.displayName}" },
+                    .semantics { tag("watched_${video.displayName}", "Watched") },
                 contentAlignment = Alignment.Center
             ) {
                 VibeIcon(R.drawable.ic_check, size = 13.dp, tint = MaterialTheme.colorScheme.onPrimary)

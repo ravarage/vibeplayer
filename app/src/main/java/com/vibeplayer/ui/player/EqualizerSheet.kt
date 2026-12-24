@@ -19,13 +19,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibeplayer.player.Equalizer
+import com.vibeplayer.ui.common.tag
 import kotlin.math.roundToInt
 
 /** Built-in 10-band equalizer: on/off, presets, one slider per band (live while dragging, saved on release). */
@@ -54,10 +53,7 @@ fun EqualizerSheet(
                 colors = SwitchDefaults.colors(checkedTrackColor = PanelColors.accent),
                 modifier = Modifier
                     .scale(0.8f)
-                    .semantics {
-                        contentDescription = "eq_enabled"
-                        testTag = "eq_enabled"
-                    }
+                    .semantics { tag("eq_enabled", "Equalizer") }
             )
         }
     ) {
@@ -88,6 +84,7 @@ fun EqualizerSheet(
                     Text(text = Equalizer.bandLabel(hz), fontSize = 12.sp, color = Color.White, modifier = Modifier.width(40.dp))
                     PanelSlider(
                         value = current.gains[i].toFloat(),
+                        spoken = Equalizer.bandLabel(hz),
                         onValueChange = {
                             val g = current.gains.toMutableList().also { l -> l[i] = it.roundToInt() }
                             current = Equalizer(enabled = true, gains = g)

@@ -7,13 +7,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import com.vibeplayer.R
 import com.vibeplayer.player.Track
+import com.vibeplayer.ui.common.tag
 
 @Composable
 fun AudioTrackSheet(
@@ -70,10 +69,7 @@ fun AudioTrackSheet(
                     onSelectTrack(track.id)
                     onDismiss()
                 },
-                modifier = Modifier.semantics {
-                    contentDescription = "audio_track_${track.id}"
-                    testTag = "audio_track_${track.id}"
-                }
+                modifier = Modifier.semantics { tag("audio_track_${track.id}") }
             )
         }
         item {
@@ -85,10 +81,7 @@ fun AudioTrackSheet(
                     onSelectTrack(null)
                     onDismiss()
                 },
-                modifier = Modifier.semantics {
-                    contentDescription = "audio_track_off"
-                    testTag = "audio_track_off"
-                }
+                modifier = Modifier.semantics { tag("audio_track_off") }
             )
         }
     }
@@ -155,10 +148,7 @@ fun SubtitleTrackSheet(
                     onSelectTrack(null)
                     onDismiss()
                 },
-                modifier = Modifier.semantics {
-                    contentDescription = "sub_track_off"
-                    testTag = "sub_track_off"
-                }
+                modifier = Modifier.semantics { tag("sub_track_off") }
             )
         }
 
@@ -190,10 +180,7 @@ fun SubtitleTrackSheet(
                     onSelectTrack(track.id)
                     onDismiss()
                 },
-                modifier = Modifier.semantics {
-                    contentDescription = "sub_track_${track.id}"
-                    testTag = "sub_track_${track.id}"
-                }
+                modifier = Modifier.semantics { tag("sub_track_${track.id}") }
             )
         }
 

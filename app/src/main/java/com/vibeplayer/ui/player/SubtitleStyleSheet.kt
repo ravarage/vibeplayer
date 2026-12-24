@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -23,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import com.vibeplayer.player.SubColor
 import com.vibeplayer.player.SubOutline
 import com.vibeplayer.player.SubtitleStyle
+import com.vibeplayer.ui.common.tag
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -125,11 +125,11 @@ private fun StyleSlider(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp)
-            .semantics { contentDescription = "sub_style_${label.lowercase()}" },
+            .semantics { tag("sub_style_${label.lowercase()}") },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(56.dp))
-        PanelSlider(value = value, onValueChange = onChange, onValueChangeFinished = onDone, valueRange = range, modifier = Modifier.weight(1f))
+        PanelSlider(value = value, spoken = label, onValueChange = onChange, onValueChangeFinished = onDone, valueRange = range, modifier = Modifier.weight(1f))
         Text(text, fontSize = 12.sp, color = PanelColors.accent, textAlign = TextAlign.End, modifier = Modifier.width(52.dp))
     }
 }

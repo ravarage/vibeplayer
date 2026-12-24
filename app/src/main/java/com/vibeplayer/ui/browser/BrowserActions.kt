@@ -41,7 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -50,6 +49,7 @@ import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.media.VideoFileActions
 import com.vibeplayer.data.media.VideoFolder
 import com.vibeplayer.data.media.VideoItem
+import com.vibeplayer.ui.common.tag
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
@@ -105,7 +105,7 @@ fun FolderActionsDialog(folder: VideoFolder, onHide: () -> Unit, onDismiss: () -
         title = { Text(folder.name) },
         text = { Text("Hide this folder from the list, search and Continue Watching? Settings > Library and backup shows it again.") },
         confirmButton = {
-            TextButton(onClick = { onHide(); onDismiss() }, modifier = Modifier.semantics { contentDescription = "hide_folder" }) {
+            TextButton(onClick = { onHide(); onDismiss() }, modifier = Modifier.semantics { tag("hide_folder") }) {
                 Text("Hide")
             }
         },
@@ -268,7 +268,7 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, hi
                             onValueChange = { field = it },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "rename_field" }
+                            modifier = Modifier.fillMaxWidth().semantics { tag("rename_field") }
                         )
                     }
                 },

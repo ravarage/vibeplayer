@@ -43,9 +43,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +58,7 @@ import com.vibeplayer.ui.common.EmptyState
 import com.vibeplayer.ui.common.IconAction
 import com.vibeplayer.ui.common.ThumbLabel
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.ui.common.tag
 
 /** The home screen: Continue Watching, then the folders as cover cards or rows; search over every video. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -246,10 +245,7 @@ private fun FolderCover(folder: VideoFolder, cache: ThumbnailCache?, modifier: M
 
 private fun Modifier.folderActions(folder: VideoFolder, onClick: () -> Unit, onLongClick: (() -> Unit)?) = this
     .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-    .semantics {
-        contentDescription = "folder_${folder.name}"
-        testTag = "folder_${folder.name}"
-    }
+    .semantics { tag("folder_${folder.name}") }
 
 @Composable
 private fun NewLabel(count: Int, modifier: Modifier = Modifier) = ThumbLabel(

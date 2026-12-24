@@ -44,6 +44,7 @@ from gi.repository import Gdk, Gtk  # noqa: E402
 from vibeplayer import library, playerview, policy  # noqa: E402
 from vibeplayer.network import NetworkPage, RemotePage  # noqa: E402
 from vibeplayer.settings import PAGES, SettingsPage  # noqa: E402
+from vibeplayer.widgets import Slider  # noqa: E402
 from vibeplayer.window import FolderPage  # noqa: E402
 
 app = App()
@@ -82,9 +83,24 @@ def pause_for(seconds):
         time.sleep(0.005)
 
 
+silent = {}
+
+
+def spoken(screen):
+    """Every button, field and slider on screen has words for a screen reader: a text inside or a name."""
+    for kind in (Gtk.Button, Gtk.Switch, Gtk.CheckButton, Slider):
+        for w in mapped(kind):
+            if w.get_parent().__gtype__.name == "AdwToastWidget":
+                continue  # libadwaita's own close button
+            if not Gtk.test_accessible_has_property(w, Gtk.AccessibleProperty.LABEL) and not any(t.get_label() for t in mapped(Gtk.Label, w)):
+                inside = [i.get_icon_name() for i in mapped(Gtk.Image, w)]
+                silent.setdefault(f"{type(w).__name__} {w.get_css_classes()} {inside}", screen)
+
+
 def shot(name, settle=0.6):
     if shots:
         pause_for(settle)
+        spoken(name)
         subprocess.run(["import", "-window", "root", os.path.join(shots, f"linux_{name}.png")], check=True)
 
 
@@ -524,6 +540,8 @@ win.restore(backup)
 wait("a backup restores", lambda: store.dump() == backup and win.folders)
 win.close()
 pause_for(0.3)
+if silent:
+    sys.exit("FAILED: a screen reader has no words for " + "; ".join(f"{k} on {v}" for k, v in silent.items()))
 if errors:
     sys.exit("FAILED: errors were printed above")
 print("smoke test passed")

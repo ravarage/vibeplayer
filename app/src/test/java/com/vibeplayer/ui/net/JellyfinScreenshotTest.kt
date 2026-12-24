@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
+import com.vibeplayer.ui.assertSpoken
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.vibeplayer.net.FakeJellyfin
 import com.vibeplayer.net.Jellyfin
@@ -62,12 +63,14 @@ class JellyfinScreenshotTest {
             compose.waitUntil(10_000) { server.requests.any { "/Images/Primary" in it } }
             Thread.sleep(500) // decoded and shown
             compose.waitForIdle()
+            compose.assertSpoken()
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/jellyfin_libraries.png")
             compose.onNode(hasText("Films")).performClick()
             compose.waitUntil(10_000) { compose.onAllNodes(hasText("Film 1 (2021)")).fetchSemanticsNodes().isNotEmpty() }
             compose.waitUntil(10_000) { server.requests.count { "/Images/Primary" in it } >= 4 }
             Thread.sleep(500)
             compose.waitForIdle()
+            compose.assertSpoken()
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/jellyfin_films.png")
             compose.onNode(hasText("Film 1 (2021)")).performTouchInput { longClick() }
             compose.waitForIdle()

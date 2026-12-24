@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import com.vibeplayer.ui.assertSpoken
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.media.VideoItem
@@ -50,6 +51,7 @@ class BrowserScreenshotTest {
             }
         }
         compose.waitForIdle()
+        compose.assertSpoken()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/browser_search_rows.png")
     }
 }

@@ -18,6 +18,8 @@ import androidx.core.content.ContextCompat
 import com.vibeplayer.MainActivity
 import com.vibeplayer.R
 import com.vibeplayer.data.media.VideoTarget
+import com.vibeplayer.data.prefs.AppSettingsRepository
+import com.vibeplayer.data.subs.SubtitleCharset
 import com.vibeplayer.data.subs.SubtitleFiles
 import com.vibeplayer.net.Downloads
 import com.vibeplayer.net.HttpFile
@@ -126,13 +128,16 @@ class DownloadService : Service() {
     /** False when one is missing: the video is still worth having without it. */
     private suspend fun saveSubtitles(item: Downloads.Item, video: String): Boolean {
         var all = true
+        val encoding = if (item.subtitles.isEmpty()) "" else AppSettingsRepository(this).appSettingsFlow.first().subtitleEncoding
         for (s in item.subtitles) try {
             val reader = open(item.copy(entry = s))
             try {
                 if (reader.size !in 0..SubtitleFiles.MAX_BYTES || (reader as? HttpFile)?.contentType?.startsWith("text/html") == true) throw IOException("this is no subtitle file")
                 val bytes = ByteArrayOutputStream()
                 Downloads.copy(reader, bytes) {}
-                VideoTarget.saveSubtitle(Downloads.subtitleName(video, item.entry.name, s.name), bytes.toByteArray())
+                // mpv finds the file itself then, and reads UTF-8 only.
+                val text = bytes.toByteArray().let { SubtitleCharset.toUtf8OrNull(it, encoding) ?: it }
+                VideoTarget.saveSubtitle(this, Downloads.subtitleName(video, item.entry.name, s.name), text)
             } finally {
                 quietly { reader.close() }
             }

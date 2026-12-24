@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -82,6 +83,7 @@ open class ScreensScreenshotTest {
 
     private fun save(name: String) {
         compose.waitForIdle()
+        compose.assertSpoken()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$prefix$name.png")
     }
 
@@ -135,9 +137,9 @@ open class ScreensScreenshotTest {
     @Test
     fun settingsSearch() {
         shot("settings_search", settings(null))
-        compose.onNodeWithContentDescription("search").performClick()
+        compose.onNodeWithContentDescription("Search").performClick()
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("search_field").performTextInput("skip")
+        compose.onNodeWithTag("search_field").performTextInput("skip")
         save("settings_search")
     }
 

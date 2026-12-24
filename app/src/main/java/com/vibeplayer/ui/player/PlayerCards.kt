@@ -27,9 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,6 +37,7 @@ import com.vibeplayer.playback.PlaybackService
 import com.vibeplayer.playback.ResumeInfo
 import com.vibeplayer.playback.UpNext
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.ui.common.tag
 import kotlinx.coroutines.delay
 
 /** How long the resume chip stays after a file opened at its saved position. */
@@ -100,7 +99,7 @@ fun UpNextCard(upNext: UpNext?, onPlayNow: () -> Unit, onCancel: () -> Unit, mod
                 .clip(CardShape)
                 .background(CardBackground)
                 .border(1.dp, CardBorder, CardShape)
-                .semantics { contentDescription = "up_next"; testTag = "up_next" }
+                .semantics { tag("up_next") }
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -141,7 +140,7 @@ private fun CardButton(
             .clip(RoundedCornerShape(8.dp))
             .background(if (accent) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.15f))
             .clickable(onClick = onClick)
-            .semantics { contentDescription = tag; testTag = tag }
+            .semantics { tag(tag) }
             .padding(horizontal = 12.dp, vertical = 7.dp)
     ) {
         if (icon != null) VibeIcon(icon, size = 16.dp, tint = color)

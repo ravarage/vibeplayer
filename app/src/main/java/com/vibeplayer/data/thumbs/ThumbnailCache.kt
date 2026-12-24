@@ -15,12 +15,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import com.vibeplayer.player.Log
+import com.vibeplayer.ui.common.tag
 import java.util.Collections
 import java.util.LinkedHashSet
 import kotlinx.coroutines.Dispatchers
@@ -308,14 +307,11 @@ fun AsyncThumbnail(
         val thumbTag = "thumb_$name"
         Image(
             bitmap = currentBitmap.asImageBitmap(),
-            contentDescription = thumbTag,
+            contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = modifier
                 .fillMaxSize()
-                .semantics {
-                    contentDescription = thumbTag
-                    testTag = thumbTag
-                }
+                .semantics { tag(thumbTag) }
         )
     } else {
         placeholder()

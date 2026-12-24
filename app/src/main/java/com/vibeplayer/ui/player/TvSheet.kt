@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -32,6 +31,7 @@ import com.vibeplayer.net.Dlna
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.TvCast
 import com.vibeplayer.playback.TvService
+import com.vibeplayer.ui.common.tag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -100,7 +100,7 @@ fun TvPanel(
         }
         items(tvs, key = { it.controlUrl }) { tv ->
             TrackRow(title = tv.name, subtitle = "Tap to play there", isSelected = false, onClick = { onPlay(tv) }, icon = R.drawable.ic_live_tv,
-                modifier = Modifier.semantics { testTag = "tv_${tv.name}" })
+                modifier = Modifier.semantics { tag("tv_${tv.name}") })
         }
         if (tvs.isNotEmpty()) item { PanelSectionLabel("The TV plays the file by itself, so it must know the format. Shaders and picture settings stay here.") }
     }
@@ -114,7 +114,7 @@ private fun TvControls(status: TvCast.Status, onStop: () -> Unit, onSetPlaying: 
     TrackRow(title = status.video.title, subtitle = if (status.started) "On ${status.tv.name}" else "Starting on ${status.tv.name}", isSelected = false, onClick = {}, icon = R.drawable.ic_live_tv, titleLines = 2)
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PanelSlider(
-            value = position.toFloat(), onValueChange = { dragged = it }, valueRange = 0f..maxOf(status.durationMs, position, 1L).toFloat(), modifier = Modifier.weight(1f),
+            value = position.toFloat(), spoken = "Position", onValueChange = { dragged = it }, valueRange = 0f..maxOf(status.durationMs, position, 1L).toFloat(), modifier = Modifier.weight(1f),
             onValueChangeFinished = {
                 dragged?.let { onSeek(it.toLong()) }
                 dragged = null

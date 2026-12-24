@@ -12,13 +12,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.vibeplayer.R
 import com.vibeplayer.ui.common.IconAction
+import com.vibeplayer.ui.common.tag
 
 /** Search box for a top bar title slot; focused (keyboard up) when it appears. */
 @Composable
@@ -50,9 +49,6 @@ fun SearchField(
         modifier = modifier
             .fillMaxWidth()
             .focusRequester(focus)
-            .semantics {
-                contentDescription = "search_field"
-                testTag = "search_field"
-            }
+            .semantics { tag("search_field", "Search") }
     )
 }

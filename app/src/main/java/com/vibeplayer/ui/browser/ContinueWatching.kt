@@ -18,9 +18,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -29,6 +27,7 @@ import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.media.VideoItem
 import com.vibeplayer.data.thumbs.ThumbnailCache
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.ui.common.tag
 
 @Immutable
 data class ContinueWatchingItem(
@@ -59,10 +58,7 @@ fun ContinueWatchingCard(
         modifier = modifier
             .width(208.dp)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .semantics {
-                contentDescription = "continue_${item.video.displayName}"
-                testTag = "continue_${item.video.displayName}"
-            }
+            .semantics { tag("continue_${item.video.displayName}") }
     ) {
         Box(contentAlignment = Alignment.Center) {
             VideoThumb(
