@@ -10,9 +10,12 @@ object Dlna {
     const val SSDP_PORT = 1900
     const val MEDIA_SERVER = "urn:schemas-upnp-org:device:MediaServer:1"
     const val CONTENT_DIRECTORY = "urn:schemas-upnp-org:service:ContentDirectory:1"
+    /** A device that plays what it is told to: TVs, TV boxes, Kodi ([TvRemote]). */
+    const val MEDIA_RENDERER = "urn:schemas-upnp-org:device:MediaRenderer:1"
+    const val AV_TRANSPORT = "urn:schemas-upnp-org:service:AVTransport:1"
 
-    fun searchRequest(mx: Int = 2): String =
-        "M-SEARCH * HTTP/1.1\r\nHOST: $SSDP_HOST:$SSDP_PORT\r\nMAN: \"ssdp:discover\"\r\nMX: $mx\r\nST: $MEDIA_SERVER\r\n\r\n"
+    fun searchRequest(device: String = MEDIA_SERVER, mx: Int = 2): String =
+        "M-SEARCH * HTTP/1.1\r\nHOST: $SSDP_HOST:$SSDP_PORT\r\nMAN: \"ssdp:discover\"\r\nMX: $mx\r\nST: $device\r\n\r\n"
 
     /** The LOCATION (device description URL) of an SSDP reply, or null. */
     fun location(reply: String): String? = reply.lineSequence()
@@ -21,19 +24,27 @@ object Dlna {
 
     data class Server(val name: String, val location: String, val controlUrl: String)
 
-    /** Name and ContentDirectory control URL from a device description. */
-    fun describe(xml: String, location: String): Server? {
+    /** Name and control URL of [service] from a device description. */
+    fun describe(xml: String, location: String, service: String = CONTENT_DIRECTORY): Server? {
         val root = Xml.parse(xml) ?: return null
         val base = Xml.text(root, "URLBase")?.ifBlank { null } ?: location
         val name = Xml.all(root, "friendlyName").firstOrNull()?.textContent?.trim() ?: return null
-        val service = Xml.all(root, "service").firstOrNull { Xml.text(it, "serviceType")?.startsWith("urn:schemas-upnp-org:service:ContentDirectory:") == true }
+        val found = Xml.all(root, "service").firstOrNull { Xml.text(it, "serviceType")?.startsWith(service.dropLast(1)) == true }
             ?: return null
-        val control = Xml.text(service, "controlURL") ?: return null
+        val control = Xml.text(found, "controlURL") ?: return null
         return Server(name, location, M3u.resolve(control, base))
     }
 
-    fun browseBody(objectId: String, start: Int, count: Int): String = """<?xml version="1.0" encoding="utf-8"?>
-<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:Browse xmlns:u="$CONTENT_DIRECTORY"><ObjectID>${escape(objectId)}</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>*</Filter><StartingIndex>$start</StartingIndex><RequestedCount>$count</RequestedCount><SortCriteria></SortCriteria></u:Browse></s:Body></s:Envelope>"""
+    fun browseBody(objectId: String, start: Int, count: Int): String = soap(
+        CONTENT_DIRECTORY, "Browse", "ObjectID" to objectId, "BrowseFlag" to "BrowseDirectChildren", "Filter" to "*",
+        "StartingIndex" to "$start", "RequestedCount" to "$count", "SortCriteria" to ""
+    )
+
+    /** The body of a call of [action]; the arguments in the order of the service's description. */
+    fun soap(service: String, action: String, vararg arguments: Pair<String, String>): String =
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+            "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>" +
+            "<u:$action xmlns:u=\"$service\">" + arguments.joinToString("") { (k, v) -> "<$k>${escape(v)}</$k>" } + "</u:$action></s:Body></s:Envelope>"
 
     data class Page(val entries: List<RemoteEntry>, val returned: Int, val total: Int)
 
@@ -70,5 +81,5 @@ object Dlna {
         return out
     }
 
-    private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    internal fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 }

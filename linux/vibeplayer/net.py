@@ -164,15 +164,20 @@ def _find(element, name):
     return next((e for e in element.iter() if _tag(e) == name), None)
 
 
-def _text(element, name):
+def text_of(element, name):
     found = _find(element, name)
     return (found.text or "").strip() if found is not None else ""
 
 
-def discover(seconds=3):
+def discover():
     """[(name, description address)] of the media servers that answer on this network."""
+    return [(name, place) for name, place, _ in search("urn:schemas-upnp-org:device:MediaServer:1", CONTENT_DIRECTORY)]
+
+
+def search(device, service, seconds=3):
+    """[(name, description address, control address)] of the devices of this kind."""
     query = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\n"
-             "ST: urn:schemas-upnp-org:device:MediaServer:1\r\n\r\n").encode()
+             f"ST: {device}\r\n\r\n").encode()
     places = []
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(seconds)
@@ -187,18 +192,19 @@ def discover(seconds=3):
     out = []
     for place in places:
         try:
-            out.append((describe(fetch(place), place)[0], place))
+            name, control = describe(fetch(place), place, service)
+            out.append((name, place, control))
         except (OSError, ValueError, ET.ParseError):
             pass
     return out
 
 
-def describe(xml, location):
-    """(name, control address) from a device description."""
+def describe(xml, location, kind=CONTENT_DIRECTORY):
+    """(name, control address) from a device description. [kind] may end with its version, which is not compared."""
     root = ET.fromstring(xml)
     for service in root.iter():
-        if _tag(service) == "service" and _text(service, "serviceType").startswith(CONTENT_DIRECTORY):
-            return _text(root, "friendlyName"), urljoin(_text(root, "URLBase") or location, _text(service, "controlURL"))
+        if _tag(service) == "service" and text_of(service, "serviceType").startswith(kind.rstrip("0123456789")):
+            return text_of(root, "friendlyName"), urljoin(text_of(root, "URLBase") or location, text_of(service, "controlURL"))
     raise ValueError("this device shares no media")
 
 
@@ -206,19 +212,19 @@ def parse_browse(soap):
     """(entries, returned, total) of a Browse reply, whose Result is a DIDL-Lite document as text."""
     reply = ET.fromstring(soap)
     out = []
-    didl = _text(reply, "Result")
+    didl = text_of(reply, "Result")
     for e in ET.fromstring(didl) if didl else ():
         if _tag(e) == "container":
-            out.append(Entry(_text(e, "title") or e.get("id", ""), e.get("id", ""), folder=True))
+            out.append(Entry(text_of(e, "title") or e.get("id", ""), e.get("id", ""), folder=True))
         elif _tag(e) == "item":
             places = [r for r in e if _tag(r) == "res" and (r.text or "").strip()]
             video = next((r for r in places if ((r.get("protocolInfo") or "").split(":") + ["", "", ""])[2].startswith("video/")), None)
-            if video is None and places and _text(e, "class").startswith("object.item.videoItem"):
+            if video is None and places and text_of(e, "class").startswith("object.item.videoItem"):
                 video = places[0]
             if video is not None and is_link(video.text.strip()):
                 size = video.get("size") or ""
-                out.append(Entry(_text(e, "title"), e.get("id", ""), play=video.text.strip(), size=int(size) if size.isdecimal() else 0))
-    return out, int(_text(reply, "NumberReturned") or 0), int(_text(reply, "TotalMatches") or 0)
+                out.append(Entry(text_of(e, "title"), e.get("id", ""), play=video.text.strip(), size=int(size) if size.isdecimal() else 0))
+    return out, int(text_of(reply, "NumberReturned") or 0), int(text_of(reply, "TotalMatches") or 0)
 
 
 def browse_dlna(location, folder, limit=5000):

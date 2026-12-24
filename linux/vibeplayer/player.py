@@ -7,7 +7,7 @@ import time
 import mpv
 from gi.repository import GLib, GObject, Gtk
 
-from . import crashguard, jellyfin, net, policy, sound, tracks
+from . import crashguard, hardware, jellyfin, net, policy, sound, tracks
 from .crashguard import CrashGuard
 
 _GL_DRAW_FRAMEBUFFER_BINDING = 0x8CA6
@@ -109,6 +109,7 @@ class Player(Gtk.GLArea):
 
     def open(self, path, start=0, agent="", referrer=""):
         self.path = path
+        self.source = agent, referrer
         self.case = None
         self._forced = None
         self.failure = None
@@ -356,7 +357,7 @@ class Player(Gtk.GLArea):
         else:
             self.guard.begin(codec)
         # A codec the user keeps in software is taken off the list, so it holds for links as well.
-        self.mpv["hwdec-codecs"] = ",".join(["mpeg2video", "vc1"] + [c for c in ("h264", "hevc", "vp9", "av1", "vp8") if c not in self.store.software])
+        self.mpv["hwdec-codecs"] = ",".join(["vc1"] + [c for c in hardware.CODECS if self.store.decoder_for(c) != policy.SOFTWARE])
         self.mpv.hwdec = "no" if way == policy.SOFTWARE else self.hwdec
 
     def _watch_start(self):

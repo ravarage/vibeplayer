@@ -4,7 +4,7 @@ import os
 import tempfile
 import time
 
-from . import policy, sound
+from . import hardware, policy, sound
 from .policy import Sample
 
 MAX_FILES = 1000
@@ -71,6 +71,9 @@ class Store:
                 "samples": {k: [s.frames, s.drops] for k, s in self.samples.items()}}
 
     def decoder_for(self, codec):
+        """For the old formats COPY is the choice of the hardware, as in the Android app."""
+        if codec in hardware.OLD:
+            return policy.COPY if codec in self.copied else policy.SOFTWARE
         return policy.SOFTWARE if codec in self.software else policy.COPY if codec in self.copied else policy.HARDWARE
 
     def choose_decoder(self, codec, choice):

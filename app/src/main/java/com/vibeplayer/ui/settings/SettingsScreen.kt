@@ -281,8 +281,31 @@ private fun DecodersGroup(settings: AppSettings, onUpdate: Update) {
                         when (it) {
                             DecoderChoice.AUTO -> "Smoothest and saves battery. Videos it cannot decode still use software"
                             DecoderChoice.COPY -> "For a green, broken or black picture with Hardware. Needs a little more battery; not for 4K"
+                            DecoderChoice.DIRECT -> "Saves battery, and the phone shows HDR its own way. Subtitles are plain text; not with shaders or picture settings"
                             DecoderChoice.SOFTWARE -> "The processor decodes. Needs more battery; for videos the hardware shows wrongly"
                         }
+                    },
+                    onSelect = { choice -> onUpdate { it.withDecoder(format, choice) } }
+                )
+            }
+        }
+        DevicePolicy.OLD_FORMATS.forEach { format ->
+            val name = decoderName(format)
+            val hardware = phone.decoders[format]
+            if (hardware == null) {
+                SettingsClickableRow(
+                    title = "$name decoder", value = "Software",
+                    description = "This phone has no hardware decoder for $name", enabled = false, onClick = {}
+                )
+            } else {
+                SettingsChoiceRow(
+                    title = "$name decoder", options = listOf(DecoderChoice.AUTO, DecoderChoice.COPY),
+                    selected = settings.decoderFor(format).takeIf { it == DecoderChoice.COPY } ?: DecoderChoice.AUTO,
+                    label = { if (it == DecoderChoice.COPY) "Hardware" else "Software" },
+                    description = "Old format, easy for the processor. Hardware: up to ${hardware.maxWidth}x${hardware.maxHeight}",
+                    optionDescription = {
+                        if (it == DecoderChoice.COPY) "May save battery. Go back to Software if the picture is broken"
+                        else "Plays everything correctly"
                     },
                     onSelect = { choice -> onUpdate { it.withDecoder(format, choice) } }
                 )
@@ -305,6 +328,8 @@ private fun DecodersGroup(settings: AppSettings, onUpdate: Update) {
 private fun decoderName(format: VideoFormat): String = when (format) {
     VideoFormat.H264_8BIT -> "H.264"
     VideoFormat.HEVC -> "HEVC"
+    VideoFormat.MPEG2 -> "MPEG-2"
+    VideoFormat.MPEG4 -> "MPEG-4"
     else -> format.formatKey.uppercase()
 }
 

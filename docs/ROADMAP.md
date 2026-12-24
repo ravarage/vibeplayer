@@ -86,7 +86,7 @@ With the phone at hand, after the checks above:
   rejects the Anime4K passes.
 - Anime4K A and B drop about 13 frames/s on 1080p even on Vulkan (GPU-bound, P8-04); the lighter presets are
   smooth.
-- With renderer set to Vulkan, 4K clips keep copy-back and drop frames (needed for experimental HDR output);
+- With renderer set to Vulkan, 4K clips dropped frames because of copy-back. Since P35 the frames go straight to Vulkan; not measured yet.
   Auto and OpenGL ES play them smoothly.
 - Subtitle files next to a video load automatically only from folders granted in Settings > Subtitles > Subtitle folders
   (the app may only read videos on its own).
@@ -98,19 +98,15 @@ With the phone at hand, after the checks above:
 
 Hardware techniques looked at 2026-12-23 and left out:
 
-- Vulkan Video decoding (FFmpeg's `vulkan` hwdec): needs FFmpeg built with Vulkan and a driver with the video extensions, which the
-  reference phone's does not promise. MediaCodec reaches the same decoder block on every phone.
-- Zero-copy MediaCodec frames on Vulkan: mpv 0.42 has the AImageReader path for OpenGL ES only.
-- MediaCodec for VP8, MPEG-2, MPEG-4 and VC-1: small, old formats that software decodes with a few percent of the CPU, and their
-  hardware decoders are often missing or faulty.
-- `mediacodec_embed` (the display hardware shows the frames, the GPU sleeps): saves power but cannot draw subtitles.
+- Vulkan Video decoding (FFmpeg's `vulkan` hwdec): looked at again 2026-12-24. No sign that Android drivers offer the video extensions, and
+  MediaCodec reaches the same decoder block on every phone. FFmpeg stays built without Vulkan.
+- Waiting for the decoder's fence on OpenGL ES (the same fork as below has it, against tearing): it changes the way the 778G plays HEVC, so it
+  needs a measurement there first.
 
 Network playback (links, SFTP, SMB, FTP, WebDAV, DLNA as a client, M3U / IPTV) is in scope since 2026-10-21 (P13).
-Casting (Chromecast, DLNA send-to-TV) stays a non-goal (SPEC.md), decided with the owner 2026-10-20: on a TV the TV decodes
-and renders, so styled ASS, the shaders and the tuned decoding do not apply; the Google Cast library is closed
-source, which clashes with the GPL build; and the app cannot transcode (encoders are disabled). For the TV, use
-Android's screen cast (mirrors the player as it looks, ASS and shaders included). DLNA "send to TV" would be the
-clean option if ever wanted, for files the TV plays itself.
+Playing on a DLNA TV is in since 2026-12-24 (P36, asked for by the owner). Chromecast stays out: the Google Cast library is closed
+source, which clashes with the GPL build. For styled subtitles and shaders on the TV, use Android's screen cast, which mirrors the player.
+Ideas for later: a separate subtitle file sent along (each TV brand has its own way), and asking the TV first which formats it knows.
 
 - An LGPL build option without GPL-only FFmpeg components.
 - Testing on more devices (hardware AV1 and per-phone choices are in since P15, untested on other phones).
@@ -119,5 +115,5 @@ clean option if ever wanted, for files the TV plays itself.
 
 The rest became P10-01..10. ADPF hints (P10-06) are closed on this phone, which does not support them.
 
-- FFmpeg MediaCodec wrapper patch: set `priority=0` and `frame-rate`, then check whether the 2x operating-rate hint can be
-  lowered for the same zero drops at less power. Needs a battery A/B.
+- FFmpeg MediaCodec wrapper patch: built in and used on other phones since P34. Left for the 778G: a battery A/B whether `frame_rate` and
+  `priority=0` allow a lower operating-rate hint with the same zero drops (options in ARCHITECTURE.md, "Frame rate and priority").

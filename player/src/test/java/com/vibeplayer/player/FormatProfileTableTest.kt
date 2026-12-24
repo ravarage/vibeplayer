@@ -235,11 +235,11 @@ class FormatProfileTableTest {
     }
 
     @Test
-    fun `a forced vulkan renderer keeps copy-back for 4K`() {
+    fun `a forced vulkan renderer gets the frames directly for 4K`() {
         val resolved = FormatProfileTable.resolve(
             VideoFormat.HEVC, PlaybackMode.QUALITY, RendererSetting.VULKAN, isVulkanAvailableForFormat = true, clip = clip4k
         )
-        assertEquals(DecodeMode.MEDIACODEC_COPY, resolved.decodeMode)
+        assertEquals(DecodeMode.MEDIACODEC_VULKAN, resolved.decodeMode)
         assertEquals(Renderer.VULKAN, resolved.renderer)
     }
 

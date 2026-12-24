@@ -8,7 +8,8 @@ this project's build. The task named next to it verifies it and replaces the tex
 native/
   fetch.sh            clone mpv-android at the pinned commit into native/mpv-android (gitignored)
   build.sh            wrap the buildscripts: arm64 only, flags, copy .so into player/src/main/jniLibs
-  patches/            patches applied to buildscripts (FFmpeg configure trim, flags)
+  patches/            patches applied to buildscripts (FFmpeg configure trim, flags); patches/ffmpeg/ and patches/mpv/ to those sources
+  check_api.py        fails the build when a library needs a function that Android 8 lacks
 app/                  :app    Compose UI, navigation, data layer, service
 player/               :player Kotlin engine API + JNI bridge (C) + prebuilt .so (gitignored)
 baselineprofile/      :baselineprofile (added in P7)
@@ -39,7 +40,7 @@ Application id and base package: `com.vibeplayer`.
   data.prefs       DataStore settings
   data.subs        subtitle files: encodings, the ones next to a video
   data.backup      backup and restore
-  net              P13: SFTP, SMB, FTP, WebDAV, HTTP, DLNA, M3U, Jellyfin; NetFileProvider hands files to mpv
+  net              P13: SFTP, SMB, FTP, WebDAV, HTTP, DLNA, M3U, Jellyfin; NetFileProvider hands files to mpv; TvRemote, FileServer, TvCast: a DLNA TV
   playback         PlaybackService (P5), MediaSession, queue, format detection, device profile and tuning (P15)
   diagnostics, profiling   how the app ended, ProfilingManager triggers (debug builds)
 ```
@@ -195,6 +196,19 @@ Shipped table (driver `c0b92d25178c8b21`, P6-08, unplugged, 60 s per row):
 | AV1 (any) | dav1d software, all cores (`no`) | Vulkan | `gpu` | GLES `gpu`, software | Fewest drops: 362 vs 385 (gpu-next) and 918 (GLES) |
 | other (network, unknown) | copy-back (`mediacodec-copy`) | OpenGL ES | `gpu` | (same) | Not measured (P15; software before). mpv uses the hardware decoder if the codec has one; above 1440p the engine switches to zero-copy once the size is known |
 
+**Frame rate and priority (P34).** `native/patches/ffmpeg/0001` adds the decoder options `frame_rate` and `priority` to FFmpeg's MediaCodec
+wrapper. Phones other than the reference chip get both next to `operating_rate` (`OperatingRate.loadOption`), as Android's own players set them.
+On the reference chip they wait for a battery test: `mpv_opts 'vd-lavc-o=operating_rate=60,frame_rate=24,priority=0'` against the default.
+
+**Frames straight to Vulkan (P35).** `native/patches/mpv/0001` adds `hwdec_aimagereader_vk`: the decoder draws into an AImageReader and each
+buffer is imported as a Vulkan image. Where the driver names the format (NV12, P010) mpv reads the planes; otherwise a small compute pass turns
+them into RGB first. `DecodeMode.MEDIACODEC_VULKAN` is `hwdec=mediacodec,mediacodec-copy`, so a driver without the import copies as before. Used
+with renderer Vulkan chosen by hand above 1440p, and as a trial on phones other than the reference chip. Everything else on Vulkan still copies.
+
+**Old formats (P34).** VP8, MPEG-2 and MPEG-4 (`DevicePolicy.OLD_FORMATS`) have built-in rows with software decoding. Choosing the hardware in the
+settings is stored as `DecoderChoice.COPY`; only then their codec is added to `hwdec-codecs`, so links and files nobody chose for stay in software.
+The Linux app has the same rule (`hardware.OLD`).
+
 **MediaCodec operating-rate hint (P6-08 fix, decision 2026-10-15).** FFmpeg's MediaCodec wrapper sets neither
 `frame-rate` nor `operating-rate`, so the vendor codec chooses its own clocks; for HEVC Main10 4K 60 fps that
 was far below real time as mpv drives it (1027 VO drops in 25 s), and `vd-lavc-o=operating_rate=120` removed
@@ -226,7 +240,8 @@ first, decided by the pure `OperatingRate.mediaCodecOpens` from the values **on 
 requested profile): `hwdec` last set on the handle (option table at init, `setHwdec` from the `force_hwdec`
 extra, B-08 `hwdec=no`), the codec on `hwdec-codecs` (mirror of `hwdec_codec_allowed`, vd_lavc.c:443; the app
 sets `h264,hevc,vp9`, and `av1` only where the phone has a decoder), a format with a MediaCodec decoder (not Hi10P, not `other`), and not
-zero-copy `mediacodec` on Vulkan (no AImageReader interop: "Could not create device", software). What is left: an
+plain `mediacodec` on Vulkan (a driver without the P35 import: "Could not create device", software; `MEDIACODEC_VULKAN` names the copying
+decoder too, so it gets the hint). What is left: an
 in-file MediaCodec failure (configure/start error, decode errors during probing) still falls back to software,
 and that software context logs the line once per open; the line is kept as the visible sign of that fallback.
 A debug `mpv_opts`
@@ -234,7 +249,7 @@ that sets `vd-lavc-o` disables the per-file hint (device A/B baseline: `vd-lavc-
 FFmpeg treats as unspecified). Cost: the hint raises decoder clocks (+9 points app CPU in the A/B); the
 battery cost on battery power is not measured yet (TASKS.md P6-08).
 
-Zero-copy needs OpenGL ES (mpv's `hwdec_aimagereader` refuses a non-GL renderer), so a zero-copy row forced onto Vulkan (renderer setting Vulkan) uses copy-back. The P6-08 section does not record the runner mode; copy-back rows most likely ran with the runner's default `mode=quality` (no `profile=fast`). Efficient mode keeps `profile=fast`, so the H.264 Vulkan row in efficient mode is that configuration plus `profile=fast` (cheaper; to be confirmed by the device pass).
+A zero-copy row forced onto Vulkan (renderer setting Vulkan) uses copy-back up to 1440p and the direct Vulkan way above it (P35). The P6-08 section does not record the runner mode; copy-back rows most likely ran with the runner's default `mode=quality` (no `profile=fast`). Efficient mode keeps `profile=fast`, so the H.264 Vulkan row in efficient mode is that configuration plus `profile=fast` (cheaper; to be confirmed by the device pass).
 
 - **Quality mode override**: Overrides the renderer column with `gpu-next` on Vulkan (else GLES) and copy-back for hardware formats; the table only drives efficient mode.
 - **Copy-back size limit** (2026-10-23): with renderer Auto or OpenGL ES, a copy-back decode of a clip above 2560x1440
@@ -395,6 +410,22 @@ _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `en
   report is not repeated. A mark removed on another device has no time there, so this phone's own note stays.
 - `NetPictures` puts posters and frames through the library's `ThumbnailCache`; failures are not kept on disk. Frames come from
   Android's retriever only, so a format it cannot read keeps its icon. Linux: `jellyfin.py`, `thumb.py`, passwords in the keyring (libsecret).
+
+## Playing on a TV (P36)
+`TvRemote` steers a DLNA MediaRenderer (AVTransport over SOAP), `FileServer` hands it the one open file over HTTP with byte ranges, `TvCast` runs
+both and follows the TV's position once a second; `TvService` (foreground, mediaPlayback) keeps that alive with the app closed. The file server
+listens only while a TV plays, only on the address towards the TV, and only answers for a path with 128 random bits. The file is read
+through `RandomReader`, so SFTP, SMB, FTP and signed-in web sources pass through the phone and no password leaves it. A stream without a size is
+fetched by the TV itself, and refused when its address or headers hold a sign-in. A TV can seek only once it plays, so the start position is sent
+then. `PlaybackService` does not stop itself meanwhile, so that it can save where the TV stopped. Linux: `tv.py`, the same rules; the window hides
+instead of closing while a TV plays.
+
+## Straight to the screen (P37)
+`DecoderChoice.DIRECT` is path A of the table above, off by default and by the user's choice only, in Efficient mode and for videos the hardware decodes.
+The surface then holds the bare video, so the app does what mpv's renderer did: `VideoSurface` gives the surface the shape, zoom and position of
+the picture (`DirectOutput.place`), and `PlainSubtitles` draws mpv's `sub-text` and `secondary-sub-text` without their styles. Whatever else needs the
+graphics chip (`DirectOutput.problem`) goes back to path B for this file through `PlayerEngine.checkDirect`, with a message.
+Not in the Linux app: there mpv always draws into the app's own OpenGL area.
 
 ## Data layer
 - **MediaStore** (`data.media`): query `MediaStore.Video.Media` (id, data path, bucket id/name,

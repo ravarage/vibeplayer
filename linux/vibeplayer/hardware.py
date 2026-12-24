@@ -5,12 +5,15 @@ import glob
 import os
 from dataclasses import dataclass
 
-CODECS = {"h264": "H.264", "hevc": "HEVC", "vp9": "VP9", "av1": "AV1", "vp8": "VP8"}
+CODECS = {"h264": "H.264", "hevc": "HEVC", "vp9": "VP9", "av1": "AV1", "vp8": "VP8",
+          "mpeg2video": "MPEG-2", "mpeg4": "MPEG-4"}
+# Easy for any processor, while the hardware for them is often missing or faulty: software unless the user picks the hardware.
+OLD = ("vp8", "mpeg2video", "mpeg4")
 
 # Coded formats of videodev2.h: complete streams ("stateful", Qualcomm Venus) and parsed frames ("stateless",
 # Hantro, Rockchip, MediaTek, Allwinner). mpv reaches the two through different decoders.
-STATEFUL = {b"H264": "h264", b"HEVC": "hevc", b"VP90": "vp9", b"AV01": "av1", b"VP80": "vp8"}
-STATELESS = {b"S264": "h264", b"S265": "hevc", b"VP9F": "vp9", b"AV1F": "av1", b"VP8F": "vp8"}
+STATEFUL = {b"H264": "h264", b"HEVC": "hevc", b"VP90": "vp9", b"AV01": "av1", b"VP80": "vp8", b"MPG2": "mpeg2video", b"MPG4": "mpeg4"}
+STATELESS = {b"S264": "h264", b"S265": "hevc", b"VP9F": "vp9", b"AV1F": "av1", b"VP8F": "vp8", b"MG2S": "mpeg2video"}
 
 _CAP_M2M = 0x4000 | 0x8000
 _CAP_DEVICE_CAPS = 0x80000000

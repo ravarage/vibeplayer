@@ -65,13 +65,14 @@ Added at the owner's request on 2026-10-21; it was a non-goal until then.
 - Next / previous, Up next and subtitles next to a video work within the network folder or channel list.
 - Permissions: INTERNET, and Android 17's ACCESS_LOCAL_NETWORK for the home network (asked on the Network
   screen). The app sends nothing anywhere unless a network source or link is opened.
-- Not included: casting to a TV, EPG / TV guide, recording, transcoding, cloud accounts.
+- **Play on a TV** (owner's decision 2026-12-24, a non-goal before): the open video plays on a DLNA TV or box in the same Wi-Fi, from the same
+  place, and goes on here from where the TV stopped. The TV plays the file itself: no shaders, and only formats it knows.
+- Not included: Chromecast, EPG / TV guide, recording, transcoding, cloud accounts.
 
 ## Non-goals
 - Tuning by hand for other devices, 32-bit or x86 processors, tablets, TV, Play Store release, localisation, accessibility polish.
-- Casting to a TV or another device (the TV would decode and render: no ASS styling, shaders or tuned
-  decoding), audio-only library, online subtitle download, EPG / recording. (Network streaming, DLNA as a
-  client and M3U playlists moved into scope as P13.)
+- Chromecast (its library is closed source, which the GPL build cannot include), audio-only library, online subtitle download, EPG / recording. (Network streaming, DLNA as a
+  client and M3U playlists moved into scope as P13, playing on a DLNA TV as P36.)
 - Screenshots and any transcoding (FFmpeg encoders and muxers are disabled).
 - DRM content.
 

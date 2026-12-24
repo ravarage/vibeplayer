@@ -11,7 +11,6 @@ import com.vibeplayer.playback.VulkanDriverCache
 import com.vibeplayer.player.ClipInfo
 import com.vibeplayer.player.DebugMpvOptions
 import com.vibeplayer.player.DecoderChoice
-import com.vibeplayer.player.EfficientPath
 import com.vibeplayer.player.FormatProfileTable
 import com.vibeplayer.player.MemoryBudget
 import com.vibeplayer.player.PlaybackConfig
@@ -88,15 +87,10 @@ internal class PlaybackSetup(private val context: Context, private val engine: (
                 rendererSetting = targetRendererSetting,
                 isVulkanAvailableForFormat = isVulkanAvailable,
                 clip = clip,
-                decoder = decoderFor(format)
+                decoder = if (intent.getStringExtra("decoder")?.lowercase() == "direct") DecoderChoice.DIRECT else decoderFor(format)
             )
         } else null
 
-        val pathArg = intent.getStringExtra("efficient_path") ?: intent.getStringExtra("path_mode")
-        val path = when (pathArg?.lowercase()) {
-            "path_a", "a" -> EfficientPath.PATH_A
-            else -> EfficientPath.PATH_B
-        }
         MemoryBudget.useLegacyCache =
             BuildConfig.DEBUG && intent.getBooleanExtra("legacy_cache", false) // P7-07 A/B
         // Debug-only test hooks (B-08 comparison): renderer probe and mpv log detail.
@@ -151,7 +145,6 @@ internal class PlaybackSetup(private val context: Context, private val engine: (
 
         return PlaybackConfig(
             mode = mode,
-            efficientPath = path,
             renderer = effectiveRenderer,
             voOverride = resolvedProfile?.vo,
             debugMsgLevel = debugMsgLevel,

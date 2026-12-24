@@ -55,7 +55,12 @@ object VideoFormatDetector {
             }
         }
 
-        return VideoFormat.OTHER
+        return when (lowerMime) {
+            "video/x-vnd.on2.vp8" -> VideoFormat.VP8
+            "video/mpeg2" -> VideoFormat.MPEG2
+            "video/mp4v-es" -> VideoFormat.MPEG4
+            else -> VideoFormat.OTHER
+        }
     }
 
     private const val DOLBY_VISION = "video/dolby-vision"

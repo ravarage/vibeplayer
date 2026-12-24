@@ -93,10 +93,17 @@ class OperatingRateTest {
     @Test
     fun `load option and debug override`() {
         assertEquals("vd-lavc-o=operating_rate=120", OperatingRate.loadOption(120))
+        assertEquals("vd-lavc-o=%42%operating_rate=60,frame_rate=24,priority=0", OperatingRate.loadOption(60, fps = 23.976))
         assertNull(OperatingRate.loadOption(null))
         assertNull(OperatingRate.loadOption(0))
         assertNull(OperatingRate.loadOption(120, mapOf("vd-lavc-o" to "operating_rate=0")))
         assertEquals("vd-lavc-o=operating_rate=60", OperatingRate.loadOption(60, mapOf("vd-queue-enable" to "yes")))
+    }
+
+    @Test
+    fun `the direct way on vulkan gets the hint too`() {
+        assertEquals(60, OperatingRate.hint(OperatingRatePolicy.AUTO, DecodeMode.MEDIACODEC_VULKAN.hwdec, ClipInfo(VideoFormat.HEVC, 24.0), "hevc", "vulkan"))
+        assertNull(OperatingRate.hint(OperatingRatePolicy.AUTO, "mediacodec", ClipInfo(VideoFormat.HEVC, 24.0), "hevc", "vulkan"))
     }
 
     @Test

@@ -13,11 +13,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vibeplayer.player.DirectOutput
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.SurfaceFrameRateHelper
 
@@ -146,6 +149,8 @@ fun VideoSurface(
     // Surface stays connected to that handle's video output.
     val surfaceEpoch by playerEngine.surfaceEpoch.collectAsStateWithLifecycle()
     val playerState by playerEngine.state.collectAsStateWithLifecycle()
+    // Read while placing the picture only: a pinch does not compose anything again.
+    val zoomArea = playerEngine.zoomArea.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val controller = remember(surfaceEpoch) { VideoSurfaceFrameRateController() }
@@ -211,7 +216,16 @@ fun VideoSurface(
             update = {
                 controller.applyDecision("stateUpdate")
             },
-            modifier = modifier.fillMaxSize()
+            // The graphics chip places the picture on a surface as large as the screen; the decoder alone fills whatever it gets.
+            modifier = modifier.fillMaxSize().layout { measurable, screen ->
+                val (left, top, width, height) = if (playerState.direct) {
+                    DirectOutput.place(playerState.aspect, playerState.videoWidth, playerState.videoHeight, screen.maxWidth, screen.maxHeight, zoomArea.value)
+                } else {
+                    listOf(0, 0, screen.maxWidth, screen.maxHeight)
+                }
+                val view = measurable.measure(Constraints.fixed(width, height))
+                layout(screen.maxWidth, screen.maxHeight) { view.place(left, top) }
+            }
         )
     }
 }

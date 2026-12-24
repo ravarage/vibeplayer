@@ -222,7 +222,7 @@ class PlayerEngine(
     /** [leaveCopyBackForLargeVideo] changed this handle's decoder for the current file only. Command thread. */
     private var movedToZeroCopy = false
     /** The deinterlacer needs frames in memory: hwdec went from zero-copy to copy-back for this file. */
-    private var copiedForDeinterlace = false
+    private var directBeforeDeinterlace: String? = null
     /** [load]'s choice for the file it opens. Command thread. */
     private var rememberedDeinterlace = false
     private val watchdog: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
@@ -507,6 +507,8 @@ class PlayerEngine(
         const val REPLY_CHAPTER = 16L
         const val REPLY_CHAPTER_COUNT = 17L
         const val REPLY_ROTATE = 18L
+        const val REPLY_SUB_TEXT = 19L
+        const val REPLY_SECOND_SUB_TEXT = 20L
     }
 
     private val eventCallback = object : MpvNative.EventCallback {
@@ -615,8 +617,11 @@ class PlayerEngine(
                     rawVideoHeight = (value as? Number)?.toInt() ?: 0
                     publishVideoSize()
                 }
+                "sub-text" -> _plainSubtitles.update { it.copy(first = (value as? String).orEmpty()) }
+                "secondary-sub-text" -> _plainSubtitles.update { it.copy(second = (value as? String).orEmpty()) }
                 "video-out-params/rotate" -> {
                     videoRotate = (value as? Number)?.toInt() ?: 0
+                    checkDirect()
                     publishVideoSize()
                 }
                 "aid" -> {
@@ -636,6 +641,7 @@ class PlayerEngine(
                     }
                     _state.update { it.copy(selectedSubTrackId = sid) }
                     tracks.update()
+                    checkDirect()
                 }
                 "video-params/gamma" -> {
                     hdrMpvGamma = value as? String
@@ -675,6 +681,7 @@ class PlayerEngine(
                     // An error of the video before may have arrived after this one was asked for.
                     _state.update { if (it.opening || it.error != null) it.copy(opening = false, error = null) else it }
                     scheduleFallbackCheck()
+                    checkDirect(playing = true)
                 }
                 MpvEvent.END_FILE -> {
                     logStats()
@@ -1018,7 +1025,7 @@ class PlayerEngine(
                     ?: (playbackConfig.getOptionTable()["gpu-api"] ?: if (playbackConfig.mode == PlaybackMode.QUALITY) "opengl" else "none")
                 val gpuContext = MpvNative.getPropertyString(handle, "gpu-context")
                     ?: (playbackConfig.getOptionTable()["gpu-context"] ?: "none")
-                val modeStr = "${playbackConfig.mode} (${if (playbackConfig.mode == PlaybackMode.EFFICIENT) playbackConfig.efficientPath else playbackConfig.renderer})"
+                val modeStr = "${playbackConfig.mode} (${playbackConfig.vo})"
                 val rendererInUse = playbackConfig.renderer.name
                 // P12-09: what is decoded and how it is shown, for the overlay.
                 val pixfmt = MpvNative.getPropertyString(handle, "video-params/hw-pixelformat")
@@ -1115,13 +1122,14 @@ class PlayerEngine(
         handleHwdec = optionTable["hwdec"]
         handleHwdecCodecs = optionTable["hwdec-codecs"]
         movedToZeroCopy = false
-        copiedForDeinterlace = false
+        directBeforeDeinterlace = null
+        leavingDirect = false
         if (playbackConfig.debugMpvOptions.isNotEmpty()) {
             Log.i("VP", "Debug mpv_opts applied at init: ${playbackConfig.debugMpvOptions}")
         }
 
         val res = MpvNative.initialize(handle)
-        Log.i("VP", "MpvNative.initialize returned $res (vo=${playbackConfig.vo}, path=${playbackConfig.efficientPath}, renderer=${playbackConfig.renderer})")
+        Log.i("VP", "MpvNative.initialize returned $res (vo=${playbackConfig.vo}, renderer=${playbackConfig.renderer})")
 
         val choicesRaw = MpvNative.getPropertyString(handle, "option-info/gpu-api/choices")
         val parsedChoices = RendererResolver.parseGpuApiChoices(choicesRaw)
@@ -1137,6 +1145,7 @@ class PlayerEngine(
         _state.update {
             it.copy(
                 rendererInUse = playbackConfig.renderer.name,
+                direct = playbackConfig.isDirect,
                 lastVulkanError = lastVulkanErrorText,
                 formatProfileRow = currentResolvedConfig?.chosenRowDescription ?: it.formatProfileRow,
                 formatProfileReason = currentResolvedConfig?.reason ?: it.formatProfileReason,
@@ -1161,6 +1170,11 @@ class PlayerEngine(
         MpvNative.observeProperty(handle, REPLY_SID, "sid", MpvFormat.STRING)
         MpvNative.observeProperty(handle, REPLY_CONTAINER_FPS, "container-fps", MpvFormat.DOUBLE)
         MpvNative.observeProperty(handle, REPLY_HDR_GAMMA, "video-params/gamma", MpvFormat.STRING)
+        _plainSubtitles.value = "" to ""
+        if (playbackConfig.isDirect) {
+            MpvNative.observeProperty(handle, REPLY_SUB_TEXT, "sub-text", MpvFormat.STRING)
+            MpvNative.observeProperty(handle, REPLY_SECOND_SUB_TEXT, "secondary-sub-text", MpvFormat.STRING)
+        }
         MpvNative.observeProperty(handle, REPLY_CHAPTER, "chapter", MpvFormat.INT64)
         MpvNative.observeProperty(handle, REPLY_CHAPTER_COUNT, "chapter-list/count", MpvFormat.INT64)
 
@@ -1456,9 +1470,9 @@ class PlayerEngine(
 
             applyShaderPresetInternal()
 
-            if (movedToZeroCopy || copiedForDeinterlace) {
+            if (movedToZeroCopy || directBeforeDeinterlace != null) {
                 movedToZeroCopy = false
-                copiedForDeinterlace = false
+                directBeforeDeinterlace = null
                 playbackConfig.getOptionTable()["hwdec"]?.let {
                     MpvNative.setPropertyString(handle, "hwdec", it)
                     handleHwdec = it
@@ -1498,7 +1512,11 @@ class PlayerEngine(
                 else -> (currentResolvedConfig?.profile?.takeIf { it.format == clipFormat } ?: FormatProfileTable.getProfile(clipFormat)).operatingRate
             }
             val rate = OperatingRate.hint(ratePolicy, hwdecForFile, clip, handleOptions["hwdec-codecs"], handleOptions["gpu-api"])
-            val rateOption = OperatingRate.loadOption(rate, playbackConfig.debugMpvOptions)
+            val rateOption = OperatingRate.loadOption(
+                rate, playbackConfig.debugMpvOptions,
+                // The 778G keeps its measured setup until a battery test there (ROADMAP.md).
+                fps = clip?.fps.takeIf { PlaybackTuning.device?.isReferenceChip == false }
+            )
             if (rateOption != null) {
                 options.add(rateOption)
             } else if (rate != null) {
@@ -1664,6 +1682,7 @@ class PlayerEngine(
             assertCommandThread()
             applyShaderPresetInternal()
         }
+        checkDirect()
     }
 
     // dwidth/dheight (video-out-params) are the frame size before the VO's rotation; a phone clip filmed upright
@@ -2023,6 +2042,35 @@ class PlayerEngine(
         mode to decoder
     }
 
+    private val _plainSubtitles = MutableStateFlow("" to "")
+    /** The subtitle and the second one on the screen now, for the app to draw while the decoder draws the picture ([DecoderChoice.DIRECT]). */
+    val plainSubtitles: StateFlow<Pair<String, String>> = _plainSubtitles.asStateFlow()
+
+    /** Command thread: the way back is on its way already; a new handle starts over. */
+    private var leavingDirect = false
+
+    /** Goes back to the graphics chip when this video needs it; for this file only. */
+    private fun checkDirect(playing: Boolean = false) {
+        if (!playbackConfig.isDirect) return
+        executeCommand {
+            assertCommandThread()
+            if (handle == 0L || !playbackConfig.isDirect || leavingDirect) return@executeCommand
+            val s = _state.value
+            val why = DirectOutput.problem(
+                rotate = videoRotate,
+                subtitleCodecs = s.tracks.filter { it.type == "sub" && (it.id == s.selectedSubTrackId || it.id == s.secondSubTrackId) }.map { it.codec },
+                deinterlace = s.deinterlace,
+                pictureAdjusted = !picture.adjust.isDefault,
+                shaders = currentShaderPreset.toGlslShadersProperty(playbackConfig.mode, shaderDirectory, playbackConfig.renderer).isNotEmpty(),
+                hwdec = if (playing && s.tracks.any { it.type == "video" }) MpvNative.getPropertyString(handle, "hwdec-current") ?: "no" else null
+            ) ?: return@executeCommand
+            leavingDirect = true
+            Log.i("VP", "Not straight to the screen: $why")
+            _onScreenMessage.tryEmit(why)
+            setDecoder(DecoderChoice.AUTO)
+        }
+    }
+
     /** Resolves the current file's configuration again with another mode or decoder and rebuilds the handle. */
     private fun resolveAgain(
         userRendererSetting: RendererSetting,
@@ -2109,6 +2157,7 @@ class PlayerEngine(
             assertCommandThread()
             if (handle == 0L) return@executeCommand
             _state.update { it.copy(deinterlace = on) }
+            if (playbackConfig.isDirect) return@executeCommand checkDirect()
             applyDeinterlace(whenOff = "no")
             Log.i("VP", "Deinterlace: $on (hwdec=$handleHwdec)")
         }
@@ -2120,16 +2169,12 @@ class PlayerEngine(
      */
     private fun applyDeinterlace(whenOff: String = "auto") {
         val on = _state.value.deinterlace
-        val zeroCopy = DecodeMode.MEDIACODEC_ZERO_COPY.hwdec
-        val hwdec = when {
-            on && handleHwdec == zeroCopy -> DecodeMode.MEDIACODEC_COPY.hwdec
-            !on && copiedForDeinterlace -> zeroCopy
-            else -> null
-        }
+        val direct = handleHwdec == DecodeMode.MEDIACODEC_ZERO_COPY.hwdec || handleHwdec == DecodeMode.MEDIACODEC_VULKAN.hwdec
+        val hwdec = if (on && direct) DecodeMode.MEDIACODEC_COPY.hwdec else directBeforeDeinterlace.takeIf { !on }
         if (hwdec != null) {
+            directBeforeDeinterlace = if (on) handleHwdec else null
             MpvNative.setPropertyString(handle, "hwdec", hwdec)
             handleHwdec = hwdec
-            copiedForDeinterlace = on
         }
         MpvNative.setPropertyString(handle, "deinterlace", if (on) "yes" else whenOff)
     }
@@ -2142,11 +2187,13 @@ class PlayerEngine(
         val surface = attachedSurface?.takeIf { it.isValid } ?: return null
         val area = BoundedCall.onExecutor(commandExecutor, POSITION_READ_TIMEOUT_MS) {
             if (released || handle == 0L) return@onExecutor null
+            // The surface is the picture; without subtitles, which the app draws over it.
+            if (playbackConfig.isDirect) return@onExecutor FrameArea.of(_state.value.videoWidth, _state.value.videoHeight, 0, 0, 0, 0)
             fun size(name: String) = MpvNative.getPropertyLong(handle, "osd-dimensions/$name")?.toInt() ?: 0
             FrameArea.of(size("w"), size("h"), size("ml"), size("mt"), size("mr"), size("mb"))
         } ?: return null
         val bitmap = Bitmap.createBitmap(area.width, area.height, Bitmap.Config.ARGB_8888)
-        val rect = Rect(area.left, area.top, area.left + area.width, area.top + area.height)
+        val rect = if (playbackConfig.isDirect) null else Rect(area.left, area.top, area.left + area.width, area.top + area.height)
         val result = suspendCancellableCoroutine { done ->
             try {
                 PixelCopy.request(surface, rect, bitmap, { done.resume(it) }, Handler(Looper.getMainLooper()))
@@ -2204,7 +2251,10 @@ class PlayerEngine(
     fun setAudioTrack(trackId: Int?) = tracks.setAudio(trackId)
     fun setSubtitleTrack(trackId: Int?) = tracks.setSubtitle(trackId)
     fun setSecondSubtitleLanguages(languages: List<String>) = tracks.setSecondLanguages(languages)
-    fun setSecondSubtitle(trackId: Int?) = tracks.setSecondSubtitle(trackId)
+    fun setSecondSubtitle(trackId: Int?) {
+        tracks.setSecondSubtitle(trackId)
+        checkDirect()
+    }
 
     var autoSkipChapters: Boolean by chapterControl::autoSkip
 
@@ -2326,7 +2376,10 @@ class PlayerEngine(
 
     /** P4-13: applies to the current file now and to every later load. */
     fun setSubtitleStyle(style: SubtitleStyle) = picture.setSubtitles(style)
-    fun setPictureAdjust(adjust: PictureAdjust) = picture.setAdjust(adjust)
+    fun setPictureAdjust(adjust: PictureAdjust) {
+        picture.setAdjust(adjust)
+        checkDirect()
+    }
     fun setDeband(on: Boolean) = picture.setDeband(on)
 
     fun setAspect(aspect: String?) {
@@ -2376,6 +2429,7 @@ class PlayerEngine(
     private var lastKeyframeSeekTime: Long = 0L
 
     val zoomState: StateFlow<Double> get() = videoZoom.zoom
+    val zoomArea: StateFlow<ZoomArea> get() = videoZoom.area
 
     fun setVideoZoom(zoom: Double, commit: Boolean = false) = videoZoom.zoomTo(zoom, commit)
     fun setVideoPan(panX: Double, panY: Double, commit: Boolean = false) = videoZoom.panTo(panX, panY, commit)

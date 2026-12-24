@@ -1036,3 +1036,22 @@ the next video chooses by language again. Countdown, Play now, Cancel, sleep tim
 
 **P33-01 Tracks, volume and setup in their own classes** — *Accept*: audio and subtitle choice by language and by hand, volume swipe, keys and boost,
 the Quality and Efficient setups and `tools/devcheck.py` work as before.
+
+**P34-01 Decoder hints on other phones** — *Accept*: log shows `vd-lavc-o=%..%operating_rate=..,frame_rate=..,priority=0` on a phone without a 778G and no
+"AVOption not found" for the MediaCodec decoder; the 778G loads files with the same options as before. Open: battery A/B on the 778G.
+
+**P34-02 Old formats in hardware by choice** — *Accept*: with Hardware chosen for MPEG-2, VP8 or MPEG-4 the player shows a MediaCodec decoder and a correct
+picture; with Software (default) nothing changed.
+
+**P35-01 Frames straight to Vulkan** — *Accept*: 4K HEVC with renderer Vulkan shows `hwdec-current` = mediacodec (not mediacodec-copy), the right colors
+(compare with OpenGL ES, 8-bit, 10-bit and HDR), and fewer dropped frames than copy-back in docs/BENCHMARK.md.
+
+**P35-02 Starts on Android 8** — *Accept*: `native/check_api.py` passes on both library sets; the player opens a file on Android 8 or 8.1.
+
+**P36-01 Play on a TV** — *Accept*: with a real DLNA TV, or Kodi with "Allow remote control via UPnP": More > Play on a TV finds it, an MP4 plays there from the
+same place, pause and seeking work from the panel and the notification, it goes on for 10 minutes with the screen off, and Continue here goes on from
+the TV's position. Also from an SFTP or Jellyfin source.
+
+**P37-01 Straight to the screen** — *Accept*: with HEVC set to "Straight to the screen" a 1080p film plays with the right shape in portrait, landscape and
+mini player, zoom and subtitles work, a PGS subtitle or a changed picture setting goes back to the graphics chip at the same place, and an HDR film shows
+as HDR. The battery use against Hardware over 20 minutes each is in docs/BENCHMARK.md.

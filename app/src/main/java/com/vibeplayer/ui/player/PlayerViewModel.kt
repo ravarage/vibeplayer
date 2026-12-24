@@ -16,12 +16,14 @@ import com.vibeplayer.data.db.Bookmark
 import com.vibeplayer.data.prefs.AppSettingsRepository
 import com.vibeplayer.data.prefs.RendererOption
 import com.vibeplayer.data.prefs.ShaderPresetOption
+import com.vibeplayer.net.Dlna
 import com.vibeplayer.playback.FolderShow
 import com.vibeplayer.playback.ForegroundStartPolicy
 import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.playback.PlaybackService
 import com.vibeplayer.playback.ResumeInfo
 import com.vibeplayer.playback.SleepTimer
+import com.vibeplayer.playback.TvService
 import com.vibeplayer.playback.UpNext
 import com.vibeplayer.playback.VulkanDriverCache
 import com.vibeplayer.player.Equalizer
@@ -190,6 +192,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun setFolderSpeed(speed: Float?) { (service ?: PlaybackService.currentInstance)?.setFolderSpeed(speed) }
     fun setFolderAutoSkip(on: Boolean?) { (service ?: PlaybackService.currentInstance)?.setFolderAutoSkip(on) }
 
+    fun playOnTv(tv: Dlna.Server) {
+        val active = service ?: PlaybackService.currentInstance ?: return
+        val video = active.videoForTv() ?: return
+        active.playerEngine.pause()
+        TvService.play(active, tv, video)
+    }
     fun startOver() { (service ?: PlaybackService.currentInstance)?.startOver() }
     fun playUpNext() { (service ?: PlaybackService.currentInstance)?.playUpNext() }
     fun cancelUpNext() { (service ?: PlaybackService.currentInstance)?.cancelUpNext() }

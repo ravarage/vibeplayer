@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibeplayer.R
 import com.vibeplayer.data.db.Bookmark
+import com.vibeplayer.net.Dlna
+import com.vibeplayer.net.TvCast
 import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.playback.SleepTimer
 import com.vibeplayer.player.Chapter
@@ -107,6 +109,7 @@ fun PlayerControls(
     onCycleAspect: (() -> Unit)? = null,
     onToggleMode: (() -> Unit)? = null,
     onSaveFrame: (() -> Unit)? = null,
+    onPlayOnTv: ((Dlna.Server) -> Unit)? = null,
     onSetDeinterlace: (Boolean) -> Unit = {},
     onPanelOpen: (Boolean) -> Unit = {},
     onSetDecoder: ((DecoderChoice) -> Unit)? = null,
@@ -153,6 +156,7 @@ fun PlayerControls(
     }
 
     var panel by remember { mutableStateOf<Panel?>(null) }
+    val tv by TvCast.shared.status.collectAsState()
     val shaderUi by playerEngine.shaderUi.collectAsState()
 
     val anySheetOpen = panel != null
@@ -510,6 +514,7 @@ fun PlayerControls(
                 onDismiss = closePanel
             )
             Panel.QUEUE -> QueueSheet(items = queue, onPlay = onPlayQueued, onDismiss = closePanel)
+            Panel.TV -> TvSheet(tv, onPlay = { onPlayOnTv?.invoke(it) }, onDismiss = closePanel)
             Panel.SPEED -> SpeedSheet(
                 currentSpeed = playerState.speed,
                 onSpeedChanged = { speed -> onSelectSpeed?.invoke(speed) ?: playerEngine.setSpeed(speed) },
@@ -551,6 +556,8 @@ fun PlayerControls(
                     // Interlaced video ends at 1080i; larger frames cannot take the way through memory.
                     onSetDeinterlace = if (maxOf(playerState.videoWidth, playerState.videoHeight) > 1920) null else onSetDeinterlace,
                     onSaveFrame = onSaveFrame,
+                    tvName = tv?.tv?.name,
+                    onOpenTv = if (onPlayOnTv != null) ({ panel = Panel.TV }) else null,
                     shaders = onSelectShader?.let { select ->
                         ShaderControls(
                             ui = shaderUi,
@@ -581,7 +588,7 @@ fun PlayerControls(
 }
 
 /** The panels over the video; one at a time. */
-private enum class Panel { AUDIO, SUBTITLES, SUBTITLE_STYLE, SYNC, BOOKMARKS, CHAPTERS, EQUALIZER, QUEUE, SPEED, MORE }
+private enum class Panel { AUDIO, SUBTITLES, SUBTITLE_STYLE, SYNC, BOOKMARKS, CHAPTERS, EQUALIZER, QUEUE, SPEED, MORE, TV }
 
 /** A button of the player's top bar. */
 @Composable

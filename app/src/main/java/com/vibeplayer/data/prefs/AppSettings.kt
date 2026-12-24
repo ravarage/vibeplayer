@@ -118,12 +118,15 @@ data class AppSettings(
     /** Formats (VideoFormat.formatKey) always decoded in software although this phone has a hardware decoder. */
     val softwareFormats: Set<String> = emptySet(),
     /** Formats decoded in hardware with the frames copied through memory ([DecoderChoice.COPY]). */
-    val copiedFormats: Set<String> = emptySet()
+    val copiedFormats: Set<String> = emptySet(),
+    /** Formats the decoder draws straight on the screen ([DecoderChoice.DIRECT]). */
+    val directFormats: Set<String> = emptySet()
 ) {
 
     fun decoderFor(format: VideoFormat): DecoderChoice = when (format.formatKey) {
         in softwareFormats -> DecoderChoice.SOFTWARE
         in copiedFormats -> DecoderChoice.COPY
+        in directFormats -> DecoderChoice.DIRECT
         else -> DecoderChoice.AUTO
     }
 
@@ -131,7 +134,8 @@ data class AppSettings(
         val key = format.formatKey
         return copy(
             softwareFormats = if (choice == DecoderChoice.SOFTWARE) softwareFormats + key else softwareFormats - key,
-            copiedFormats = if (choice == DecoderChoice.COPY) copiedFormats + key else copiedFormats - key
+            copiedFormats = if (choice == DecoderChoice.COPY) copiedFormats + key else copiedFormats - key,
+            directFormats = if (choice == DecoderChoice.DIRECT) directFormats + key else directFormats - key
         )
     }
 
@@ -237,6 +241,7 @@ class AppSettingsRepository(private val context: Context) {
         private val KEY_SECOND_SUB_LANG = stringPreferencesKey("second_sub_lang")
         private val KEY_SOFTWARE_FORMATS = stringSetPreferencesKey("software_formats")
         private val KEY_COPIED_FORMATS = stringSetPreferencesKey("copied_formats")
+        private val KEY_DIRECT_FORMATS = stringSetPreferencesKey("direct_formats")
         private val KEY_AUTO_SKIP_CHAPTERS = booleanPreferencesKey("auto_skip_chapters")
     }
 
@@ -348,7 +353,8 @@ class AppSettingsRepository(private val context: Context) {
             showRemainingTime = prefs[KEY_SHOW_REMAINING] ?: false,
             secondSubtitleLanguage = prefs[KEY_SECOND_SUB_LANG] ?: "",
             softwareFormats = prefs[KEY_SOFTWARE_FORMATS] ?: emptySet(),
-            copiedFormats = prefs[KEY_COPIED_FORMATS] ?: emptySet()
+            copiedFormats = prefs[KEY_COPIED_FORMATS] ?: emptySet(),
+            directFormats = prefs[KEY_DIRECT_FORMATS] ?: emptySet()
         )
     }
 
@@ -405,6 +411,7 @@ class AppSettingsRepository(private val context: Context) {
             prefs[KEY_COLLECT_SYSTEM_PROFILES] = settings.collectSystemProfiles
             prefs[KEY_SOFTWARE_FORMATS] = settings.softwareFormats
             prefs[KEY_COPIED_FORMATS] = settings.copiedFormats
+            prefs[KEY_DIRECT_FORMATS] = settings.directFormats
             prefs[KEY_EQ_GAINS] = settings.eqGains
             prefs[KEY_EQ_ENABLED] = settings.eqEnabled
             prefs[KEY_SUB_BOLD] = settings.subtitleBold

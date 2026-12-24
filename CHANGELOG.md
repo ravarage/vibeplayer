@@ -10,11 +10,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Built in a cloud session without the phone; `tools/shower_check.sh` runs the device checks.
 
 ### Added
+- **Play on a TV (P36)**: More > Play on a TV finds the DLNA TVs and boxes in the Wi-Fi and plays the video there from the same place, with
+  pause, seeking and a notification. Continue here goes on from where the TV was. Works for files on the phone and for network sources;
+  the phone passes the file on, so no password reaches the TV. The TV must know the format. Also in the Linux app.
 - **Best settings for each phone (P15)**: the app reads the phone's video decoders and graphics chip, starts with what
   suits them, counts dropped frames and changes the setup for the next video when it stutters.
 - **AV1 in hardware** on phones that have a decoder for it.
 - **Choice of decoder**: Hardware, Hardware copied (for phones that show a green, broken or black picture) or Software; per format in
   Settings > Playback > Video decoders, and for the current video in More > Video decoder.
+- **Straight to the screen (P37)**, a fourth decoder choice: the decoder draws on the screen without the graphics chip. Meant to save
+  battery, and the phone shows HDR its own way. Subtitles are plain text then. Videos that need more (picture subtitles, a turned
+  video, deinterlacing, shaders, picture settings) go back to the graphics chip by themselves. Not measured on a phone yet; off by default.
+- **VP8, MPEG-2 and MPEG-4 in hardware** as a choice in Settings > Playback > Video decoders, on phones that have the decoder. Software
+  stays the default for these old formats.
+- **Vulkan without copying** (new, not tried on a phone yet): with the renderer set to Vulkan, videos above 1440p go from the hardware
+  decoder straight to the graphics chip. Copying them dropped most frames. Other phones than the 778G also try it by themselves when
+  OpenGL stutters.
 - **Dolby Vision**: files with a normal picture underneath play like any HEVC video. Profile 5 files, green and purple before, are
   decoded in software to get the right colors (Android only; the Linux app says that it cannot show them).
 - **One APK for every 64-bit phone**: it carries fast and generic libraries and picks the right ones at start.
@@ -49,6 +60,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Network videos in Continue Watching**, and a notice in Network when Android blocks the app's network.
 
 ### Changed
+- **Hardware decoding on phones other than the 778G**: the decoder is told the video's frame rate and that it plays in real time, so the
+  phone can choose its clocks. The 778G keeps its measured setup until a battery test.
 - **New library (P14-02)**: folders as covers or a list, videos as a list or a grid, larger Continue Watching cards.
 - **Settings in pages (P14-03)**: Playback, Gestures and controls, Audio, Subtitles (with a preview), Picture,
   Library and backup, and a search over all of them.
@@ -56,6 +69,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Android 8**: the video library needed two functions that only Android 9 has, so the player would not have started. The build now checks
+  this for every library.
 - A ring shows while a video from the network opens or buffers, and a video that cannot be opened says so until the next one, instead of
   a black screen. A user name and password in an address stay out of the log.
 - An https video that needs a sign-in is played only from a server with a valid certificate.

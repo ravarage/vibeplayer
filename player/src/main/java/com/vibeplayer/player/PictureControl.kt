@@ -4,7 +4,8 @@ import android.util.Log
 
 /** How the picture and the subtitles look, kept for every file and every new mpv handle. */
 internal class PictureControl(private val onMpv: ((Mpv) -> Unit) -> Unit) {
-    @Volatile private var adjust = PictureAdjust()
+    @Volatile var adjust = PictureAdjust()
+        private set
 
     /** Done by the GPU renderer: Quality mode only, the Efficient path has none that could. */
     @Volatile private var deband = false

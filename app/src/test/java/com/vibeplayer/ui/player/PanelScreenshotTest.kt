@@ -168,6 +168,18 @@ open class PanelScreenshotTest {
         )
     }
 
+    private val tvs = listOf(com.vibeplayer.net.Dlna.Server("Living room TV", "", "http://a/1"), com.vibeplayer.net.Dlna.Server("Kodi (bedroom)", "", "http://b/1"))
+
+    @Test
+    @Config(qualifiers = "w393dp-h873dp-port-xxhdpi")
+    fun tvList() = shot("tv_list_port") { TvPanel(null, tvs, null, {}, {}, {}, {}, {}, {}) }
+
+    @Test
+    fun tvPlaying() = shot("tv_playing_land") {
+        val video = com.vibeplayer.net.TvCast.Video("/a.mkv", "The.Long.Show.S01E03.1080p.WEB-DL.mkv")
+        TvPanel(com.vibeplayer.net.TvCast.Status(tvs[0], video, 754_000L, 1_420_000L, playing = true, started = true), tvs, null, {}, {}, {}, {}, {}, {})
+    }
+
     @Test
     fun indicatorsLandscape() = shot("indicators_land") {
         Box(Modifier.fillMaxSize()) {
@@ -177,5 +189,19 @@ open class PanelScreenshotTest {
             ChapterSkipButton(chapters, currentChapter = 1, controlsVisible = true, onSkip = {},
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 40.dp))
         }
+    }
+
+    /** Drawn by the app while the decoder fills the screen by itself. */
+    @Test
+    fun plainSubtitles() = shot("plain_subtitles_land") {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF557799))) {
+            PlainSubtitles("I was here first.\nWere you?", "A second language", com.vibeplayer.player.SubtitleStyle(), 1920, 1080, null)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w393dp-h873dp-port-xxhdpi")
+    fun plainSubtitlesPortrait() = shot("plain_subtitles_port") {
+        PlainSubtitles("In a box, yellow, higher up", "", com.vibeplayer.player.SubtitleStyle(pos = 90, color = com.vibeplayer.player.SubColor.YELLOW, box = true), 1920, 1080, null)
     }
 }

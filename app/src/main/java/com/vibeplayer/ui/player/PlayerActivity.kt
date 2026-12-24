@@ -490,7 +490,10 @@ class PlayerActivity : ComponentActivity() {
                             currentPath = activePath,
                             modifier = Modifier.fillMaxSize()
                         )
-
+                        if (playerState.direct) {
+                            val subtitles by playerEngine.plainSubtitles.collectAsState()
+                            PlainSubtitles(subtitles.first, subtitles.second, subtitleStyle, playerState.videoWidth, playerState.videoHeight, playerState.aspect)
+                        }
 
                         if (!isInPip) {
                             GestureLayer(
@@ -560,6 +563,7 @@ class PlayerActivity : ComponentActivity() {
                                 onSetAudioDelay = { viewModel.setAudioDelay(it) },
                                 onToggleMode = { viewModel.togglePlaybackMode() },
                                 onSaveFrame = { saveFrame() },
+                                onPlayOnTv = { viewModel.playOnTv(it) },
                                 onSetDeinterlace = { viewModel.setDeinterlace(it) },
                                 onPanelOpen = { panelOpen = it },
                                 onSetDecoder = { viewModel.setDecoder(it) },
@@ -688,7 +692,8 @@ class PlayerActivity : ComponentActivity() {
             DeviceProfiler.ensure(applicationContext)
             val decoderHint = AppSettings(
                 softwareFormats = startupHints.getStringSet("software", null).orEmpty(),
-                copiedFormats = startupHints.getStringSet("copied", null).orEmpty()
+                copiedFormats = startupHints.getStringSet("copied", null).orEmpty(),
+                directFormats = startupHints.getStringSet("direct", null).orEmpty()
             )
             val hinted = setup.resolve(intent, modeHint, rendererHint, detectedClip, decoderHint::decoderFor)
             // false: the handle exists already (running session, or init stopped waiting). No
@@ -698,13 +703,15 @@ class PlayerActivity : ComponentActivity() {
             engine.provideInitialConfig(hinted)
             val settings = viewModel.appSettingsRepository.appSettingsFlow.first()
             if (settings.playbackMode.name != modeHint?.name || settings.renderer.name != rendererHint?.name ||
-                settings.softwareFormats != decoderHint.softwareFormats || settings.copiedFormats != decoderHint.copiedFormats
+                settings.softwareFormats != decoderHint.softwareFormats || settings.copiedFormats != decoderHint.copiedFormats ||
+                settings.directFormats != decoderHint.directFormats
             ) {
                 startupHints.edit()
                     .putString("mode", settings.playbackMode.name)
                     .putString("renderer", settings.renderer.name)
                     .putStringSet("software", settings.softwareFormats)
                     .putStringSet("copied", settings.copiedFormats)
+                    .putStringSet("direct", settings.directFormats)
                     .apply()
             }
             computeStartup(settings, detectedClip)
@@ -763,7 +770,7 @@ class PlayerActivity : ComponentActivity() {
     private fun hasTarget(intent: Intent): Boolean = !intent.getStringExtra("path").isNullOrEmpty() || intent.data != null
 
     private fun hasConfigExtras(intent: Intent): Boolean = listOf(
-        "mode", "playback_mode", "renderer", "efficient_path", "path_mode", "decoder",
+        "mode", "playback_mode", "renderer", "decoder",
         "fast_profile", "profile_fast", "profile", "probe_vo", "probe_renderer", "mpv_msg_level"
     ).any { intent.hasExtra(it) }
 

@@ -19,6 +19,9 @@ object DevicePolicy {
     /** Formats Android phones decode in hardware. */
     val HARDWARE_FORMATS = listOf(VideoFormat.H264_8BIT, VideoFormat.HEVC, VideoFormat.VP9, VideoFormat.AV1)
 
+    /** Decoded in software unless the user picks the hardware ([DecoderChoice.COPY], where any filter still works). */
+    val OLD_FORMATS = listOf(VideoFormat.VP8, VideoFormat.MPEG2, VideoFormat.MPEG4)
+
     fun candidates(
         device: DeviceProfile?,
         format: VideoFormat,
@@ -28,11 +31,15 @@ object DevicePolicy {
         decoder: DecoderChoice
     ): List<FormatProfile> {
         val vulkan = vulkanAvailable
+        if (format in OLD_FORMATS) {
+            val hardware = decoder == DecoderChoice.COPY && device?.decoders?.get(format)?.supports(clip) == true
+            return listOf(if (hardware) copied(format).copy(reason = "hardware decoding chosen") else tableRow)
+        }
         if (decoder == DecoderChoice.SOFTWARE) return software(format, device, vulkan, "software decoding chosen")
         // Unknown format (network, odd containers): one row, mpv picks the decoder.
         if (device == null || format == VideoFormat.OTHER) return listOf(tableRow)
 
-        val inHardware = format in HARDWARE_FORMATS && device.decoders[format]?.supports(clip) == true
+        val inHardware = inHardware(device, format, clip)
         if (inHardware && decoder == DecoderChoice.COPY) return listOf(copied(format))
         val found = when {
             inHardware -> hardware(format, clip, device, vulkan)
@@ -47,6 +54,9 @@ object DevicePolicy {
         }
     }
 
+    fun inHardware(device: DeviceProfile?, format: VideoFormat, clip: ClipInfo?): Boolean =
+        format in HARDWARE_FORMATS && device?.decoders?.get(format)?.supports(clip) == true
+
     private fun sameSetup(a: FormatProfile, b: FormatProfile) =
         a.decodeMode == b.decodeMode && a.preferredRenderer == b.preferredRenderer && a.vo == b.vo && a.light == b.light
 
@@ -54,15 +64,20 @@ object DevicePolicy {
         val direct = FormatProfile(
             format, DecodeMode.MEDIACODEC_ZERO_COPY, Renderer.GLES, "gpu", "hardware decoder, frames go straight to the GPU"
         )
-        // Copying 4K frames through the CPU drops frames (FormatProfileTable rule 7): software is the only other way.
+        val onVulkan = FormatProfile(
+            format, DecodeMode.MEDIACODEC_VULKAN, Renderer.VULKAN, "gpu-next", "hardware decoder, frames go straight to Vulkan",
+            glesDecodeMode = DecodeMode.MEDIACODEC_COPY, glesVo = "gpu"
+        )
+        // Copying 4K frames through the CPU drops frames (FormatProfileTable rule 7): after the two direct ways only software is left.
         if (FormatProfileTable.isAboveCopyBackLimit(clip)) {
             val software = software(format, device, vulkan, "hardware path failed on this phone")
-            return listOf(direct) + software.first() + software.filter { it.light }
+            return listOf(direct) + listOfNotNull(onVulkan.takeIf { vulkan && !device.isReferenceChip }) + software.first() + software.filter { it.light }
         }
         return buildList {
             add(direct)
             add(copied(format))
             if (vulkan) {
+                if (!device.isReferenceChip) add(onVulkan)
                 add(FormatProfile(
                     format, DecodeMode.MEDIACODEC_COPY, Renderer.VULKAN, "gpu-next", "hardware decoder with copy, Vulkan",
                     glesDecodeMode = DecodeMode.MEDIACODEC_COPY, glesVo = "gpu"

@@ -34,19 +34,21 @@ class DecoderControlsTest {
     }
 
     @Test
-    fun `three ways where the frames go straight to the screen`() {
+    fun `every way where the hardware decodes`() {
         assertEquals(DecoderChoice.entries, controls("mediacodec")?.options)
         assertEquals(DecoderChoice.AUTO, controls("mediacodec")?.selected)
         assertEquals(DecoderChoice.COPY, controls("mediacodec-copy", DecoderChoice.COPY)?.selected)
         assertEquals(DecoderChoice.entries, controls("mediacodec-copy", DecoderChoice.COPY)?.options)
         assertEquals(DecoderChoice.SOFTWARE, controls("no", DecoderChoice.SOFTWARE)?.selected)
+        assertEquals(DecoderChoice.DIRECT, controls("mediacodec", DecoderChoice.DIRECT)?.selected)
     }
 
     @Test
     fun `no copying where it changes nothing or is too slow`() {
         val two = listOf(DecoderChoice.AUTO, DecoderChoice.SOFTWARE)
-        assertEquals(two, controls("mediacodec-copy")?.options)
-        assertEquals(two, controls("mediacodec", large = true)?.options)
+        val withoutCopy = listOf(DecoderChoice.AUTO, DecoderChoice.DIRECT, DecoderChoice.SOFTWARE)
+        assertEquals(withoutCopy, controls("mediacodec-copy")?.options)
+        assertEquals(withoutCopy, controls("mediacodec", large = true)?.options)
         assertEquals(two, controls("mediacodec-copy", quality = true)?.options)
     }
 

@@ -29,6 +29,9 @@ object DeviceProfiler {
     private const val KEY_SAMPLES_FOR = "samples_for"
     private const val KEY_SAMPLES = "samples"
 
+    /** Counts up when [MIMES] grows, so that a stored profile is read again. */
+    private const val MIMES_VERSION = 2
+
     @Volatile private var ready = false
 
     /** Installs the profile into [PlaybackTuning]; returns at once when that is done. */
@@ -38,7 +41,7 @@ object DeviceProfiler {
         try {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val driver = VulkanDriverCache.computeDriverKey()
-            val key = "$driver/${BuildConfig.VERSION_CODE}"
+            val key = "$driver/${BuildConfig.VERSION_CODE}/$MIMES_VERSION"
             val stored = prefs.getString(KEY_PROFILE, null)?.takeIf { prefs.getString(KEY_FOR, null) == key }?.let(DeviceProfile::decode)
             val profile = stored ?: read(context).also { p ->
                 prefs.edit { putString(KEY_FOR, key).putString(KEY_PROFILE, p.encode()) }
@@ -74,7 +77,10 @@ object DeviceProfiler {
         VideoFormat.H264_8BIT to MediaFormat.MIMETYPE_VIDEO_AVC,
         VideoFormat.HEVC to MediaFormat.MIMETYPE_VIDEO_HEVC,
         VideoFormat.VP9 to MediaFormat.MIMETYPE_VIDEO_VP9,
-        VideoFormat.AV1 to "video/av01" // MIMETYPE_VIDEO_AV1, since Android 10
+        VideoFormat.AV1 to "video/av01", // MIMETYPE_VIDEO_AV1, since Android 10
+        VideoFormat.VP8 to MediaFormat.MIMETYPE_VIDEO_VP8,
+        VideoFormat.MPEG2 to MediaFormat.MIMETYPE_VIDEO_MPEG2,
+        VideoFormat.MPEG4 to MediaFormat.MIMETYPE_VIDEO_MPEG4
     )
 
     /** Before Android 10 only the name tells; the same rule as FFmpeg's MediaCodec wrapper. */

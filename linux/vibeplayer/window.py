@@ -5,7 +5,7 @@ import time
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
-from . import hardware, jellyfin, library
+from . import hardware, jellyfin, library, tv
 from .downloads import FOLDER, Downloads
 from .library import Video, clock, count, file_size
 from .network import NetworkPage, RemotePage
@@ -255,7 +255,8 @@ class Window(Adw.ApplicationWindow):
         self.thumbs = Thumbs(GLib.idle_add, Gdk.Texture.new_from_filename)
         videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or os.path.expanduser("~/Videos")
         self.downloads = Downloads(os.path.join(videos, FOLDER), lambda: idle(self._downloads_changed), lambda: idle(self.reload))
-        self._awake = 0          # keeps the phone from sleeping while a video is being saved
+        self.cast = tv.Cast(lambda: idle(self._cast_changed), lambda status: idle(lambda: self.view.continue_from_tv(status)))
+        self._awake = 0          # keeps the phone from sleeping while a video is being saved or a TV fetches one
         self.nav = Adw.NavigationView()
         self.home = Home(self)
         self.nav.add(self.home)
@@ -429,21 +430,37 @@ class Window(Adw.ApplicationWindow):
     def toast(self, text):
         self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=3))
 
-    def _downloads_changed(self):
-        busy = self.downloads.busy
-        if busy and not self._awake:
-            self._awake = self.get_application().inhibit(self, Gtk.ApplicationInhibitFlags.SUSPEND, "Saving a video")
-        elif not busy and self._awake:
+    @property
+    def _busy(self):
+        return self.downloads.busy or self.cast.status is not None
+
+    def _keep_awake(self):
+        if self._busy and not self._awake:
+            self._awake = self.get_application().inhibit(self, Gtk.ApplicationInhibitFlags.SUSPEND, "Saving or sending a video")
+        elif not self._busy and self._awake:
             self.get_application().uninhibit(self._awake)
             self._awake = 0
+
+    def _close_if_done(self):
+        if not self._busy and not self.get_visible():
+            self.close()
+
+    def _cast_changed(self):
+        self._keep_awake()
+        panel = self.view.panel
+        if panel and panel.kind == "tv" and not (self.view.steering and self.cast.status):
+            self.view.refresh_panel()
+        self._close_if_done()
+
+    def _downloads_changed(self):
+        self._keep_awake()
         page = self.nav.get_visible_page()
         if isinstance(page, NetworkPage):
             page.show_downloads()
-        if not busy and not self.get_visible():
-            self.close()
+        self._close_if_done()
 
     def _on_close(self, *_):
-        if self.downloads.busy:  # goes on out of sight, and closes when it is done
+        if self._busy:  # goes on out of sight, and closes when it is done
             self.view.leave()
             self.set_visible(False)
             return True

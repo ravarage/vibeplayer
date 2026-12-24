@@ -242,6 +242,8 @@ def more(view):
     loop = p.looping
     rows.append(track_row("Loop this video", "On" if loop else "Off", loop, lambda: (p.mpv.__setitem__("loop-file", "no" if loop else "inf"), view.refresh_panel()), "replay"))
     rows.append(track_row("Save this frame", "As a picture, with the subtitles on it", False, view.save_frame, "photo-camera"))
+    playing = view.window.cast.status
+    rows.append(track_row("Play on a TV", f"Playing on {playing.tv}" if playing else "On a TV in your Wi-Fi (DLNA)", bool(playing), lambda: view.open_panel("tv"), "cell-tower"))
     marks = len(s.bookmarks.get(path, []))
     rows.append(track_row("Bookmarks", f"{marks} saved" if marks else "Save spots in this video", False, lambda: view.open_panel("bookmarks"), "bookmarks"))
     n = len(view.queue)
@@ -268,6 +270,38 @@ def more(view):
         rows.append(slider_row(key.capitalize(), -100, 100, s[key], 5, _signed, lambda v, key=key: (s.__setitem__(key, round(v)), p.mpv.__setitem__(key, round(v))),
                                lambda _: s.save()))
     return "More", [], rows
+
+
+def tv(view):
+    cast = view.window.cast
+    now = cast.status
+    title = "Play on a TV"
+    if now:
+        def seek(to):
+            view.steering = False
+            cast.seek_to(to)
+
+        def move(_):
+            view.steering = True  # the row stays as it is under the finger
+        return title, [], [
+            track_row(now.video.title, f"{'On' if now.started else 'Starting on'} {now.tv}", False, lambda: None, "live-tv", lines=2),
+            slider_row("", 0, max(now.duration, now.position, 1), now.position, 1, lambda v: f"{clock(v)} / {clock(now.duration)}", move, seek, 0, 110),
+            _chips(chip("−30 s", lambda: seek(now.position - 30)),
+                   chip("Pause" if now.playing else "Play", lambda: cast.set_playing(not now.playing), True, "pause" if now.playing else "play-arrow"),
+                   chip("+30 s", lambda: seek(now.position + 30)), chip("Continue here", cast.stop))]
+    if view.tvs is None:
+        view.find_tvs()
+    if view.tvs is None:
+        return title, [], [section("Looking for TVs in your Wi-Fi")]
+    note = view.tv_problem or cast.error or (None if view.tvs else "No TV found. It must be on, in the same Wi-Fi, and support DLNA.")
+
+    def again():
+        view.tvs = None
+        cast.error = None
+        view.refresh_panel()
+    rows = [label(note, "section", wrap=True) if note else None, *(track_row(name, "Tap to play there", False, lambda c=control, n=name: view.play_on_tv(n, c), "live-tv") for name, control in view.tvs),
+            label("The TV plays the file by itself, so it must know the format. Shaders and picture settings stay here.", "section", wrap=True) if view.tvs else None]
+    return title, [chip("Search again", again, symbol="refresh")], rows
 
 
 def _folder(view, path):
@@ -306,7 +340,7 @@ def _shaders(view):
 
 
 PANELS = {"subtitles": subtitles, "audio": audio, "speed": speed, "sync": sync, "chapters": chapters, "bookmarks": bookmarks, "queue": queue,
-          "equalizer": equalizer, "style": style, "more": more}
+          "equalizer": equalizer, "style": style, "more": more, "tv": tv}
 
 
 class Panel(Gtk.Overlay):

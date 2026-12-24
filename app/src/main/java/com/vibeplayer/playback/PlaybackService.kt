@@ -26,6 +26,7 @@ import com.vibeplayer.data.prefs.SubtitlePreferenceMode
 import com.vibeplayer.data.subs.SubtitleFiles
 import com.vibeplayer.net.NetPlaylist
 import com.vibeplayer.net.NetRepository
+import com.vibeplayer.net.TvCast
 import com.vibeplayer.player.Chapters
 import com.vibeplayer.player.ClipInfo
 import com.vibeplayer.player.FileTrackChoice
@@ -221,6 +222,7 @@ class PlaybackService : Service() {
     @Volatile private var currentKey: String? = null
     /** Identity of the file being opened or played (content:// URI, stream URL or path), for P13 playlists. */
     @Volatile private var currentIdentity: String? = null
+    private var currentHints: NetHints? = null
     /** History keys of live streams (IPTV) opened this session: no resume position, no Up next (P13). */
     private val liveKeys = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var currentVideoPath: String? = null
@@ -517,6 +519,25 @@ class PlaybackService : Service() {
         if (stopIfIdle) checkShouldStop()
     }
 
+    /** The open video as a TV needs it, or null when none is open. */
+    fun videoForTv(): TvCast.Video? = currentIdentity?.let { id ->
+        val hints = currentHints
+        val headers = hints?.headers.orEmpty() + listOfNotNull(hints?.userAgent?.let { "User-Agent: $it" }, hints?.referrer?.let { "Referer: $it" })
+        val state = playerEngine.state.value
+        TvCast.Video(id, currentVideoTitle.value, if (hints?.live == true) 0L else playerEngine.lastKnownPositionMs(), state.durationMs, headers)
+    }
+
+    /** The TV stopped at [positionMs] of [identity]: go on from there here, and remember it. */
+    fun continueFromTv(identity: String, positionMs: Long) {
+        val key = currentKey
+        if (identity == currentIdentity && key != null) {
+            playerEngine.seekTo(positionMs, exact = true)
+            val state = playerEngine.state.value
+            saveScope.launch { savePositionSnapshot(key, positionMs, state) }
+        }
+        checkShouldStop()
+    }
+
     fun setSleepTimer(timer: SleepTimer?) {
         clocks.setSleepTimer(timer)
         if (timer?.atEndOfFile == true) {
@@ -784,7 +805,8 @@ class PlaybackService : Service() {
             isEof = state.eof,
             pausedTimeoutExpired = isPausedTimeout
         )
-        if (shouldStop) {
+        // A TV plays our video: the position it reaches still has to be saved (continueFromTv).
+        if (shouldStop && TvCast.shared.status.value == null) {
             Log.i("VP", "PlaybackService stopping itself: boundClients=$boundClients, bgAudio=$backgroundAudioEnabled, paused=${state.paused}, eof=${state.eof}, timeout=$isPausedTimeout")
             pausedTimeoutJob?.cancel()
             pausedTimeoutJob = null
@@ -1016,6 +1038,7 @@ class PlaybackService : Service() {
 
         val openIdentity = identityKey ?: path
         currentIdentity = openIdentity
+        currentHints = netHints
         serviceScope.launch(Dispatchers.IO) {
             val updated = if (NetPlaylist.contains(openIdentity)) {
                 // P13: a network file plays within the folder or channel list it was opened from.

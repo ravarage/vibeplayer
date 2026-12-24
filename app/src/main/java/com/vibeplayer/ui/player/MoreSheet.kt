@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.vibeplayer.R
 import com.vibeplayer.playback.FolderShow
 import com.vibeplayer.player.DecoderChoice
+import com.vibeplayer.player.DevicePolicy
 import com.vibeplayer.player.DeviceProfile
 import com.vibeplayer.player.PictureAdjust
 import com.vibeplayer.playback.SleepTimer
@@ -75,8 +76,14 @@ data class DecoderControls(val selected: DecoderChoice, val options: List<Decode
             // Nothing to gain where the frames are copied anyway, and 4K is too much for it.
             val copies = config?.isQualityMode == true || (chosen == DecoderChoice.AUTO && hwdec.endsWith("-copy"))
             return DecoderControls(
-                selected = if (!hardwareActive) DecoderChoice.SOFTWARE else if (chosen == DecoderChoice.COPY) chosen else DecoderChoice.AUTO,
-                options = DecoderChoice.entries.filter { it != DecoderChoice.COPY || !(copies || tooLargeToCopy) },
+                selected = if (!hardwareActive) DecoderChoice.SOFTWARE else if (chosen == DecoderChoice.SOFTWARE) DecoderChoice.AUTO else chosen,
+                options = DecoderChoice.entries.filter {
+                    when (it) {
+                        DecoderChoice.COPY -> !(copies || tooLargeToCopy)
+                        DecoderChoice.DIRECT -> config?.isQualityMode != true && DevicePolicy.inHardware(device, format, null)
+                        else -> true
+                    }
+                },
                 onSet = onSet
             )
         }
@@ -84,6 +91,7 @@ data class DecoderControls(val selected: DecoderChoice, val options: List<Decode
         fun label(choice: DecoderChoice): String = when (choice) {
             DecoderChoice.AUTO -> "Hardware"
             DecoderChoice.COPY -> "Hardware, copied"
+            DecoderChoice.DIRECT -> "Straight to the screen"
             DecoderChoice.SOFTWARE -> "Software"
         }
     }
@@ -119,7 +127,9 @@ fun MoreSheet(
     decoder: DecoderControls? = null,
     deinterlace: Boolean = false,
     onSetDeinterlace: ((Boolean) -> Unit)? = null,
-    onSaveFrame: (() -> Unit)? = null
+    onSaveFrame: (() -> Unit)? = null,
+    tvName: String? = null,
+    onOpenTv: (() -> Unit)? = null
 ) {
     TrackRecomposition("MoreSheet")
     // The countdown in the sleep row ticks once a second while the panel is open.
@@ -215,6 +225,21 @@ fun MoreSheet(
                     modifier = Modifier.semantics {
                         contentDescription = "save_frame"
                         testTag = "save_frame"
+                    }
+                )
+            }
+        }
+        if (onOpenTv != null) {
+            item {
+                TrackRow(
+                    title = "Play on a TV",
+                    subtitle = if (tvName != null) "Playing on $tvName" else "On a TV in your Wi-Fi (DLNA)",
+                    isSelected = tvName != null,
+                    onClick = onOpenTv,
+                    icon = R.drawable.ic_cell_tower,
+                    modifier = Modifier.semantics {
+                        contentDescription = "play_on_tv"
+                        testTag = "play_on_tv"
                     }
                 )
             }
