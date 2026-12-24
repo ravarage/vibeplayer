@@ -1123,6 +1123,13 @@ player it stands paused. With the player open, open another video from a file ma
 **P46-01 Pinch around the fingers** — *Accept*: pinch on a face near the edge: it stays between the fingers, also while both move; no black gap at an
 edge of an enlarged picture. The same with "Straight to the screen".
 
+**P47-01 Live channels and the seek bar** — *Accept*: on a live channel, touch the seek bar and press "previous" in the notification: it plays on.
+
+**P47-03 Subtitle files next to a network video** — *Accept*: open a video from a WebDAV or web folder with two `.srt` files beside it and choose one. Change the
+decoder: both are still listed and the chosen one is on. Leave and open the video from the folder again: it is on again.
+
+**P47-02 Renamed video in the queue** — *Accept*: add a video to the queue, rename it, let the current video end: the renamed one plays.
+
 **P46-03 Swipe to seek** — *Accept*: swipe slowly while it plays: it goes on from the time shown. A sideways swipe on a live channel changes nothing.
 
 **P46-02 No password in the history** — *Accept*: open `http://me:secret@server/film.mkv`, leave, open it from Continue Watching and from the recent

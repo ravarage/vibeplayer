@@ -367,4 +367,6 @@ class RemotePage(Page):
         elif e.play.lower().split("?")[0].endswith(".m3u"):
             w.nav.push(RemotePage(w, {"type": "M3U", "name": e.name, "host": e.play}))
         else:
-            w.play(e.play, title=e.name, entry=e, playlist=[x.play for x in self.entries if x.play and not x.folder])
+            files = [x for x in self.entries if x.play and not x.folder]
+            w.player.beside.update({passwords.without(a): s for a, s in library.subtitles_beside([(x.name, x.play) for x in files]).items()})
+            w.play(e.play, title=e.name, entry=e, playlist=[x.play for x in files if os.path.splitext(x.name)[1].lower() not in library.SUBTITLE])

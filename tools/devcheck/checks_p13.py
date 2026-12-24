@@ -93,7 +93,7 @@ def p13_folder_next(ctx):
     m = ctx.log.mark()
     ctx.phone.tap(*uix.center(row))
     need(ctx.wait_restart(m, 30), "tapping p13_ep01.mkv did not start playback")
-    sub = ctx.log.wait(r"Network subtitle p13_ep01\.srt added", 15, since=m)
+    sub = ctx.log.wait(r"Auto-loaded subtitle p13_ep01\.srt", 15, since=m)
     ctx.sleep(1.5)
     m2 = ctx.log.mark()
     ctx.phone.broadcast(extras="--es action next")

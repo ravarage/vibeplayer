@@ -288,7 +288,7 @@ class PlaybackService : Service() {
         // reconfigure (quality toggle, Vulkan/GLES fallback) or a B-08 reload asks for a fresh one
         // from the file's identity, the original content URI. The engine calls this on IO.
         playerEngine.pathReopener = { identity -> reopenContentUri(identity) }
-        playerEngine.subtitleReopener = { uri -> subtitleFiles.openForMpv(Uri.parse(uri)) }
+        playerEngine.subtitleReopener = { uri -> openSubtitle(uri) }
         serviceScope.launch(Dispatchers.IO) {
             appSettingsRepository.migrateRendererDefaultIfNeeded()
         }
@@ -1332,11 +1332,11 @@ class PlaybackService : Service() {
                 playerEngine.addSubtitleTrack(fdPath = subFdPath, title = subTitle, select = selectExternal, sourceUri = externalSubUri)
                 Log.i("VP", "Reopening video: re-added external subtitle $externalSubUri ($subTitle, select=$selectExternal)")
             }
+            val rememberedTitle = if (fileSettings?.subEnabled != false) fileSettings?.subTrackTitle else null
             NetPlaylist.item(identityKey ?: path)?.takeIf { it.subtitles.isNotEmpty() }?.let {
-                addNetSubtitles(it, path, generation)
+                addNetSubtitles(it, path, generation, rememberedTitle)
             }
             if (appSettings.subtitleFolders.isNotEmpty() && path.startsWith("/")) {
-                val rememberedTitle = if (fileSettings?.subEnabled != false) fileSettings?.subTrackTitle else null
                 autoLoadSubtitles(path, generation, appSettings.subtitleFolders, externalSubUri, rememberedTitle)
             }
             handedToEngine = true
@@ -1447,20 +1447,25 @@ class PlaybackService : Service() {
         }
     }
 
-    /** P13: subtitle files next to a network video (same name), offered in the Subtitles panel. */
-    private fun addNetSubtitles(item: NetPlaylist.Item, path: String, generation: Long) {
-        serviceScope.launch(Dispatchers.IO) {
-            withTimeoutOrNull(AUTO_SUB_WAIT_MS) { playerEngine.state.first { it.durationMs > 0L } } ?: return@launch
-            for ((uri, name) in item.subtitles) {
-                if (generation != loadGeneration || currentVideoPath != path) return@launch
-                // Provider files are read (and converted to UTF-8) like any content:// subtitle; a URL is
-                // handed to mpv, which reads it with this file's headers.
-                val subPath = if (uri.startsWith("content://")) subtitleFiles.openForMpv(Uri.parse(uri), name) else uri
-                if (subPath == null) continue
-                playerEngine.addSubtitleTrack(subPath, name, select = false, sourceUri = uri.takeIf { it.startsWith("content://") })
-                Log.i("VP", "Network subtitle $name added")
-            }
+    /** Provider files are read (and converted to UTF-8); a URL is handed to mpv, which reads it with the video's headers. IO only. */
+    private fun openSubtitle(uri: String, name: String? = null): String? =
+        if (uri.startsWith("content://")) subtitleFiles.openForMpv(Uri.parse(uri), name) else uri
+
+    /** Adds [files] (address to name) to the video of [generation]; the one that was chosen last time is chosen again. */
+    private suspend fun addSubtitles(files: List<Pair<String, String>>, path: String, generation: Long, rememberedTitle: String?) {
+        withTimeoutOrNull(AUTO_SUB_WAIT_MS) { playerEngine.state.first { it.durationMs > 0L } } ?: return
+        for ((uri, name) in files) {
+            val file = openSubtitle(uri, name) ?: continue
+            // After the opening, which can take long: another video may have come.
+            if (generation != loadGeneration || currentVideoPath != path) return PlayerEngine.closeFdPath(file)
+            playerEngine.addSubtitleTrack(file, name, select = name == rememberedTitle, sourceUri = uri)
+            Log.i("VP", "Auto-loaded subtitle $name for $path")
         }
+    }
+
+    /** P13: subtitle files next to a network video (same name), offered in the Subtitles panel. */
+    private fun addNetSubtitles(item: NetPlaylist.Item, path: String, generation: Long, rememberedTitle: String?) {
+        serviceScope.launch(Dispatchers.IO) { addSubtitles(item.subtitles, path, generation, rememberedTitle) }
     }
 
     /**
@@ -1476,14 +1481,7 @@ class PlaybackService : Service() {
                 it.uri.toString() != skipUri &&
                     (skipId == null || SubtitleFiles.documentIdOrNull(it.uri) != skipId)
             }
-            if (found.isEmpty()) return@launch
-            withTimeoutOrNull(AUTO_SUB_WAIT_MS) { playerEngine.state.first { it.durationMs > 0L } } ?: return@launch
-            for (sub in found) {
-                if (generation != loadGeneration || currentVideoPath != path) return@launch
-                val subPath = subtitleFiles.openForMpv(sub.uri, sub.name) ?: continue
-                playerEngine.addSubtitleTrack(subPath, sub.name, select = sub.name == rememberedTitle, sourceUri = sub.uri.toString())
-                Log.i("VP", "Auto-loaded subtitle ${sub.name} for $path")
-            }
+            if (found.isNotEmpty()) addSubtitles(found.map { it.uri.toString() to it.name }, path, generation, rememberedTitle)
         }
     }
 

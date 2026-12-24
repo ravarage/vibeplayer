@@ -289,12 +289,13 @@ def _utf8(text, encoding):
 
 def subtitle_of(video):
     """The subtitle file as text a TV may know (SRT, in UTF-8); None for others, and when it cannot be read: the video matters more."""
-    if not video.subtitle or "://" in video.subtitle:
+    if not video.subtitle:
         return None
     try:
-        with open(video.subtitle, "rb") as f:
+        # An address: next to a video on a web server.
+        with net.open_url(video.subtitle) if "://" in video.subtitle else open(video.subtitle, "rb") as f:
             text = f.read(MAX_SUBTITLE + 1)
-    except OSError as e:
+    except (OSError, ValueError) as e:
         print("no subtitle for the TV:", e)
         return None
     return _utf8(text, video.encoding) if len(text) <= MAX_SUBTITLE and re.search(rb"\d+:\d\d:\d\d[,.]\d+\s*-->", text[:4096].replace(b"\0", b"")) else None

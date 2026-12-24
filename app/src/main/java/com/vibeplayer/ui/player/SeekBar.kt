@@ -151,6 +151,8 @@ fun VideoSeekBar(
             Box(modifier = Modifier.fillMaxWidth()) {
             Slider(
                 state = sliderState(currentProgress),
+                // A live channel has no length: a touch would ask for its beginning, which is not there any more.
+                enabled = durationMs > 0,
                 onValueChange = { progress ->
                     isDragging = true
                     dragProgress = progress
@@ -179,7 +181,10 @@ fun VideoSeekBar(
                 colors = SliderDefaults.colors(
                     thumbColor = MaterialTheme.colorScheme.primary,
                     activeTrackColor = MaterialTheme.colorScheme.primary,
-                    inactiveTrackColor = Color(0x66FFFFFF)
+                    inactiveTrackColor = Color(0x66FFFFFF),
+                    disabledThumbColor = MaterialTheme.colorScheme.primary,
+                    disabledActiveTrackColor = MaterialTheme.colorScheme.primary,
+                    disabledInactiveTrackColor = Color(0x66FFFFFF)
                 ),
                 modifier = Modifier.fillMaxWidth()
             )

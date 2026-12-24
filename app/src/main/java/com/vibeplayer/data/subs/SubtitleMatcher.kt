@@ -24,6 +24,10 @@ object SubtitleMatcher {
                 candBase[videoBase.length] == '.')
     }
 
+    /** The videos that [candidate] can belong to, without extension and in small letters: "Ep01.en.srt" -> "ep01.en", "ep01". */
+    fun videoNames(candidate: String): Sequence<String> =
+        generateSequence(candidate.substringBeforeLast('.').lowercase()) { it.substringBeforeLast('.', "") }.takeWhile { it.isNotEmpty() }
+
     /** Matches in a stable order: the exact name first, then by name. */
     fun select(videoName: String, names: List<String>): List<String> {
         val base = videoName.substringBeforeLast('.')

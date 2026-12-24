@@ -9,6 +9,7 @@ from gi.repository import GLib, GObject, Gtk
 
 from . import crashguard, hardware, jellyfin, net, policy, sound, tracks
 from .crashguard import CrashGuard
+from .passwords import without
 
 _GL_DRAW_FRAMEBUFFER_BINDING = 0x8CA6
 _SETTLE_S = 5
@@ -67,6 +68,7 @@ class Player(Gtk.GLArea):
         self.original = False    # "Compare": the picture without shaders
         self.deinterlace = False # switched on by hand, remembered for this file
         self.failure = None      # why this file cannot be played, until the next one opens
+        self.beside = {}         # address of a network video -> its subtitle files there; mpv looks beside local ones itself
         self._context = None
         self._pending = None     # (path, start) until there is a GL context
         self._mark = None        # (clock, position, drops) of the last look at the counters
@@ -131,6 +133,7 @@ class Player(Gtk.GLArea):
         m["sub-delay"], m["audio-delay"] = mine.get("sub_delay", 0) / 1000, mine.get("audio_delay", 0) / 1000
         m["user-agent"], m["referrer"] = agent or "VibePlayer", referrer
         sign_in = jellyfin.headers_for(path)
+        m["sub-files"] = self.beside.get(without(path), [])
         m["http-header-fields"] = [f"{k}: {v}" for k, v in sign_in.items()]
         # A server that gets a password or token must have a valid certificate; many channel servers have an expired one.
         m["tls-verify"] = bool(sign_in) or "@" in path.partition("://")[2].partition("/")[0]

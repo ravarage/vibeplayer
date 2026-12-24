@@ -1,5 +1,6 @@
 """Settings, history and measurements in one JSON file under $XDG_STATE_HOME."""
 import json
+import math
 import os
 import tempfile
 import time
@@ -31,13 +32,21 @@ def _is(value, kind):
     return value if isinstance(value, kind) else kind()
 
 
+def _texts(value):
+    return [t for t in _is(value, list) if isinstance(t, str)]
+
+
+def _number(value):
+    return isinstance(value, (int, float)) and math.isfinite(value)
+
+
 class Store:
     def __init__(self, path=None):
         self.path = path or state_path()
-        data = {}
+        self.load({})
         try:
             with open(self.path, encoding="utf-8") as f:
-                data = json.load(f)
+                self.load(_is(json.load(f), dict))
         except FileNotFoundError:
             pass
         except (OSError, ValueError):
@@ -46,26 +55,28 @@ class Store:
                 os.replace(self.path, self.path + ".bad")
             except OSError:
                 pass
-        self.load(_is(data, dict))
 
     def load(self, data):
         saved = _is(data.get("settings"), dict)
         self.settings = {k: saved[k] if type(saved.get(k)) is type(v) or isinstance(v, float) and isinstance(saved.get(k), int) else
                          (list(v) if isinstance(v, list) else v) for k, v in DEFAULTS.items()}
-        if len(self.settings["eq_gains"]) != len(sound.BANDS):
+        for k in ("audio_languages", "subtitle_languages", "sub_folders"):
+            self.settings[k] = _texts(self.settings[k])
+        if len(self.settings["eq_gains"]) != len(sound.BANDS) or not all(map(_number, self.settings["eq_gains"])):
             self.settings["eq_gains"] = list(sound.FLAT)
         # path -> {"position", "duration", "at", and what was chosen for this file}; the oldest first.
         # Passwords in addresses are not written here (passwords.py); older files may have some.
-        self.files = {without(k): v for k, v in _is(data.get("files"), dict).items() if isinstance(v, dict)}
-        self.shows = _is(data.get("shows"), dict)          # folder -> its tracks, speed and skipping
-        self.bookmarks = {without(k): v for k, v in _is(data.get("bookmarks"), dict).items()}  # path -> [seconds]
-        self.hidden = _is(data.get("hidden"), list)
-        self.links = [a for a in _is(data.get("links"), list) if isinstance(a, str)]
+        self.files = {without(k): v for k, v in _is(data.get("files"), dict).items() if isinstance(v, dict) and all(_number(v.get(t, 0)) for t in ("position", "duration"))}
+        self.shows = {k: v for k, v in _is(data.get("shows"), dict).items() if isinstance(v, dict)}  # folder -> its tracks, speed and skipping
+        self.bookmarks = {without(k): [t for t in v if _number(t)] for k, v in _is(data.get("bookmarks"), dict).items() if isinstance(v, list)}  # path -> [seconds]
+        self.hidden = _texts(data.get("hidden"))
+        self.links = _texts(data.get("links"))
         self.sources = [s for s in _is(data.get("sources"), list) if isinstance(s, dict) and all(isinstance(s.get(k), str) for k in ("type", "name", "host"))]
-        self.software = set(_is(data.get("software"), list))   # codecs always decoded in software
-        self.copied = set(_is(data.get("copied"), list))       # codecs decoded in hardware by the copying way
-        self.folders = _is(data.get("folders"), list)
-        self.samples = {k: Sample(int(v[0]), int(v[1])) for k, v in _is(data.get("samples"), dict).items()}
+        self.software = set(_texts(data.get("software")))   # codecs always decoded in software
+        self.copied = set(_texts(data.get("copied")))       # codecs decoded in hardware by the copying way
+        self.folders = _texts(data.get("folders"))
+        self.samples = {k: Sample(int(v[0]), int(v[1])) for k, v in _is(data.get("samples"), dict).items()
+                        if isinstance(v, list) and len(v) == 2 and all(map(_number, v))}
 
     def dump(self):
         return {"version": 1, "settings": self.settings, "files": self.files, "shows": self.shows, "bookmarks": self.bookmarks, "hidden": self.hidden,
@@ -153,9 +164,11 @@ class Store:
         self.bookmarks.pop(without(path), None)
 
     def renamed(self, old, new):
-        for table in (self.files, self.bookmarks):
+        for name in ("files", "bookmarks"):
+            table = getattr(self, name)
             if old in table:
-                table[new] = table.pop(old)
+                # In its old place: the order is the one of Continue Watching.
+                setattr(self, name, {new if k == old else k: v for k, v in table.items() if k != new})
 
     def mark(self, path, watched, duration=0):
         """Watched: the position goes to the end; not watched: back to the start. Tracks and bookmarks stay."""

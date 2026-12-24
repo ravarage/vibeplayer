@@ -42,6 +42,11 @@ class PlayQueue {
 
     fun remove(id: Long) = _items.update { list -> list.filterNot { it.id == id } }
 
+    /** A queued file has a new name. */
+    fun renamed(oldPath: String, newPath: String, title: String) = _items.update { list ->
+        list.map { if (it.path == oldPath) it.copy(path = newPath, title = title) else it }
+    }
+
     /** Moves an entry one place up or down. */
     fun move(id: Long, up: Boolean) = _items.update { list ->
         val i = list.indexOfFirst { it.id == id }

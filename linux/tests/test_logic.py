@@ -1,5 +1,6 @@
 import errno
 import http.server
+import io
 import os
 import re
 import shutil
@@ -126,6 +127,10 @@ class Files(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
+    def test_subtitles_beside_a_network_video(self):
+        files = [(n, "http://h/" + n) for n in ("Ep01.en.srt", "ep01.ASS", "Ep01.mkv", "Ep010.srt", "Ep02.mkv", "Movie.2020.mp4", "Movie.2020.vtt", "Ep02.txt", ".srt")]
+        self.assertEqual(library.subtitles_beside(files), {"http://h/Ep01.mkv": ["http://h/ep01.ASS", "http://h/Ep01.en.srt"], "http://h/Movie.2020.mp4": ["http://h/Movie.2020.vtt"]})
+
     def test_order_and_neighbours(self):
         d = self.tmp.name
         for n in ("Ep 10.mkv", "Ep 2.mkv", "Ep 2.srt", ".hidden.mkv", "50% done.mp4"):
@@ -202,6 +207,24 @@ class Files(unittest.TestCase):
             self.assertEqual((["state.json"], before, 30), (os.listdir(folder), read(path), store["skip_seconds"]))
             store.save()
             self.assertEqual(30, Store(path)["skip_seconds"])
+
+    def test_a_renamed_video_keeps_its_place(self):
+        s = Store(os.path.join(self.tmp.name, "state.json"))
+        for path in ("/a", "/new", "/b", "/c"):
+            s.set_position(path, len(s.files) + 1, 100)
+        s.renamed("/b", "/new")
+        self.assertEqual([(p, f["position"]) for p, f in s.files.items()], [("/a", 1), ("/new", 3), ("/c", 4)])
+
+    def test_values_of_a_wrong_kind_are_left_out(self):
+        path = os.path.join(self.tmp.name, "state.json")
+        with open(path, "w") as f:
+            f.write("""{"files": {"/a": {"position": "x"}, "/b": 1, "/c": {"position": 5, "duration": 9}, "/d": {"position": NaN}}, "shows": {"/s": 1},
+                        "bookmarks": {"/a": 1, "/c": ["x", 3]}, "hidden": [1, "/h"], "folders": [null], "software": [[]], "samples": {"a": 1, "b": ["x", 2], "c": [3, 4]},
+                        "settings": {"audio_languages": [1, "ja"], "eq_gains": ["a", 0, 0, 0, 0, 0, 0, 0, 0, 0]}}""")
+        s = Store(path)
+        self.assertEqual((s.files, s.shows, s.bookmarks, s.hidden, s.folders, s.software, s.samples, s["audio_languages"]),
+                         ({"/c": {"position": 5, "duration": 9}}, {}, {"/c": [3]}, ["/h"], [], set(), {"c": Sample(3, 4)}, ["ja"]))
+        self.assertTrue(all(g == 0 for g in s["eq_gains"]))
 
     def test_a_broken_backup_changes_nothing(self):
         s = Store(os.path.join(self.tmp.name, "state.json"))
@@ -697,6 +720,8 @@ class TvTest(unittest.TestCase):
                 file.write(text.encode(stored))
                 file.flush()
                 self.assertEqual(tv.subtitle_of(tv.Video("a", "a", subtitle=file.name, encoding=named)), text.encode())
+            with unittest.mock.patch("vibeplayer.net.open_url", return_value=io.BytesIO(text.encode())):
+                self.assertEqual(tv.subtitle_of(tv.Video("a", "a", subtitle="http://h/a.srt")), text.encode())
 
     def test_the_end_a_refused_video_and_a_lost_file(self):
         with FakeTv(seconds=8) as fake, FakeTv(plays=False) as poor:

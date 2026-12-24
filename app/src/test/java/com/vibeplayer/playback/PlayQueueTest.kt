@@ -22,6 +22,15 @@ class PlayQueueTest {
     }
 
     @Test
+    fun `a renamed file stays in the queue`() {
+        queue.add("/a", "a")
+        queue.add("/b", "b")
+        queue.renamed("/a", "/c", "c")
+        assertEquals(listOf("c", "b"), names)
+        assertEquals("/c", queue.peekExisting { it != "/a" }?.path)
+    }
+
+    @Test
     fun theSameFileTwiceIsTwoEntries() {
         queue.add("/a", "a")
         queue.add("/a", "a")

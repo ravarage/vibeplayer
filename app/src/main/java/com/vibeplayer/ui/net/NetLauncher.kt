@@ -25,10 +25,13 @@ object NetLauncher {
 
     fun play(context: Context, sourceId: Long, entry: RemoteEntry, listing: List<RemoteEntry>) {
         val playable = listing.filter { !it.isDir && !MediaNames.isSubtitle(it.name) && (it.playUrl != null || MediaNames.isVideo(it.name)) }
-        val subtitleFiles = listing.filter { !it.isDir && MediaNames.isSubtitle(it.name) }
+        // By the names they can belong to: comparing every video with every subtitle takes seconds in a huge folder.
+        val subtitles = HashMap<String, MutableList<RemoteEntry>>()
+        for (e in listing) if (!e.isDir && MediaNames.isSubtitle(e.name)) SubtitleMatcher.videoNames(e.name).forEach { subtitles.getOrPut(it) { ArrayList() }.add(e) }
         NetPlaylist.set(playable.map { e ->
-            val subs = SubtitleMatcher.select(e.name, subtitleFiles.map { it.name }).mapNotNull { n ->
-                subtitleFiles.firstOrNull { it.name == n }?.let { identity(context, sourceId, it) to it.name }
+            val near = subtitles[e.name.substringBeforeLast('.').lowercase()].orEmpty()
+            val subs = SubtitleMatcher.select(e.name, near.map { it.name }).mapNotNull { n ->
+                near.firstOrNull { it.name == n }?.let { identity(context, sourceId, it) to it.name }
             }
             NetPlaylist.Item(identity(context, sourceId, e), e.name, e, sourceId, subs)
         })

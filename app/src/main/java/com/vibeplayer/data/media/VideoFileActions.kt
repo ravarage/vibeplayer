@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.net.MediaNames
+import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.player.Log
 import com.vibeplayer.ui.normalizeMediaPath
 import java.io.File
@@ -98,7 +99,7 @@ object VideoFileActions {
         }.distinct()
     }
 
-    /** Moves position, tracks and bookmarks to the renamed file. */
+    /** Moves position, tracks, bookmarks and the place in the queue to the renamed file. */
     suspend fun moveHistory(db: AppDatabase, oldPath: String, newName: String, sizeBytes: Long) {
         val newPath = File(File(oldPath).parentFile, newName).path
         val newKey = historyKeys(newPath, sizeBytes).first()
@@ -110,6 +111,7 @@ object VideoFileActions {
             }
             db.bookmarkDao().moveKey(oldKey, newKey)
         }
+        PlayQueue.shared.renamed(oldPath, newPath, newName)
         Log.i("VP", "History moved: $oldPath -> $newPath")
     }
 
