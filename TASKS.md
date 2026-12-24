@@ -1130,6 +1130,9 @@ decoder: both are still listed and the chosen one is on. Leave and open the vide
 
 **P47-02 Renamed video in the queue** — *Accept*: add a video to the queue, rename it, let the current video end: the renamed one plays.
 
+**P47-04 Paused stays paused** — *Accept*: play music in another app, open a video paused, switch Efficient/Quality: the video stays paused at
+its place and the music plays on.
+
 **P46-03 Swipe to seek** — *Accept*: swipe slowly while it plays: it goes on from the time shown. A sideways swipe on a live channel changes nothing.
 
 **P46-02 No password in the history** — *Accept*: open `http://me:secret@server/film.mkv`, leave, open it from Continue Watching and from the recent

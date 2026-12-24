@@ -76,9 +76,13 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 ### Fixed
 - **Live channels (P47)**: touching the seek bar or "previous" in the notification no longer asks a channel for its beginning.
 - **Folders (P47)** are sorted like their videos, "Season 2" before "Season 10", and auto-play next also finds `.vob` and `.rmvb` files.
+- **Paused stays paused (P47)**: a video that had to be opened again because its decoder got stuck started to play by itself.
+  And changing the renderer of a paused video no longer stops the music of another app.
 - **Queue (P47)**: a video that is renamed stays in the queue; before, it was dropped without a word.
-- **Subtitle files next to a network video (P47)**: they stay when the decoder or renderer changes, the one chosen last time is chosen again, and a TV gets it.
-  When several subtitle files come before the video has loaded, all are added; before, only the last one.
+- **Subtitle files next to a network video (P47)**: they stay when the decoder or renderer changes, with the chosen one on (this
+  went wrong for every subtitle file), the one chosen last time is chosen again, and a TV gets it.
+  When several subtitle files come before the video has loaded, all are added; before, only the last one. A video that takes long to
+  open gets them too: after 15 seconds they were left out without a word, also for files in the subtitle folder.
 - **Linux app, subtitle files on a web server (P47)** are offered with the video beside them, and "next" no longer opens one as a video.
 - **Linux app (P47)**: a renamed video keeps its place in Continue Watching, and a damaged state file or backup cannot stop the app from starting.
 - **Passwords in links (P46)**: a link like `http://me:secret@server/film.mkv` was written to the history, the recent links and the backup as it is.

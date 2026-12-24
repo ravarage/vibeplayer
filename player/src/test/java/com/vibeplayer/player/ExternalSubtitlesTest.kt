@@ -68,6 +68,20 @@ class ExternalSubtitlesTest {
     }
 
     @Test
+    fun `a second reload before they are back keeps the choice`() {
+        loaded = true
+        listOf("en", "ja").forEach { subtitles.add("fd-$it", it, false, "http://h/$it") }
+        commands()
+        state.value = PlayerState(tracks = listOf(Track(1, "sub", title = "en", external = true), Track(2, "sub", title = "ja", external = true)), selectedSubTrackId = 2)
+        subtitles.beforeReload(5, "a")
+        state.value = PlayerState()
+        subtitles.beforeReload(6, "a")
+        assertNull(subtitles.afterReload(5, { it }) { true })
+        subtitles.afterReload(6, { it }) { true }!!()
+        assertEquals(listOf("sub-add http://h/en auto en", "sub-add http://h/ja select ja"), commands())
+    }
+
+    @Test
     fun `another video keeps none, also when it comes during the reopening`() {
         loaded = true
         subtitles.add("fd", "en", true, "content://en")

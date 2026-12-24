@@ -20,8 +20,8 @@ internal class ExternalSubtitles(
 ) {
     private class Waiting(val fdPath: String, val title: String, val select: Boolean)
     private data class Source(val identity: String, val uri: String, val title: String, val select: Boolean)
-    /** The load [serial] that brings the subtitles back, and whether each (by URI) is selected. */
-    private class Restore(val serial: Int, val selectByUri: Map<String, Boolean>)
+    /** The load [serial] that brings the subtitles with these [uris] back. */
+    private class Restore(val serial: Int, val uris: Set<String>)
 
     /** Emptied with [takeWaiting] only: release() (main thread) and the command thread must not both close one. */
     private val waiting = ArrayList<Waiting>()
@@ -70,10 +70,13 @@ internal class ExternalSubtitles(
     fun beforeReload(serial: Int, identity: String) {
         val now = state.value
         val selected = now.tracks.firstOrNull { it.type == "sub" && it.id == now.selectedSubTrackId }?.title
-        restore = Restore(serial, sources.filter { it.identity == identity }.associate { src ->
+        // Kept with the source: another reload may come before the subtitle is back (Vulkan fails, OpenGL takes over).
+        sources.replaceAll { src ->
+            if (src.identity != identity) return@replaceAll src
             val present = now.tracks.any { it.type == "sub" && it.external && it.title == src.title }
-            src.uri to SubtitleCommands.selectOnRestore(src.title, src.select, present, selected)
-        })
+            src.copy(select = SubtitleCommands.selectOnRestore(src.title, src.select, present, selected))
+        }
+        restore = Restore(serial, sources.filter { it.identity == identity }.map { it.uri }.toSet())
     }
 
     /** The load [serial] is done: the work that brings its subtitles back, for an IO thread, or null when there is none. */
@@ -81,7 +84,7 @@ internal class ExternalSubtitles(
         val r = restore?.takeIf { it.serial == serial } ?: return null
         restore = null
         val mine = identity()
-        val lost = sources.filter { it.identity == mine && it.uri in r.selectByUri }
+        val lost = sources.filter { it.identity == mine && it.uri in r.uris }
         if (lost.isEmpty()) return null
         return {
             for (src in lost) {
@@ -94,9 +97,8 @@ internal class ExternalSubtitles(
                     close(fresh)
                     break
                 }
-                val select = r.selectByUri.getValue(src.uri)
-                Log.i("VP", "Re-adding external subtitle ${src.title} after reload on a new handle (select=$select)")
-                add(fresh, src.title, select, src.uri)
+                Log.i("VP", "Re-adding external subtitle ${src.title} after reload on a new handle (select=${src.select})")
+                add(fresh, src.title, src.select, src.uri)
             }
         }
     }

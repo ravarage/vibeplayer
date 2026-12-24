@@ -169,10 +169,10 @@ class PlayerEngine(
         /** Format detection result (frame rate, size) for the MediaCodec operating-rate hint (P6-08 fix). */
         val clip: ClipInfo? = null,
         /** P13: per-file network options (NetOptions.build); kept for reloads on a new handle. */
-        val netOptions: List<String> = emptyList(),
-        /** Opened without playing. */
-        val paused: Boolean = false
+        val netOptions: List<String> = emptyList()
     )
+    /** What was asked last, play or pause: a stuck mpv does not take it, the handle after it does. */
+    @Volatile private var wantsPaused = false
     @Volatile private var lastLoad: LoadRequest? = null
     private val loadSerial = AtomicInteger(0)
     /** Highest load serial whose loadfile command has been issued. */
@@ -514,7 +514,9 @@ class PlayerEngine(
             }
             when (name) {
                 "pause" -> {
-                    _state.update { it.copy(paused = MpvValue.flag(value)) }
+                    // A new handle starts unpaused. For a paused video that is only being opened again this is not
+                    // "playing": the service would take the sound away from another app.
+                    _state.update { it.copy(paused = MpvValue.flag(value) || (wantsPaused && !fileLoaded)) }
                 }
                 "duration" -> {
                     val durationMs = MpvValue.millis(value)
@@ -596,11 +598,11 @@ class PlayerEngine(
                     publishVideoSize()
                 }
                 "aid" -> {
-                    _state.update { it.copy(selectedAudioTrackId = MpvValue.trackId(value)) }
+                    if (value != MpvValue.AUTO) _state.update { it.copy(selectedAudioTrackId = MpvValue.trackId(value)) }
                     tracks.update()
                 }
                 "sid" -> {
-                    _state.update { it.copy(selectedSubTrackId = MpvValue.trackId(value)) }
+                    if (value != MpvValue.AUTO) _state.update { it.copy(selectedSubTrackId = MpvValue.trackId(value)) }
                     tracks.update()
                     checkDirect()
                 }
@@ -776,7 +778,7 @@ class PlayerEngine(
             Log.w("VP", "B-08 recovery: ${request.identity} is decoded in software from now on")
             // An fdclose:// file gets a fresh descriptor: the stuck handle keeps the old one (and a
             // simulated stall closes it when its handle is destroyed).
-            reloadOnNewHandle(request, loadSerial.incrementAndGet(), paused = request.paused && _state.value.paused, why = "B-08 recovery", reuseOpenFd = true)
+            reloadOnNewHandle(request, loadSerial.incrementAndGet(), paused = wantsPaused, why = "B-08 recovery", reuseOpenFd = true)
         }
     }
 
@@ -869,7 +871,7 @@ class PlayerEngine(
             val latest = lastLoad ?: request
             tracks.selectAgain()
             lastLoad = latest
-            loadRequest(latest, latest.paused)
+            loadRequest(latest, wantsPaused)
             markIssued(latestSerial)
         }
     }
@@ -1277,7 +1279,8 @@ class PlayerEngine(
         speedOverride = null // P3-09: a new file never inherits a hold
         _position.value = 0L
         _state.update { it.copy(durationMs = 0L, tracks = emptyList(), selectedAudioTrackId = null, selectedSubTrackId = null, chapters = emptyList(), currentChapter = -1, subDelayMs = SyncDelay.clamp(subDelayMs), audioDelayMs = SyncDelay.clamp(audioDelayMs)) }
-        val request = LoadRequest(path, startPositionMs, audioTrackId, audioEnabled, subTrackId, subEnabled, speed, aspect, subDelayMs, audioDelayMs, fileIdentity, clip, netOptions, paused)
+        val request = LoadRequest(path, startPositionMs, audioTrackId, audioEnabled, subTrackId, subEnabled, speed, aspect, subDelayMs, audioDelayMs, fileIdentity, clip, netOptions)
+        wantsPaused = paused
         lastLoad = request
         val serial = loadSerial.incrementAndGet()
         latestOpenSerial = serial
@@ -1744,7 +1747,8 @@ class PlayerEngine(
                 _position.value
             }
             val curIdentity = currentFileIdentity.ifEmpty { curPath }
-            val wasPaused = _state.value.paused
+            // Also paused by mpv itself, at the end of a video.
+            val wasPaused = _state.value.paused || wantsPaused
             val curAid = _state.value.selectedAudioTrackId
             val curAudioEnabled = curAid != null || _state.value.tracks.none { it.type == "audio" }
             val curSid = _state.value.selectedSubTrackId
@@ -2068,6 +2072,7 @@ class PlayerEngine(
     }
 
     fun play() {
+        wantsPaused = false
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
@@ -2078,6 +2083,7 @@ class PlayerEngine(
     }
 
     fun pause() {
+        wantsPaused = true
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
@@ -2201,10 +2207,13 @@ class PlayerEngine(
     }
 
     fun togglePause() {
+        wantsPaused = !_state.value.paused
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
-                sendAll(PlayCommands.toggle(MpvNative.getPropertyBoolean(handle, "pause"), atEnd()))
+                val paused = MpvNative.getPropertyBoolean(handle, "pause")
+                wantsPaused = paused != true
+                sendAll(PlayCommands.toggle(paused, atEnd()))
                 Log.i("VP", "togglePause")
             }
         }

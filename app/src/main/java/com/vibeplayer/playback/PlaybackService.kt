@@ -89,8 +89,6 @@ class PlaybackService : Service() {
         private const val TV_SUBTITLE_WAIT_MS = 1_500L
         /** P7-02: deferred start-up work (MediaSession, shader extraction) runs at the latest after this. */
         private const val DEFERRED_WORK_TIMEOUT_MS = 3000L
-        /** How long auto-loaded subtitles wait for their file to load. */
-        private const val AUTO_SUB_WAIT_MS = 15_000L
         const val ACTION_PLAY_PAUSE = "com.vibeplayer.playback.ACTION_PLAY_PAUSE"
         const val ACTION_REWIND = "com.vibeplayer.playback.ACTION_REWIND"
         const val ACTION_FORWARD = "com.vibeplayer.playback.ACTION_FORWARD"
@@ -1453,8 +1451,10 @@ class PlaybackService : Service() {
 
     /** Adds [files] (address to name) to the video of [generation]; the one that was chosen last time is chosen again. */
     private suspend fun addSubtitles(files: List<Pair<String, String>>, path: String, generation: Long, rememberedTitle: String?) {
-        withTimeoutOrNull(AUTO_SUB_WAIT_MS) { playerEngine.state.first { it.durationMs > 0L } } ?: return
+        // No time limit: a slow server takes as long as it takes. Opening another video ends the wait.
+        playerEngine.state.first { it.tracks.isNotEmpty() || generation != loadGeneration }
         for ((uri, name) in files) {
+            if (generation != loadGeneration) return
             val file = openSubtitle(uri, name) ?: continue
             // After the opening, which can take long: another video may have come.
             if (generation != loadGeneration || currentVideoPath != path) return PlayerEngine.closeFdPath(file)
