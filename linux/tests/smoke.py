@@ -383,6 +383,12 @@ if half != "library":
     view.osd.set_visible(True)
     held = player.path
     win.play(held)
+    kept, told = dict(store.file(held)), type(player).duration
+    type(player).duration = property(lambda _: 4242.0)  # what mpv tells for a moment: still the video before
+    view.save_position()
+    type(player).duration = told
+    if player.ready or store.file(held) != kept:
+        raise SystemExit(f"FAILED: the new video got the place of the one before: {store.file(held)}")
     wait("another video starts under the finger", lambda: player.path == held and player.duration and view._normal_speed is None and not view.osd.get_visible())
     player.mpv.speed = 1.25
     view._released()

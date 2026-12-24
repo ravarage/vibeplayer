@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import java.io.File
@@ -54,6 +55,15 @@ class ThumbnailCache(
          */
         const val MEMORY_BUDGET_KB = 16 * 1024
 
+        /** Files kept on disk (pictures and marks of videos without one), about 10 KB each. */
+        const val KEEP_FILES = 6000
+
+        /** Removes the oldest files: those of videos that were deleted, moved or changed have no other way out. */
+        fun prune(folder: File, keep: Int = KEEP_FILES) {
+            val files = folder.listFiles() ?: return
+            if (files.size > keep) files.map { it.lastModified() to it }.sortedBy { it.first }.take(files.size - keep).forEach { it.second.delete() }
+        }
+
         /** Cache size to keep after ComponentCallbacks2.onTrimMemory(level); pure for unit tests. */
         @Suppress("DEPRECATION") // the RUNNING levels: Android 14 stopped sending them, older versions still do
         fun trimTargetKb(level: Int, currentKb: Int): Int = when {
@@ -78,6 +88,7 @@ class ThumbnailCache(
 
     init {
         context.applicationContext.registerComponentCallbacks(trimCallbacks)
+        extractionScope.launch { prune(cacheDir) }
     }
 
     /** Unregister the trim callback; call when the owner leaves composition. */
@@ -210,11 +221,9 @@ class ThumbnailCache(
             val tempFile = File(cacheDir, "$fileKey.${System.nanoTime()}.tmp")
             try {
                 FileOutputStream(tempFile).use { out ->
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        generated.compress(Bitmap.CompressFormat.WEBP_LOSSY, 80, out)
-                    } else {
-                        generated.compress(Bitmap.CompressFormat.PNG, 85, out)
-                    }
+                    @Suppress("DEPRECATION") // the one name before Android 11; lossy below quality 100
+                    val webp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+                    generated.compress(webp, 80, out)
                 }
                 if (!tempFile.renameTo(diskFile)) {
                     Log.w("VP", "Failed to atomically publish thumbnail cache file: ${diskFile.name}")

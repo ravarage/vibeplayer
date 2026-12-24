@@ -289,7 +289,7 @@ class PlayerView(Gtk.Overlay):
 
     def save_position(self, stopped=False):
         p = self.player
-        if p.path and p.duration:
+        if p.ready and p.duration:
             self.store.set_position(p.path, p.duration if p.ended else p.position, p.duration)
             jellyfin.report(p.path, p.duration if p.ended else p.position, p.mpv.pause, stopped)
             if not p.mpv.pause:
@@ -542,7 +542,7 @@ class PlayerView(Gtk.Overlay):
 
     def _chapter_changed(self):
         p = self.player
-        if p.chapter == self._chapter:
+        if not p.ready or p.chapter == self._chapter:
             return
         self._chapter = p.chapter
         chapters, at = p.chapters, p.chapter
@@ -693,7 +693,7 @@ class PlayerView(Gtk.Overlay):
         if p.path:
             p.mpv.pause = True
             agent, referrer = p.source
-            self.window.cast.play(name, control, tv.Video(p.path, self.name, p.position if p.duration else 0.0, p.duration, agent, referrer, bool(jellyfin.headers_for(p.path)),
+            self.window.cast.play(name, control, tv.Video(p.path, self.name, p.position if p.ready else 0.0, p.duration if p.ready else 0.0, agent, referrer, bool(jellyfin.headers_for(p.path)),
                                                          p.subtitle_file, self.store["sub_encoding"]))
 
     def continue_from_tv(self, status):
