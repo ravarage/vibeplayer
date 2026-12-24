@@ -198,7 +198,6 @@ class PlayerEngine(
      * would bring the failed renderer or decoder back.
      */
     val latestRequestedConfig: PlaybackConfig get() = requestedConfig ?: playbackConfig
-    @Volatile private var requestedTrackSelection: PendingTrackSelection? = null
     @Volatile private var restartSeenSerial = -1
     /** Handle a reconfigure is destroying right now: an abandon must not have it destroyed twice. */
     private var handleBeingDestroyed = 0L
@@ -627,7 +626,7 @@ class PlayerEngine(
                         else -> null
                     }
                     _state.update { it.copy(selectedAudioTrackId = aid) }
-                    updateTracks()
+                    tracks.update()
                 }
                 "sid" -> {
                     val sid = when (value) {
@@ -636,7 +635,7 @@ class PlayerEngine(
                         else -> null
                     }
                     _state.update { it.copy(selectedSubTrackId = sid) }
-                    updateTracks()
+                    tracks.update()
                 }
                 "video-params/gamma" -> {
                     hdrMpvGamma = value as? String
@@ -708,7 +707,7 @@ class PlayerEngine(
                     }
                     executeCommand { restoreVideoAfterLoad() }
                     executeCommand { switchForDolbyVision() }
-                    updateTracks(allowPendingSelection = true)
+                    tracks.update(select = true)
                     chapterControl.update()
                     // After the remembered-track selection (queued just above): a pending external subtitle
                     // added with "select" then wins over a stale remembered sid, and one added without
@@ -736,11 +735,11 @@ class PlayerEngine(
 
                 MpvEvent.TRACKS_CHANGED -> {
                     Log.i("VP", "mpv event tracks-changed")
-                    updateTracks()
+                    tracks.update()
                 }
                 MpvEvent.TRACK_SWITCHED -> {
                     Log.i("VP", "mpv event track-switched")
-                    updateTracks()
+                    tracks.update()
                 }
                 else -> {
                     Log.d("VP", "onEvent: $id")
@@ -861,7 +860,7 @@ class PlayerEngine(
             scope = CoroutineScope(dispatcher + SupervisorJob())
             oldScope.coroutineContext[Job]?.cancel()
             // Drops everything queued behind the stuck task; the caller's latest wishes are in
-            // requestedConfig / requestedTrackSelection and the load requests.
+            // requestedConfig, in [tracks] and in the load requests.
             stuck.shutdownNowClosingFds(::closeFdPath)
             statsJob = null
         }
@@ -910,7 +909,7 @@ class PlayerEngine(
             // fdclose:// descriptor was never given to mpv, so it is loaded as it is.
             val latestSerial = loadSerial.get()
             val latest = lastLoad ?: request
-            pendingTrackSelection = requestedTrackSelection
+            tracks.selectAgain()
             lastLoad = latest
             loadRequest(latest, paused = false)
             markIssued(latestSerial)
@@ -1067,6 +1066,7 @@ class PlayerEngine(
         state = _state, onMpv = ::onMpv, isStale = ::isStaleCommandThread,
         onSeek = { lastPlaybackRestartMs = System.currentTimeMillis() }, say = { _onScreenMessage.tryEmit(it) }
     )
+    private val tracks = TrackControl(::onMpv, _state, { fileLoaded }, ::isStaleCommandThread)
     private val videoZoom = VideoZoom(::onMpv, SystemClock::uptimeMillis)
 
     fun assertCommandThread() {
@@ -1358,7 +1358,7 @@ class PlayerEngine(
                 shaderCompare = false
                 _shaderUi.value = ShaderUi(currentShaderPreset, false)
             }
-            secondSubtitleChoice = null
+            tracks.onNewFile()
             _state.update { it.copy(abLoopAMs = null, abLoopBMs = null, loopFile = false, deinterlace = rememberedDeinterlace) }
         }
         currentFileIdentity = identity
@@ -1436,7 +1436,7 @@ class PlayerEngine(
             options.add("sub-delay=${SyncDelay.toSeconds(subDelayMs)}")
             options.add("audio-delay=${SyncDelay.toSeconds(audioDelayMs)}")
             picture.subtitles.mpvOptions().forEach { (k, v) -> options.add("$k=$v") }
-            // Chosen again by language once the new file's tracks are known (applySecondSubtitle).
+            // Chosen again by language once the new file's tracks are known (TrackControl).
             options.add("secondary-sid=no")
 
             if (paused) {
@@ -2199,163 +2199,12 @@ class PlayerEngine(
         }
     }
 
-    data class PendingTrackSelection(
-        val fileChoice: FileTrackChoice?,
-        val folderChoice: FolderTrackChoice?,
-        val preferences: LanguagePreferences
-    )
-
-    private var pendingTrackSelection: PendingTrackSelection? = null
-
-    fun setPendingTrackSelection(
-        fileChoice: FileTrackChoice?,
-        folderChoice: FolderTrackChoice?,
-        preferences: LanguagePreferences
-    ) {
-        val selection = PendingTrackSelection(fileChoice, folderChoice, preferences)
-        requestedTrackSelection = selection
-        executeCommand {
-            assertCommandThread()
-            pendingTrackSelection = selection
-            Log.i("VP", "Pending track selection set: file=$fileChoice, folder=$folderChoice, prefs=$preferences")
-        }
-    }
-
-    fun updateTracks(allowPendingSelection: Boolean = false) {
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            val count = MpvNative.getPropertyLong(handle, "track-list/count") ?: 0L
-            val trackList = mutableListOf<Track>()
-            for (i in 0 until count) {
-                val id = MpvNative.getPropertyLong(handle, "track-list/$i/id")?.toInt() ?: continue
-                val type = MpvNative.getPropertyString(handle, "track-list/$i/type") ?: continue
-                val title = MpvNative.getPropertyString(handle, "track-list/$i/title")
-                val lang = MpvNative.getPropertyString(handle, "track-list/$i/lang")
-                val codec = MpvNative.getPropertyString(handle, "track-list/$i/codec")
-                val channels = MpvNative.getPropertyLong(handle, "track-list/$i/audio-channels")?.toInt()
-                val selected = MpvNative.getPropertyBoolean(handle, "track-list/$i/selected") ?: false
-                val external = MpvNative.getPropertyBoolean(handle, "track-list/$i/external") ?: false
-                val forced = MpvNative.getPropertyBoolean(handle, "track-list/$i/forced") ?: false
-                trackList.add(
-                    Track(
-                        id = id,
-                        type = type,
-                        title = title,
-                        lang = lang,
-                        codec = codec,
-                        channels = channels,
-                        external = external,
-                        selected = selected,
-                        forced = forced
-                    )
-                )
-            }
-            val currentAid = MpvNative.getPropertyString(handle, "aid")?.toIntOrNull()
-            val currentSid = MpvNative.getPropertyString(handle, "sid")?.toIntOrNull()
-            val secondSid = MpvNative.getPropertyString(handle, "secondary-sid")?.toIntOrNull()
-            if (isStaleCommandThread()) return@executeCommand
-            _state.update {
-                it.copy(
-                    tracks = trackList,
-                    selectedAudioTrackId = currentAid,
-                    selectedSubTrackId = currentSid,
-                    secondSubTrackId = secondSid
-                )
-            }
-            Log.i("VP", "Updated tracks (${trackList.size}): aid=$currentAid, sid=$currentSid")
-            for (t in trackList) {
-                Log.i("VP-Track", "id=${t.id} type=${t.type} lang=${t.lang} title=${t.title} forced=${t.forced} kind=${TrackSelector.getSubtitleKind(t)}")
-            }
-
-            val pending = if (allowPendingSelection) pendingTrackSelection else null
-            if (pending != null && trackList.isNotEmpty()) {
-                pendingTrackSelection = null
-                val result = TrackSelector.selectTracks(
-                    tracks = trackList,
-                    fileChoice = pending.fileChoice,
-                    folderChoice = pending.folderChoice,
-                    preferences = pending.preferences
-                )
-                Log.i("VP", "TrackSelector resolved: aid=${result.selectedAudioTrackId} (audioEnabled=${result.audioEnabled}), sid=${result.selectedSubTrackId} (subEnabled=${result.subEnabled})")
-
-                var changed = false
-                if (!result.audioEnabled) {
-                    if (currentAid != null) {
-                        MpvNative.setPropertyString(handle, "aid", "no")
-                        changed = true
-                    }
-                } else if (result.selectedAudioTrackId != null && result.selectedAudioTrackId != currentAid) {
-                    MpvNative.setPropertyString(handle, "aid", result.selectedAudioTrackId.toString())
-                    changed = true
-                }
-
-                if (!result.subEnabled) {
-                    if (currentSid != null) {
-                        MpvNative.setPropertyString(handle, "sid", "no")
-                        changed = true
-                    }
-                } else if (result.selectedSubTrackId != null && result.selectedSubTrackId != currentSid) {
-                    MpvNative.setPropertyString(handle, "sid", result.selectedSubTrackId.toString())
-                    changed = true
-                }
-
-                if (changed) {
-                    val newAid = MpvNative.getPropertyString(handle, "aid")?.toIntOrNull()
-                    val newSid = MpvNative.getPropertyString(handle, "sid")?.toIntOrNull()
-                    _state.update {
-                        it.copy(
-                            selectedAudioTrackId = newAid,
-                            selectedSubTrackId = newSid
-                        )
-                    }
-                }
-            }
-            if (allowPendingSelection) applySecondSubtitle()
-        }
-    }
-
-    /** P14: languages for the second subtitle, best first; empty shows none. Applies to this file and the next ones. */
-    fun setSecondSubtitleLanguages(languages: List<String>) {
-        if (secondSubtitleLanguages == languages) return
-        secondSubtitleLanguages = languages
-        executeCommand { applySecondSubtitle() }
-    }
-
-    @Volatile private var secondSubtitleLanguages: List<String> = emptyList()
-
-    /** The second subtitle picked by hand for this file (or none), so languages do not decide; kept when the engine reloads it. */
-    private class SecondSubtitle(val trackId: Int?)
-    private var secondSubtitleChoice: SecondSubtitle? = null // command thread
-
-    /** Command thread: shows the second subtitle the languages ask for, or none. */
-    private fun applySecondSubtitle() {
-        assertCommandThread()
-        if (handle == 0L || !fileLoaded) return
-        val st = _state.value
-        val choice = secondSubtitleChoice
-        val wanted = if (choice != null) TrackSelector.secondSubtitle(st.tracks, st.selectedSubTrackId, choice.trackId)
-        else TrackSelector.secondSubtitle(st.tracks, st.selectedSubTrackId, secondSubtitleLanguages)
-        if (wanted != st.secondSubTrackId) setSecondSubtitleInternal(wanted)
-    }
-
-    /** P14: shows [trackId] at the top of the picture along with the first subtitle; null for none. */
-    fun setSecondSubtitle(trackId: Int?) {
-        executeCommand {
-            assertCommandThread()
-            if (handle != 0L) {
-                secondSubtitleChoice = SecondSubtitle(trackId)
-                setSecondSubtitleInternal(trackId)
-            }
-        }
-    }
-
-    private fun setSecondSubtitleInternal(trackId: Int?) {
-        MpvNative.setPropertyString(handle, "secondary-sid", trackId?.toString() ?: "no")
-        val now = MpvNative.getPropertyString(handle, "secondary-sid")?.toIntOrNull()
-        Log.i("VP", "Second subtitle: secondary-sid=${now ?: "no"}")
-        _state.update { it.copy(secondSubTrackId = now) }
-    }
+    fun setPendingTrackSelection(fileChoice: FileTrackChoice?, folderChoice: FolderTrackChoice?, preferences: LanguagePreferences) =
+        tracks.selectWhenLoaded(fileChoice, folderChoice, preferences)
+    fun setAudioTrack(trackId: Int?) = tracks.setAudio(trackId)
+    fun setSubtitleTrack(trackId: Int?) = tracks.setSubtitle(trackId)
+    fun setSecondSubtitleLanguages(languages: List<String>) = tracks.setSecondLanguages(languages)
+    fun setSecondSubtitle(trackId: Int?) = tracks.setSecondSubtitle(trackId)
 
     var autoSkipChapters: Boolean by chapterControl::autoSkip
 
@@ -2363,35 +2212,6 @@ class PlayerEngine(
     fun seekToChapter(index: Int) = chapterControl.goTo(index)
     fun nextChapter() = chapterControl.step(1)
     fun previousChapter() = chapterControl.step(-1)
-
-    fun setAudioTrack(trackId: Int?) {
-        executeCommand {
-            assertCommandThread()
-            if (handle != 0L) {
-                val value = trackId?.toString() ?: "no"
-                MpvNative.setPropertyString(handle, "aid", value)
-                Log.i("VP", "setAudioTrack: aid=$value")
-                updateTracks()
-            }
-        }
-    }
-
-    fun setSubtitleTrack(trackId: Int?) {
-        executeCommand {
-            assertCommandThread()
-            if (handle != 0L) {
-                val value = trackId?.toString() ?: "no"
-                // mpv refuses a track that is already shown as the second subtitle.
-                if (trackId != null && trackId == _state.value.secondSubTrackId) setSecondSubtitleInternal(null)
-                MpvNative.setPropertyString(handle, "sid", value)
-                Log.i("VP", "setSubtitleTrack: sid=$value")
-                _state.update { it.copy(selectedSubTrackId = trackId) }
-                // Never the same track twice, and none without a first one.
-                applySecondSubtitle()
-                updateTracks()
-            }
-        }
-    }
 
     /**
      * P4-14: Adds an external subtitle file to the player via mpv `sub-add`.
@@ -2418,8 +2238,7 @@ class PlayerEngine(
                 val cmd = SubtitleCommands.buildSubAddArgs(fdPath, title, select)
                 val res = MpvNative.command(handle, cmd)
                 Log.i("VP", "sub-add: path=$fdPath, title=$title, select=$select, res=$res")
-                updateTracks()
-                if (secondSubtitleLanguages.isNotEmpty() || secondSubtitleChoice != null) executeCommand { applySecondSubtitle() }
+                tracks.onSubtitleAdded()
             } else {
                 pendingSubtitle.getAndSet(PendingSubtitle(fdPath, title, select))?.let { closeFdPath(it.fdPath) }
                 // release() may have taken (an empty) pendingSubtitle meanwhile: nobody else closes this one.
