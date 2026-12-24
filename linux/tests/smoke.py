@@ -265,6 +265,7 @@ if half != "library":
     wait("double tap skips and adds up", lambda: "20" in view.sides["right"][1].get_label() and 49 < player.position < 54)
     player.seek_to(20)
     wait("seeks back", lambda: 19 < player.position < 23)
+    wait("the lock screen knows the length", lambda: view.lock_screen._value("Metadata").unpack()["mpris:length"] > 0 and view.lock_screen._value("CanSeek").get_boolean())
     store["headset_skips"] = True
     view.lock_screen._step(1)
     wait("earbuds skip in the video when asked to", lambda: player.path == first and 29 < player.position < 33)

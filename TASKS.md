@@ -1106,4 +1106,4 @@ player it stands paused. With the player open, open another video from a file ma
 
 **P44-09 Focus lost during a call** — *Accept*: a call pauses the video, start music in another app after it, press Play in Vibe Player: the music stops.
 
-**P44-10 Live streams on the lock screen** — *Accept*: a live channel with Background audio on: the lock screen and the notification show Pause, and it works; no seek bar.
+**P44-10 Live streams on the lock screen** — *Accept*: a live channel with Background audio on: the lock screen and the notification show Pause, and it works; no seek bar. Home while it plays starts the mini player.

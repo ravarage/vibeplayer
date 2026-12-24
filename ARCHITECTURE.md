@@ -497,8 +497,11 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
   the command thread and only while there is a handle, so they are tested with a fake (`EnginePartsTest`). Its `init` is the last thing in
   the class: the command thread uses all fields at once.
 - `PlaybackService` leaves focus, ducking and unplugged headphones to `AudioFocus` (it sees the player only as `FocusedPlayer`, see
-  `AudioFocusTest`) the notification to `PlaybackNotification`, and the "Up next" countdown
-  and the sleep timer to `NextAndSleep` (P31, P32). `PlayerActivity` hands the volume to `VolumeControl`, the setup from settings and intent to
+  `AudioFocusTest`), the notification to `PlaybackNotification`, and the "Up next" countdown
+  and the sleep timer to `NextAndSleep` (P31, P32). `PlayPauseTurns` tells it when playing starts or stops (from "paused", so the first
+  video asks for the audio focus too), and `LateOpen` drops a slow network open once a newer video was asked for (P44).
+- A live stream has no length: whether a video is open is `tracks.isNotEmpty()`, never `durationMs > 0` (P44).
+- `PlayerActivity` hands the volume to `VolumeControl`, the setup from settings and intent to
   `PlaybackSetup` and the debug commands to `PlayerDebugReceiver` (P33).
 - `PlayerEngine.prepareFor` is the way to a new file: a new handle when `sameSetup` says no, otherwise only the new file's `formatProfile`.
 - `PlaybackConfig.isOutdatedBy`: `PlayerActivity` picks a setup before the service has looked at the file. The service keeps that one unless

@@ -429,7 +429,7 @@ class PlayerActivity : ComponentActivity() {
         // Maintain up-to-date PiP params as playback/file state changes
         lifecycleScope.launch {
             playerEngine.state
-                .map { PipState(it.videoWidth, it.videoHeight, it.paused, it.durationMs > 0L) }
+                .map { PipState(it.videoWidth, it.videoHeight, it.paused, PipHelper.startsByItself(it)) }
                 .distinctUntilChanged()
                 .collect { state -> updatePipParams(state) }
         }
@@ -1025,7 +1025,7 @@ class PlayerActivity : ComponentActivity() {
             windowWidth = bounds.width(),
             windowHeight = bounds.height(),
             isPaused = state.paused,
-            hasDuration = state.durationMs > 0L
+            startsByItself = PipHelper.startsByItself(state)
         )
         try {
             val success = enterPictureInPictureMode(params)
@@ -1047,7 +1047,7 @@ class PlayerActivity : ComponentActivity() {
             windowWidth = bounds.width(),
             windowHeight = bounds.height(),
             isPaused = state.paused,
-            hasDuration = state.hasDuration
+            startsByItself = state.startsByItself
         )
         try {
             setPictureInPictureParams(params)
@@ -1063,13 +1063,13 @@ class PlayerActivity : ComponentActivity() {
         val videoWidth: Int,
         val videoHeight: Int,
         val paused: Boolean,
-        val hasDuration: Boolean
+        val startsByItself: Boolean
     )
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (ownScreenOpens) return
-        if (!playerEngine.state.value.paused && playerEngine.state.value.durationMs > 0L) {
+        if (PipHelper.startsByItself(playerEngine.state.value)) {
             Log.i("VP", "onUserLeaveHint: entering PiP")
             enterPip()
         }
