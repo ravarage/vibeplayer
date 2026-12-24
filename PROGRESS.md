@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: 15eeb4a
+Last reviewed commit: 80e6335
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -212,6 +212,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P66-01 | Linux: no waiting for a server on the main thread | IN PROGRESS | CLAUDE-CLOUD | see git log (P66) | 2026-12-24, cloud: `library.present`, `_look_around`; unit and smoke tests. Next: with a real NAS. |
 | P65-01 | Refused access to the videos | IN PROGRESS | CLAUDE-CLOUD | see git log (P65) | 2026-12-24, cloud: `ui/common/Permissions.kt`, `VideoPermissionTest`. Next: on the phone. |
 | P64-01 | Thumbnail folder, settings in PlayerViewModel | IN PROGRESS | CLAUDE-CLOUD | see git log (P64) | 2026-12-24, cloud: `ThumbnailCache.prune` with a test. Next: on the phone. |
 | P63-01 | Chosen tracks; A-B repeat on Linux | IN PROGRESS | CLAUDE-CLOUD | see git log (P63) | 2026-12-24, cloud: `TrackMemory` with a test, Linux `policy.next_loop`, `player.stop_loops`; smoke test. Next: on the phone. |
