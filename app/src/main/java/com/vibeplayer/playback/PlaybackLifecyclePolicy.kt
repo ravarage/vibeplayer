@@ -17,7 +17,9 @@ object PlaybackLifecyclePolicy {
      * - If no client is bound:
      *   - If background audio is OFF, the service must stop immediately.
      *   - If background audio is ON:
-     *     - If at EOF, the service must stop itself.
+     *     - While the next video counts down, the service must not stop.
+     *     - If at EOF, or the video could not be opened or broke off, the service must stop itself: mpv says "not paused"
+     *       after a failure, so the notification and the audio focus would stay for good.
      *     - If paused, the service stays alive until the 10-minute paused timeout expires (or notification dismissed).
      *     - If actively playing, the service must not stop.
      */
@@ -26,11 +28,14 @@ object PlaybackLifecyclePolicy {
         backgroundAudioEnabled: Boolean,
         isPaused: Boolean,
         isEof: Boolean,
-        pausedTimeoutExpired: Boolean = false
+        pausedTimeoutExpired: Boolean = false,
+        failed: Boolean = false,
+        nextComes: Boolean = false
     ): Boolean {
         if (boundClients > 0) return false
         if (!backgroundAudioEnabled) return true
-        if (isEof) return true
+        if (nextComes) return false
+        if (isEof || failed) return true
         if (isPaused) return pausedTimeoutExpired
         return false
     }
@@ -44,12 +49,12 @@ object PlaybackLifecyclePolicy {
     fun shouldBeInForeground(
         boundClients: Int,
         isPaused: Boolean,
-        resumeOnFocusGain: Boolean = false
+        goesOnByItself: Boolean = false
     ): Boolean {
         // P10-10: a transient audio-focus loss (call, navigation prompt) keeps the foreground service, so
         // the resume on AUDIOFOCUS_GAIN still has the while-in-use capability (Android 17 background-audio
-        // hardening; the timeout stops the service after PAUSED_STOP_TIMEOUT_MS).
-        if (boundClients == 0 && isPaused && !resumeOnFocusGain) return false
+        // hardening; the same for the next video after its countdown; the timeout stops the service after PAUSED_STOP_TIMEOUT_MS).
+        if (boundClients == 0 && isPaused && !goesOnByItself) return false
         return true
     }
 
@@ -69,8 +74,9 @@ object PlaybackLifecyclePolicy {
     fun shouldKeepPlayingOnTaskRemoved(
         backgroundAudioEnabled: Boolean,
         isPaused: Boolean,
-        isEof: Boolean
+        isEof: Boolean,
+        failed: Boolean = false
     ): Boolean {
-        return backgroundAudioEnabled && !isPaused && !isEof
+        return backgroundAudioEnabled && !isPaused && !isEof && !failed
     }
 }

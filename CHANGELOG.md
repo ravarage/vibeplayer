@@ -74,6 +74,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Background audio**: the next episode now follows also after leaving the player. The countdown used to end with the player closing itself.
+- A video that cannot be opened in the background no longer leaves its notification behind and blocks the sound of other apps.
+- The screen may go off when a video has been paused for five minutes; it used to stay on as long as the player was open. Also in the Linux app.
 - A clip filmed upright no longer turns the player to landscape for a moment while it opens.
 - **Android 8**: the video library needed two functions that only Android 9 has, so the player would not have started. The build now checks
   this for every library.

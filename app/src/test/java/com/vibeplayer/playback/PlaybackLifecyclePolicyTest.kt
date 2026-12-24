@@ -79,11 +79,11 @@ class PlaybackLifecyclePolicyTest {
     @Test
     fun testForegroundKeptDuringTransientFocusLoss() {
         // Paused by the user with nobody bound: leave the foreground.
-        assertFalse(PlaybackLifecyclePolicy.shouldBeInForeground(0, isPaused = true, resumeOnFocusGain = false))
+        assertFalse(PlaybackLifecyclePolicy.shouldBeInForeground(0, isPaused = true, goesOnByItself = false))
         // Paused by a transient focus loss: stay foreground so the resume keeps while-in-use capability.
-        assertTrue(PlaybackLifecyclePolicy.shouldBeInForeground(0, isPaused = true, resumeOnFocusGain = true))
-        assertTrue(PlaybackLifecyclePolicy.shouldBeInForeground(0, isPaused = false, resumeOnFocusGain = false))
-        assertTrue(PlaybackLifecyclePolicy.shouldBeInForeground(1, isPaused = true, resumeOnFocusGain = false))
+        assertTrue(PlaybackLifecyclePolicy.shouldBeInForeground(0, isPaused = true, goesOnByItself = true))
+        assertTrue(PlaybackLifecyclePolicy.shouldBeInForeground(0, isPaused = false, goesOnByItself = false))
+        assertTrue(PlaybackLifecyclePolicy.shouldBeInForeground(1, isPaused = true, goesOnByItself = false))
     }
 
     @Test
@@ -91,5 +91,21 @@ class PlaybackLifecyclePolicyTest {
         assertTrue(PlaybackLifecyclePolicy.needsForegroundBeforeResume(boundClients = 0, isForeground = false))
         assertFalse(PlaybackLifecyclePolicy.needsForegroundBeforeResume(boundClients = 0, isForeground = true))
         assertFalse(PlaybackLifecyclePolicy.needsForegroundBeforeResume(boundClients = 1, isForeground = false))
+    }
+
+    @Test
+    fun aVideoThatFailedInTheBackgroundEndsTheService() {
+        fun stops(bound: Int) = PlaybackLifecyclePolicy.shouldStopService(bound, backgroundAudioEnabled = true, isPaused = false, isEof = false, failed = true)
+        assertTrue(stops(bound = 0))
+        assertFalse(stops(bound = 1)) // the player shows what went wrong
+        assertFalse(PlaybackLifecyclePolicy.shouldKeepPlayingOnTaskRemoved(backgroundAudioEnabled = true, isPaused = false, isEof = false, failed = true))
+    }
+
+    @Test
+    fun theNextEpisodeComesInTheBackgroundToo() {
+        fun stops(background: Boolean) =
+            PlaybackLifecyclePolicy.shouldStopService(boundClients = 0, backgroundAudioEnabled = background, isPaused = true, isEof = true, nextComes = true)
+        assertFalse(stops(background = true))
+        assertTrue(stops(background = false))
     }
 }

@@ -1,0 +1,32 @@
+# Where the project stands (2026-12-24)
+
+Short summary for whoever goes on, person or agent. Details: PROGRESS.md (state of each task), TASKS.md (acceptance), ARCHITECTURE.md
+(how it works), CHANGELOG.md (what users get), docs/ROADMAP.md (ideas).
+
+## State
+- 0.10.0 (versionCode 8) is not released: a beta. It becomes a release candidate once `tools/shower_check.sh` passes on the POCO.
+- P15 to P43 are merged into `main`. The next round is P44.
+- mpv 0.42.0, FFmpeg 9.1 and libplacebo 7.387.0 are new; 1f11a64 is the last commit with the old engine.
+- Built and tested without a phone: unit tests, lint, release APK, an Android 14 emulator, the Linux app under Xvfb.
+
+## Never tried
+Any real phone since P15, Mali / Xclipse / PowerVR chips, a real TV, Android 8, a real Dolby Vision film, hardware decoding on Linux,
+Bluetooth buttons, phone calls. The emulator is too slow for the timed checks of `tools/devcheck`; its results there mean little.
+
+## To do with the phone and PC
+1. `tools/shower_check.sh`, then by hand: a phone call, unplugging headphones, the notification buttons.
+2. Background audio: leave the player with Back, the next episode must follow (P43-01). Pause for over five minutes: the screen goes off (P43-02).
+3. An upright clip opens in portrait at once, a film turns to landscape as early as before (P42-01).
+4. Play on a TV with a real TV or Kodi, with subtitles and the next episode (P36-01, P38-01, P38-02).
+5. "Straight to the screen" with battery use (P37-01, P39-01); 4K with the renderer Vulkan (P35-01).
+6. Battery A/B: `mpv_opts 'vd-lavc-o=operating_rate=60,frame_rate=24,priority=0'`.
+7. Keyboard keys (P39-02, P40-01), subtitles named `E1.srt`, `E2.srt` (P40-02), second subtitle while switching to Quality mode.
+8. Linux app on a real Linux phone: `vibeplayer --decoders`.
+9. `tools/release.sh` on `main` (rebuilds the libraries, since `native/` changed). Releases are built and signed on the PC only.
+
+## Rules that are easy to miss
+- The owner's phone (Snapdragon 778G) must not get slower; Android and Linux keep the same UI and behaviour.
+- No task is DONE before it ran on the device. CI runs on tags only. Passwords never in plain text.
+
+## Ideas left
+Split `PlayerEngine` and `PlaybackService` further; wait for the decoder's fence on OpenGL ES (measure on the 778G first).

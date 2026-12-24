@@ -95,6 +95,7 @@ import android.view.KeyEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
@@ -107,6 +108,8 @@ class PlayerActivity : ComponentActivity() {
         const val EXTRA_NET_USER_AGENT = "net_user_agent"
         const val EXTRA_NET_REFERRER = "net_referrer"
         const val EXTRA_NET_LIVE = "net_live"
+
+        private const val SCREEN_ON_WHILE_PAUSED_MS = 5 * 60_000L
 
         /** P7-02: deferred start-up work (thumbnails, permission dialog) resumes at the latest after this. */
         const val STARTUP_DEFER_TIMEOUT_MS = 4000L
@@ -375,6 +378,14 @@ class PlayerActivity : ComponentActivity() {
         volume.reconcile()
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        lifecycleScope.launch {
+            // A pause to look at the picture keeps the screen on, a forgotten player does not.
+            playerEngine.state.map { !it.paused && it.error == null }.distinctUntilChanged().collectLatest { playing ->
+                if (!playing) delay(SCREEN_ON_WHILE_PAUSED_MS)
+                if (playing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val lp = window.attributes
             lp.layoutInDisplayCutoutMode =
