@@ -289,6 +289,11 @@ if half != "library":
     player.seek_to(57)
     wait("offers the next video at the end", lambda: view.next_card.get_visible(), 20)
     shot("up_next")
+    view.sleep = time.monotonic()
+    wait("the sleep timer also stops the countdown", lambda: view.sleep is None and view._next is None and player.mpv.pause)
+    player.seek_to(57)
+    player.mpv.pause = False
+    wait("the countdown comes again after going back", lambda: view.next_card.get_visible(), 20)
     wait("plays it by itself", lambda: player.path == second and 0.3 < player.position < 20, 20)
     view.queue += [videos + "/deleted.mkv", movies + "/Old name.mkv"]
     view.renamed(movies + "/Old name.mkv", movies + "/A Film.mkv")

@@ -412,6 +412,7 @@ class PlayerView(Gtk.Overlay):
             self._count_down()
         if isinstance(self.sleep, float) and time.monotonic() >= self.sleep:
             self.sleep = None
+            self._cancel_next()
             self.player.mpv.pause = True
         if self.controls and not self.seek.dragging:
             self._show_time()

@@ -551,7 +551,15 @@ class PlaybackService : Service() {
         Log.i("VP", "Sleep timer fired: pausing")
         sleepTimerJob = null
         _sleepTimer.value = null
+        val alreadyPaused = playerEngine.state.value.paused
+        audioFocus.forgetInterruption()
+        cancelUpNext()
         playerEngine.pause()
+        if (alreadyPaused) {
+            // Between two episodes or during a call: nothing may start by itself any more, so let go of what waited for it.
+            audioFocus.abandon()
+            scheduleStopCheck()
+        }
         playerEngine.showOnScreenMessage("Sleep timer: paused")
     }
     @Volatile private var isForegroundService = false

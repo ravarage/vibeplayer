@@ -202,6 +202,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P29-03 | All chip makers | IN PROGRESS | CLAUDE-CLOUD | see git log (P29) | 2026-12-23, cloud: unit tests; mpv skips decoder names its FFmpeg does not have. No such chip was tried. |
 | P30-01 | Weak and split decoders | IN PROGRESS | CLAUDE-CLOUD | see git log (P30) | 2026-12-23, cloud: unit tests. Not run on a phone. |
 | P31-01 | Service in parts, clearer errors | IN PROGRESS | CLAUDE-CLOUD | see git log (P31) | 2026-12-24, cloud: unit tests with a simulated Android audio system. Not run on a phone. |
+| P31-02 | Sleep timer between episodes | IN PROGRESS | CLAUDE-CLOUD | see git log (P31) | 2026-12-24, cloud: the countdown case runs in the Linux app test. The Android side is compiled, not tried. |
 | STAB-01 | Stability audit | DONE | CLAUDE-STAB | pending | Audit of lifecycle, threading, JNI, Room, DataStore, MediaStore, and lint. Hardened mpv_jni.c NULL/exception checks; verified Room migrations 1..5 in DatabaseMigrationTest; added DataStore corruption handler and catch for IOExceptions; added MediaStore SecurityException & missing column guards; moved container-fps read off mpv event thread; gated callbacks on !released; cancelled vulkan/gles checks and scope in PlayerEngine.release(); managed service observation coroutines in PlayerViewModel; resolved 42 lint errors (:app:lintDebug clean); noted ThumbnailEngine native extractor hr-seek=no keyframe limitation for reviewer. |
 
 
