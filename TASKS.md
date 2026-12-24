@@ -1097,3 +1097,5 @@ file or answering the notification question does not shrink the video.
 player it stands paused. With the player open, open another video from a file manager: it plays and is not paused after a second.
 
 **P44-05 Zoom ends with the video** — *Accept*: zoom in and move the picture, go to the next video: whole picture; the first pinch starts in the middle.
+
+**P44-06 The network source form keeps its text** — *Accept*: Network > Add, type a name and an address, change the phone's font size in the quick settings: the form is still open with the text; the password field is empty.

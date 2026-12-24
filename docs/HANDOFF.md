@@ -17,6 +17,8 @@ Bluetooth buttons, phone calls. The emulator is too slow for the timed checks of
 1. `tools/shower_check.sh`, then by hand: a phone call, unplugging headphones, the notification buttons.
 2. Background audio: leave the player with Back, the next episode must follow (P43-01). Pause for over five minutes: the screen goes off (P43-02).
    Open another video while one plays in the background (P44-01); mini player with the screen off and on (P44-02).
+   Zoom in, go to the next video (P44-05); let the last video end and press Play (P44-03); tap a network video and press Home at once (P44-04);
+   change the font size while the network source form is open (P44-06).
 3. An upright clip opens in portrait at once, a film turns to landscape as early as before (P42-01).
 4. Play on a TV with a real TV or Kodi, with subtitles and the next episode (P36-01, P38-01, P38-02).
 5. "Straight to the screen" with battery use (P37-01, P39-01); 4K with the renderer Vulkan (P35-01).

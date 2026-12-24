@@ -1755,11 +1755,6 @@ class PlayerEngine(
     }
 
     /**
-     * @param reloadCurrentFile false when the caller loads another file right after (openVideo): the
-     * old file is then not reloaded on the new handle (a wasted loadfile whose pause state would
-     * carry over to the next file).
-     */
-    /**
      * Before the next file is loaded: a new mpv handle only when its setup differs. Otherwise the engine still takes over what the
      * setup was picked for, or a later recovery, Vulkan failure or overheating would be judged by the previous file's format.
      */
@@ -1771,6 +1766,11 @@ class PlayerEngine(
         executeCommand { playbackConfig = playbackConfig.copy(formatProfile = next.formatProfile) }
     }
 
+    /**
+     * @param reloadCurrentFile false when the caller loads another file right after (openVideo): the
+     * old file is then not reloaded on the new handle (a wasted loadfile whose pause state would
+     * carry over to the next file).
+     */
     fun reconfigure(newConfig: PlaybackConfig, reloadCurrentFile: Boolean = true) {
         requestedConfig = newConfig
         executeCommand {
