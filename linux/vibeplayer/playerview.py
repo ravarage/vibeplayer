@@ -58,7 +58,8 @@ class PlayerView(Gtk.Overlay):
         self._build()
         self._gestures()
         p = self.player
-        self._handlers = [p.connect("notice", lambda _, text: self.window.toast(text)), p.connect("changed", lambda *_: self._changed()), p.connect("loaded", lambda *_: self._loaded()), p.connect("ended", lambda *_: self._ended()),
+        self._handlers = [p.connect("notice", lambda _, text: self.window.toast(text)), p.connect("changed", lambda *_: self._changed()), p.connect("loaded", lambda *_: self._loaded()), p.connect("moved", lambda *_: self.lock_screen.seeked()),
+                          p.connect("ended", lambda *_: self._ended()),
                           p.connect("failed", lambda *_: (self._show_waiting(), self._changed()))]
         p.connect("resize", lambda *_: GLib.idle_add(self._resized))
         self._clocks = [GLib.timeout_add(250, self._tick), GLib.timeout_add_seconds(10, self.save_position)]
@@ -203,6 +204,8 @@ class PlayerView(Gtk.Overlay):
         self._skipped.clear()
         self._chapter = -1
         self._skippable = None
+        self._normal_speed = None  # a finger may still hold: letting go must not give the new video the speed of this one
+        self._drag_cancelled()
         self.seek.ticks = []
         self.name = title or title_of(path)
         self.next_on = None
@@ -510,7 +513,6 @@ class PlayerView(Gtk.Overlay):
 
     def _scrubbed(self, _, value):
         self.player.seek_to(value)
-        self.lock_screen.seeked()
         self.scrub_label.set_opacity(0)
         self._cancel_next()
         self.show_controls(True)
@@ -751,7 +753,7 @@ class PlayerView(Gtk.Overlay):
         drag.connect("drag-begin", lambda _, x, y: setattr(self, "_drag", {"x": x, "y": y, "kind": None}))
         drag.connect("drag-update", self._dragged)
         drag.connect("drag-end", self._drag_ended)
-        drag.connect("cancel", lambda *_: setattr(self, "_drag", None))
+        drag.connect("cancel", self._drag_cancelled)
         press = Gtk.GestureLongPress()
         press.connect("pressed", self._held)
         press.connect("end", lambda *_: self._released())
@@ -794,7 +796,6 @@ class PlayerView(Gtk.Overlay):
         step = self.store["skip_seconds"]
         self._streak = {"side": side, "at": now, "sum": (streak["sum"] if streak else 0) + step}
         self.player.seek_by(-step if side == "left" else step)
-        self.lock_screen.seeked()
         w, text = self.sides[side]
         text.set_label(f"{'-' if side == 'left' else '+'}{self._streak['sum']} s")
         self.sides["right" if side == "left" else "left"][0].set_visible(False)
@@ -831,11 +832,15 @@ class PlayerView(Gtk.Overlay):
         d = self._drag
         if d and "target" in d:
             self.player.seek_to(d["target"])
-            self.lock_screen.seeked()
             self._cancel_next()
             self._flash(self.osd, 800)
         # The tap that ends with this drag looks at it first.
         GLib.idle_add(lambda: setattr(self, "_drag", None))
+
+    def _drag_cancelled(self, *_):
+        if self._drag and "target" in self._drag:
+            self.osd.set_visible(False)
+        self._drag = None
 
     def _set_volume(self, volume):
         volume = round(min(max(volume, 0), self.store["volume_max"]))

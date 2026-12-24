@@ -2459,7 +2459,7 @@ class PlayerEngine(
         scope.launch {
             awaitInitialConfig()
             try {
-                initHandle()
+                if (!released) initHandle()
             } finally {
                 initialisedSignal.complete(Unit)
             }

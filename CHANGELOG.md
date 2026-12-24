@@ -74,6 +74,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Gestures that are cut off (P62)**: the seek, brightness or volume display stayed on the screen when the lock or something else ended the swipe. Linux
+  app: a video that began while a finger held for fast playback got the speed of the one before.
+- **Lock screen after a jump (P62, Linux app)**: it showed the place from before the jump, and heard nothing of jumps by key, chapter or bookmark.
 - **A sign-in typed into the server name (P61)**: "me:secret@nas" or "sftp://me:secret@nas:2222/films" as the server of an SFTP, SMB or FTP source did
   not connect and left the password readable in the app's own files. It is taken apart into server, port, folder and user now; Android keeps the password
   encrypted, the Linux app asks for it. Sources saved like that before are put right at the next start.
