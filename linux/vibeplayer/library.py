@@ -130,6 +130,11 @@ def own_subtitles(path):
     return mine
 
 
+def taken(new, old):
+    """Another file has the name [new]. "Ep01.mkv" is the same one as "ep01.mkv" on a memory card, which does not tell capitals apart."""
+    return os.path.exists(new) and not os.path.samefile(new, old)
+
+
 def subtitles_follow(old, new):
     """After a video was renamed, or deleted with [new] None: its subtitles too (the deleted ones only in the folder of saved videos)."""
     folder, stem = os.path.dirname(old), len(os.path.splitext(os.path.basename(old))[0])
@@ -139,7 +144,7 @@ def subtitles_follow(old, new):
         try:
             if new is None:
                 os.remove(os.path.join(folder, name))
-            elif not os.path.exists(target := os.path.splitext(new)[0] + name[stem:]):
+            elif not taken(target := os.path.splitext(new)[0] + name[stem:], os.path.join(folder, name)):
                 os.rename(os.path.join(folder, name), target)
         except OSError as e:
             print("subtitle file:", e)
@@ -151,8 +156,15 @@ def sort(videos, order):
     return sorted(videos, key=key, reverse=way == "DESC")
 
 
+# As in VideoSearch.kt: the Arabic letters for the Kurdish and Persian ones that look the same (a keyboard has one, a file name the
+# other), the digits of both, and signs that only change how a word looks.
+_SAME = str.maketrans("\u0643\u064a\u0649" + "".join(chr(zero + i) for zero in (0x660, 0x6f0) for i in range(10)),
+                      "\u06a9\u06cc\u06cc" + "0123456789" * 2, "\u200c\u200d\u0640")
+
+
 def normalize(text):
-    plain = "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn").lower()
+    text = text.replace("\u0647\u200c", "\u06d5")  # Kurdish e, typed as h and a joiner
+    plain = "".join(c for c in unicodedata.normalize("NFKD", text) if unicodedata.category(c) != "Mn").lower().translate(_SAME)
     return re.sub(r"[\W_]+", " ", plain).strip()
 
 

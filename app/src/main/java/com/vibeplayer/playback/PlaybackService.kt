@@ -13,6 +13,8 @@ import android.os.IBinder
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.media3.common.util.UnstableApi
+import com.vibeplayer.ui.normalizeMediaPath
+import com.vibeplayer.data.media.VideoFileActions
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.db.FolderSettings
@@ -897,6 +899,20 @@ class PlaybackService : Service() {
         PlayQueue.shared.remove(item.id)
         Log.i("VP", "Queue: playing ${item.path}")
         openVideo(item.path, playAfterLoad = true)
+    }
+
+    /** The video that plays here got a new name: its position is saved under that one from now on. On the main thread. */
+    fun renamed(oldPath: String, newName: String, sizeBytes: Long) {
+        val playing = currentVideoPath?.takeIf { it.startsWith("/") && currentKey != null } ?: return
+        if (normalizeMediaPath(playing) != normalizeMediaPath(oldPath)) return
+        val path = File(File(playing).parentFile, newName).path
+        val key = VideoFileActions.historyKeys(path, sizeBytes).first()
+        currentVideoPath = path
+        currentKey = key
+        _currentKeyFlow.value = key
+        _currentVideoTitle.value = newName
+        _currentPath.value = path
+        Log.i("VP", "The playing video was renamed: $key")
     }
 
     fun skipToNeighbour(forward: Boolean) {

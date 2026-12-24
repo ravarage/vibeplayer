@@ -5,6 +5,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import com.vibeplayer.player.Log
 import com.vibeplayer.ui.common.ActionRow
+import com.vibeplayer.playback.PlaybackService
 import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.data.media.Library
 import com.vibeplayer.data.db.WatchProgress
@@ -155,6 +156,7 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, hi
             else -> "Could not rename ${action.displayName}"
         }
         Log.i("VP", "File action: $message")
+        if (finalName != null) PlaybackService.currentInstance?.renamed(action.path, finalName, action.sizeBytes)
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 

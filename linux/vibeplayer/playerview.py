@@ -311,6 +311,9 @@ class PlayerView(Gtk.Overlay):
 
     def renamed(self, old, new):
         self.queue[:] = [new if p == old else p for p in self.queue]
+        if self.player.path == old:  # its position is saved under the new name from now on
+            self.player.path = new
+            self.name = title_of(new)
 
     def next_path(self):
         return self.queued() or self._in_folder(1)

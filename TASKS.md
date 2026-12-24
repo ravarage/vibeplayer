@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P54-01 Rename while playing** — *Accept*: play a video, make it small (mini player), rename it in its folder, play on for a while and close it: Continue
+Watching has it once, under the new name, at the new position.
+
 **P53-01 TalkBack** — *Accept*: with TalkBack on, go through the library, the player's buttons and one panel: every button has a name in words.
 `tools/shower_check.sh` still finds everything (the names are resource ids now).
 

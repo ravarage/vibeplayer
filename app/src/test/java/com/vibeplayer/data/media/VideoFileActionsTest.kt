@@ -1,13 +1,16 @@
 package com.vibeplayer.data.media
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.nio.file.Files
 
 @RunWith(RobolectricTestRunner::class)
 class VideoFileActionsTest {
@@ -31,6 +34,16 @@ class VideoFileActionsTest {
         File(own, "A.srt").writeText("x")
         VideoFileActions.subtitlesFollow(File(own, "A.mkv").path, null)
         assertEquals(listOf("A.srt"), own.list()!!.toList())
+    }
+
+    /** "ep01.mkv" -> "Ep01.mkv" on phone storage: the new name "exists", and is the file itself (here a hard link). */
+    @Test
+    fun aNameIsNotTakenByTheFileItself() {
+        val file = temporary.newFile("ep01.mkv")
+        val same = File(temporary.root, "Ep01.mkv").also { Files.createLink(it.toPath(), file.toPath()) }
+        assertFalse(VideoFileActions.taken(same, file))
+        assertFalse(VideoFileActions.taken(File(temporary.root, "free.mkv"), file))
+        assertTrue(VideoFileActions.taken(temporary.newFile("other.mkv"), file))
     }
 
     @Test

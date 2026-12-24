@@ -417,6 +417,20 @@ if half != "library":
     shot("mini")
     at = player.position
     wait("plays on in the mini player", lambda: player.position > at + 0.5)
+    here, there = player.path, os.path.join(os.path.dirname(player.path), "Other name.mkv")
+
+    def rename(old, new):
+        win._rename(win.video(old))
+        pause_for(0.3)
+        field = mapped(Gtk.Entry)[-1]
+        field.set_text(os.path.splitext(os.path.basename(new))[0])
+        field.emit("activate")
+        pause_for(0.3)
+        view.save_position()
+    rename(here, there)
+    wait("a renamed video keeps its position while it plays", lambda: player.path == there and store.file(there).get("position", 0) > 0 and here not in store.files)
+    rename(there, here)
+    wait("and gets its old name back", lambda: player.path == here and os.path.exists(here) and there not in store.files)
     view.expand()
     view.toggle_pause()
     wait("pauses", lambda: player.mpv.pause)

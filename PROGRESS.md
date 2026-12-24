@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: cc51aa1
+Last reviewed commit: 74c2a98
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -212,6 +212,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P54-01 | Rename while playing | IN PROGRESS | CLAUDE-CLOUD | see git log (P54) | 2026-12-24, cloud: `PlaybackService.renamed`, `VideoFileActions.taken`, the same in the Linux app. Next: on the phone. |
 | P53-01 | Words for screen readers | IN PROGRESS | CLAUDE-CLOUD | see git log (P53) | 2026-12-24, cloud: `ui/common/Tags.kt`, `assertSpoken` in every screenshot test; `uix.py` reads the resource id. Next: on the phone. |
 | P52-01 | Subtitles follow a renamed or deleted video | IN PROGRESS | CLAUDE-CLOUD | see git log (P52) | 2026-12-24, cloud: `VideoFileActions.subtitlesFollow`, `library.subtitles_follow`, same test in both. Next: on the phone. |
 | P51-01 | Subtitles saved with a video | IN PROGRESS | CLAUDE-CLOUD | see git log (P51) | 2026-12-24, cloud: `Downloads.Item.subtitles`, `VideoTarget.saveSubtitle`; Linux `_save_subtitles`. Emulator (Android 14): .srt, .ass, .ssa and .vtt saved from a web folder, all in the subtitle list, ASS shown. Next: on the phone. |
