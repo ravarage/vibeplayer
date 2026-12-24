@@ -28,10 +28,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 class TvCast(private val pollMs: Long = 1_000L) {
     /**
      * [identity] is an address, a path or a content:// address, as in the watch history. [headers] are "Name: value" lines.
-     * [subtitle] is the address of the subtitle file chosen here.
+     * [subtitle] is the address of the subtitle file chosen here. [historyKey] is where the position belongs, null for nowhere. A file that is
+     * renamed meanwhile gets its new path and key here: the TV may ask for more of it at any time.
      */
     data class Video(
-        val identity: String, val title: String, val positionMs: Long = 0L, val durationMs: Long = 0L, val headers: List<String> = emptyList(), val subtitle: String? = null
+        @Volatile var identity: String, val title: String, val positionMs: Long = 0L, val durationMs: Long = 0L, val headers: List<String> = emptyList(), val subtitle: String? = null,
+        @Volatile var historyKey: String? = null
     )
 
     data class Status(
@@ -135,7 +137,8 @@ class TvCast(private val pollMs: Long = 1_000L) {
                     quietly { remote.seek(to) }
                     continue
                 }
-                val started = _status.value?.started == true
+                // The next video may be shown already, before this one is told to stop.
+                val started = (_status.value?.takeIf { it.video === video } ?: continue).started
                 if (state == TvRemote.State.STOPPED) {
                     if (++stopped < (if (started) END_POLLS else START_POLLS)) continue
                     if (!started) throw Refused()
@@ -145,7 +148,7 @@ class TvCast(private val pollMs: Long = 1_000L) {
                 val (position, duration) = remote.position()
                 if (!commands.isEmpty) continue // the user has already moved on
                 _status.update {
-                    it?.copy(
+                    if (it?.video !== video) it else it.copy(
                         positionMs = position?.takeIf { p -> start == 0L && (p > 0 || started) } ?: it.positionMs, durationMs = duration ?: it.durationMs,
                         playing = if (state == TvRemote.State.BUSY) it.playing else state == TvRemote.State.PLAYING,
                         started = it.started || state == TvRemote.State.PLAYING

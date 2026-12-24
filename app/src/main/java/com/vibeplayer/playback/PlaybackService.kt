@@ -507,16 +507,19 @@ class PlaybackService : Service() {
         val hints = currentHints
         val headers = hints?.headers.orEmpty() + listOfNotNull(hints?.userAgent?.let { "User-Agent: $it" }, hints?.referrer?.let { "Referer: $it" })
         val state = playerEngine.state.value
-        TvCast.Video(id, currentVideoTitle.value, if (hints?.live == true) 0L else playerEngine.lastKnownPositionMs(), state.durationMs, headers, playerEngine.chosenSubtitleFile())
+        TvCast.Video(id, currentVideoTitle.value, if (hints?.live == true) 0L else playerEngine.lastKnownPositionMs(), state.durationMs, headers, playerEngine.chosenSubtitleFile(), currentKey)
     }
 
-    /** The TV stopped at [positionMs] of [identity]: go on from there here, and remember it. */
-    fun continueFromTv(identity: String, positionMs: Long) {
+    /** The TV stopped in the middle of [tv]: go on from there here if it is still open, and remember it. */
+    fun continueFromTv(tv: TvCast.Status) {
         val key = currentKey
-        if (identity == currentIdentity && key != null) {
-            playerEngine.seekTo(positionMs, exact = true)
+        if (tv.video.identity == currentIdentity && key != null) {
+            playerEngine.seekTo(tv.positionMs, exact = true)
             val state = playerEngine.state.value
-            saveScope.launch { savePositionSnapshot(key, positionMs, state) }
+            saveScope.launch { savePositionSnapshot(key, tv.positionMs, state) }
+        } else {
+            // Another video was opened here meanwhile.
+            tv.video.historyKey?.let { saveScope.launch { savePositionSnapshot(it, tv.positionMs, PlayerState(durationMs = tv.durationMs)) } }
         }
         checkShouldStop()
     }
@@ -903,10 +906,16 @@ class PlaybackService : Service() {
 
     /** The video that plays here got a new name: its position is saved under that one from now on. On the main thread. */
     fun renamed(oldPath: String, newName: String, sizeBytes: Long) {
+        onTv(oldPath)?.let {
+            val path = File(File(it.identity).parentFile, newName).path
+            it.historyKey = VideoFileActions.historyKeys(path, sizeBytes).first()
+            it.identity = path
+        }
         val playing = currentVideoPath?.takeIf { it.startsWith("/") && currentKey != null } ?: return
         if (normalizeMediaPath(playing) != normalizeMediaPath(oldPath)) return
         val path = File(File(playing).parentFile, newName).path
         val key = VideoFileActions.historyKeys(path, sizeBytes).first()
+        if (currentIdentity == playing) currentIdentity = path
         currentVideoPath = path
         currentKey = key
         _currentKeyFlow.value = key
@@ -915,8 +924,16 @@ class PlaybackService : Service() {
         Log.i("VP", "The playing video was renamed: $key")
     }
 
+    /** The file at [path] as the video on the TV; null when that is another one. */
+    private fun onTv(path: String): TvCast.Video? =
+        TvCast.shared.status.value?.video?.takeIf { it.identity.startsWith("/") && normalizeMediaPath(it.identity) == normalizeMediaPath(path) }
+
     /** The video that plays here was deleted: it stops, and no later save writes its history back. On the main thread, before that goes. */
     fun deleted(path: String) {
+        onTv(path)?.let {
+            it.historyKey = null
+            TvService.stop(this)
+        }
         val playing = currentVideoPath?.takeIf { it.startsWith("/") } ?: return
         if (normalizeMediaPath(playing) != normalizeMediaPath(path)) return
         Log.i("VP", "The playing video was deleted: stopping")

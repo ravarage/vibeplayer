@@ -311,6 +311,7 @@ class PlayerView(Gtk.Overlay):
 
     def renamed(self, old, new):
         self.queue[:] = [new if p == old else p for p in self.queue]
+        self.window.cast.renamed(old, new)
         if self.player.path == old:  # its position is saved under the new name from now on
             self.player.path = new
             self.name = title_of(new)
@@ -318,6 +319,7 @@ class PlayerView(Gtk.Overlay):
     def deleted(self, path):
         """The video that plays here is gone: it stops, before its history is forgotten."""
         self.queue[:] = [p for p in self.queue if p != path]
+        self.window.cast.deleted(path)
         if self.player.path == path:
             self.leave()
 
@@ -695,7 +697,7 @@ class PlayerView(Gtk.Overlay):
         here = self.player.path == status.video.path
         if status.started and here:
             self.player.seek_to(status.position)
-        if status.started and status.duration:
+        if status.started and status.duration and ("://" in status.video.path or os.path.exists(status.video.path)):
             self.store.set_position(status.video.path, status.position, status.duration)
         if status.finished and here and (path := self._follower()):
             mini = self.mini

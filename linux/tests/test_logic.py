@@ -720,7 +720,8 @@ class SameAsAndroid(unittest.TestCase):
 
     def test_setting_titles(self):
         """Every setting here has the name it has on Android, but for those only Linux needs."""
-        android = "".join(read("app/src/main/java/com/vibeplayer/ui/" + f) for f in ("settings/SettingsScreen.kt", "player/MoreSheet.kt"))
+        ui = "app/src/main/java/com/vibeplayer/ui/"
+        android = "".join(read(f"{ui}settings/{f}") for f in os.listdir(os.path.join(ROOT, ui, "settings"))) + read(ui + "player/MoreSheet.kt")
         page = read("linux/vibeplayer/settings.py")
         titles = set(re.findall(r'(?:_switch|_choice|_languages|\.click|\.slider)\(\s*"([^"]+)"', page)) - {"Video folders"}
         self.assertGreater(len(titles), 25)
@@ -917,6 +918,42 @@ class TvTest(unittest.TestCase):
                 self.cast.thread.join(8)
                 self.assertEqual(fake.uri, "")
                 self.assertTrue(self.cast.error)
+
+    def test_another_video_takes_over(self):
+        with FakeTv() as fake:
+            self.cast.play("a", fake.control, tv.Video(self.path, "first", 30))
+            self.until(lambda: self.cast.status.position > 30)
+            real = fake.action
+
+            def slow(name, call):  # the TV is slow to stop: that must not reach the next video
+                if name == "Stop":
+                    time.sleep(0.2)
+                return real(name, call)
+            fake.action = slow
+            self.cast.play("a", fake.control, tv.Video(self.path, "second"))
+            self.until(lambda: self.cast.status.started)
+            self.assertEqual(fake.calls[-3:], ["stop", "open second", "play"])
+            self.assertEqual([(s.video.title, s.position > 30, s.finished) for s in self.ended], [("first", True, False)])
+            self.assertEqual(self.cast.status.video.title, "second")
+            self.cast.stop()
+            self.cast.thread.join(5)
+            self.assertEqual(len(self.ended), 2)
+
+    def test_renamed_and_deleted_on_the_tv(self):
+        with FakeTv() as fake:
+            self.cast.play("a", fake.control, tv.Video(self.path, "a"))
+            self.until(lambda: self.cast.status.started)
+            old, new = self.path, self.path + ".mkv"
+            os.rename(old, new)
+            self.addCleanup(os.rename, new, old)
+            self.cast.renamed(old, new)
+            with urllib.request.urlopen(fake.uri) as reply:
+                self.assertEqual(reply.read(), self.film)
+            self.cast.deleted(old)
+            self.assertFalse(self.cast._run[0].is_set())
+            self.cast.deleted(new)
+            self.cast.thread.join(5)
+            self.assertEqual((self.cast.status, self.ended[0].video.path), (None, new))
 
     def test_only_the_one_file_in_parts(self):
         server = tv.FileServer("127.0.0.1", "Ä film.MKV", "video/x-matroska", lambda: tv.LocalFile(self.path))

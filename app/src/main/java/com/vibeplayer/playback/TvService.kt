@@ -28,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -72,15 +73,16 @@ class TvService : Service() {
         @Suppress("DEPRECATION") // the newer mode works only while the screen is on
         val wifi = applicationContext.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "vibeplayer:tv")
         var last: TvCast.Status? = null
+        var video = first
         val shown = scope.launch {
-            cast.status.filterNotNull().onEach { last = it }.distinctUntilChangedBy { it.playing to it.video }.collect {
+            // The status of a video that was chosen meanwhile is not the end of this one.
+            cast.status.filterNotNull().filter { it.video === video }.onEach { last = it }.distinctUntilChangedBy { it.playing to it.video }.collect {
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(it))
             }
         }
         try {
             awake.acquire(LIMIT_MS)
             wifi.acquire()
-            var video = first
             while (true) {
                 cast.prepare(tv, video)
                 cast.run({ TvCast.subtitle(applicationContext, it, PlaybackService.currentInstance?.subtitleEncoding ?: SubtitleCharset.DEFAULT) }) { TvCast.reader(applicationContext, it) }
@@ -92,7 +94,7 @@ class TvService : Service() {
             shown.cancel()
             if (awake.isHeld) awake.release()
             if (wifi.isHeld) wifi.release()
-            last?.takeIf { it.started }?.let { PlaybackService.currentInstance?.continueFromTv(it.video.identity, it.positionMs) }
+            last?.takeIf { it.started }?.let { PlaybackService.currentInstance?.continueFromTv(it) }
         }
     }
 
