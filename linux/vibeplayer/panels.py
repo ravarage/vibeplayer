@@ -339,8 +339,33 @@ def _shaders(view):
     return rows
 
 
+# The first ones are listed in PlayerKeys.kt too.
+KEYS = (
+    ("Play or pause", "Space or K"),
+    ("Back / forward", "← → or J L"),
+    ("Volume", "↑ ↓"),
+    ("Previous / next video", "P N"),
+    ("Previous / next chapter", "Page Up, Page Down"),
+    ("One frame back / forward", ", ."),
+    ("Slower / faster", "[ ]"),
+    ("Next subtitle, or off", "V"),
+    ("Next audio track", "B"),
+    ("Aspect ratio", "A"),
+    ("Save this frame", "C"),
+    ("Show or hide the controls", "Enter"),
+    ("Full screen", "F"),
+    ("These keys", "? or F1"),
+)
+
+
+def keys(_):
+    # Not label(): one that may shorten its text gets a pixel too little in this style, and shows only "…".
+    return "Keyboard", [], [box(H, label(what, "body-m", hexpand=True), Gtk.Label(label=which, css_classes=["body-s", "muted"], margin_end=4),
+                                spacing=12, css=("track",)) for what, which in KEYS]
+
+
 PANELS = {"subtitles": subtitles, "audio": audio, "speed": speed, "sync": sync, "chapters": chapters, "bookmarks": bookmarks, "queue": queue,
-          "equalizer": equalizer, "style": style, "more": more, "tv": tv}
+          "equalizer": equalizer, "style": style, "more": more, "tv": tv, "keys": keys}
 
 
 class Panel(Gtk.Overlay):

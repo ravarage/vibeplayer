@@ -11,6 +11,20 @@ enum class PlayerKey {
     val repeats: Boolean get() = this in REPEATING
 
     companion object {
+        /** For Android's list of shortcuts (Meta + /); the Linux app lists the same (panels.py). */
+        val SHORTCUTS = listOf(
+            "Play or pause" to KeyEvent.KEYCODE_SPACE,
+            "Back" to KeyEvent.KEYCODE_DPAD_LEFT, "Forward" to KeyEvent.KEYCODE_DPAD_RIGHT,
+            "Louder" to KeyEvent.KEYCODE_DPAD_UP, "Quieter" to KeyEvent.KEYCODE_DPAD_DOWN,
+            "Previous video" to KeyEvent.KEYCODE_P, "Next video" to KeyEvent.KEYCODE_N,
+            "Previous chapter" to KeyEvent.KEYCODE_PAGE_UP, "Next chapter" to KeyEvent.KEYCODE_PAGE_DOWN,
+            "One frame back" to KeyEvent.KEYCODE_COMMA, "One frame forward" to KeyEvent.KEYCODE_PERIOD,
+            "Slower" to KeyEvent.KEYCODE_LEFT_BRACKET, "Faster" to KeyEvent.KEYCODE_RIGHT_BRACKET,
+            "Next subtitle, or off" to KeyEvent.KEYCODE_V, "Next audio track" to KeyEvent.KEYCODE_B,
+            "Aspect ratio" to KeyEvent.KEYCODE_A, "Save this frame" to KeyEvent.KEYCODE_C,
+            "Show or hide the controls" to KeyEvent.KEYCODE_ENTER
+        )
+
         private val REPEATING = setOf(BACK_STEP, FORWARD_STEP, FRAME_BACK, FRAME_FORWARD, VOLUME_UP, VOLUME_DOWN)
 
         /**

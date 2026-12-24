@@ -862,6 +862,9 @@ class PlayerView(Gtk.Overlay):
                    Gdk.KEY_bracketleft: lambda: self._change_speed(-0.25), Gdk.KEY_bracketright: lambda: self._change_speed(0.25),
                    Gdk.KEY_v: lambda: self._next_track("sub"), Gdk.KEY_b: lambda: self._next_track("audio"),
                    Gdk.KEY_a: self.cycle_aspect, Gdk.KEY_c: self.save_frame, Gdk.KEY_Return: lambda: self.show_controls(not self.controls)}
+        if key in (Gdk.KEY_question, Gdk.KEY_F1) and not self.locked:
+            self.close_panel() if self.panel and self.panel.kind == "keys" else self.open_panel("keys")
+            return True
         if key in actions and not self.locked and not self.panel:
             actions[key]()
             return True
