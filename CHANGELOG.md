@@ -74,6 +74,10 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Thumbnails (P64)**: the pictures of videos that were deleted, moved or changed stayed in the app's cache until Android cleared it; now the 6000 newest files
+  are kept. On Android 8 to 10 they are saved as WebP too, not as PNG many times the size.
+- **Next pressed twice quickly (P64, Linux app)**: for some milliseconds after a video opened, the player still told the place and the chapters of the one before; they
+  could be saved for the new video, or skip a part of it.
 - **A-B repeat and sleep timer (P63, Linux app)**: after setting only point A the video already repeated from there to its end; B set before A cleared both. The
   sleep timer "End of video" never came when the video was repeated. Now as on Android.
 - **A track chosen just before the next video opens (P63)** could be remembered with the name of a track of the next video (Android).

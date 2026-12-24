@@ -12,6 +12,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.db.Bookmark
+import com.vibeplayer.data.prefs.AppSettings
 import com.vibeplayer.data.prefs.AppSettingsRepository
 import com.vibeplayer.data.prefs.RendererOption
 import com.vibeplayer.data.prefs.ShaderPresetOption
@@ -58,30 +59,24 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     data class Neighbours(val previous: Boolean = false, val next: Boolean = false)
 
     val appSettingsRepository = AppSettingsRepository(application)
+
+    /** One value of the settings, read on IO; [initial] until they are there. */
+    private fun <T> setting(initial: T, read: (AppSettings) -> T): StateFlow<T> = appSettingsRepository.appSettingsFlow
+        .map(read).distinctUntilChanged()
+        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, initial)
+
     /** P3-09: hold speed from settings, collected on IO; read when a hold starts. */
-    val holdSpeed: StateFlow<Double> = appSettingsRepository.appSettingsFlow
-        .map { it.holdSpeed }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, HoldGesture.DEFAULT_SPEED)
+    val holdSpeed: StateFlow<Double> = setting(HoldGesture.DEFAULT_SPEED) { it.holdSpeed }
 
-    val gesturesEnabled: StateFlow<Boolean> = appSettingsRepository.appSettingsFlow
-        .map { it.gesturesEnabled }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, true)
+    val gesturesEnabled: StateFlow<Boolean> = setting(true) { it.gesturesEnabled }
 
-    val skipSeconds: StateFlow<Int> = appSettingsRepository.appSettingsFlow
-        .map { it.skipSeconds }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, 10)
+    val skipSeconds: StateFlow<Int> = setting(10) { it.skipSeconds }
 
-    val volumeBoostMax: StateFlow<Int> = appSettingsRepository.appSettingsFlow
-        .map { it.volumeBoostMax }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, VolumeBoost.NONE)
+    val volumeBoostMax: StateFlow<Int> = setting(VolumeBoost.NONE) { it.volumeBoostMax }
 
-    val nightMode: StateFlow<Boolean> = appSettingsRepository.appSettingsFlow
-        .map { it.nightMode }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, false)
+    val nightMode: StateFlow<Boolean> = setting(false) { it.nightMode }
 
-    val pictureAdjust: StateFlow<PictureAdjust> = appSettingsRepository.appSettingsFlow
-        .map { it.pictureAdjust() }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, PictureAdjust())
+    val pictureAdjust: StateFlow<PictureAdjust> = setting(PictureAdjust()) { it.pictureAdjust() }
 
     /** Live while a slider moves (engine only); [savePictureAdjust] persists it when the slider is let go. */
     fun previewPictureAdjust(a: PictureAdjust) = playerEngine.setPictureAdjust(a)
@@ -91,9 +86,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.setPictureAdjust(a) }
     }
 
-    val equalizer: StateFlow<Equalizer> = appSettingsRepository.appSettingsFlow
-        .map { it.equalizer() }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, Equalizer())
+    val equalizer: StateFlow<Equalizer> = setting(Equalizer()) { it.equalizer() }
 
     fun previewEqualizer(eq: Equalizer) = playerEngine.setEqualizer(eq)
 
@@ -108,17 +101,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.setEqualizer(eq) }
     }
 
-    val showRemainingTime: StateFlow<Boolean> = appSettingsRepository.appSettingsFlow
-        .map { it.showRemainingTime }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, false)
+    val showRemainingTime: StateFlow<Boolean> = setting(false) { it.showRemainingTime }
 
     fun toggleRemainingTime() {
         viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.update { it.copy(showRemainingTime = !it.showRemainingTime) } }
     }
 
-    val subtitleStyle: StateFlow<SubtitleStyle> = appSettingsRepository.appSettingsFlow
-        .map { it.subtitleStyle() }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, SubtitleStyle())
+    val subtitleStyle: StateFlow<SubtitleStyle> = setting(SubtitleStyle()) { it.subtitleStyle() }
 
     fun saveSubtitleStyle(style: SubtitleStyle) {
         viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.update { it.withSubtitleStyle(style) } }
@@ -138,9 +127,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) { appSettingsRepository.setNightMode(on) }
     }
 
-    val matchDisplayRefreshRate: StateFlow<Boolean> = appSettingsRepository.appSettingsFlow
-        .map { it.matchDisplayRefreshRate }.distinctUntilChanged()
-        .stateIn(viewModelScope + Dispatchers.IO, SharingStarted.Eagerly, true)
+    val matchDisplayRefreshRate: StateFlow<Boolean> = setting(true) { it.matchDisplayRefreshRate }
 
     /**
      * Debug benchmark run: the service skips history writes and does not post a notification.
@@ -156,19 +143,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val active: PlaybackService? get() = service ?: PlaybackService.currentInstance
     @Volatile private var isBound = false
 
-    private data class PendingOpen(
-        val path: String,
-        val sizeBytes: Long,
-        val identityKey: String?,
-        val folderKey: String?,
-        val startFromBeginning: Boolean,
-        val playAfterLoad: Boolean,
-        val title: String? = null,
-        val playbackConfig: PlaybackConfig? = null,
-        val shaderPreset: ShaderPreset? = null,
-        val startPositionOverride: Long? = null,
-        val netHints: NetHints? = null
-    )
+    /** What to open once the service is there. */
+    private class PendingOpen(val path: String, val open: (PlaybackService) -> Unit)
     @Volatile private var pendingOpen: PendingOpen? = null
 
     data class NowPlaying(val path: String, val title: String)
@@ -247,13 +223,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     s.folderShow.collect { _folderShow.value = it }
                 }
             }
-            pendingOpen?.let { req ->
+            pendingOpen?.let {
                 pendingOpen = null
-                s.openVideo(
-                    req.path, req.sizeBytes, req.identityKey, req.folderKey,
-                    req.startFromBeginning, req.playAfterLoad, req.title,
-                    req.playbackConfig, req.shaderPreset, req.startPositionOverride, netHints = req.netHints
-                )
+                it.open(s)
             }
         }
 
@@ -318,13 +290,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         netHints: NetHints? = null
     ) {
         _nowPlaying.value = NowPlaying(path, title ?: File(path).name)
-        val active = active
-        if (active != null) {
-            active.openVideo(path, sizeBytes, identityKey, folderKey, startFromBeginning, playAfterLoad, title, playbackConfig, shaderPreset, startPositionOverride, netHints = netHints)
-        } else {
-            pendingOpen?.let { PlayerEngine.closeFdPath(it.path) }
-            pendingOpen = PendingOpen(path, sizeBytes, identityKey, folderKey, startFromBeginning, playAfterLoad, title, playbackConfig, shaderPreset, startPositionOverride, netHints)
+        val open = { service: PlaybackService ->
+            service.openVideo(
+                path, sizeBytes, identityKey, folderKey, startFromBeginning, playAfterLoad, title,
+                playbackConfig, shaderPreset, startPositionOverride, netHints = netHints
+            )
         }
+        active?.let { return open(it) }
+        pendingOpen?.let { PlayerEngine.closeFdPath(it.path) }
+        pendingOpen = PendingOpen(path, open)
     }
 
     /** Quality/efficient switch (and renderer re-resolve) on the service-owned engine. */

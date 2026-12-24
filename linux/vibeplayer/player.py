@@ -62,6 +62,7 @@ class Player(Gtk.GLArea):
             store.choose_decoder(self.guard.crashed, policy.SOFTWARE)
             store.save()
         self.path = None
+        self.ready = False       # mpv is at [path]: for a moment after `open` it still tells of the video before
         self.way = policy.HARDWARE
         self.case = None
         self._forced = None      # the user's choice for this file only
@@ -116,6 +117,7 @@ class Player(Gtk.GLArea):
 
     def open(self, path, start=0, agent="", referrer=""):
         self.path = path
+        self.ready = False
         self.source = agent, referrer
         self.case = None
         self._forced = None
@@ -157,6 +159,7 @@ class Player(Gtk.GLArea):
         self._mark = None
         self._generation += 1
         self.path = None
+        self.ready = False
         self.mpv.command("stop")
         self.guard.done()
 
@@ -428,6 +431,7 @@ class Player(Gtk.GLArea):
     def _on_loaded(self, generation):
         if generation != self._generation or not self.path:
             return
+        self.ready = True
         loaded = self.store.file(self.path).get("sub_file")
         if loaded and os.path.isfile(loaded):
             self.add_subtitle(loaded)

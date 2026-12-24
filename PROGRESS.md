@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: 952503f
+Last reviewed commit: 1023f96
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -212,6 +212,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P64-01 | Thumbnail folder, settings in PlayerViewModel | IN PROGRESS | CLAUDE-CLOUD | see git log (P64) | 2026-12-24, cloud: `ThumbnailCache.prune` with a test. Next: on the phone. |
 | P63-01 | Chosen tracks; A-B repeat on Linux | IN PROGRESS | CLAUDE-CLOUD | see git log (P63) | 2026-12-24, cloud: `TrackMemory` with a test, Linux `policy.next_loop`, `player.stop_loops`; smoke test. Next: on the phone. |
 | P62-01 | Cut-off gestures, lock screen after a jump | IN PROGRESS | CLAUDE-CLOUD | see git log (P62) | 2026-12-24, cloud: `Gestures.kt`, Linux `playerview`, `player` signal "moved"; `SwipeSeekTest` and smoke test. Next: on the phone. |
 | P61-01 | A whole address as the server name | IN PROGRESS | CLAUDE-CLOUD | see git log (P61) | 2026-12-24, cloud: `NetSource.tidied`, the same in the Linux app; `OpenPlan.config`, `SubtitleFiles.reopen` out of `openVideo`. Unit tests only. Next: on the phone. |

@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P64-01 Thumbnails** — *Accept*: the library shows its pictures as before, also after the app was closed and opened again; a video opened from the file manager
+and one from the library both play (`PlayerViewModel` opens them in a simpler way).
+
 **P63-01 Chosen tracks** — *Accept*: choose another audio track and subtitle in one episode: the next episode and the same one again use them; "Off" stays off
 (`TrackMemory` came out of `PlaybackService`). Linux phone: A-B repeat with B before A; "End of video" while the video repeats.
 
