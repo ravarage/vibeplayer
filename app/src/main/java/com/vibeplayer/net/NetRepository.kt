@@ -34,6 +34,8 @@ class NetRepository(private val context: Context, private val connector: ((NetSo
             val typed = source.username.isNotEmpty()
             return save(source.copy(host = host, username = if (typed) source.username else user), if (typed || !password.isNullOrEmpty()) password else secret)
         }
+        val (tidy, typed) = source.tidied()
+        if (tidy != source) return save(tidy, password?.ifEmpty { null } ?: typed ?: password)
         val withSecret = if (password == null) source else source.copy(secret = Secrets.encrypt(password))
         return if (withSecret.id == 0L) dao.insert(withSecret) else withSecret.id.also { dao.update(withSecret) }
     }

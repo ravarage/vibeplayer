@@ -74,6 +74,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **A sign-in typed into the server name (P61)**: "me:secret@nas" or "sftp://me:secret@nas:2222/films" as the server of an SFTP, SMB or FTP source did
+  not connect and left the password readable in the app's own files. It is taken apart into server, port, folder and user now; Android keeps the password
+  encrypted, the Linux app asks for it. Sources saved like that before are put right at the next start.
 - **Play on a TV with another video or a changed file (P60)**: opening another video on the phone lost the place the TV had reached (Android); a second
   video sent to the TV could be stopped by the end of the first one (Linux) or start with the first one's position (Android); a file renamed
   meanwhile could not be read by the TV any more, and a deleted one played on. A video renamed while it plays can be sent to a TV now.

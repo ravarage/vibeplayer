@@ -7,6 +7,7 @@ import tempfile
 import time
 
 from . import hardware, policy, sound
+from .net import tidied
 from .passwords import without
 from .policy import Sample
 
@@ -80,7 +81,7 @@ class Store:
         self.bookmarks = {without(k): [t for t in v if _number(t)] for k, v in _is(data.get("bookmarks"), dict).items() if isinstance(v, list)}  # path -> [seconds]
         self.hidden = _texts(data.get("hidden"))
         self.links = _texts(data.get("links"))
-        self.sources = [s for s in _is(data.get("sources"), list) if isinstance(s, dict) and all(isinstance(s.get(k), str) for k in ("type", "name", "host"))]
+        self.sources = [tidied(s) for s in _is(data.get("sources"), list) if isinstance(s, dict) and all(isinstance(s.get(k), str) for k in ("type", "name", "host"))]
         self.software = set(_texts(data.get("software")))   # codecs always decoded in software
         self.copied = set(_texts(data.get("copied")))       # codecs decoded in hardware by the copying way
         self.folders = _texts(data.get("folders"))

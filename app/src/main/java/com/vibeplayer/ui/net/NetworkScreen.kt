@@ -484,20 +484,15 @@ internal fun SourceDialog(initial: NetSource, onDismiss: () -> Unit, onSave: (Ne
             }
         },
         confirmButton = {
+            val source = initial.copy(type = type.name, host = host.trim(), port = port.toIntOrNull() ?: 0, path = path.trim(), username = user.trim())
+            val tidy = source.tidied().first // the share may stand in the address
             TextButton(
-                enabled = host.isNotBlank() && (type != NetType.SMB || path.trim('/').isNotEmpty()) &&
+                enabled = tidy.host.isNotBlank() && (type != NetType.SMB || tidy.path.trim('/').isNotEmpty()) &&
                     (type != NetType.JELLYFIN || user.isNotBlank() && NetOptions.isUrl(host.trim())),
                 onClick = {
-                    val source = initial.copy(
-                        type = type.name,
-                        name = name.ifBlank { host.substringAfter("://").substringBefore('/').substringAfterLast('@') },
-                        host = host.trim(),
-                        port = port.toIntOrNull() ?: 0,
-                        path = path.trim(),
-                        username = user.trim()
-                    )
+                    val named = source.copy(name = name.ifBlank { tidy.host.substringAfter("://").substringBefore('/').substringAfterLast('@') })
                     // Empty = keep the saved password; a new source with no password has none.
-                    onSave(source, if (password.text.isEmpty() && editingSaved) null else password.text.toString())
+                    onSave(named, if (password.text.isEmpty() && editingSaved) null else password.text.toString())
                 }
             ) { Text("Save") }
         },

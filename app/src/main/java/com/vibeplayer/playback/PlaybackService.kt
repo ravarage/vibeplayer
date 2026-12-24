@@ -20,8 +20,6 @@ import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.db.FolderSettings
 import com.vibeplayer.data.prefs.AppSettings
 import com.vibeplayer.data.prefs.AppSettingsRepository
-import com.vibeplayer.data.prefs.PlaybackModeOption
-import com.vibeplayer.data.prefs.RendererOption
 import com.vibeplayer.data.prefs.ShaderPresetOption
 import com.vibeplayer.data.subs.SubtitleFiles
 import com.vibeplayer.net.NetPlaylist
@@ -34,7 +32,6 @@ import com.vibeplayer.player.Log
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.NetOptions
 import com.vibeplayer.player.PlaybackConfig
-import com.vibeplayer.player.PlaybackMode
 import com.vibeplayer.player.PerfLog
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.ShaderPreset
@@ -44,7 +41,6 @@ import com.vibeplayer.player.TrackSelector
 import com.vibeplayer.player.VulkanFailureScope
 import com.vibeplayer.ui.player.FolderPlaylist
 import com.vibeplayer.player.FormatProfileTable
-import com.vibeplayer.player.RendererSetting
 import com.vibeplayer.player.VideoFormat
 import com.vibeplayer.ui.player.PlayerActivity
 import com.vibeplayer.ui.player.PlayerViewModel.Neighbours
@@ -1126,6 +1122,8 @@ class PlaybackService : Service() {
         // An fdclose://N path is owned by this open until it is handed to the engine; a superseded or
         // cancelled open closes it (unless a newer open uses the same path string).
         var handedToEngine = false
+        // The same goes for the subtitle file that is opened again with it.
+        var externalSub: Pair<String, String>? = null
         val isUrlOpen = NetOptions.isUrl(path)
         val isProxiedOpen = identityKey?.startsWith("content://${com.vibeplayer.net.NetFileProvider.authority(packageName)}/") == true
         val isNetworkOpen = isUrlOpen || isProxiedOpen
@@ -1213,23 +1211,12 @@ class PlaybackService : Service() {
             // Quality/efficient mode and renderer come from settings (or the launch intent) and are
             // applied here, the code path that opens every file: opens from the activity, auto-advance,
             // skip buttons and the MediaSession all end up in this function.
-            val targetMode = if (appSettings.playbackMode == PlaybackModeOption.QUALITY) {
-                PlaybackMode.QUALITY
-            } else {
-                PlaybackMode.EFFICIENT
-            }
-
-            val rendererSetting = when (appSettings.renderer) {
-                RendererOption.AUTO -> RendererSetting.AUTO
-                RendererOption.VULKAN -> RendererSetting.VULKAN
-                RendererOption.OPENGL -> RendererSetting.GLES
-            }
-
+            val targetMode = OpenPlan.mode(appSettings)
             val caFile = caDeferred?.await()
             val resolvedConfig = FormatProfileTable.resolve(
                 format = detectedFormat,
                 mode = targetMode,
-                rendererSetting = rendererSetting,
+                rendererSetting = OpenPlan.renderer(appSettings),
                 isVulkanAvailableForFormat = isVulkanAvailable,
                 clip = detectedClip,
                 decoder = appSettings.decoderFor(detectedFormat)
@@ -1241,19 +1228,10 @@ class PlaybackService : Service() {
 
             Log.i("VP", "Picked configuration for ${detectedFormat.label}: ${resolvedConfig.chosenRowDescription} (table: ${resolvedConfig.tableSource}, reason: ${resolvedConfig.reason})")
 
-            val outdated = playbackConfig?.isOutdatedBy(resolvedConfig) == true
-            if (outdated) Log.i("VP", "The first look at the file said ${playbackConfig.formatProfile?.format?.label}: using what was found now")
-            val targetConfig = if (playbackConfig?.voOverride != null && !outdated) {
-                playbackConfig
-            } else {
-                (playbackConfig ?: playerEngine.playbackConfig).copy(
-                    mode = targetMode,
-                    renderer = resolvedConfig.renderer,
-                    voOverride = resolvedConfig.vo,
-                    hwdecOverride = playbackConfig?.hwdecOverride?.takeUnless { outdated } ?: resolvedConfig.decodeMode.hwdec,
-                    formatProfile = resolvedConfig
-                )
+            if (playbackConfig?.isOutdatedBy(resolvedConfig) == true) {
+                Log.i("VP", "The first look at the file said ${playbackConfig.formatProfile?.format?.label}: using what was found now")
             }
+            val targetConfig = OpenPlan.config(playbackConfig, playerEngine.playbackConfig, targetMode, resolvedConfig)
             playerEngine.provideInitialConfig(targetConfig)
             playerEngine.awaitInitialised()
             if (generation != loadGeneration || currentVideoPath != path) return@launch
@@ -1268,26 +1246,8 @@ class PlaybackService : Service() {
 
             // P4-14: re-open the remembered external subtitle off the main thread (this coroutine runs on Main).
             val externalSubUri = fileSettings?.externalSubUri
-            val externalSub: Pair<String, String>? = if (externalSubUri.isNullOrEmpty()) null else withContext(Dispatchers.IO) {
-                try {
-                    val subUri = Uri.parse(externalSubUri)
-                    val title = queryDisplayName(subUri)
-                    val subPath = subtitleFiles.openForMpv(subUri, title)
-                    if (subPath != null) {
-                        subPath to title
-                    } else {
-                        Log.w("VP", "Reopening external subtitle: cannot open $externalSubUri")
-                        null
-                    }
-                } catch (e: Exception) {
-                    Log.w("VP", "Reopening external subtitle $externalSubUri failed: ${e.message}")
-                    null
-                }
-            }
-            if (generation != loadGeneration || currentVideoPath != path) {
-                externalSub?.let { PlayerEngine.closeFdPath(it.first) }
-                return@launch
-            }
+            if (!externalSubUri.isNullOrEmpty()) withContext(Dispatchers.IO) { externalSub = subtitleFiles.reopen(externalSubUri) }
+            if (generation != loadGeneration || currentVideoPath != path) return@launch
 
             thermalManager.onFileChanged(path)
             playerEngine.load(
@@ -1307,8 +1267,8 @@ class PlaybackService : Service() {
                 netOptions = NetOptions.build(isUrlOpen, isProxiedOpen, netHints, caFile),
                 deinterlace = fileSettings?.deinterlace == true
             )
-            if (externalSub != null) {
-                val (subFdPath, subTitle) = externalSub
+            externalSub?.let { (subFdPath, subTitle) ->
+                externalSub = null // mpv closes it
                 // Select it only when it was the last chosen subtitle; the user may have switched to an
                 // embedded track (or turned subtitles off) since loading the file.
                 val selectExternal = (fileSettings?.subEnabled ?: true) && fileSettings?.subTrackTitle == subTitle
@@ -1338,6 +1298,7 @@ class PlaybackService : Service() {
             if (playAfterLoad) playerEngine.play()
         }
         loadJob?.invokeOnCompletion {
+            externalSub?.let { PlayerEngine.closeFdPath(it.first) }
             // Never a path mpv may own: one an earlier or a parallel open of the same string handed over.
             if (!handedToEngine && currentVideoPath != path && lastPathHandedToEngine != path) {
                 PlayerEngine.closeFdPath(path)

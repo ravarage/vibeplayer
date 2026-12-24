@@ -195,11 +195,13 @@ class SourceDialog:
 
     def _save(self):
         values = {key: field.get_text().strip() for key, field in self.fields.items()}
+        values["port"] = int(values["port"]) if values["port"].isdecimal() else 0
+        values = net.tidied({**values, "type": self.kind})
         host = values["host"]
         if not host or self.kind in ("HTTP", "WEBDAV", "DLNA", "JELLYFIN") and not host.startswith(("http://", "https://")) or self.kind == "SMB" and not values["path"].strip("/") or self.kind == "JELLYFIN" and not values["user"]:
             self.window.toast("The address is not complete")
             return
-        new = {**values, "type": self.kind, "name": values["name"] or host.split("://")[-1].split("/")[0].rpartition("@")[2], "port": int(values["port"]) if values["port"].isdecimal() else 0}
+        new = {**values, "name": values["name"] or host.split("://")[-1].split("/")[0].rpartition("@")[2]}
         if self.kind == "JELLYFIN":
             new["device"] = (self.source or {}).get("device") or f"vibeplayer-{uuid.uuid4().hex}"
             if password := self.password.get_text():

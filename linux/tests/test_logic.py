@@ -4,6 +4,7 @@ import random
 import socket
 import http.server
 import io
+import json
 import os
 import re
 import shutil
@@ -613,6 +614,28 @@ http://[x/live
         entries, returned, total = net.parse_browse(reply)
         self.assertEqual([(e.name, e.folder, e.play, e.size) for e in entries], [("Films", True, "", 0), ("A", False, "http://h.example/a.mp4", 12)])
         self.assertEqual((returned, total), (2, 2))
+
+    def test_a_server_name_typed_as_an_address(self):
+        """The same cases as SignInsTest.kt."""
+        for typed, host, port, path, user in (
+                ("nas", "nas", 0, "", ""), ("me:p@ss@nas", "nas", 0, "", "me"), ("sftp://m%20e:se%40cret@nas:2222/my%20films", "nas", 2222, "/my films", "m e"),
+                (r"\\nas\Media\Anime", "nas", 0, "/Media/Anime", ""), ("nas/a@b", "nas", 0, "/a@b", ""), ("nas/", "nas", 0, "", ""), ("me:s/e@nas", "nas", 0, "", "me"),
+                ("[fe80::1]:22", "[fe80::1]", 22, "", ""), ("fe80::1", "fe80::1", 0, "", ""), (" me@10.0.0.2 ", "10.0.0.2", 0, "", "me"), ("50%@nas", "nas", 0, "", "50%")):
+            found = net.tidied({"type": "SFTP", "name": "x", "host": typed})
+            self.assertEqual([found[k] for k in ("host", "port", "path", "user")], [host, port, path, user], typed)
+            self.assertEqual(net.tidied(found), found)
+        filled = {"type": "SMB", "name": "x", "host": "smb://a:b@nas:1/c", "port": 2, "path": "d", "user": "e"}
+        self.assertEqual(net.tidied(filled), {**filled, "host": "nas"})
+        web = {"type": "WEBDAV", "name": "x", "host": "https://me:x@nas/dav/"}
+        self.assertEqual(net.tidied(web), web)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "s.json")
+            with open(path, "w") as f:
+                json.dump({"sources": [{"type": "FTP", "name": "x", "host": "me:secret@nas"}]}, f)
+            s = Store(path)  # written by an older version
+            s.save()
+            with open(path) as f:
+                self.assertNotIn("secret", f.read())
 
     def test_server_addresses(self):
         base = {"port": 0, "path": "", "user": ""}

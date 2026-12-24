@@ -47,6 +47,15 @@ class SubtitleFiles(private val context: Context) {
         }
     }
 
+    /** P4-14: the subtitle file a video was last used with: (path for `sub-add`, name), or null when it cannot be opened any more. */
+    fun reopen(uri: String): Pair<String, String>? {
+        val parsed = Uri.parse(uri)
+        val name = displayName(parsed)
+        val path = openForMpv(parsed, name)
+        if (path == null) Log.w("VP", "Reopening external subtitle: cannot open $uri")
+        return path?.let { it to name }
+    }
+
     /** Subtitle files next to [videoPath] in the first granted folder that holds it. */
     fun findNextTo(videoPath: String, treeUris: List<String>): List<Found> {
         val videoName = videoPath.substringAfterLast('/')

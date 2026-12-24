@@ -300,6 +300,27 @@ def browse(source, path):
     return parse_m3u(text, address if "://" in address else "")
 
 
+def tidied(source):
+    """A server name typed as a whole address, "sftp://me:secret@nas:2222/films" or only a part of that, taken apart (NetSource.tidied). Fields that are
+    filled in win. The password is dropped: it is asked for when the source opens, and must not be written to the disk."""
+    if source["type"] not in PORTS:
+        return source
+    typed = source["host"].strip()
+    if typed.startswith("\\\\"):
+        typed = typed.replace("\\", "/")
+    scheme = re.match(r"(?:[A-Za-z][A-Za-z0-9+.-]*://)?", typed)[0]
+    whole = typed[len(scheme):].lstrip("/")
+    sign, _, place = whole.rpartition("@")
+    if not sign or "/" in sign and ":" not in sign:
+        sign, place = "", whole
+    server = place.partition("/")[0]
+    path = place[len(server):]
+    plain = unquote if scheme else str
+    numbered = re.fullmatch(r"(\[[^]]+]|[^:]+):(\d{1,5})", server)
+    return {**source, "host": numbered[1] if numbered else server, "port": source.get("port") or (int(numbered[2]) if numbered else 0),
+            "path": source.get("path") or (plain(path) if path != "/" else ""), "user": source.get("user") or plain(sign.partition(":")[0])}
+
+
 def gio_uri(source):
     """The GVfs address of an SFTP, SMB, FTP or WebDAV source."""
     host, user = source["host"].strip(), source.get("user") or ""

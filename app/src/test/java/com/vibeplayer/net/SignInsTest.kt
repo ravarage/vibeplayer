@@ -52,6 +52,49 @@ class SignInsTest {
         assertEquals("a bare % is taken as it is", "50%", SignIns.split("http://me:50%@host/")?.third)
     }
 
+    /** The same cases as test_a_server_name_typed_as_an_address in linux/tests/test_logic.py. */
+    @Test
+    fun `a server name typed as an address`() {
+        fun source(host: String) = NetSource(type = "SFTP", name = "x", host = host, createdAt = 1)
+        fun check(typed: String, host: String, port: Int = 0, path: String = "", user: String = "", password: String? = null) {
+            val tidy = source(typed).tidied()
+            assertEquals(source(host).copy(port = port, path = path, username = user) to password, tidy)
+            assertEquals(tidy.first to null, tidy.first.tidied())
+        }
+        check("nas", "nas")
+        check("me:p@ss@nas", "nas", user = "me", password = "p@ss")
+        check("sftp://m%20e:se%40cret@nas:2222/my%20films", "nas", 2222, "/my films", "m e", "se@cret")
+        check("\\\\nas\\Media\\Anime", "nas", path = "/Media/Anime")
+        check("nas/a@b", "nas", path = "/a@b")
+        check("nas/", "nas")
+        check("me:s/e@nas", "nas", user = "me", password = "s/e")
+        check("[fe80::1]:22", "[fe80::1]", 22)
+        check("fe80::1", "fe80::1")
+        check(" me@10.0.0.2 ", "10.0.0.2", user = "me")
+        check("50%@nas", "nas", user = "50%")
+        val filled = NetSource(type = "SMB", name = "x", host = "smb://a:b@nas:1/c", port = 2, path = "d", username = "e")
+        assertEquals(filled.copy(host = "nas") to null, filled.tidied())
+        val web = NetSource(type = "WEBDAV", name = "x", host = "https://me:x@nas/dav/")
+        assertEquals(web to null, web.tidied())
+    }
+
+    @Test
+    fun `the password in a server name is stored encrypted, also of an older version`() = runBlocking {
+        val db = AppDatabase.getInstance(context)
+        val repo = NetRepository(context)
+        val id = repo.save(NetSource(type = "SFTP", name = "x", host = "me:secret@nas"), "")
+        val old = db.netSourceDao().insert(NetSource(type = "FTP", name = "y", host = "ftp://me:secret@box:2121/films"))
+        SignIns.clean(context, db, BrowserPreferences(context))
+        for ((source, host) in listOf(repo.get(id)!! to "nas", repo.get(old)!! to "box")) {
+            assertEquals(host, source.host)
+            assertEquals("me", source.username)
+            assertEquals("secret", Secrets.decrypt(source.secret))
+        }
+        repo.save(repo.get(id)!!, null)
+        assertEquals("secret", Secrets.decrypt(repo.get(id)!!.secret))
+        assertEquals("typed", Secrets.decrypt(repo.get(repo.save(NetSource(type = "SFTP", name = "z", host = "me:secret@nas"), "typed"))!!.secret))
+    }
+
     @Test
     fun `the password comes back when the address is opened again`() {
         assertEquals(shown, SignIns.filled(context, shown))
