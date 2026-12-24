@@ -13,11 +13,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vibeplayer.player.DirectOutput
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.SurfaceFrameRateHelper
 
@@ -211,7 +214,16 @@ fun VideoSurface(
             update = {
                 controller.applyDecision("stateUpdate")
             },
-            modifier = modifier.fillMaxSize()
+            // The graphics chip places the picture on a surface as large as the screen; the decoder alone fills whatever it gets.
+            modifier = modifier.fillMaxSize().layout { measurable, screen ->
+                val (width, height) = if (playerState.direct) {
+                    DirectOutput.size(playerState.aspect, playerState.videoWidth, playerState.videoHeight, screen.maxWidth, screen.maxHeight)
+                } else {
+                    screen.maxWidth to screen.maxHeight
+                }
+                val view = measurable.measure(Constraints.fixed(width, height))
+                layout(screen.maxWidth, screen.maxHeight) { view.place((screen.maxWidth - width) / 2, (screen.maxHeight - height) / 2) }
+            }
         )
     }
 }

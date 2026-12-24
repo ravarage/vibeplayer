@@ -39,7 +39,7 @@ object DevicePolicy {
         // Unknown format (network, odd containers): one row, mpv picks the decoder.
         if (device == null || format == VideoFormat.OTHER) return listOf(tableRow)
 
-        val inHardware = format in HARDWARE_FORMATS && device.decoders[format]?.supports(clip) == true
+        val inHardware = inHardware(device, format, clip)
         if (inHardware && decoder == DecoderChoice.COPY) return listOf(copied(format))
         val found = when {
             inHardware -> hardware(format, clip, device, vulkan)
@@ -53,6 +53,9 @@ object DevicePolicy {
             sameSetup(it, tableRow) || (format == VideoFormat.H264_8BIT && it.decodeMode == DecodeMode.MEDIACODEC_ZERO_COPY)
         }
     }
+
+    fun inHardware(device: DeviceProfile?, format: VideoFormat, clip: ClipInfo?): Boolean =
+        format in HARDWARE_FORMATS && device?.decoders?.get(format)?.supports(clip) == true
 
     private fun sameSetup(a: FormatProfile, b: FormatProfile) =
         a.decodeMode == b.decodeMode && a.preferredRenderer == b.preferredRenderer && a.vo == b.vo && a.light == b.light

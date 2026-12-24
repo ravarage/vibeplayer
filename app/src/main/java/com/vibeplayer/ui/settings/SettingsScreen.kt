@@ -281,6 +281,7 @@ private fun DecodersGroup(settings: AppSettings, onUpdate: Update) {
                         when (it) {
                             DecoderChoice.AUTO -> "Smoothest and saves battery. Videos it cannot decode still use software"
                             DecoderChoice.COPY -> "For a green, broken or black picture with Hardware. Needs a little more battery; not for 4K"
+                            DecoderChoice.DIRECT -> "Saves the most battery, and HDR is shown by the phone itself. Plain subtitles; no zoom, shaders or picture settings"
                             DecoderChoice.SOFTWARE -> "The processor decodes. Needs more battery; for videos the hardware shows wrongly"
                         }
                     },

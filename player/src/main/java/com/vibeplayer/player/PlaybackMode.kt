@@ -2,11 +2,6 @@ package com.vibeplayer.player
 
 import java.io.File
 
-enum class EfficientPath {
-    PATH_A, // mediacodec_embed (direct MediaCodec to surface)
-    PATH_B  // gpu + mediacodec zero-copy (default)
-}
-
 enum class PlaybackMode {
     EFFICIENT,
     QUALITY
@@ -19,7 +14,6 @@ enum class Renderer {
 
 data class PlaybackConfig(
     val mode: PlaybackMode = PlaybackMode.EFFICIENT,
-    val efficientPath: EfficientPath = EfficientPath.PATH_B,
     val renderer: Renderer = Renderer.GLES,
     val voOverride: String? = null,
     /** Debug builds only (intent extra `mpv_msg_level`): replaces mpv's msg-level, e.g. "all=v,ffmpeg=trace". */
@@ -65,12 +59,12 @@ data class PlaybackConfig(
 
     val vo: String
         get() = voOverride ?: when (mode) {
-            PlaybackMode.EFFICIENT -> when (efficientPath) {
-                EfficientPath.PATH_A -> "mediacodec_embed"
-                EfficientPath.PATH_B -> "gpu"
-            }
+            PlaybackMode.EFFICIENT -> "gpu"
             PlaybackMode.QUALITY -> "gpu-next"
         }
+
+    /** The decoder draws on the screen itself ([DecoderChoice.DIRECT]). */
+    val isDirect: Boolean get() = vo == DIRECT_VO
 
     /**
      * This was picked for a file that could not be read at first (or whose Dolby Vision was not seen), and [found] knows more.
@@ -121,44 +115,11 @@ data class PlaybackConfig(
             options["gpu-shader-cache-dir"] = cacheDir
         }
 
-        when (mode) {
-            PlaybackMode.EFFICIENT -> {
-                when (efficientPath) {
-                    EfficientPath.PATH_A -> {
-                        options["hwdec"] = hwdecOverride ?: "mediacodec"
-                    }
-                    EfficientPath.PATH_B -> {
-                        options["hwdec"] = hwdecOverride ?: "mediacodec"
-                        options["profile"] = "fast"
-                        when (renderer) {
-                            Renderer.GLES -> {
-                                options["gpu-api"] = "opengl"
-                                options["gpu-context"] = "android"
-                            }
-                            Renderer.VULKAN -> {
-                                options["gpu-api"] = "vulkan"
-                                options["gpu-context"] = "androidvk"
-                            }
-                        }
-                    }
-                }
-            }
-            PlaybackMode.QUALITY -> {
-                options["hwdec"] = hwdecOverride ?: "mediacodec-copy"
-                if (fastProfile) {
-                    options["profile"] = "fast"
-                }
-                when (renderer) {
-                    Renderer.GLES -> {
-                        options["gpu-api"] = "opengl"
-                        options["gpu-context"] = "android"
-                    }
-                    Renderer.VULKAN -> {
-                        options["gpu-api"] = "vulkan"
-                        options["gpu-context"] = "androidvk"
-                    }
-                }
-            }
+        options["hwdec"] = hwdecOverride ?: if (mode == PlaybackMode.EFFICIENT) "mediacodec" else "mediacodec-copy"
+        if (!isDirect) {
+            if (mode == PlaybackMode.EFFICIENT || fastProfile) options["profile"] = "fast"
+            options["gpu-api"] = if (renderer == Renderer.VULKAN) "vulkan" else "opengl"
+            options["gpu-context"] = if (renderer == Renderer.VULKAN) "androidvk" else "android"
         }
         options.putAll(debugMpvOptions)
         return options

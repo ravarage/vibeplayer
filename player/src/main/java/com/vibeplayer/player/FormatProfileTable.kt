@@ -207,6 +207,9 @@ object FormatProfileTable {
         decoder: DecoderChoice = DecoderChoice.AUTO
     ): ResolvedConfiguration {
         if (clip?.needsDolbyReshaping == true) return dolbyReshaping(format, mode, rendererSetting, isVulkanAvailableForFormat, decoder)
+        if (decoder == DecoderChoice.DIRECT && mode == PlaybackMode.EFFICIENT && DevicePolicy.inHardware(PlaybackTuning.device, format, clip)) {
+            return straightToScreen(format)
+        }
         val software = decoder == DecoderChoice.SOFTWARE
         val selection = active
         val quality = mode == PlaybackMode.QUALITY
@@ -276,6 +279,21 @@ object FormatProfileTable {
             tableSource = source,
             decoder = decoder,
             tuning = tuning
+        )
+    }
+
+    private fun straightToScreen(format: VideoFormat): ResolvedConfiguration {
+        val profile = FormatProfile(format, DecodeMode.MEDIACODEC_ZERO_COPY, Renderer.GLES, DIRECT_VO, "hardware decoder, frames go straight to the screen")
+        return ResolvedConfiguration(
+            format = format,
+            profile = profile,
+            decodeMode = profile.decodeMode,
+            renderer = profile.preferredRenderer,
+            vo = profile.vo,
+            reason = profile.reason,
+            isQualityMode = false,
+            tableSource = SOURCE_DEVICE,
+            decoder = DecoderChoice.DIRECT
         )
     }
 

@@ -84,6 +84,8 @@ data class PlayerState(
     val subDelayMs: Int = 0,
     val audioDelayMs: Int = 0,
     val rendererInUse: String = "GLES",
+    /** The decoder draws on the screen itself, without the graphics chip. */
+    val direct: Boolean = false,
     val lastVulkanError: String? = null,
     val formatProfileRow: String? = null,
     val formatProfileReason: String? = null,
