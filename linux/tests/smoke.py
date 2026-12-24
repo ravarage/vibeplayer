@@ -171,6 +171,19 @@ if half != "player":
     for kind in PAGES:
         win.nav.push(SettingsPage(win, kind))
         shot(f"settings_{kind}")
+        if kind == "subtitles":
+            pause_for(0.3)
+            size, finger = mapped(Slider)[0], Gtk.GestureDrag()
+            now = size.value
+            size._begin(finger, 5, 10)
+            size._update(finger, 1, 40)
+            size._end(finger, 1, 40)  # GTK reports the end of a refused drag too
+            wait("a scroll that begins on a slider leaves it alone", lambda: size.value == now)
+            size._begin(finger, 5, 10)
+            size._end(finger, 0, 0)
+            wait("a tap on a slider sets it", lambda: abs(size.value - size.low) < 0.01)
+            size.set(now)
+            size.emit("done", now)
         win.nav.pop()
     page = win.nav.get_visible_page()
     page.bar.start_search()

@@ -188,7 +188,7 @@ class Slider(Gtk.Widget):
         drag.connect("drag-begin", self._begin)
         drag.connect("drag-update", self._update)
         drag.connect("drag-end", self._end)
-        drag.connect("cancel", lambda *_: setattr(self, "dragging", False))
+        drag.connect("cancel", self._cancel)
         self.add_controller(drag)
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self._key)
@@ -221,7 +221,7 @@ class Slider(Gtk.Widget):
     handle_width = 4
 
     def _begin(self, gesture, x, _y):
-        self._from = x
+        self._from, self._over = x, False
         if not self._scrolls:  # nothing to scroll here: the first touch counts
             gesture.set_state(Gtk.EventSequenceState.CLAIMED)
             self.dragging = True
@@ -230,6 +230,7 @@ class Slider(Gtk.Widget):
     def _update(self, gesture, dx, dy):
         if not self.dragging:
             if abs(dy) > 10 and abs(dy) > abs(dx):
+                self._over = True  # a scroll of the page; GTK reports its end here all the same
                 gesture.set_state(Gtk.EventSequenceState.DENIED)
                 return
             if abs(dx) < 6:
@@ -238,7 +239,15 @@ class Slider(Gtk.Widget):
             self.dragging = True
         self._take(self._from + dx)
 
+    def _cancel(self, *_):
+        self._over = True
+        if self.dragging:
+            self.dragging = False
+            self.emit("done", self.value)
+
     def _end(self, _, dx, _dy):
+        if self._over:
+            return
         if not self.dragging:  # a tap on the track
             self._take(self._from + dx)
         self.dragging = False

@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P68-01 Sliders and Resume** — *Accept*: Linux app: scrolling the subtitle settings with the finger on a slider changes nothing, a tap and a drag on it do. Android: the
+"Resume video" tile, with the phone turned while it opens, plays the last video.
+
 **P67-01 Taps, swipes, shaders** — *Accept*: double taps at both sides, three quick taps (20 s), swipe seek as before; a shader preset in Quality mode shows (its files
 are unpacked by `ShaderFiles` now); the sound goes on or stops as set when the app is left.
 

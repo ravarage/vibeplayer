@@ -33,11 +33,14 @@ class ResumeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycleScope.launch {
-            val last = try {
-                withContext(Dispatchers.IO) { lastVideo() }
-            } catch (e: Exception) {
-                Log.w("VP", "Resume last video: ${e.message}")
-                null
+            // Caught inside: a turn of the screen ends this one, and that must not count as "nothing found".
+            val last = withContext(Dispatchers.IO) {
+                try {
+                    lastVideo()
+                } catch (e: Exception) {
+                    Log.w("VP", "Resume last video: ${e.message}")
+                    null
+                }
             }
             when {
                 last == null -> {
