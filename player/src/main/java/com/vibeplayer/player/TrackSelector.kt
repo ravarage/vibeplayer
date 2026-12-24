@@ -108,6 +108,10 @@ object TrackSelector {
         return null
     }
 
+    /** The second subtitle picked by hand ([chosen]), as long as it exists and is not the first one too. */
+    fun secondSubtitle(tracks: List<Track>, firstSid: Int?, chosen: Int?): Int? =
+        chosen.takeIf { firstSid != null && it != firstSid && tracks.any { t -> t.type == "sub" && t.id == it } }
+
     fun selectTracks(
         tracks: List<Track>,
         fileChoice: FileTrackChoice? = null,

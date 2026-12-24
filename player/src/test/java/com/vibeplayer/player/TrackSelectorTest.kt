@@ -206,6 +206,10 @@ class TrackSelectorTest {
             Track(1, "audio", lang = "jpn")
         )
         org.junit.Assert.assertEquals(3, TrackSelector.secondSubtitle(tracks, 2, listOf("ja")))
+        org.junit.Assert.assertEquals(3, TrackSelector.secondSubtitle(tracks, 2, chosen = 3))
+        for ((first, chosen) in listOf(3 to 3, null to 3, 2 to 99, 2 to null)) {
+            org.junit.Assert.assertNull(TrackSelector.secondSubtitle(tracks, first, chosen))
+        }
         org.junit.Assert.assertEquals(2, TrackSelector.secondSubtitle(tracks, 3, listOf("en")))
         org.junit.Assert.assertEquals(1, TrackSelector.secondSubtitle(tracks, 2, listOf("en")))
         org.junit.Assert.assertNull(TrackSelector.secondSubtitle(tracks, 3, listOf("ja")))
