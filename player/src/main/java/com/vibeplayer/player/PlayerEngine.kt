@@ -407,8 +407,8 @@ class PlayerEngine(
     companion object {
         private const val DETACH_TIMEOUT_MS = 1500L
         private const val INITIAL_CONFIG_WAIT_MS = 600L
-        /** Position reads for skip/save: a stalled core never answers. */
         private const val CHECK_LOG_PERIOD_MS = 2_000L
+        /** Position reads for skip/save: a stalled core never answers. */
         const val POSITION_READ_TIMEOUT_MS = 1_000L
         /** hwdec-current must read "no" this long, and playback must have restarted this long ago, to count. */
         const val FALLBACK_GRACE_PERIOD_MS = 1500L
@@ -519,20 +519,10 @@ class PlayerEngine(
             }
             when (name) {
                 "pause" -> {
-                    val paused = when (value) {
-                        is Boolean -> value
-                        is Number -> value.toLong() != 0L
-                        is String -> value == "yes"
-                        else -> false
-                    }
-                    _state.update { it.copy(paused = paused) }
+                    _state.update { it.copy(paused = MpvValue.flag(value)) }
                 }
                 "duration" -> {
-                    val durationMs = when (value) {
-                        is Number -> (value.toDouble() * 1000).toLong()
-                        is String -> (value.toDoubleOrNull() ?: 0.0).times(1000).toLong()
-                        else -> 0L
-                    }
+                    val durationMs = MpvValue.millis(value)
                     _state.update { current ->
                         val fallback = computeFallback(
                             hwdec = current.hwdecCurrent,
@@ -546,12 +536,7 @@ class PlayerEngine(
                     }
                 }
                 "time-pos" -> {
-                    val posMs = when (value) {
-                        is Number -> (value.toDouble() * 1000).toLong()
-                        is String -> (value.toDoubleOrNull() ?: 0.0).times(1000).toLong()
-                        else -> 0L
-                    }
-                    _position.value = posMs
+                    _position.value = MpvValue.millis(value)
                 }
                 "hwdec-current" -> {
                     val hwdec = (value as? String) ?: "no"
@@ -589,20 +574,10 @@ class PlayerEngine(
                     }
                 }
                 "eof-reached" -> {
-                    val eof = when (value) {
-                        is Boolean -> value
-                        is String -> value == "yes"
-                        else -> false
-                    }
-                    _state.update { it.copy(eof = eof) }
+                    _state.update { it.copy(eof = MpvValue.flag(value)) }
                 }
                 "paused-for-cache" -> {
-                    val buffering = when (value) {
-                        is Boolean -> value
-                        is String -> value == "yes"
-                        else -> false
-                    }
-                    _state.update { it.copy(buffering = buffering) }
+                    _state.update { it.copy(buffering = MpvValue.flag(value)) }
                 }
                 "speed" -> {
                     // P3-09: while a hold override is active mpv reports the override; state.speed stays the file's own.
@@ -626,21 +601,11 @@ class PlayerEngine(
                     publishVideoSize()
                 }
                 "aid" -> {
-                    val aid = when (value) {
-                        is Number -> value.toInt()
-                        is String -> value.toIntOrNull()
-                        else -> null
-                    }
-                    _state.update { it.copy(selectedAudioTrackId = aid) }
+                    _state.update { it.copy(selectedAudioTrackId = MpvValue.trackId(value)) }
                     tracks.update()
                 }
                 "sid" -> {
-                    val sid = when (value) {
-                        is Number -> value.toInt()
-                        is String -> value.toIntOrNull()
-                        else -> null
-                    }
-                    _state.update { it.copy(selectedSubTrackId = sid) }
+                    _state.update { it.copy(selectedSubTrackId = MpvValue.trackId(value)) }
                     tracks.update()
                     checkDirect()
                 }
