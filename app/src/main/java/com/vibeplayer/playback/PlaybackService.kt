@@ -1468,9 +1468,10 @@ class PlaybackService : Service() {
     /** Adds [files] (address to name) to the video of [generation]; the one that was chosen last time is chosen again. */
     private suspend fun addSubtitles(files: List<Pair<String, String>>, path: String, generation: Long, rememberedTitle: String?) {
         // No time limit: a slow server takes as long as it takes. Opening another video ends the wait.
-        playerEngine.state.first { it.tracks.isNotEmpty() || generation != loadGeneration }
+        val present = playerEngine.state.first { it.tracks.isNotEmpty() || generation != loadGeneration }.tracks.mapNotNull { it.file }
         for ((uri, name) in files) {
             if (generation != loadGeneration) return
+            if (name != rememberedTitle && SubtitleFiles.mpvHas(name, path, present)) continue
             val file = openSubtitle(uri, name) ?: continue
             // After the opening, which can take long: another video may have come.
             if (generation != loadGeneration || currentVideoPath != path) return PlayerEngine.closeFdPath(file)

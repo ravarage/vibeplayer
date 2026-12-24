@@ -74,6 +74,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Library inside the mini player (P55)**: with a video opened from a file manager in the mini player, the app's icon opened the library inside that
+  small window and stopped the video. It opens in full now, and the video plays on.
+- **Subtitles listed twice (P55)**: files next to a video that mpv finds by itself were added again when their folder is also a subtitle folder.
 - **Search (P54)**: Kurdish and Persian letters find file names written with the Arabic ones that look the same (ک and ك, ی and ي), and the
   other way round; so do Arabic digits and full-width Japanese letters.
 - **Renaming (P54)**: a video renamed while it plays in the mini player keeps its position, and a name can change only its capitals ("ep01" to
