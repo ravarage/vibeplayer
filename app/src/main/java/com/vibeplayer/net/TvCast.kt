@@ -206,10 +206,7 @@ class TvCast(private val pollMs: Long = 1_000L) {
                 id.startsWith("/") -> DescriptorReader(ParcelFileDescriptor.open(File(id), ParcelFileDescriptor.MODE_READ_ONLY))
                 id.startsWith("content://") ->
                     DescriptorReader(context.contentResolver.openFileDescriptor(Uri.parse(id), "r") ?: throw FileNotFoundException("the video cannot be opened"))
-                id.startsWith("http://", ignoreCase = true) || id.startsWith("https://", ignoreCase = true) -> {
-                    val user = runCatching { URI(id).userInfo }.getOrNull().orEmpty()
-                    HttpFile(id, video.headers + listOfNotNull(Http.basicAuth(user.substringBefore(':'), user.substringAfter(':', ""))))
-                }
+                id.startsWith("http://", ignoreCase = true) || id.startsWith("https://", ignoreCase = true) -> HttpFile(id, video.headers)
                 else -> throw IOException("This kind of address cannot be sent to a TV")
             }
         }

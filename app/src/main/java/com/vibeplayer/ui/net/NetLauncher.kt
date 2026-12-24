@@ -12,6 +12,7 @@ import com.vibeplayer.net.NetFileProvider
 import com.vibeplayer.net.NetPlaylist
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.RemoteEntry
+import com.vibeplayer.net.SignIns
 import com.vibeplayer.player.NetOptions
 import com.vibeplayer.ui.player.PlayerActivity
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,8 @@ object NetLauncher {
      * P14: plays an address from the history (Continue Watching) again. A stream of a saved WebDAV or web
      * folder gets that source's sign-in back; the listing it came from is not loaded, so there is no next file.
      */
-    suspend fun resume(context: Context, identity: String) {
+    suspend fun resume(context: Context, address: String) {
+        val identity = withContext(Dispatchers.IO) { SignIns.filled(context, address) }
         val title = Library.networkTitle(identity)
         val id = sourceId(context, identity)
         val entry = if (id != null) {

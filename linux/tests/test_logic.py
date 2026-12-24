@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../tools"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fake_jellyfin import FakeJellyfin  # noqa: E402
 from fake_tv import FakeTv  # noqa: E402
-from vibeplayer import downloads, hardware as hw, jellyfin, library, net, policy, sound, theme, tracks, tv, zoom  # noqa: E402
+from vibeplayer import downloads, hardware as hw, jellyfin, library, net, passwords, policy, sound, theme, thumbs, tracks, tv, zoom  # noqa: E402
 from vibeplayer.crashguard import CrashGuard  # noqa: E402
 from vibeplayer.policy import Sample  # noqa: E402
 from vibeplayer.store import DEFAULTS, Store  # noqa: E402
@@ -209,6 +209,8 @@ class Files(unittest.TestCase):
         self.assertEqual(s.dump(), before)
         s.restore({**before, "settings": {"skip_seconds": "many", "unknown": 1, "hold_speed": 3.0}})
         self.assertEqual((s["skip_seconds"], s["hold_speed"], "unknown" in s.settings), (10, 3.0, False))
+        s.restore({**before, "links": [5, "http://host/a.mkv"], "sources": [None, {"type": "HTTP"}, {"type": "HTTP", "name": "x", "host": "http://host/"}]})
+        self.assertEqual((s.links, [x["name"] for x in s.sources]), (["http://host/a.mkv"], ["x"]))
 
 
 class Library(unittest.TestCase):
@@ -269,6 +271,76 @@ class Tracks(unittest.TestCase):
         kinds = {t: tracks.chapter_kind(t) for t in ("Opening", "OP2", "Intro", "Operation", "ED", "Ending", "Credits", "Part A", "Edward", None)}
         self.assertEqual(kinds, {"Opening": "opening", "OP2": "opening", "Intro": "opening", "Operation": None, "ED": "ending", "Ending": "ending", "Credits": "ending",
                                  "Part A": None, "Edward": None, None: None})
+
+
+class SignIns(unittest.TestCase):
+    ADDRESS = "https://me:p%40ss@host:81/a@b:c.mkv"
+    SHOWN = "https://me@host:81/a@b:c.mkv"
+
+    def setUp(self):
+        for patch in (unittest.mock.patch.object(passwords, "Secret", None), unittest.mock.patch.dict(passwords._known, clear=True)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_an_address_and_its_password(self):
+        self.assertEqual(passwords.without(self.ADDRESS), self.SHOWN)
+        for other in ("https://host/a@b:c.mkv", "/films/me:x@y.mkv", self.SHOWN, "https://host/?mail=a:b@c"):
+            self.assertEqual(passwords.without(other), other)
+        self.assertEqual([passwords.lacks(a) for a in (self.SHOWN, self.ADDRESS, "https://host/a@b")], [True, False, False])
+        self.assertEqual(passwords.given(self.SHOWN, "p@ss"), self.ADDRESS)
+        self.assertEqual(passwords.filled(self.SHOWN), self.SHOWN)
+        self.assertEqual(passwords.filled(self.ADDRESS), self.ADDRESS)
+        self.assertEqual(passwords.filled(self.SHOWN), self.ADDRESS)
+        self.assertEqual(passwords.filled("https://me@other/a.mkv"), "https://me@other/a.mkv")
+
+    def test_no_password_is_written_to_the_disk(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "s.json")
+            s = Store(path)
+            s.set_position(self.ADDRESS, 60, 600)
+            s.choose(self.ADDRESS, sid=2)
+            s.toggle_bookmark(self.ADDRESS, 30)
+            s.links.append(self.ADDRESS)
+            s.sources.append({"type": "HTTP", "name": "x", "host": self.ADDRESS})
+            s.save()
+            with open(path) as f:
+                self.assertNotIn("p%40ss", f.read())
+            again = Store(path)
+            self.assertEqual((again.resume_at(self.ADDRESS), again.marks(self.ADDRESS), again.links, again.continue_watching()), (60, [30], [self.SHOWN], [self.SHOWN]))
+
+    def test_the_sign_in_of_an_address_is_sent(self):
+        seen = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append((self.path, self.headers["Host"], self.headers["Authorization"]))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'<a href="b.mkv">b</a>')
+
+            def log_message(self, *_):
+                pass
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        host = f"127.0.0.1:{server.server_port}"
+        found = net.browse({"type": "HTTP", "host": f"http://me:p%40ss@{host}/films/"}, None)
+        self.assertEqual(seen, [("/films/", host, "Basic bWU6cEBzcw==")])
+        self.assertEqual([e.play for e in found], [f"http://me:p%40ss@{host}/films/b.mkv"])
+
+
+class ThumbDetail(unittest.TestCase):
+    def test_a_dark_picture_has_little_to_see(self):
+        def picture(width, height, light_rows):
+            """Lines are padded to 64 bytes, as mpv does it."""
+            stride = (width * 4 + 63) // 64 * 64
+            line = lambda value: (bytes([value, value, value, 0]) * width).ljust(stride, b"\xff")  # noqa: E731
+            return width, height, stride, b"".join(line(200 if y < light_rows else 5) for y in range(height))
+        self.assertEqual(thumbs.detail(*picture(90, 90, 0)), 0)
+        self.assertEqual(thumbs.detail(*picture(90, 90, 90)), 144)
+        self.assertEqual(thumbs.detail(*picture(90, 90, 10)), 16)
+        self.assertEqual(thumbs.detail(*picture(1, 1, 1)), 144)
 
 
 class Zoom(unittest.TestCase):
@@ -691,7 +763,7 @@ class JellyfinTest(unittest.TestCase):
     def setUp(self):
         self.server = FakeJellyfin()
         self.source = {"type": "JELLYFIN", "name": "Home", "host": self.server.address + "/web/", "user": "me", "device": "d"}
-        jellyfin._passwords[self.server.address, "me"] = "right"
+        passwords._known[self.server.address, "me"] = "right"
 
     def tearDown(self):
         self.server.close()
@@ -729,9 +801,9 @@ class JellyfinTest(unittest.TestCase):
         self.assertEqual((path, body["ItemId"], body["PositionTicks"], self.server.sign_ins), ("/Sessions/Playing/Stopped", "e1", 620_000_000, 2))
 
     def test_wrong_password_is_asked_for(self):
-        jellyfin._passwords[self.server.address, "me"] = "wrong"
+        passwords._known[self.server.address, "me"] = "wrong"
         self.assertRaises(jellyfin.NeedsPassword, jellyfin.session, self.source)
-        with unittest.mock.patch.object(jellyfin, "Secret", None):
+        with unittest.mock.patch.object(passwords, "Secret", None):
             jellyfin.keep_password(self.source, "right")
         self.assertEqual(jellyfin.session(self.source).token, "t1")
 

@@ -29,6 +29,7 @@ object Http {
         connectTimeout = TIMEOUT_MS
         readTimeout = TIMEOUT_MS
         setRequestProperty("User-Agent", "VibePlayer")
+        SignIns.header(url)?.let { setRequestProperty("Authorization", it.substringAfter(": ")) }
         headers.forEach { h -> setRequestProperty(h.substringBefore(':').trim(), h.substringAfter(':').trim()) }
     }
 

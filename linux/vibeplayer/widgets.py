@@ -467,6 +467,10 @@ def idle(action, *args):
     GLib.idle_add(lambda: action(*args) and False)
 
 
+def password_field(hint):
+    return Gtk.Entry(placeholder_text=hint, visibility=False, input_purpose=Gtk.InputPurpose.PASSWORD)
+
+
 def in_thread(work, done):
     """[done] gets (result, error text) on the main thread."""
     def run():

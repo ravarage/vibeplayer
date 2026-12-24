@@ -70,17 +70,15 @@ class BrowserPreferences(private val context: Context) {
         .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
         .map { p -> p[recentLinksKey]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList() }
 
-    suspend fun addRecentLink(link: String) {
-        context.browserDataStore.edit { p ->
-            val old = p[recentLinksKey]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
-            p[recentLinksKey] = (listOf(link) + old.filter { it != link }).take(10).joinToString("\n")
-        }
-    }
+    suspend fun addRecentLink(link: String) = changeRecentLinks { old -> (listOf(link) + old.filter { it != link }).take(10) }
 
-    suspend fun removeRecentLink(link: String) {
+    suspend fun removeRecentLink(link: String) = changeRecentLinks { old -> old.filter { it != link } }
+
+    suspend fun changeRecentLinks(change: (List<String>) -> List<String>) {
         context.browserDataStore.edit { p ->
-            val old = p[recentLinksKey]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
-            p[recentLinksKey] = old.filter { it != link }.joinToString("\n")
+            val old = p[recentLinksKey]?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+            val new = change(old)
+            if (new != old) p[recentLinksKey] = new.joinToString("\n")
         }
     }
 

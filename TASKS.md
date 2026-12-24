@@ -1120,5 +1120,13 @@ player it stands paused. With the player open, open another video from a file ma
 
 **P45-07 Network lists of real servers** — *Accept*: a web folder on Apache with "It's A.mkv" and "Tom & Jerry.mkv": both are listed and play.
 
+**P46-01 Pinch around the fingers** — *Accept*: pinch on a face near the edge: it stays between the fingers, also while both move; no black gap at an
+edge of an enlarged picture. The same with "Straight to the screen".
+
+**P46-03 Swipe to seek** — *Accept*: swipe slowly while it plays: it goes on from the time shown. A sideways swipe on a live channel changes nothing.
+
+**P46-02 No password in the history** — *Accept*: open `http://me:secret@server/film.mkv`, leave, open it from Continue Watching and from the recent
+links: it plays, and neither shows the password. A backup made then does not contain it.
+
 **P45-06 Linux: hidden window, Up next, slow Jellyfin** — *Accept*: the smoke test's checks for these pass; on a phone, minimize during "Up next": the next
 video waits, with its picture when you come back.

@@ -561,6 +561,7 @@ class PlayerActivity : ComponentActivity() {
                                 onSeekRelative = { deltaSec, exact ->
                                     playerEngine.seekRelative(deltaSec, exact)
                                 },
+                                onSeekTo = { playerEngine.seekTo(it, exact = true) },
                                 holdSpeed = { viewModel.holdSpeed.value },
                                 onHoldStart = { playerEngine.setSpeedOverride(it) },
                                 onHoldEnd = { playerEngine.setSpeedOverride(null) },

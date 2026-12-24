@@ -4,11 +4,16 @@ import android.app.Application
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
+import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.prefs.AppSettingsRepository
+import com.vibeplayer.data.prefs.BrowserPreferences
 import com.vibeplayer.diagnostics.ExitDiagnostics
+import com.vibeplayer.net.SignIns
+import com.vibeplayer.player.quietly
 import com.vibeplayer.profiling.ProfilingController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -25,6 +30,10 @@ class VibePlayerApp : Application() {
         }
         CoroutineScope(Dispatchers.IO).launch {
             ExitDiagnostics.checkAndLog(this@VibePlayerApp)
+        }
+        CoroutineScope(Dispatchers.IO).launch {
+            delay(5_000) // not while the app starts
+            quietly { SignIns.clean(this@VibePlayerApp, AppDatabase.getInstance(this@VibePlayerApp), BrowserPreferences(this@VibePlayerApp)) }
         }
         CoroutineScope(Dispatchers.IO).launch {
             // Only this setting matters: re-registering triggers on every unrelated settings write is waste.

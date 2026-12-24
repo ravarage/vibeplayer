@@ -406,6 +406,9 @@ _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `en
 - `VideoTarget` writes to Movies/Vibe Player (MediaStore, a hidden `.part` file before Android 10). Linux: `downloads.py`.
 
 ## Jellyfin and network pictures (P23, P24)
+- `SignIns`: an address with a sign-in is written to the disk without its password (`computeKey`, recent links); that is encrypted in its own
+  preferences file, which is not in the backup, and put back in `NetLauncher.resume` and "Open a link". `Http.open` sends it, mpv does it itself.
+  Linux: `passwords.py` (keyring), `Window.signed_in`.
 - `Jellyfin.Session` signs in with the stored (encrypted) password, keeps the token in memory and signs in again when it is refused.
   Checked against a real 12.4 server; addresses that moved in 10.9 fall back to the old ones.
 - A video's address is `<server>/Videos/<id>/stream?static=true&name=<title>`: no secret in it, so it can be the history key; the server

@@ -10,6 +10,8 @@ import urllib.request
 WIDTH = 480
 KEEP = 3000
 IDLE_S = 20
+PLACES = (10, 25, 50, 75)      # percent of the video; the first one that is not dark
+USABLE = 7                     # points of `detail`
 
 
 def cache_folder():
@@ -145,6 +147,17 @@ class Thumbs:
                 pass
 
 
+def detail(width, height, stride, data):
+    """How many of 16 x 9 points are not black (thumbnailDetail in Android); [data] has 4 bytes for a pixel, blue first."""
+    seen = 0
+    for row in range(9):
+        for column in range(16):
+            at = (2 * row + 1) * height // 18 * stride + (2 * column + 1) * width // 32 * 4
+            blue, green, red = data[at:at + 3]
+            seen += (red * 299 + green * 587 + blue * 114) // 1000 > 18
+    return seen
+
+
 def helper():
     import locale
     import mpv
@@ -152,7 +165,7 @@ def helper():
     os.nice(10)
     changed = threading.Event()
     state = {}
-    m = mpv.MPV(vo="null", ao="null", aid="no", sid="no", hwdec="no", pause=True, start="10%", keep_open="yes", ytdl=False, load_scripts=False,
+    m = mpv.MPV(vo="null", ao="null", aid="no", sid="no", hwdec="no", pause=True, start=f"{PLACES[0]}%", keep_open="yes", ytdl=False, load_scripts=False,
                 vf="lavfi=[scale=%d:-2]" % WIDTH, vd_lavc_threads=2, vd_lavc_skiploopfilter="all", audio_display="no", screenshot_format="jpg",
                 screenshot_jpeg_quality=80, cover_art_auto="no", sub_auto="no", audio_file_auto="no")
     m.event_callback("playback-restart")(lambda _: (state.update(ok=True), changed.set()))
@@ -169,10 +182,24 @@ def helper():
         track = next((t for t in m.track_list or [] if t.get("type") == "video"), None)
         if state.get("ok") and track:
             info = {"duration": m.duration or 0, "width": track.get("demux-w") or 0, "height": track.get("demux-h") or 0}
-            try:
-                m.command("screenshot-to-file", picture, "video")
-            except Exception as e:
-                print(f"no picture of {path}: {e}", file=sys.stderr)
+            best = 0
+            for percent in PLACES:
+                if percent != PLACES[0]:  # black there: a fade, or a film that begins in the dark
+                    changed.clear()
+                    m.command("seek", percent, "absolute-percent+keyframes")
+                    if not info["duration"] or not changed.wait(5):
+                        break
+                try:
+                    raw = m.command("screenshot-raw", "video")
+                    found = detail(raw["w"], raw["h"], raw["stride"], raw["data"])
+                    if found > best or percent == PLACES[0]:
+                        m.command("screenshot-to-file", picture, "video")
+                        best = found
+                except Exception as e:
+                    print(f"no picture of {path}: {e}", file=sys.stderr)
+                    break
+                if best >= USABLE:
+                    break
         print(json.dumps(info), flush=True)
 
 

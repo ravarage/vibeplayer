@@ -74,6 +74,16 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Passwords in links (P46)**: a link like `http://me:secret@server/film.mkv` was written to the history, the recent links and the backup as it is.
+  Now they hold only the user; the password is kept encrypted (Linux: in the keyring) and put back when you open it again. What older versions
+  wrote is cleaned at the first start. Backups made before may still hold such links.
+- **Web folders and playlists with a sign-in in the address (P46)** can be listed; before, the server refused them.
+- **Swipe to seek (P46)**: the video lands exactly at the time shown; before, it landed later by as long as the swipe took, and a quick flick could
+  go to a wrong place. On a live channel a sideways swipe does nothing; before, it jumped back to the start.
+- **Linux app, pictures of videos (P46)**: a video that is dark at the beginning gets a picture from further on, as on Android. Pictures made
+  before stay until the cache (`~/.cache/vibeplayer/thumbs`) is emptied.
+- **Pinch zoom (P46)**: the picture grows around your fingers and moves as far as they do, and its edges stay at the edges of the screen; before,
+  it grew around the middle and moved twice as far at 2x.
 - **A paused video fits after turning the phone (P45)**: the still picture could stay enlarged and cut off until you pressed Play, also when
   the paused video went into the mini player.
 - **Linux app, window hidden (P45)**: with Background audio off the next episode started aloud when the countdown ran out; now it waits, as on

@@ -141,7 +141,7 @@ def _chapter_at(player, seconds):
 
 def bookmarks(view):
     path = view.player.path
-    marks = view.store.bookmarks.get(path, [])
+    marks = view.store.marks(path)
 
     def toggle(at):
         view.store.toggle_bookmark(path, at)
@@ -244,7 +244,7 @@ def more(view):
     rows.append(track_row("Save this frame", "As a picture, with the subtitles on it", False, view.save_frame, "photo-camera"))
     playing = view.window.cast.status
     rows.append(track_row("Play on a TV", f"Playing on {playing.tv}" if playing else "On a TV in your Wi-Fi (DLNA)", bool(playing), lambda: view.open_panel("tv"), "cell-tower"))
-    marks = len(s.bookmarks.get(path, []))
+    marks = len(s.marks(path))
     rows.append(track_row("Bookmarks", f"{marks} saved" if marks else "Save spots in this video", False, lambda: view.open_panel("bookmarks"), "bookmarks"))
     n = len(view.queue)
     if n:

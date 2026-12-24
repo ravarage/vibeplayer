@@ -6,5 +6,6 @@
     <exclude domain="sharedpref" path="vulkan_driver_cache.xml" />
     <exclude domain="sharedpref" path="startup_hint.xml" />
     <exclude domain="sharedpref" path="exit_diagnostics.xml" />
+    <exclude domain="sharedpref" path="sign_ins.xml" />
     <exclude domain="file" path="shaders" />
 </full-backup-content>

@@ -87,6 +87,20 @@ def shot(name, settle=0.6):
         subprocess.run(["import", "-window", "root", os.path.join(shots, f"linux_{name}.png")], check=True)
 
 
+def mapped(kind, widget=None):
+    """The widgets of this kind on the screen, the last one on top."""
+    widget = widget or win
+    found, child = [widget] if isinstance(widget, kind) and widget.get_mapped() else [], widget.get_first_child()
+    while child:
+        found += mapped(kind, child)
+        child = child.get_next_sibling()
+    return found
+
+
+def password_fields():
+    return [e for e in mapped(Gtk.Entry) if not e.get_visibility()]
+
+
 def back_home():
     win.nav.pop_to_page(win.home)
     pause_for(0.4)
@@ -172,6 +186,20 @@ if half != "player":
     wait("a frame of a network video is its picture", lambda: win.thumbs.get(library.Video(remote.entries[0].play), lambda _: None))
     shot("remote_pictures")
 
+    # An address with a user: the password is asked for, and written nowhere
+    from vibeplayer import passwords
+    win.nav.push(NetworkPage(win))
+    win.nav.get_visible_page()._open(address.replace("//", "//me@"))
+    wait("the password of the address is asked for", password_fields)
+    shot("address_password")
+    password_fields()[0].set_text("p@ss")
+    mapped(Gtk.Button)[-1].emit("clicked")
+    signed = win.nav.get_visible_page()
+    wait("the folder is listed with it", lambda: [e.name for e in signed.entries] == ["Ep 2.mkv", "Ep 10.mkv"])
+    assert "me:p%40ss@" in signed.entries[0].play and "p%40ss" not in str(store.dump()) and passwords.find(address[:-1], "me") == "p%40ss"
+    store.links.clear()
+    win.nav.pop()
+
     # Jellyfin
     from fake_jellyfin import FakeJellyfin
     from vibeplayer import jellyfin
@@ -184,7 +212,7 @@ if half != "player":
     page = RemotePage(win, source)
     win.nav.push(page)
     wait("the password is asked for", lambda: win.layers.close_top())
-    jellyfin._passwords[jf.address, "me"] = "right"
+    passwords._known[jf.address, "me"] = "right"
     page.load()
     wait("libraries", lambda: [e.name for e in page.entries][2:] == ["Shows", "Films"])
     page._enter(page.entries[3])

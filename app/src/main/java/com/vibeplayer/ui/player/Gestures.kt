@@ -52,6 +52,20 @@ enum class GestureType {
     HOLD             // P3-09 hold for fast playback
 }
 
+/** P46: one sideways swipe: where the video was when it began, and where it goes. */
+private class SwipeSeek(private val durationMs: Long, dx: Float) {
+    var dx by mutableFloatStateOf(dx)
+    var startMs by mutableStateOf<Long?>(null)
+    var start: Job? = null
+
+    val targetMs: Long get() = ((startMs ?: 0L) + (dx * MS_PER_PIXEL).toLong()).coerceIn(0L, durationMs)
+    val deltaSeconds: Long get() = startMs?.let { (targetMs - it) / 1000L } ?: 0L
+
+    private companion object {
+        const val MS_PER_PIXEL = 40f
+    }
+}
+
 @Composable
 fun GestureLayer(
     modifier: Modifier = Modifier,
@@ -75,6 +89,7 @@ fun GestureLayer(
     pictureSize: (IntSize) -> Pair<Int, Int> = { it.width to it.height },
     onResetZoom: () -> Unit = {},
     onSeekRelative: (deltaSeconds: Double, exact: Boolean) -> Unit = { _, _ -> },
+    onSeekTo: (positionMs: Long) -> Unit = {},
     onSingleTap: () -> Unit = {},
     onDoubleTap: (isLeft: Boolean) -> Unit = {},
     holdEnabled: Boolean = true,
@@ -116,10 +131,7 @@ fun GestureLayer(
     var showVolumeIndicator by remember { mutableStateOf(false) }
     var hideVolumeJob by remember { mutableStateOf<Job?>(null) }
 
-    var swipeSeekStartPositionMs by remember { mutableStateOf(0L) }
-    var swipeSeekDeltaSeconds by remember { mutableStateOf(0L) }
-    var swipeSeekTargetMs by remember { mutableStateOf(0L) }
-    var totalSwipeDx by remember { mutableFloatStateOf(0f) }
+    var swipeSeek by remember { mutableStateOf<SwipeSeek?>(null) }
     var showSwipeSeekIndicator by remember { mutableStateOf(false) }
     var hideSwipeSeekJob by remember { mutableStateOf<Job?>(null) }
 
@@ -129,6 +141,18 @@ fun GestureLayer(
     var doubleTapBasePosMs by remember { mutableStateOf(0L) }
     var doubleTapRippleTrigger by remember { mutableLongStateOf(0L) }
     var doubleTapHideJob by remember { mutableStateOf<Job?>(null) }
+
+    /** This touch is something else: the taps before it do not count any more. */
+    fun forgetTaps() {
+        pendingSingleTapJob?.cancel()
+        pendingSingleTapJob = null
+        lastTapTime = 0L
+        if (doubleTapStreakActive) {
+            doubleTapStreakActive = false
+            doubleTapAccumulatedSec = 0
+            doubleTapHideJob?.cancel()
+        }
+    }
 
     LaunchedEffect(triggerVolumeIndicatorFlow) {
         triggerVolumeIndicatorFlow.collect { timestamp ->
@@ -180,14 +204,7 @@ fun GestureLayer(
                                 directionLocked = true
                                 lockedGesture = GestureType.HOLD
                                 holding = true
-                                pendingSingleTapJob?.cancel()
-                                pendingSingleTapJob = null
-                                lastTapTime = 0L
-                                if (doubleTapStreakActive) {
-                                    doubleTapStreakActive = false
-                                    doubleTapAccumulatedSec = 0
-                                    doubleTapHideJob?.cancel()
-                                }
+                                forgetTaps()
                                 val speed = latestHoldSpeed()
                                 heldSpeed = speed
                                 Log.i("VP", "Gesture detected: HOLD speed=$speed")
@@ -224,14 +241,7 @@ fun GestureLayer(
                                 lockedGesture = GestureType.PINCH
                                 directionLocked = true
                                 Log.i("VP", "Gesture detected: PINCH")
-                                pendingSingleTapJob?.cancel()
-                                pendingSingleTapJob = null
-                                lastTapTime = 0L
-                                if (doubleTapStreakActive) {
-                                    doubleTapStreakActive = false
-                                    doubleTapAccumulatedSec = 0
-                                    doubleTapHideJob?.cancel()
-                                }
+                                forgetTaps()
                             }
                             if (pinchFingers != p1.id to p2.id) { // the first two, or one was lifted and put down again
                                 pinchFingers = p1.id to p2.id
@@ -267,32 +277,21 @@ fun GestureLayer(
 
                         if (distance > touchSlop) {
                             directionLocked = true
-                            pendingSingleTapJob?.cancel()
-                            pendingSingleTapJob = null
-                            lastTapTime = 0L
-                            if (doubleTapStreakActive) {
-                                doubleTapStreakActive = false
-                                doubleTapAccumulatedSec = 0
-                                doubleTapHideJob?.cancel()
-                            }
+                            forgetTaps()
                             if (!latestGesturesEnabled) {
                                 lockedGesture = GestureType.NONE
                                 change.consume()
                             } else if (absDx > absDy) {
-                                lockedGesture = GestureType.HORIZONTAL
-                                Log.i("VP", "Gesture detected: HORIZONTAL")
-                                totalSwipeDx = totalDx
-                                showSwipeSeekIndicator = true
-                                hideSwipeSeekJob?.cancel()
-                                coroutineScope.launch {
-                                    val base = getCurrentPositionMs()
-                                    swipeSeekStartPositionMs = base
-                                    val deltaMs = (totalSwipeDx * 40f).toLong()
-                                    val targetMs = (base + deltaMs).coerceIn(0L, latestDurationMs)
-                                    swipeSeekTargetMs = targetMs
-                                    swipeSeekDeltaSeconds = (targetMs - base) / 1000L
+                                if (latestDurationMs > 0L) { // a live stream has no place to go to
+                                    lockedGesture = GestureType.HORIZONTAL
+                                    Log.i("VP", "Gesture detected: HORIZONTAL")
+                                    val swipe = SwipeSeek(latestDurationMs, totalDx)
+                                    swipeSeek = swipe
+                                    showSwipeSeekIndicator = true
+                                    hideSwipeSeekJob?.cancel()
+                                    swipe.start = coroutineScope.launch { swipe.startMs = getCurrentPositionMs() }
+                                    HapticFeedbackHelper.triggerTick(view, "swipe-seek step")
                                 }
-                                HapticFeedbackHelper.triggerTick(view, "swipe-seek step")
                                 change.consume()
                             } else {
                                 if (isLeftZone) {
@@ -311,14 +310,10 @@ fun GestureLayer(
                         change.consume()
                         when (lockedGesture) {
                             GestureType.HORIZONTAL -> {
-                                totalSwipeDx += dx
-                                val deltaMs = (totalSwipeDx * 40f).toLong()
-                                val targetMs = (swipeSeekStartPositionMs + deltaMs).coerceIn(0L, latestDurationMs)
-                                swipeSeekTargetMs = targetMs
-                                val newDeltaSec = (targetMs - swipeSeekStartPositionMs) / 1000L
-                                if (newDeltaSec != swipeSeekDeltaSeconds) {
-                                    swipeSeekDeltaSeconds = newDeltaSec
-                                    HapticFeedbackHelper.triggerTick(view, "swipe-seek step")
+                                swipeSeek?.let {
+                                    val before = it.deltaSeconds
+                                    it.dx += dx
+                                    if (it.deltaSeconds != before) HapticFeedbackHelper.triggerTick(view, "swipe-seek step")
                                 }
                                 showSwipeSeekIndicator = true
                                 hideSwipeSeekJob?.cancel()
@@ -424,9 +419,13 @@ fun GestureLayer(
                         latestOnHoldEnd()
                     }
                     if (lockedGesture == GestureType.HORIZONTAL) {
-                        val deltaSec = (swipeSeekTargetMs - swipeSeekStartPositionMs) / 1000.0
-                        Log.i("VP", "Swipe seek commit: deltaSec=$deltaSec (start=$swipeSeekStartPositionMs, target=$swipeSeekTargetMs)")
-                        onSeekRelative(deltaSec, true)
+                        swipeSeek?.let { swipe ->
+                            coroutineScope.launch {
+                                swipe.start?.join() // a quick flick ends before the engine has said where it is
+                                Log.i("VP", "Swipe seek commit: start=${swipe.startMs}, target=${swipe.targetMs}")
+                                onSeekTo(swipe.targetMs)
+                            }
+                        }
                         hideSwipeSeekJob?.cancel()
                         hideSwipeSeekJob = coroutineScope.launch {
                             delay(800L)
@@ -488,8 +487,8 @@ fun GestureLayer(
 
         SwipeSeekIndicator(
             visible = showSwipeSeekIndicator,
-            deltaSeconds = swipeSeekDeltaSeconds,
-            targetPositionMs = swipeSeekTargetMs,
+            deltaSeconds = swipeSeek?.deltaSeconds ?: 0L,
+            targetPositionMs = swipeSeek?.targetMs ?: 0L,
             durationMs = durationMs,
             modifier = Modifier.align(Alignment.Center)
         )

@@ -18,7 +18,11 @@ object Secrets {
     private const val ALIAS = "vibeplayer_network_v1"
     private const val TRANSFORM = "AES/GCM/NoPadding"
 
+    /** Tests run without a Keystore. */
+    internal var testKey: SecretKey? = null
+
     private fun key(): SecretKey {
+        testKey?.let { return it }
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")

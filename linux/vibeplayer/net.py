@@ -3,6 +3,7 @@ import re
 import socket
 import urllib.request
 import xml.etree.ElementTree as ET
+from base64 import b64encode
 from dataclasses import dataclass
 from html import unescape
 from os.path import splitext
@@ -86,7 +87,13 @@ def open_url(url, data=None, headers=None, method=None):
     """The reply to a web request, still to be read."""
     if urlsplit(url).scheme not in ("http", "https"):
         raise ValueError("only http and https addresses work here")
-    return _opener.open(urllib.request.Request(url, data=data, headers={"User-Agent": "VibePlayer", **(headers or {})}, method=method), timeout=15)
+    headers = {"User-Agent": "VibePlayer", **(headers or {})}
+    sign_in, at, server = urlsplit(url).netloc.rpartition("@")
+    if at:  # "http://me:secret@host/"
+        user, _, password = sign_in.partition(":")
+        headers["Authorization"] = "Basic " + b64encode(f"{unquote(user)}:{unquote(password)}".encode()).decode()
+        url = urlsplit(url)._replace(netloc=server).geturl()
+    return _opener.open(urllib.request.Request(url, data=data, headers=headers, method=method), timeout=15)
 
 
 def fetch(url, data=None, headers=None, method=None):

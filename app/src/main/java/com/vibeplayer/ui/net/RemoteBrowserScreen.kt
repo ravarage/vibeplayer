@@ -50,6 +50,7 @@ import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.NetSource
 import com.vibeplayer.net.RemoteEntry
 import com.vibeplayer.net.RemoteSession
+import com.vibeplayer.net.SignIns
 import com.vibeplayer.ui.browser.ActionSheet
 import com.vibeplayer.ui.common.ActionRow
 import com.vibeplayer.ui.common.EmptyState
@@ -85,14 +86,14 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
     var frames by remember { mutableStateOf(false) }
     val files = remember { AppDatabase.getInstance(context).fileSettingsDao() }
     val history by remember { files.observeHistory().map { all -> all.associateBy { it.key } } }.collectAsState(emptyMap())
-    fun watchedOf(e: RemoteEntry) = Watched.of(e.watch, if (e.isDir) null else history[NetLauncher.identity(context, source.id, e)])
+    fun watchedOf(e: RemoteEntry) = Watched.of(e.watch, if (e.isDir) null else history[SignIns.without(NetLauncher.identity(context, source.id, e))])
 
     fun mark(e: RemoteEntry, watched: Boolean) {
         val address = NetLauncher.identity(context, source.id, e)
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { repo.setJellyfinWatched(address, watched) }
-                files.edit(address) {
+                files.edit(SignIns.without(address)) {
                     val duration = if (it.durationMs > 0L) it.durationMs else e.watch?.durationMs ?: 0L
                     it.copy(positionMs = if (watched) duration else 0L, durationMs = duration, lastPlayedAt = System.currentTimeMillis())
                 }

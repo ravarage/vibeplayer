@@ -28,6 +28,7 @@ import com.vibeplayer.data.subs.SubtitleFiles
 import com.vibeplayer.net.NetPlaylist
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.TvCast
+import com.vibeplayer.net.SignIns
 import com.vibeplayer.player.Chapters
 import com.vibeplayer.player.ClipInfo
 import com.vibeplayer.player.FileTrackChoice
@@ -998,7 +999,7 @@ class PlaybackService : Service() {
     }
 
     fun computeKey(path: String, sizeBytes: Long = 0L): String {
-        val normalized = com.vibeplayer.ui.normalizeMediaPath(path)
+        val normalized = SignIns.without(com.vibeplayer.ui.normalizeMediaPath(path))
         val size = if (sizeBytes > 0L) {
             sizeBytes
         } else {
@@ -1049,7 +1050,7 @@ class PlaybackService : Service() {
         currentKey = null
         _currentKeyFlow.value = null
         currentVideoPath = path
-        currentFolderPath = folderKey ?: File(path).parent
+        currentFolderPath = folderKey?.let(SignIns::without) ?: File(SignIns.without(path)).parent
         _currentPath.value = path
         val resolvedTitle = title ?: when {
             path.startsWith("/") -> File(path).name
@@ -1086,8 +1087,9 @@ class PlaybackService : Service() {
         val isUrlOpen = NetOptions.isUrl(path)
         val isProxiedOpen = identityKey?.startsWith("content://${com.vibeplayer.net.NetFileProvider.authority(packageName)}/") == true
         val isNetworkOpen = isUrlOpen || isProxiedOpen
+        if (isUrlOpen) serviceScope.launch(Dispatchers.IO) { SignIns.keep(applicationContext, path) }
         loadJob = serviceScope.launch {
-            val resolvedFolderKey = folderKey ?: (File(path).parent ?: "")
+            val resolvedFolderKey = folderKey?.let(SignIns::without) ?: (File(SignIns.without(path)).parent ?: "")
             // The same folder may be opened as /sdcard/... or /storage/emulated/0/...: one key for the show settings.
             val showFolderKey = com.vibeplayer.ui.normalizeMediaPath(resolvedFolderKey)
             // P7-02: key (File.exists/length), per-file row, folder row, app settings, and format detection in parallel,

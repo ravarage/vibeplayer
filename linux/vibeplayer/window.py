@@ -5,7 +5,7 @@ import time
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
-from . import hardware, jellyfin, library, tv
+from . import hardware, jellyfin, library, passwords, tv
 from .downloads import FOLDER, Downloads
 from .library import Video, clock, count, file_size
 from .network import NetworkPage, RemotePage
@@ -14,7 +14,8 @@ from .playerview import PlayerView
 from .settings import SettingsPage
 from .thumb import Thumb
 from .thumbs import Thumbs
-from .widgets import (CENTER, H, START, V, Layers, Ratio, box, button, empty_state, icon, label, name, idle, in_thread, on_hold, pill, scroller)
+from .widgets import (CENTER, H, START, V, Layers, Ratio, box, button, empty_state, icon, label, name, idle, in_thread, on_hold, password_field, pill,
+                      scroller)
 
 
 def _details(video, info=None):
@@ -385,7 +386,27 @@ class Window(Adw.ApplicationWindow):
             # A slow server: another video may have been opened meanwhile.
             in_thread(lambda: jellyfin.refresh(path, self.store.sources), lambda *_: self._asked is asked and self.view.play(path, **more))
             return
-        self.view.play(path, **more)
+        self.signed_in(path, lambda address: self._asked is asked and self.view.play(address, **more))
+
+    def signed_in(self, address, then, cancelled=lambda: None):
+        """[then] gets [address] with the password that belongs into it; it is asked for when it is not known."""
+        if "://" not in address or "@" not in address:
+            then(address)
+            return
+
+        def found(filled, _):
+            if not passwords.lacks(filled or address):
+                then(filled)
+                return
+            cancelled()
+            _, user, _, server = passwords.parts(address)
+            self.ask_password(user, server, lambda password: self.signed_in(passwords.given(address, password), then))
+        in_thread(lambda: passwords.filled(address), found)
+
+    def ask_password(self, user, server, then):
+        field = password_field("Password")
+        self.dialog("Sign in", box(V, label(f"The password of {user} on {server}", "body-m", "muted", wrap=True), field, spacing=12),
+                    [("Cancel", None), ("Sign in", lambda: then(field.get_text()))])
 
     def player_shown(self, shown):
         """The whole screen on a phone, like Android; a desktop window stays as it is."""
