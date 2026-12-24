@@ -13,6 +13,8 @@ import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.player.Log
 import com.vibeplayer.ui.normalizeMediaPath
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
 
 /**
  * P12-05: rename and delete a video from the browser. The app only reads media (READ_MEDIA_VIDEO), so both
@@ -32,7 +34,7 @@ object VideoFileActions {
             (resolver.delete(uri, null, null) > 0 && !file.exists()) || file.delete()
         } else {
             val target = File(file.parentFile, newName)
-            if (target.exists() || !file.renameTo(target)) false
+            if (taken(target, file) || !file.renameTo(target)) false
             else {
                 resolver.update(uri, ContentValues().apply {
                     @Suppress("DEPRECATION")
@@ -44,6 +46,16 @@ object VideoFileActions {
         }
     } catch (e: Exception) {
         Log.w("VP", "Changing $path failed: ${e.message}")
+        false
+    }
+
+    /**
+     * Another file has this name. "Ep01.mkv" is not another one than "ep01.mkv" on phone storage and memory cards, which do not
+     * tell capitals apart: changing only those must work.
+     */
+    internal fun taken(target: File, file: File): Boolean = target.exists() && !try {
+        Files.isSameFile(target.toPath(), file.toPath())
+    } catch (e: IOException) {
         false
     }
 
@@ -112,7 +124,7 @@ object VideoFileActions {
         for (name in SubtitleMatcher.ownOf(video.name, folder.list().orEmpty().toList())) {
             val file = File(folder, name)
             val target = newName?.let { File(folder, it.substringBeforeLast('.') + name.drop(stem.length)) }
-            val done = if (target == null) file.delete() else !target.exists() && file.renameTo(target)
+            val done = if (target == null) file.delete() else !taken(target, file) && file.renameTo(target)
             Log.i("VP", "Subtitle file $name ${if (target == null) "deleted" else "renamed to ${target.name}"}: $done")
         }
     }
@@ -122,11 +134,11 @@ object VideoFileActions {
         val newPath = File(File(oldPath).parentFile, newName).path
         val newKey = historyKeys(newPath, sizeBytes).first()
         val files = db.fileSettingsDao()
-        for (oldKey in historyKeys(oldPath, sizeBytes)) {
-            files.getByKey(oldKey)?.let { row ->
-                if (files.getByKey(newKey) == null) files.upsert(row.copy(key = newKey))
-                files.deleteByKey(oldKey)
-            }
+        val oldKeys = historyKeys(oldPath, sizeBytes)
+        // The row the player finds first. It replaces one that a deleted video of the new name left behind.
+        oldKeys.firstNotNullOfOrNull { files.getByKey(it) }?.let { files.upsert(it.copy(key = newKey)) }
+        for (oldKey in oldKeys) {
+            files.deleteByKey(oldKey)
             db.bookmarkDao().moveKey(oldKey, newKey)
         }
         PlayQueue.shared.renamed(oldPath, newPath, newName)

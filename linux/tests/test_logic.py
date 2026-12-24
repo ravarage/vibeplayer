@@ -271,8 +271,15 @@ class Library(unittest.TestCase):
         videos = [library.Video("/a/[Group] Frieren_Ep.10.mkv", 5, 1), library.Video("/a/Frieren Ep 2.mkv", 9, 3)]
         self.assertEqual(len(library.search(videos, "frieren ep")), 2)
         self.assertEqual([v.size for v in library.search(videos, "group 10")], [5])
+        # As in VideoSearchTest.kt: what looks the same is found, whichever keyboard typed it.
+        for name, query in SAME_WORDS:
+            self.assertEqual(library.normalize(name), library.normalize(query))
         self.assertEqual([v.size for v in library.sort(videos, "DATE_DESC")], [9, 5])
         self.assertEqual([v.size for v in library.sort(videos, "SIZE_ASC")], [5, 9])
+
+
+SAME_WORDS = [("\u0643\u0648\u0631\u062f\u064a", "\u06a9\u0648\u0631\u062f\u06cc"), ("\u0628\u0647\u200c", "\u0628\u06d5"), ("\u06a9\u062a\u06ce\u0628\u200c\u0647\u0627", "\u06a9\u062a\u06ce\u0628\u0647\u0627"),
+              ("\u0661\u0662", "12"), ("\u06f1\u06f2", "12"), ("\uff21\uff22 \uff11\uff12", "ab 12"), ("\uff76\uff9e", "\u30ac")]
 
 
 class Tracks(unittest.TestCase):
@@ -405,6 +412,11 @@ class SubtitlesFollow(unittest.TestCase):
                 pass
             library.subtitles_follow(own + "/A.mkv", None)
             self.assertEqual(os.listdir(own), ["A.srt"])
+            # "a.srt" -> "A.srt" on a memory card: the new name "exists", and is the file itself (here a hard link).
+            os.link(own + "/A.srt", own + "/a.srt")
+            self.assertFalse(library.taken(own + "/a.srt", own + "/A.srt"))
+            self.assertFalse(library.taken(own + "/free.srt", own + "/A.srt"))
+            self.assertTrue(library.taken(folder + "/Filmed.srt", own + "/A.srt"))
 
 
 class Rubbish(unittest.TestCase):

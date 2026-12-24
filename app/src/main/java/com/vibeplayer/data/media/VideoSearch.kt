@@ -6,10 +6,27 @@ import java.text.Normalizer
 object VideoSearch {
 
     private val MARKS = Regex("\\p{Mn}+")
+    private val INVISIBLE = '\u200C'..'\u200D'
     private val SEPARATORS = Regex("[^\\p{L}\\p{N}]+")
 
     fun normalize(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase().replace(SEPARATORS, " ").trim()
+        Normalizer.normalize(text.replace("\u0647\u200C", "\u06D5"), Normalizer.Form.NFKD) // Kurdish e, typed as h and a joiner
+            .replace(MARKS, "").lowercase().let(::sameLetters).replace(SEPARATORS, " ").trim()
+
+    /**
+     * The Arabic letters for the Kurdish and Persian ones that look the same (a keyboard has one, a file name the other), the
+     * digits of both, and without the signs that only change how a word looks.
+     */
+    private fun sameLetters(text: String): String = if (text.none { it in '\u0640'..'\u06F9' || it in INVISIBLE }) text else buildString(text.length) {
+        for (c in text) when (c) {
+            '\u0643' -> append('\u06A9')
+            '\u064A', '\u0649' -> append('\u06CC')
+            in '\u0660'..'\u0669' -> append('0' + (c - '\u0660'))
+            in '\u06F0'..'\u06F9' -> append('0' + (c - '\u06F0'))
+            '\u0640', in INVISIBLE -> Unit
+            else -> append(c)
+        }
+    }
 
     fun words(query: String): List<String> = normalize(query).split(' ').filter { it.isNotEmpty() }
 

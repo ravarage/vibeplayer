@@ -26,6 +26,18 @@ class VideoSearchTest {
         assertTrue(m("Case.Closed.001.mkv", "case closed 001"))
     }
 
+    /** As in the Linux app's test: what looks the same is found, whichever keyboard typed it. */
+    @Test
+    fun lettersThatLookTheSameAreFound() {
+        val same = listOf(
+            "\u0643\u0648\u0631\u062F\u064A" to "\u06A9\u0648\u0631\u062F\u06CC", "\u0628\u0647\u200C" to "\u0628\u06D5",
+            "\u06A9\u062A\u06CE\u0628\u200C\u0647\u0627" to "\u06A9\u062A\u06CE\u0628\u0647\u0627",
+            "\u0661\u0662" to "12", "\u06F1\u06F2" to "12", "\uFF21\uFF22 \uFF11\uFF12" to "ab 12", "\uFF76\uFF9E" to "\u30AC"
+        )
+        for ((name, query) in same) assertEquals(VideoSearch.normalize(query), VideoSearch.normalize(name))
+        assertTrue(m("\u0641\u064A\u0644\u0645 \u0643\u0648\u0631\u062F\u064A \u0661.mkv", "\u06A9\u0648\u0631\u062F\u06CC 1"))
+    }
+
     @Test
     fun emptyQueryMatchesEverything() {
         assertTrue(m("anything.mp4", ""))

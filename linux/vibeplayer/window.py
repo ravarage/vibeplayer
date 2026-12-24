@@ -355,7 +355,7 @@ class Window(Adw.ApplicationWindow):
             new = os.path.join(video.folder, field.get_text().strip().replace("/", "") + end)
             if new == video.path or os.path.basename(new) == end:
                 return
-            if os.path.exists(new):
+            if library.taken(new, video.path):
                 self.toast("There is already a video with this name")
                 return
             try:

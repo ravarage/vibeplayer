@@ -42,6 +42,15 @@ class FileSettingsDaoTest {
     }
 
     @Test
+    fun aRenamedVideoReplacesWhatADeletedOneLeft() = runBlocking {
+        dao.edit("/v/Old.mkv:9") { it.copy(positionMs = 5_000) }
+        dao.edit("/v/New.mkv:9") { it.copy(positionMs = 1_000) }
+        VideoFileActions.moveHistory(db, "/v/Old.mkv", "New.mkv", 9)
+        assertEquals(5_000L, dao.getByKey("/v/New.mkv:9")!!.positionMs)
+        assertEquals(null, dao.getByKey("/v/Old.mkv:9"))
+    }
+
+    @Test
     fun watchedAndBackKeepsTheRest() = runBlocking {
         val path = "/storage/emulated/0/Movies/a.mkv"
         dao.upsert(FileSettings(key = "$path:100", positionMs = 5L, durationMs = 0L, speed = 1.5f))
