@@ -163,6 +163,7 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, hi
     /** Android's dialog was accepted: a delete is done by then, a rename follows now. */
     fun finish(action: PendingFileAction) = scope.launch {
         val newName = action.newName
+        if (newName == null) PlaybackService.currentInstance?.deleted(action.path)
         val finalName = withContext(Dispatchers.IO) {
             if (newName == null) {
                 VideoFileActions.deleteHistory(db, action.path, action.sizeBytes)
@@ -182,10 +183,12 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, hi
 
     fun change(action: PendingFileAction) = scope.launch {
         val done = withContext(Dispatchers.IO) {
-            VideoFileActions.changeDirectly(context.contentResolver, Uri.parse(action.uri), action.path, action.newName).also { ok ->
-                if (ok && action.newName == null) VideoFileActions.deleteHistory(db, action.path, action.sizeBytes)
-                else if (ok) VideoFileActions.moveHistory(db, action.path, action.newName!!, action.sizeBytes)
-            }
+            VideoFileActions.changeDirectly(context.contentResolver, Uri.parse(action.uri), action.path, action.newName)
+        }
+        if (done && action.newName == null) PlaybackService.currentInstance?.deleted(action.path)
+        if (done) withContext(Dispatchers.IO) {
+            if (action.newName == null) VideoFileActions.deleteHistory(db, action.path, action.sizeBytes)
+            else VideoFileActions.moveHistory(db, action.path, action.newName, action.sizeBytes)
         }
         report(action, action.newName.takeIf { done }, deleted = done)
     }

@@ -315,6 +315,12 @@ class PlayerView(Gtk.Overlay):
             self.player.path = new
             self.name = title_of(new)
 
+    def deleted(self, path):
+        """The video that plays here is gone: it stops, before its history is forgotten."""
+        self.queue[:] = [p for p in self.queue if p != path]
+        if self.player.path == path:
+            self.leave()
+
     def next_path(self):
         return self.queued() or self._in_folder(1)
 

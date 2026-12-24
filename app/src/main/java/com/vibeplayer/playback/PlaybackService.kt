@@ -58,7 +58,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -96,6 +98,10 @@ class PlaybackService : Service() {
         @Volatile
         private var activeService: PlaybackService? = null
         val currentInstance: PlaybackService? get() = activeService
+
+        private val _videoGone = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        /** The video was deleted: the player screen (or mini player) closes. Here, as the screen is there before the service. */
+        val videoGone: SharedFlow<Unit> = _videoGone
 
         @Volatile
         private var activeEngine: PlayerEngine? = null
@@ -907,6 +913,17 @@ class PlaybackService : Service() {
         _currentVideoTitle.value = newName
         _currentPath.value = path
         Log.i("VP", "The playing video was renamed: $key")
+    }
+
+    /** The video that plays here was deleted: it stops, and no later save writes its history back. On the main thread, before that goes. */
+    fun deleted(path: String) {
+        val playing = currentVideoPath?.takeIf { it.startsWith("/") } ?: return
+        if (normalizeMediaPath(playing) != normalizeMediaPath(path)) return
+        Log.i("VP", "The playing video was deleted: stopping")
+        currentKey = null
+        _currentKeyFlow.value = null
+        stopFromUser()
+        _videoGone.tryEmit(Unit)
     }
 
     fun skipToNeighbour(forward: Boolean) {
