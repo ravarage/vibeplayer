@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import com.vibeplayer.data.db.AppDatabase
+import com.vibeplayer.data.subs.SubtitleMatcher
 import com.vibeplayer.net.MediaNames
 import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.player.Log
@@ -99,6 +100,23 @@ object VideoFileActions {
         }.distinct()
     }
 
+    /**
+     * After a video was renamed or, with [newName] null, deleted: its subtitle files get the new name too, and those in the folder for
+     * saved videos go with it. Best effort: from Android 11 on the app sees only the subtitle files that it saved itself.
+     */
+    internal fun subtitlesFollow(oldPath: String, newName: String?) {
+        val video = File(oldPath)
+        val folder = video.parentFile ?: return
+        if (newName == null && folder.name != VideoTarget.FOLDER) return
+        val stem = video.name.substringBeforeLast('.')
+        for (name in SubtitleMatcher.ownOf(video.name, folder.list().orEmpty().toList())) {
+            val file = File(folder, name)
+            val target = newName?.let { File(folder, it.substringBeforeLast('.') + name.drop(stem.length)) }
+            val done = if (target == null) file.delete() else !target.exists() && file.renameTo(target)
+            Log.i("VP", "Subtitle file $name ${if (target == null) "deleted" else "renamed to ${target.name}"}: $done")
+        }
+    }
+
     /** Moves position, tracks, bookmarks and the place in the queue to the renamed file. */
     suspend fun moveHistory(db: AppDatabase, oldPath: String, newName: String, sizeBytes: Long) {
         val newPath = File(File(oldPath).parentFile, newName).path
@@ -112,6 +130,7 @@ object VideoFileActions {
             db.bookmarkDao().moveKey(oldKey, newKey)
         }
         PlayQueue.shared.renamed(oldPath, newPath, newName)
+        subtitlesFollow(oldPath, newName)
         Log.i("VP", "History moved: $oldPath -> $newPath")
     }
 
@@ -128,12 +147,13 @@ object VideoFileActions {
         Log.i("VP", "Marked ${if (watched) "watched" else "not watched"}: $path")
     }
 
-    /** Forgets position, tracks and bookmarks of a deleted file. */
+    /** Forgets position, tracks and bookmarks of a deleted file, and its saved subtitles. */
     suspend fun deleteHistory(db: AppDatabase, path: String, sizeBytes: Long) {
         for (key in historyKeys(path, sizeBytes)) {
             db.fileSettingsDao().deleteByKey(key)
             db.bookmarkDao().deleteForKey(key)
         }
+        subtitlesFollow(path, null)
         Log.i("VP", "History deleted for $path")
     }
 }

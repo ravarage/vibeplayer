@@ -74,6 +74,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Rename and delete (P52)**: the subtitle files of a video get its new name too, and saved ones are deleted with the video. On Android 11 and newer
+  only those that the app saved itself: it may not see others.
 - **Linux app (P51)**: subtitle files show up and load on SFTP, SMB, FTP and WebDAV folders too.
 - **Back while a server is still opening a video (P48)**: the connection stayed open until the app was closed.
 - **Swipes from the edge of the screen (P48)**, for the notifications or Back, no longer change the brightness, the volume or the place in the video (both apps).

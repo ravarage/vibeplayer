@@ -381,6 +381,32 @@ DIDL = ('<DIDL-Lite xmlns:dc="d" xmlns:upnp="u"><container id="1"><dc:title>F</d
         '<upnp:class>object.item.videoItem</upnp:class><res size="12" protocolInfo="http-get:*:video/mp4:*">http://h/v.mp4</res></item></DIDL-Lite>')
 
 
+class SubtitlesFollow(unittest.TestCase):
+    """The same case as in VideoFileActionsTest.kt."""
+
+    def test_renamed_and_deleted(self):
+        with tempfile.TemporaryDirectory() as top:
+            folder, own = os.path.join(top, library.SAVED), os.path.join(top, "Films")
+            os.mkdir(folder)
+            os.mkdir(own)
+
+            def names():
+                return sorted(os.listdir(folder))
+            for name in ("New.mkv", "Film.srt", "film.en.srt", "Film.de.srt", "New.de.srt", "Film.Part 2.mkv", "Film.Part 2.srt", "Filmed.srt"):
+                with open(os.path.join(folder, name), "w") as f:
+                    f.write(name)
+            library.subtitles_follow(folder + "/Film.mkv", folder + "/New.mkv")
+            left = ["Film.Part 2.mkv", "Film.Part 2.srt", "Film.de.srt", "Filmed.srt"]
+            self.assertEqual(names(), left + ["New.de.srt", "New.en.srt", "New.mkv", "New.srt"])
+            os.remove(folder + "/New.mkv")
+            library.subtitles_follow(folder + "/New.mkv", None)
+            self.assertEqual(names(), left)
+            with open(own + "/A.srt", "w"):
+                pass
+            library.subtitles_follow(own + "/A.mkv", None)
+            self.assertEqual(os.listdir(own), ["A.srt"])
+
+
 class Rubbish(unittest.TestCase):
     """Servers send all kinds of things: a list with one bad entry still shows the others, and nothing takes for ever."""
     BITS = ['"', "<", ">", "&", "\0", "[", "]", "://", "%", "%zz", "\ud800", "\u0663", "9" * 5000, "\n", "#", "@", ":", "/", "../", "?", "=", "&#0;"]

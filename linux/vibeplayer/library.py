@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from urllib.parse import parse_qs, unquote, urlsplit
 
 VIDEO = {".mkv", ".mp4", ".webm", ".m4v", ".mov", ".avi", ".ts", ".m2ts", ".flv", ".wmv", ".mpg", ".mpeg", ".ogv", ".3gp", ".mts", ".vob", ".rmvb"}
+SAVED = "Vibe Player"         # the folder for saved network videos
 SUBTITLE = {".srt", ".ass", ".ssa", ".vtt", ".sub", ".sup"}
 SORTS = {"NAME_ASC": "Name (A-Z)", "NAME_DESC": "Name (Z-A)", "DATE_DESC": "Date (Newest)", "DATE_ASC": "Date (Oldest)",
          "SIZE_DESC": "Size (Largest)", "SIZE_ASC": "Size (Smallest)"}
@@ -105,6 +106,43 @@ def subtitles_beside(files):
                 start = start.rpartition(".")[0]
     stems = {address: os.path.splitext(name.casefold()) for name, address in files}
     return {address: [s[2] for s in sorted(found[stem])] for address, (stem, end) in stems.items() if end not in SUBTITLE and stem in found}
+
+
+def own_subtitles(path):
+    """The subtitle files next to a video that belong to no other video there (SubtitleMatcher.ownOf)."""
+    folder, video = os.path.split(path)
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return []
+    stem = os.path.splitext(video.casefold())[0]
+    others = {s for n in names if n != video for s, end in [os.path.splitext(n.casefold())] if end in VIDEO and len(s) >= len(stem)}
+
+    def owners(name):
+        while name:
+            yield name
+            name = name.rpartition(".")[0]
+    mine = []
+    for n in names:
+        start, end = os.path.splitext(n.casefold())
+        if end in (".srt", ".ass", ".ssa", ".vtt") and stem in owners(start) and not others & set(owners(start)):
+            mine.append(n)
+    return mine
+
+
+def subtitles_follow(old, new):
+    """After a video was renamed, or deleted with [new] None: its subtitles too (the deleted ones only in the folder of saved videos)."""
+    folder, stem = os.path.dirname(old), len(os.path.splitext(os.path.basename(old))[0])
+    if new is None and os.path.basename(folder) != SAVED:
+        return
+    for name in own_subtitles(old):
+        try:
+            if new is None:
+                os.remove(os.path.join(folder, name))
+            elif not os.path.exists(target := os.path.splitext(new)[0] + name[stem:]):
+                os.rename(os.path.join(folder, name), target)
+        except OSError as e:
+            print("subtitle file:", e)
 
 
 def sort(videos, order):

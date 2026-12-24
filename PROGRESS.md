@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: b2ef9f7
+Last reviewed commit: b7d7a91
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -212,6 +212,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P52-01 | Subtitles follow a renamed or deleted video | IN PROGRESS | CLAUDE-CLOUD | see git log (P52) | 2026-12-24, cloud: `VideoFileActions.subtitlesFollow`, `library.subtitles_follow`, same test in both. Next: on the phone. |
 | P51-01 | Subtitles saved with a video | IN PROGRESS | CLAUDE-CLOUD | see git log (P51) | 2026-12-24, cloud: `Downloads.Item.subtitles`, `VideoTarget.saveSubtitle`; Linux `_save_subtitles`. Emulator (Android 14): .srt, .ass, .ssa and .vtt saved from a web folder, all in the subtitle list, ASS shown. Next: on the phone. |
 | P50-01 | Damaged network lists | IN PROGRESS | CLAUDE-CLOUD | see git log (P50) | 2026-12-24, cloud: every list parser of both apps fed with thousands of damaged inputs; `RubbishTest`, `Rubbish` in test_logic.py. `NetIntegrationTest` (12, real servers of tools/net_it) all pass, now with odd names, linked folders and a dropped connection. Next: the user's own servers. |
 | P49-03 | Video without sound | IN PROGRESS | CLAUDE-CLOUD | see git log (P49) | 2026-12-24, cloud: found on the emulator (screen off = end of file); fixed and tried there, Linux smoke test. Also mpv's built-in scripts off. Next: on the phone. |

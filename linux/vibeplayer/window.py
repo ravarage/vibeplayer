@@ -6,7 +6,7 @@ import time
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 from . import hardware, jellyfin, library, passwords, tv
-from .downloads import FOLDER, Downloads
+from .downloads import Downloads
 from .library import Video, clock, count, file_size
 from .network import NetworkPage, RemotePage
 from .page import Page
@@ -255,7 +255,7 @@ class Window(Adw.ApplicationWindow):
         self.folders = None       # [(folder, [Video])] once the first scan is done
         self.thumbs = Thumbs(GLib.idle_add, Gdk.Texture.new_from_filename)
         videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or os.path.expanduser("~/Videos")
-        self.downloads = Downloads(os.path.join(videos, FOLDER), lambda: idle(self._downloads_changed), lambda: idle(self.reload))
+        self.downloads = Downloads(os.path.join(videos, library.SAVED), lambda: idle(self._downloads_changed), lambda: idle(self.reload))
         self.cast = tv.Cast(lambda: idle(self._cast_changed), lambda status: idle(lambda: self.view.continue_from_tv(status)))
         self._scan = None        # the scan that is running
         self._asked = None       # the newest video asked for
@@ -363,6 +363,7 @@ class Window(Adw.ApplicationWindow):
             except OSError as e:
                 self.toast(f"Could not rename {video.name}: {e.strerror}")
                 return
+            library.subtitles_follow(video.path, new)
             self.store.renamed(video.path, new)
             self.view.renamed(video.path, new)
             self.store.save()
@@ -378,6 +379,7 @@ class Window(Adw.ApplicationWindow):
             except OSError as e:
                 self.toast(f"Could not delete {video.name}: {e.strerror}")
                 return
+            library.subtitles_follow(video.path, None)
             self.store.forget(video.path)
             self.store.save()
             self.toast(f"Deleted {video.name}")
