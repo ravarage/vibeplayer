@@ -26,7 +26,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | Baseline Profile / Macrobenchmark | 1.5.0 | https://dl.google.com/dl/android/maven2 | latest stable benchmark-macro |
 | androidx.baselineprofile plugin / benchmark-macro-junit4 | 1.5.0 / 1.5.0 | https://dl.google.com/dl/android/maven2 (maven-metadata, 2026-10-14) | latest stable; 1.6.0-alpha01 ignored |
 | profileinstaller | 1.4.1 | https://dl.google.com/dl/android/maven2 | latest stable |
-| JSch (mwiede) / smbj / Commons Net | 2.28.9 / 0.15.0 / 3.13.0 | https://repo1.maven.org/maven2 (2026-12-23) | latest stable; smbj brings BouncyCastle 1.85.2, mbassador, asn-one, slf4j-api (P13) |
+| JSch (mwiede) / smbj / Commons Net | 2.28.10 / 0.15.0 / 3.13.0 | https://repo1.maven.org/maven2 (2026-12-24) | latest stable; smbj brings BouncyCastle 1.85.2, mbassador, asn-one, slf4j-api (P13) |
 | UI Automator | 2.4.1 | https://dl.google.com/dl/android/maven2 | latest stable |
 | androidx.test.ext:junit (baselineprofile module) | 1.3.0 | same as app androidTest | |
 | NDK | r30 (30.0.16248370) | https://github.com/android/ndk/releases | latest stable release |
@@ -212,6 +212,8 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P70-02 | An abandoned command thread cannot reach the new mpv handle | IN PROGRESS | CLAUDE-CLOUD | see git log (P70) | 2026-12-24, cloud: seen on the emulator (loadfile from both threads), `CommandExecutorTest`. Next: on the phone. |
+| P70-01 | JSch 2.28.10; opening content:// files in one place | IN PROGRESS | CLAUDE-CLOUD | see git log (P70) | 2026-12-24, cloud: `NetIntegrationTest` against real servers, `ContentFileTest`, `StartupHintsTest`. Next: on the phone. |
 | P69-01 | Answers about the video before are ignored | IN PROGRESS | CLAUDE-CLOUD | see git log (P69) | 2026-12-24, cloud: `EnginePartsTest`; emulator: two videos switched within a second. Next: on the phone. |
 | P68-01 | Scrolling over sliders (Linux); Resume while turning | IN PROGRESS | CLAUDE-CLOUD | see git log (P68) | 2026-12-24, cloud: real pointer events under Xvfb, smoke test, `ResumeActivityTest`. Next: on the phones. |
 | P67-01 | Swipe across a change of video; ShaderFiles | IN PROGRESS | CLAUDE-CLOUD | see git log (P67) | 2026-12-24, cloud: `SwipeSeekTest`, `ShaderFilesTest`. Next: on the phone. |

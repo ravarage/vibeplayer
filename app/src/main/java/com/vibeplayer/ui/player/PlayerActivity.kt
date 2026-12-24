@@ -9,7 +9,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
-import android.provider.OpenableColumns
 import android.view.InputDevice
 import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
@@ -22,8 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
 import com.vibeplayer.MainActivity
-import com.vibeplayer.data.prefs.PlaybackModeOption
-import com.vibeplayer.data.prefs.RendererOption
+import com.vibeplayer.data.media.ContentFile
 import com.vibeplayer.playback.DeviceProfiler
 import com.vibeplayer.playback.FormatTableLoader
 import com.vibeplayer.playback.PlayQueue
@@ -707,7 +705,7 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private val startupHints by lazy { getSharedPreferences("startup_hint", Context.MODE_PRIVATE) }
+    private val startupHints by lazy { StartupHints(applicationContext) }
 
     /**
      * P7-02, IO: (1) give the engine its config straight away, using the mode/renderer seen last time
@@ -716,43 +714,22 @@ class PlayerActivity : ComponentActivity() {
      */
     private fun startStartupWork(engine: PlayerEngine) {
         startupDeferred = lifecycleScope.async(Dispatchers.IO) {
-            val modeHint = startupHints.getString("mode", null)?.let {
-                runCatching { PlaybackModeOption.valueOf(it) }.getOrNull()
-            }
-            val rendererHint = startupHints.getString("renderer", null)?.let {
-                runCatching { RendererOption.valueOf(it) }.getOrNull()
-            }
             val videoPath = shown.path
             val targetKey = currentIdentityKey
-            val detectedClip = if (videoPath.isNotEmpty()) {
+            // Without a target the screen comes back to what the service plays: nothing is opened.
+            val detectedClip = if (videoPath.isNotEmpty() && hasTarget(intent)) {
                 VideoFormatDetector.detectClip(applicationContext, videoPath, targetKey)
             } else null
             // Normally loaded by onCreate's background thread already; reads the decoders once per ROM build.
             DeviceProfiler.ensure(applicationContext)
-            val decoderHint = AppSettings(
-                softwareFormats = startupHints.getStringSet("software", null).orEmpty(),
-                copiedFormats = startupHints.getStringSet("copied", null).orEmpty(),
-                directFormats = startupHints.getStringSet("direct", null).orEmpty()
-            )
-            val hinted = setup.resolve(intent, modeHint, rendererHint, detectedClip, decoderHint::decoderFor)
+            val hinted = setup.resolve(intent, startupHints.mode, startupHints.renderer, detectedClip, startupHints.decoders::decoderFor)
             // false: the handle exists already (running session, or init stopped waiting). No
             // reconfigure here: an open applies the configuration from settings in
             // PlaybackService.openVideo, and a re-attach must not touch the playing file (a config
             // resolved without settings uses renderer Auto and would rebuild the handle).
             engine.provideInitialConfig(hinted)
             val settings = viewModel.appSettingsRepository.appSettingsFlow.first()
-            if (settings.playbackMode.name != modeHint?.name || settings.renderer.name != rendererHint?.name ||
-                settings.softwareFormats != decoderHint.softwareFormats || settings.copiedFormats != decoderHint.copiedFormats ||
-                settings.directFormats != decoderHint.directFormats
-            ) {
-                startupHints.edit()
-                    .putString("mode", settings.playbackMode.name)
-                    .putString("renderer", settings.renderer.name)
-                    .putStringSet("software", settings.softwareFormats)
-                    .putStringSet("copied", settings.copiedFormats)
-                    .putStringSet("direct", settings.directFormats)
-                    .apply()
-            }
+            startupHints.keep(settings)
             computeStartup(settings, detectedClip)
         }
         contentDeferred = lifecycleScope.async(Dispatchers.IO) { resolveContentOnIo() }
@@ -851,7 +828,7 @@ class PlayerActivity : ComponentActivity() {
         val uri = shown.opening
         if (uri != null) {
             // A new intent may replace the target meanwhile, or the screen go.
-            shown.opened(uri, queryDisplayName(uri), resolveContentUri(uri))
+            shown.opened(uri, ContentFile.name(contentResolver, uri), ContentFile.openForMpv(contentResolver, uri) ?: uri.toString())
         } else if (!shown.path.startsWith("fdclose://")) {
             val file = File(shown.path)
             Log.i("VP", "File access: path=${shown.path} exists=${file.exists()} canRead=${file.canRead()} size=${file.length()}")
@@ -898,36 +875,6 @@ class PlayerActivity : ComponentActivity() {
         val live = intent.getBooleanExtra(EXTRA_NET_LIVE, false)
         if (headers.isEmpty() && ua == null && referrer == null && !live) return null
         return NetHints(headers, ua, referrer, live)
-    }
-
-    private fun queryDisplayName(uri: Uri): String {
-        try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (idx != -1) {
-                        val name = cursor.getString(idx)
-                        if (!name.isNullOrEmpty()) return name
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            Log.w("VP", "Failed to query displayName: ${e.message}")
-        }
-        return uri.lastPathSegment ?: "Video"
-    }
-
-    private fun resolveContentUri(uri: Uri): String {
-        try {
-            val pfd = contentResolver.openFileDescriptor(uri, "r")
-            if (pfd != null) {
-                val fd = pfd.detachFd()
-                return "fdclose://$fd"
-            }
-        } catch (e: Exception) {
-            Log.e("VP", "Failed to openFileDescriptor for $uri: ${e.message}", e)
-        }
-        return uri.toString()
     }
 
     private fun checkPermissionAndProceed() {

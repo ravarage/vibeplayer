@@ -3,7 +3,7 @@ package com.vibeplayer.data.subs
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.provider.OpenableColumns
+import com.vibeplayer.data.media.ContentFile
 import com.vibeplayer.player.Log
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -34,7 +34,7 @@ class SubtitleFiles(private val context: Context) {
                 val pfd = resolver.openFileDescriptor(uri, "r") ?: return null
                 "fdclose://${pfd.detachFd()}"
             } else {
-                val ext = (name ?: displayName(uri)).substringAfterLast('.', "srt").lowercase()
+                val ext = (name ?: ContentFile.name(context.contentResolver, uri)).substringAfterLast('.', "srt").lowercase()
                 val dir = File(context.cacheDir, "subs").apply { mkdirs() }
                 val out = File(dir, "sub_${uri.toString().hashCode().toUInt()}.$ext")
                 out.writeBytes(converted)
@@ -50,7 +50,7 @@ class SubtitleFiles(private val context: Context) {
     /** P4-14: the subtitle file a video was last used with: (path for `sub-add`, name), or null when it cannot be opened any more. */
     fun reopen(uri: String): Pair<String, String>? {
         val parsed = Uri.parse(uri)
-        val name = displayName(parsed)
+        val name = ContentFile.name(context.contentResolver, parsed)
         val path = openForMpv(parsed, name)
         if (path == null) Log.w("VP", "Reopening external subtitle: cannot open $uri")
         return path?.let { it to name }
@@ -86,14 +86,6 @@ class SubtitleFiles(private val context: Context) {
             }
         }
         return emptyList()
-    }
-
-    fun displayName(uri: Uri): String = try {
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getString(0) else null
-        } ?: uri.lastPathSegment.orEmpty()
-    } catch (_: Exception) {
-        uri.lastPathSegment.orEmpty()
     }
 
     companion object {

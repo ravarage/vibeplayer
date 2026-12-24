@@ -72,8 +72,13 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
   Library and backup, and a search over all of them.
 - Drawn icons everywhere instead of emoji.
 - Searching and sorting a folder run off the main thread.
+- **SFTP library** JSch 2.28.9 to 2.28.10 (P70).
 
 ### Fixed
+- **After a stuck decoder or graphics driver (P70)**: when the player had moved the next video to a new engine, the old one could still wake up and load it there a second
+  time. A video from another app or an SFTP, SMB or FTP server could then fail to open.
+- **Linux**: a source changed to another server or user left the old password in the keyring (P70).
+- `tools/shower_check.sh` left the results of the newer checks (p15, p19, p20, `p13_m3u_channels`) out of its last lines (P70).
 - **The moment after another video was asked for (P69)**: mpv still tells about the old one then. Its position could be saved for the new video, and its tracks could be
   taken for the new one's when subtitle files are added.
 - **Scrolling over a slider (P68, Linux app)**: a scroll of the settings or of a panel that began on a slider changed its value, for instance the subtitle size.

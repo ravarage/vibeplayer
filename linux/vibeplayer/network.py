@@ -115,13 +115,9 @@ class NetworkPage(Page):
 
     def _forget(self, link):
         self.window.store.links.remove(link)
-        self._forget_password(link)
+        forget_password(self.window.store, {"type": "HTTP", "host": link})
         self.window.store.save()
         self.refresh()
-
-    def _forget_password(self, address):
-        others = [*self.window.store.links, *(s["host"] for s in self.window.store.sources)]
-        in_thread(lambda: passwords.forget(address, others), lambda *_: None)
 
     def _discover(self):
         def done(found, _error):
@@ -135,15 +131,22 @@ class NetworkPage(Page):
         def delete():
             self.window.store.sources.remove(source)
             self.window.store.save()
-            if source["type"] == "JELLYFIN":
-                in_thread(lambda: jellyfin.forget_password(source), lambda *_: None)
-            else:
-                self._forget_password(source["host"])
+            forget_password(self.window.store, source)
             self.refresh()
         self.window.dialog(source["name"], f"{net.TYPES[source['type']]}\n{source['host']}", [("Delete", delete, "error"), ("Edit", lambda: self._edit(source))])
 
     def _edit(self, source):
         SourceDialog(self.window, source, self.refresh)
+
+
+def forget_password(store, source):
+    """[source] is deleted or changed: its password goes, unless a source or link that is left has the same server and user."""
+    if source["type"] == "JELLYFIN":
+        if not any(s["type"] == "JELLYFIN" and jellyfin.account(s) == jellyfin.account(source) for s in store.sources):
+            in_thread(lambda: jellyfin.forget_password(source), lambda *_: None)
+        return
+    others = [*store.links, *(s["host"] for s in store.sources)]
+    in_thread(lambda: passwords.forget(source["host"], others), lambda *_: None)
 
 
 class SourceDialog:
@@ -209,6 +212,7 @@ class SourceDialog:
         sources = self.window.store.sources
         if self.source in sources:
             sources[sources.index(self.source)] = new
+            forget_password(self.window.store, self.source)
         else:
             sources.append(new)
         self.window.store.save()

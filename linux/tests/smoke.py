@@ -42,7 +42,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from vibeplayer.__main__ import App, GLib  # noqa: E402
 from gi.repository import Gdk, Gtk  # noqa: E402
 from vibeplayer import library, playerview, policy  # noqa: E402
-from vibeplayer.network import NetworkPage, RemotePage  # noqa: E402
+from vibeplayer.network import NetworkPage, RemotePage, SourceDialog  # noqa: E402
 from vibeplayer.settings import PAGES, SettingsPage  # noqa: E402
 from vibeplayer.widgets import Slider  # noqa: E402
 from vibeplayer.window import FolderPage  # noqa: E402
@@ -291,6 +291,11 @@ if half != "player":
     view.leave()
     store.forget(first)
     back_home()
+    edit = SourceDialog(win, source, lambda: None)
+    edit.fields["user"].set_text("you")
+    edit._save()
+    win.layers.close_top()
+    wait("another user in a source: the old password is not kept", lambda: store.sources[-1]["user"] == "you" and (jf.address, "me") not in passwords._known)
 
 if half != "library":
     # Player

@@ -125,7 +125,7 @@ class PlayerEngine(
         }
     }
 
-    @Volatile private var handle: Long = 0L
+    private var handle by CurrentHandle { commandExecutor }
     /** P3-09 temporary speed (hold to fast-forward). Never part of [PlayerState.speed], never persisted. */
     @Volatile private var speedOverride: Double? = null
     @Volatile var playbackConfig: PlaybackConfig = initialConfig
@@ -847,13 +847,14 @@ class PlayerEngine(
         abandonedForSerial = serial
         Log.e("VP", "B-08 watchdog: new open of ${request.path} is queued behind a command thread blocked for $busyMs ms; abandoning the stuck handle and opening it on a new one")
         abandonStuckHandle(stuck, "B-08 new open") {
-            // The newest open wins (a later one may have been dropped with the old queue). Its
-            // fdclose:// descriptor was never given to mpv, so it is loaded as it is.
+            // The newest open wins (a later one may have been dropped with the old queue). Its fdclose:// descriptor is
+            // loaded as it is, unless the stuck thread hangs in loadfile and has given it to the old handle.
             val latestSerial = loadSerial.get()
             val latest = lastLoad ?: request
             tracks.selectAgain()
             lastLoad = latest
-            loadRequest(latest, wantsPaused)
+            if (latest.path == pathGivenToMpv) reloadOnNewHandle(latest, latestSerial, wantsPaused, "B-08 new open", reuseOpenFd = true)
+            else loadRequest(latest, wantsPaused)
             markIssued(latestSerial)
         }
     }
@@ -1304,6 +1305,7 @@ class PlayerEngine(
         val request = LoadRequest(path, startPositionMs, audioTrackId, audioEnabled, subTrackId, subEnabled, speed, aspect, subDelayMs, audioDelayMs, fileIdentity, clip, netOptions)
         wantsPaused = paused
         lastLoad = request
+        pathGivenToMpv = "" // the number of a closed descriptor is used again
         val serial = loadSerial.incrementAndGet()
         latestOpenSerial = serial
         // B-08: if the command thread is stuck in a stalled decoder, this load never runs; the
@@ -1538,6 +1540,7 @@ class PlayerEngine(
                 arrayOf("loadfile", path, "replace")
             }
             PerfLog.mark("loadfile-issued")
+            pathGivenToMpv = path
             val res = MpvNative.command(handle, cmd)
             Log.i("VP", "loadfile res=$res for $path")
             if (paused) {
@@ -1552,6 +1555,9 @@ class PlayerEngine(
      * and the serial check alone would load the old file over the newer one.
      */
     @Volatile private var loadInternalCount = 0
+
+    /** Set just before mpv gets it: an fdclose:// descriptor belongs to that handle from then on. */
+    @Volatile private var pathGivenToMpv = ""
 
     private fun loadRequest(request: LoadRequest, paused: Boolean) {
         loadInternal(

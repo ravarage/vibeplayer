@@ -510,7 +510,9 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
   video asks for the audio focus too), and `LateOpen` drops a slow network open once a newer video was asked for (P44).
 - A live stream has no length: whether a video is open is `tracks.isNotEmpty()`, never `durationMs > 0` (P44).
 - `PlayerActivity` hands the volume to `VolumeControl`, the setup from settings and intent to
-  `PlaybackSetup` and the debug commands to `PlayerDebugReceiver` (P33).
+  `PlaybackSetup` and the debug commands to `PlayerDebugReceiver` (P33). `StartupHints` keeps last time's settings for the first mpv handle;
+  the engine's `handle` is a `CurrentHandle`: an abandoned command thread (B-08) reads 0 there, so nothing it still does reaches the new handle;
+  `data.media.ContentFile` names and opens `content://` files for the player, the service and the subtitles (P70).
 - `PlayerEngine.prepareFor` is the way to a new file: a new handle when `sameSetup` says no, otherwise only the new file's `formatProfile`.
 - `PlaybackConfig.isOutdatedBy`: `PlayerActivity` picks a setup before the service has looked at the file. The service keeps that one unless
   its own look found a known format where the first found none or another, or Dolby Vision that needs software.
