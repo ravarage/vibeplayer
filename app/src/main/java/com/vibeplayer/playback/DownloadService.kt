@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import com.vibeplayer.MainActivity
 import com.vibeplayer.R
 import com.vibeplayer.data.media.VideoTarget
+import com.vibeplayer.data.subs.SubtitleFiles
 import com.vibeplayer.net.Downloads
 import com.vibeplayer.net.HttpFile
 import com.vibeplayer.net.NetRepository
@@ -25,6 +26,7 @@ import com.vibeplayer.net.RandomReader
 import com.vibeplayer.net.ReadableFs
 import com.vibeplayer.player.Log
 import com.vibeplayer.player.quietly
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -105,7 +107,7 @@ class DownloadService : Service() {
             if (type.startsWith("text/") || "mpegurl" in type || "dash+xml" in type) throw IOException("this is a stream or a web page, not a file")
             val name = Downloads.fileName(item.entry, MimeTypeMap.getSingleton().getExtensionFromMimeType(type))
             val target = VideoTarget.create(this, name, reader.size)
-            try {
+            val saved = try {
                 downloads.change(item.id) { it.copy(size = reader.size) }
                 Downloads.copy(reader, target.out) { done -> progress(item.id, done) }
                 target.commit()
@@ -114,10 +116,33 @@ class DownloadService : Service() {
                 throw e
             }
             Log.i("VP-Net", "Download saved: ${reader.size} bytes")
-            downloads.change(item.id) { it.copy(state = Downloads.State.DONE, done = reader.size) }
+            val all = saveSubtitles(item, saved)
+            downloads.change(item.id) { it.copy(state = Downloads.State.DONE, done = reader.size, error = if (all) null else "without all subtitles") }
         } finally {
             quietly { reader.close() }
         }
+    }
+
+    /** False when one is missing: the video is still worth having without it. */
+    private suspend fun saveSubtitles(item: Downloads.Item, video: String): Boolean {
+        var all = true
+        for (s in item.subtitles) try {
+            val reader = open(item.copy(entry = s))
+            try {
+                if (reader.size !in 0..SubtitleFiles.MAX_BYTES || (reader as? HttpFile)?.contentType?.startsWith("text/html") == true) throw IOException("this is no subtitle file")
+                val bytes = ByteArrayOutputStream()
+                Downloads.copy(reader, bytes) {}
+                VideoTarget.saveSubtitle(Downloads.subtitleName(video, item.entry.name, s.name), bytes.toByteArray())
+            } finally {
+                quietly { reader.close() }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("VP-Net", "A subtitle was not saved: ${e.message}")
+            all = false
+        }
+        return all
     }
 
     private suspend fun open(item: Downloads.Item): RandomReader {

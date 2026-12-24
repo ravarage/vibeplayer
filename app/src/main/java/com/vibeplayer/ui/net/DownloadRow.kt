@@ -34,11 +34,11 @@ import com.vibeplayer.ui.common.IconTile
 
 /** What "Save to this phone" does; before Android 10 it asks for the storage permission first. */
 @Composable
-internal fun rememberSaveToPhone(sourceId: Long): (RemoteEntry) -> Unit {
+internal fun rememberSaveToPhone(sourceId: Long, subtitlesOf: (RemoteEntry) -> List<RemoteEntry>): (RemoteEntry) -> Unit {
     val context = LocalContext.current
     var pending by remember { mutableStateOf<RemoteEntry?>(null) }
     fun start(e: RemoteEntry) {
-        val added = Downloads.shared.add(sourceId, e)
+        val added = Downloads.shared.add(sourceId, e, subtitlesOf(e))
         if (added) DownloadService.start(context)
         Toast.makeText(context, if (added) "Saving to Movies/Vibe Player" else "Already being saved", Toast.LENGTH_SHORT).show()
     }
@@ -58,7 +58,7 @@ internal fun rememberSaveToPhone(sourceId: Long): (RemoteEntry) -> Unit {
 internal fun downloadText(d: Downloads.Item): String = when (d.state) {
     Downloads.State.WAITING -> "Waiting"
     Downloads.State.RUNNING -> if (d.size > 0) "${d.percent} % of ${sizeText(d.size)}" else "Connecting"
-    Downloads.State.DONE -> "Saved in Movies/Vibe Player"
+    Downloads.State.DONE -> "Saved in Movies/Vibe Player" + d.error?.let { ", $it" }.orEmpty()
     Downloads.State.FAILED -> "${d.error}. Tap to try again"
 }
 

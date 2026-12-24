@@ -698,7 +698,7 @@ class DownloadsTest(unittest.TestCase):
                 at = int(self.headers["Range"][6:-1]) if test.honest else 0
                 test.ranges.append(self.headers["Range"])
                 self.send_response(206 if test.honest else 200)
-                self.send_header("Content-Type", "text/html" if self.path == "/page" else "video/x-matroska")
+                self.send_header("Content-Type", "text/html" if self.path == "/page" else "text/plain" if self.path.endswith(".srt") else "video/x-matroska")
                 if test.honest:
                     self.send_header("Content-Range", f"bytes {at}-{len(test.data) - 1}/{len(test.data)}")
                 self.send_header("Content-Length", str(len(test.data) - at))
@@ -717,9 +717,9 @@ class DownloadsTest(unittest.TestCase):
         self.server.server_close()
         shutil.rmtree(self.folder)
 
-    def save(self, path="/film.mkv"):
+    def save(self, path="/film.mkv", subtitles=()):
         d = downloads.Downloads(self.folder, waits=(0.01, 0.01))
-        d.add(net.Entry("A film.mkv", path, play=self.address + path))
+        d.add(net.Entry("A film.mkv", path, play=self.address + path), [net.Entry(n, p, play=self.address + p) for n, p in subtitles])
         end = time.monotonic() + 10
         while d.busy and time.monotonic() < end:
             time.sleep(0.01)
@@ -734,6 +734,13 @@ class DownloadsTest(unittest.TestCase):
         self.assertEqual((self.saved(), self.ranges), (self.data, ["bytes=0-"]))
         self.save()
         self.assertEqual(self.saved("A film (1).mkv"), self.data)
+
+    def test_subtitles_come_along(self):
+        files = (("a film.srt", "/a.srt"), ("A film.en.srt", "/b.srt"))
+        self.assertEqual((self.save(subtitles=files).error, self.saved("A film.srt"), self.saved("A film.en.srt")), ("", self.data, self.data))
+        item = self.save(subtitles=(*files, ("A film.de.srt", "/page")))
+        self.assertEqual((item.state, item.error), (downloads.DONE, "without all subtitles"))
+        self.assertEqual(sorted(os.listdir(self.folder)), ["A film (1).en.srt", "A film (1).mkv", "A film (1).srt", "A film.en.srt", "A film.mkv", "A film.srt"])
 
     def test_dropped_connection_goes_on(self):
         self.cut = 300_000

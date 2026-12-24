@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P51-01 Subtitles come along** — *Accept*: save a network video that has "Name.srt" and "Name.en.ass" next to it, turn the network off, play it from
+Movies/Vibe Player: both are in the subtitle list.
+
 **P50-01 Lists of real servers again** — *Accept*: open the DLNA, WebDAV, web folder and Jellyfin sources in use: the same folders and videos as before.
 
 **P48-01 Back while a server opens a video** — *Accept*: open a video on a slow SFTP or SMB server and press Back at once, a few times: the next one opens as fast as ever.
