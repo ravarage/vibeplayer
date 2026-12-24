@@ -48,8 +48,10 @@ class VideoFormatDetectorTest {
 
     @Test
     fun `parseFormat falls back to other for unknown formats and audio`() {
-        assertEquals(VideoFormat.OTHER, VideoFormatDetector.parseFormat("video/mp4v-es"))
-        assertEquals(VideoFormat.OTHER, VideoFormatDetector.parseFormat("video/mpeg2"))
+        assertEquals(VideoFormat.MPEG4, VideoFormatDetector.parseFormat("video/mp4v-es"))
+        assertEquals(VideoFormat.MPEG2, VideoFormatDetector.parseFormat("video/mpeg2"))
+        assertEquals(VideoFormat.VP8, VideoFormatDetector.parseFormat("video/x-vnd.on2.vp8"))
+        assertEquals(VideoFormat.OTHER, VideoFormatDetector.parseFormat("video/mpeg"))
         assertEquals(VideoFormat.OTHER, VideoFormatDetector.parseFormat("audio/mp4a-latm"))
         assertEquals(VideoFormat.OTHER, VideoFormatDetector.parseFormat(null))
         assertEquals(VideoFormat.OTHER, VideoFormatDetector.parseFormat(""))

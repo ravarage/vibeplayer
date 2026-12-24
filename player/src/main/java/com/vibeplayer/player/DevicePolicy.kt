@@ -19,6 +19,9 @@ object DevicePolicy {
     /** Formats Android phones decode in hardware. */
     val HARDWARE_FORMATS = listOf(VideoFormat.H264_8BIT, VideoFormat.HEVC, VideoFormat.VP9, VideoFormat.AV1)
 
+    /** Decoded in software unless the user picks the hardware ([DecoderChoice.COPY], where any filter still works). */
+    val OLD_FORMATS = listOf(VideoFormat.VP8, VideoFormat.MPEG2, VideoFormat.MPEG4)
+
     fun candidates(
         device: DeviceProfile?,
         format: VideoFormat,
@@ -28,6 +31,10 @@ object DevicePolicy {
         decoder: DecoderChoice
     ): List<FormatProfile> {
         val vulkan = vulkanAvailable
+        if (format in OLD_FORMATS) {
+            val hardware = decoder == DecoderChoice.COPY && device?.decoders?.get(format)?.supports(clip) == true
+            return listOf(if (hardware) copied(format).copy(reason = "hardware decoding chosen") else tableRow)
+        }
         if (decoder == DecoderChoice.SOFTWARE) return software(format, device, vulkan, "software decoding chosen")
         // Unknown format (network, odd containers): one row, mpv picks the decoder.
         if (device == null || format == VideoFormat.OTHER) return listOf(tableRow)

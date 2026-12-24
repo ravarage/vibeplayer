@@ -116,6 +116,24 @@ class DevicePolicyTest {
     }
 
     @Test
+    fun `old formats use software until the hardware is chosen`() {
+        val phone = gen2.copy(decoders = threeCodecs + (VideoFormat.MPEG2 to HwDecoder(false, 1920, 1088)))
+        val sd = ClipInfo(VideoFormat.MPEG2, 25.0, 720, 576)
+        fun codecs(r: ResolvedConfiguration) =
+            PlaybackConfig(hwdecOverride = r.decodeMode.hwdec, formatProfile = r).getOptionTable().getValue("hwdec-codecs").split(',')
+        for (mode in PlaybackMode.entries) {
+            val auto = resolve(phone, VideoFormat.MPEG2, sd, mode = mode)
+            assertEquals(DecodeMode.SOFTWARE, auto.decodeMode)
+            assertFalse("mpeg2video" in codecs(auto))
+            val chosen = resolve(phone, VideoFormat.MPEG2, sd, mode = mode, decoder = DecoderChoice.COPY)
+            assertEquals(DecodeMode.MEDIACODEC_COPY, chosen.decodeMode)
+            assertTrue("mpeg2video" in codecs(chosen))
+            // This phone has none for VP8.
+            assertEquals(DecodeMode.SOFTWARE, resolve(phone, VideoFormat.VP8, sd, mode = mode, decoder = DecoderChoice.COPY).decodeMode)
+        }
+    }
+
+    @Test
     fun `software can be chosen for every format`() {
         for (device in listOf(redwood, gen2, dimensity, sd845)) for (format in DevicePolicy.HARDWARE_FORMATS + VideoFormat.OTHER) {
             for (mode in PlaybackMode.entries) {

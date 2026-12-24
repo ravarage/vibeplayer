@@ -1498,7 +1498,11 @@ class PlayerEngine(
                 else -> (currentResolvedConfig?.profile?.takeIf { it.format == clipFormat } ?: FormatProfileTable.getProfile(clipFormat)).operatingRate
             }
             val rate = OperatingRate.hint(ratePolicy, hwdecForFile, clip, handleOptions["hwdec-codecs"], handleOptions["gpu-api"])
-            val rateOption = OperatingRate.loadOption(rate, playbackConfig.debugMpvOptions)
+            val rateOption = OperatingRate.loadOption(
+                rate, playbackConfig.debugMpvOptions,
+                // The 778G keeps its measured setup until a battery test there (ROADMAP.md).
+                fps = clip?.fps.takeIf { PlaybackTuning.device?.isReferenceChip == false }
+            )
             if (rateOption != null) {
                 options.add(rateOption)
             } else if (rate != null) {

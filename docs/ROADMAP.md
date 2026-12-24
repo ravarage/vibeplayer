@@ -101,8 +101,6 @@ Hardware techniques looked at 2026-12-23 and left out:
 - Vulkan Video decoding (FFmpeg's `vulkan` hwdec): needs FFmpeg built with Vulkan and a driver with the video extensions, which the
   reference phone's does not promise. MediaCodec reaches the same decoder block on every phone.
 - Zero-copy MediaCodec frames on Vulkan: mpv 0.42 has the AImageReader path for OpenGL ES only.
-- MediaCodec for VP8, MPEG-2, MPEG-4 and VC-1: small, old formats that software decodes with a few percent of the CPU, and their
-  hardware decoders are often missing or faulty.
 - `mediacodec_embed` (the display hardware shows the frames, the GPU sleeps): saves power but cannot draw subtitles.
 
 Network playback (links, SFTP, SMB, FTP, WebDAV, DLNA as a client, M3U / IPTV) is in scope since 2026-10-21 (P13).
@@ -119,5 +117,5 @@ clean option if ever wanted, for files the TV plays itself.
 
 The rest became P10-01..10. ADPF hints (P10-06) are closed on this phone, which does not support them.
 
-- FFmpeg MediaCodec wrapper patch: set `priority=0` and `frame-rate`, then check whether the 2x operating-rate hint can be
-  lowered for the same zero drops at less power. Needs a battery A/B.
+- FFmpeg MediaCodec wrapper patch: built in and used on other phones since P34. Left for the 778G: a battery A/B whether `frame_rate` and
+  `priority=0` allow a lower operating-rate hint with the same zero drops (options in ARCHITECTURE.md, "Frame rate and priority").

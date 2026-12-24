@@ -93,6 +93,7 @@ class OperatingRateTest {
     @Test
     fun `load option and debug override`() {
         assertEquals("vd-lavc-o=operating_rate=120", OperatingRate.loadOption(120))
+        assertEquals("vd-lavc-o=%42%operating_rate=60,frame_rate=24,priority=0", OperatingRate.loadOption(60, fps = 23.976))
         assertNull(OperatingRate.loadOption(null))
         assertNull(OperatingRate.loadOption(0))
         assertNull(OperatingRate.loadOption(120, mapOf("vd-lavc-o" to "operating_rate=0")))

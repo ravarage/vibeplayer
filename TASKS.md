@@ -1036,3 +1036,9 @@ the next video chooses by language again. Countdown, Play now, Cancel, sleep tim
 
 **P33-01 Tracks, volume and setup in their own classes** — *Accept*: audio and subtitle choice by language and by hand, volume swipe, keys and boost,
 the Quality and Efficient setups and `tools/devcheck.py` work as before.
+
+**P34-01 Decoder hints on other phones** — *Accept*: log shows `vd-lavc-o=%..%operating_rate=..,frame_rate=..,priority=0` on a phone without a 778G and no
+"AVOption not found" for the MediaCodec decoder; the 778G loads files with the same options as before. Open: battery A/B on the 778G.
+
+**P34-02 Old formats in hardware by choice** — *Accept*: with Hardware chosen for MPEG-2, VP8 or MPEG-4 the player shows a MediaCodec decoder and a correct
+picture; with Software (default) nothing changed.

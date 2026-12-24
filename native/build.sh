@@ -59,6 +59,12 @@ fi
 download_deps() {
 	cd "$BUILDSCRIPTS_DIR"
 	./download.sh
+	local patch_file
+	for patch_file in "$SCRIPT_DIR"/patches/ffmpeg/*.patch; do
+		if ! git -C deps/ffmpeg apply --reverse --check "$patch_file" >/dev/null 2>&1; then
+			git -C deps/ffmpeg apply "$patch_file"
+		fi
+	done
 	native_sources > "$stamp"
 }
 

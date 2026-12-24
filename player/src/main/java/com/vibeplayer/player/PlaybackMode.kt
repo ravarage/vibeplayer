@@ -58,6 +58,11 @@ data class PlaybackConfig(
         @Volatile var defaultShaderCacheDir: String? = "/data/data/com.vibeplayer/cache/gpu-shader-cache"
     }
 
+    /** VP8, MPEG-2 or MPEG-4 when the user picked the hardware for it; no other file gets there. */
+    private fun chosenOldCodec(): String? = formatProfile
+        ?.takeIf { it.format in DevicePolicy.OLD_FORMATS && it.decodeMode != DecodeMode.SOFTWARE }
+        ?.let { OperatingRate.mediaCodecCodec(it.format) }
+
     val vo: String
         get() = voOverride ?: when (mode) {
             PlaybackMode.EFFICIENT -> when (efficientPath) {
@@ -93,7 +98,7 @@ data class PlaybackConfig(
         options["ao"] = "audiotrack"
         options["keep-open"] = "yes"
         options["vd-lavc-threads"] = "0"
-        options["hwdec-codecs"] = allowedHwdecCodecs().joinToString(",")
+        options["hwdec-codecs"] = (allowedHwdecCodecs() + listOfNotNull(chosenOldCodec())).joinToString(",")
         // Frames that say they are interlaced (software decoding only, MediaCodec never says so).
         options["deinterlace"] = "auto"
         options["sub-auto"] = "fuzzy"

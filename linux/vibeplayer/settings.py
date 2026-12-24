@@ -129,8 +129,15 @@ class Settings:
                 s.choose_decoder(codec, way)
                 s.save()
                 self.changed()
+            size = f"Hardware: up to {d.max_width}x{d.max_height}" if d.max_width else "Hardware"
+            if codec in hardware.OLD:
+                rows.append(r.choice(f"{title} decoder", {policy.SOFTWARE: "Software", policy.COPY: "Hardware"}, s.decoder_for(codec), choose,
+                                     f"Old format, easy for the processor. {size}",
+                                     {policy.SOFTWARE: "Plays everything correctly",
+                                      policy.COPY: "May save battery. Go back to Software if the picture is broken"}))
+                continue
             rows.append(r.choice(f"{title} decoder", policy.CHOICES, s.decoder_for(codec), choose,
-                                 f"Hardware: up to {d.max_width}x{d.max_height}" if d.max_width else "Hardware",
+                                 size,
                                  {policy.HARDWARE: "Smoothest and saves battery. Videos it cannot decode still use software",
                                   policy.COPY: "For a green, broken or black picture with Hardware. Needs a little more battery; not for 4K",
                                   policy.SOFTWARE: "The processor decodes. Needs more battery; for videos the hardware shows wrongly"}))

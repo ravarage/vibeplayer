@@ -1,5 +1,7 @@
 package com.vibeplayer.player
 
+import kotlin.math.roundToInt
+
 /**
  * Per-row policy of format_table.json ("operatingRate"): whether a MediaCodec-decoded file gets an
  * operating-rate hint (see [OperatingRate]).
@@ -80,6 +82,9 @@ object OperatingRate {
         VideoFormat.HEVC -> "hevc"
         VideoFormat.VP9 -> "vp9"
         VideoFormat.AV1 -> "av1"
+        VideoFormat.VP8 -> "vp8"
+        VideoFormat.MPEG2 -> "mpeg2video"
+        VideoFormat.MPEG4 -> "mpeg4"
         VideoFormat.H264_10BIT, VideoFormat.OTHER -> null
     }
 
@@ -138,9 +143,14 @@ object OperatingRate {
      * The loadfile option for [rate], or null. Null as well when the debug `mpv_opts` already set
      * vd-lavc-o ([debugOptions]): a file-local value would silently replace it, and device A/B runs use
      * `mpv_opts 'vd-lavc-o=operating_rate=0'` (FFmpeg: 0 = unspecified) as the baseline without the hint.
+     *
+     * With [fps] the decoder also learns the video's own rate and that it plays in real time, as Android's own players say it
+     * (native/patches/ffmpeg). Libraries without that patch log the unknown names and play on.
      */
-    fun loadOption(rate: Int?, debugOptions: Map<String, String> = emptyMap()): String? {
+    fun loadOption(rate: Int?, debugOptions: Map<String, String> = emptyMap(), fps: Double? = null): String? {
         if (rate == null || rate <= 0 || debugOptions.containsKey(AV_OPTION)) return null
-        return "$AV_OPTION=operating_rate=$rate"
+        val hints = "operating_rate=$rate" + (fps?.let { ",frame_rate=${it.roundToInt().coerceAtLeast(1)},priority=0" } ?: "")
+        // mpv's %length% form: the commas would end the option.
+        return if (fps == null) "$AV_OPTION=$hints" else "$AV_OPTION=%${hints.length}%$hints"
     }
 }

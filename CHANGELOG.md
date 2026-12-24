@@ -15,6 +15,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **AV1 in hardware** on phones that have a decoder for it.
 - **Choice of decoder**: Hardware, Hardware copied (for phones that show a green, broken or black picture) or Software; per format in
   Settings > Playback > Video decoders, and for the current video in More > Video decoder.
+- **VP8, MPEG-2 and MPEG-4 in hardware** as a choice in Settings > Playback > Video decoders, on phones that have the decoder. Software
+  stays the default for these old formats.
 - **Dolby Vision**: files with a normal picture underneath play like any HEVC video. Profile 5 files, green and purple before, are
   decoded in software to get the right colors (Android only; the Linux app says that it cannot show them).
 - **One APK for every 64-bit phone**: it carries fast and generic libraries and picks the right ones at start.
@@ -49,6 +51,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Network videos in Continue Watching**, and a notice in Network when Android blocks the app's network.
 
 ### Changed
+- **Hardware decoding on phones other than the 778G**: the decoder is told the video's frame rate and that it plays in real time, so the
+  phone can choose its clocks. The 778G keeps its measured setup until a battery test.
 - **New library (P14-02)**: folders as covers or a list, videos as a list or a grid, larger Continue Watching cards.
 - **Settings in pages (P14-03)**: Playback, Gestures and controls, Audio, Subtitles (with a preview), Picture,
   Library and backup, and a search over all of them.

@@ -9,6 +9,9 @@ enum class VideoFormat(val label: String, val formatKey: String) {
     HEVC("HEVC 8/10-bit", "hevc"),
     VP9("VP9", "vp9"),
     AV1("AV1 (any)", "av1"),
+    VP8("VP8", "vp8"),
+    MPEG2("MPEG-2", "mpeg2"),
+    MPEG4("MPEG-4 (DivX, Xvid)", "mpeg4"),
     OTHER("other", "other")
 }
 

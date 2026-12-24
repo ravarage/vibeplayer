@@ -57,7 +57,7 @@ class Hardware(unittest.TestCase):
 
     def test_qualcomm_venus(self):
         found = hw.read_device(0, device(0x4000, [b"H264", b"HEVC", b"VP90", b"MPG2"]))
-        self.assertEqual([d.codec for d in found], ["h264", "hevc", "vp9"])
+        self.assertEqual([d.codec for d in found], ["h264", "hevc", "vp9", "mpeg2video"])
         self.assertFalse(any(d.stateless for d in found))
         self.assertEqual(policy.hwdec_option({d.codec: d for d in found}), "v4l2m2m-copy,auto-safe")
 
@@ -155,6 +155,12 @@ class Files(unittest.TestCase):
         self.assertEqual(s.decoder_for("hevc"), policy.COPY)
         s.choose_decoder("hevc", policy.SOFTWARE)
         s.choose_decoder("h264", policy.COPY)
+        self.assertEqual([s.decoder_for(c) for c in hw.OLD], [policy.SOFTWARE] * 3)
+        s.choose_decoder("vp8", policy.COPY)
+        self.assertEqual(s.decoder_for("vp8"), policy.COPY)
+        s.choose_decoder("vp8", policy.SOFTWARE)
+        self.assertEqual(s.decoder_for("vp8"), policy.SOFTWARE)
+        s.choose_decoder("vp8", policy.HARDWARE)
         s.choose("/v.mkv", sid=2)
         s.choose_show("/show/a.mkv", speed=1.5)
         s.toggle_bookmark("/v.mkv", 30)

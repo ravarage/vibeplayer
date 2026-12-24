@@ -12,6 +12,8 @@ import java.io.File
 class FormatTableDataTest {
 
     private val shipped: String = File("src/main/assets/format_table.json").readText()
+    /** The old formats have built-in rows only. */
+    private val measured = VideoFormat.entries.toSet() - DevicePolicy.OLD_FORMATS.toSet()
     private val currentDriver = "c0b92d25178c8b21"
 
     @After
@@ -23,9 +25,9 @@ class FormatTableDataTest {
     @Test
     fun `shipped asset parses with a default and the current driver table`() {
         val file = FormatProfileTable.parse(shipped)
-        assertEquals(VideoFormat.entries.toSet(), file.default.keys)
+        assertEquals(measured, file.default.keys)
         assertTrue(file.tables.containsKey(currentDriver))
-        assertEquals(VideoFormat.entries.toSet(), file.tables.getValue(currentDriver).keys)
+        assertEquals(measured, file.tables.getValue(currentDriver).keys)
     }
 
     @Test
@@ -64,7 +66,7 @@ class FormatTableDataTest {
             assertEquals(OperatingRatePolicy.OFF, rows.getValue(VideoFormat.OTHER).operatingRate)
         }
         // Built-in fallback rows mirror the shipped table.
-        for (format in VideoFormat.entries) {
+        for (format in measured) {
             assertEquals(format.name, FormatProfileTable.BUILT_IN_PROFILES.getValue(format).operatingRate,
                 file.default.getValue(format).operatingRate)
         }

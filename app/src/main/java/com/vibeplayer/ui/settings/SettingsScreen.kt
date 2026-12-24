@@ -288,6 +288,28 @@ private fun DecodersGroup(settings: AppSettings, onUpdate: Update) {
                 )
             }
         }
+        DevicePolicy.OLD_FORMATS.forEach { format ->
+            val name = decoderName(format)
+            val hardware = phone.decoders[format]
+            if (hardware == null) {
+                SettingsClickableRow(
+                    title = "$name decoder", value = "Software",
+                    description = "This phone has no hardware decoder for $name", enabled = false, onClick = {}
+                )
+            } else {
+                SettingsChoiceRow(
+                    title = "$name decoder", options = listOf(DecoderChoice.AUTO, DecoderChoice.COPY),
+                    selected = settings.decoderFor(format).takeIf { it == DecoderChoice.COPY } ?: DecoderChoice.AUTO,
+                    label = { if (it == DecoderChoice.COPY) "Hardware" else "Software" },
+                    description = "Old format, easy for the processor. Hardware: up to ${hardware.maxWidth}x${hardware.maxHeight}",
+                    optionDescription = {
+                        if (it == DecoderChoice.COPY) "May save battery. Go back to Software if the picture is broken"
+                        else "Plays everything correctly"
+                    },
+                    onSelect = { choice -> onUpdate { it.withDecoder(format, choice) } }
+                )
+            }
+        }
         if (measured) {
             SettingsClickableRow(
                 title = "Forget playback measurements",
@@ -305,6 +327,8 @@ private fun DecodersGroup(settings: AppSettings, onUpdate: Update) {
 private fun decoderName(format: VideoFormat): String = when (format) {
     VideoFormat.H264_8BIT -> "H.264"
     VideoFormat.HEVC -> "HEVC"
+    VideoFormat.MPEG2 -> "MPEG-2"
+    VideoFormat.MPEG4 -> "MPEG-4"
     else -> format.formatKey.uppercase()
 }
 

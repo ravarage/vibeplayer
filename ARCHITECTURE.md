@@ -8,7 +8,7 @@ this project's build. The task named next to it verifies it and replaces the tex
 native/
   fetch.sh            clone mpv-android at the pinned commit into native/mpv-android (gitignored)
   build.sh            wrap the buildscripts: arm64 only, flags, copy .so into player/src/main/jniLibs
-  patches/            patches applied to buildscripts (FFmpeg configure trim, flags)
+  patches/            patches applied to buildscripts (FFmpeg configure trim, flags); patches/ffmpeg/ to the FFmpeg sources
 app/                  :app    Compose UI, navigation, data layer, service
 player/               :player Kotlin engine API + JNI bridge (C) + prebuilt .so (gitignored)
 baselineprofile/      :baselineprofile (added in P7)
@@ -194,6 +194,14 @@ Shipped table (driver `c0b92d25178c8b21`, P6-08, unplugged, 60 s per row):
 | VP9 | zero-copy (`mediacodec`) | OpenGL ES | `gpu` | (same) | 0 drops at 339 mA vs 794-1026 mA |
 | AV1 (any) | dav1d software, all cores (`no`) | Vulkan | `gpu` | GLES `gpu`, software | Fewest drops: 362 vs 385 (gpu-next) and 918 (GLES) |
 | other (network, unknown) | copy-back (`mediacodec-copy`) | OpenGL ES | `gpu` | (same) | Not measured (P15; software before). mpv uses the hardware decoder if the codec has one; above 1440p the engine switches to zero-copy once the size is known |
+
+**Frame rate and priority (P34).** `native/patches/ffmpeg/0001` adds the decoder options `frame_rate` and `priority` to FFmpeg's MediaCodec
+wrapper. Phones other than the reference chip get both next to `operating_rate` (`OperatingRate.loadOption`), as Android's own players set them.
+On the reference chip they wait for a battery test: `mpv_opts 'vd-lavc-o=operating_rate=60,frame_rate=24,priority=0'` against the default.
+
+**Old formats (P34).** VP8, MPEG-2 and MPEG-4 (`DevicePolicy.OLD_FORMATS`) have built-in rows with software decoding. Choosing the hardware in the
+settings is stored as `DecoderChoice.COPY`; only then their codec is added to `hwdec-codecs`, so links and files nobody chose for stay in software.
+The Linux app has the same rule (`hardware.OLD`).
 
 **MediaCodec operating-rate hint (P6-08 fix, decision 2026-10-15).** FFmpeg's MediaCodec wrapper sets neither
 `frame-rate` nor `operating-rate`, so the vendor codec chooses its own clocks; for HEVC Main10 4K 60 fps that

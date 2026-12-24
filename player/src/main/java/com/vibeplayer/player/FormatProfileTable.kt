@@ -97,6 +97,11 @@ object FormatProfileTable {
         operatingRate = OperatingRatePolicy.OFF
     )
 
+    /** VP8, MPEG-2 and MPEG-4: easy for any processor, while phones' decoders for them are often missing or faulty. */
+    private fun oldFormat(format: VideoFormat) = OTHER_PROFILE.copy(
+        format = format, decodeMode = DecodeMode.SOFTWARE, reason = "old format, easy to decode in software"
+    )
+
     val BUILT_IN_PROFILES: Map<VideoFormat, FormatProfile> = mapOf(
         VideoFormat.H264_8BIT to H264_8BIT_PROFILE,
         VideoFormat.H264_10BIT to H264_10BIT_PROFILE,
@@ -104,7 +109,7 @@ object FormatProfileTable {
         VideoFormat.VP9 to VP9_PROFILE,
         VideoFormat.AV1 to AV1_PROFILE,
         VideoFormat.OTHER to OTHER_PROFILE
-    )
+    ) + DevicePolicy.OLD_FORMATS.associateWith(::oldFormat)
 
     @Volatile
     private var active = FormatTableSelection(BUILT_IN_PROFILES, SOURCE_BUILT_IN)
