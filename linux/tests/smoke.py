@@ -399,6 +399,8 @@ if half != "library":
     view._held(type("G", (), {"set_state": lambda *_: None}), width - 20, 300)
     view._drag = {"x": width - 100, "y": 250, "kind": "seek", "target": 30}
     view.osd.set_visible(True)
+    seek_finger, sought, seek_to = Gtk.GestureDrag(), [], player.seek_to
+    view.seek._begin(seek_finger, 10, 5)
     held = player.path
     win.play(held)
     kept, told = dict(store.file(held)), type(player).duration
@@ -408,6 +410,12 @@ if half != "library":
     if player.ready or store.file(held) != kept:
         raise SystemExit(f"FAILED: the new video got the place of the one before: {store.file(held)}")
     wait("another video starts under the finger", lambda: player.path == held and player.duration and view._normal_speed is None and not view.osd.get_visible())
+    player.seek_to = lambda *a, **k: sought.append(a)
+    view.seek._update(seek_finger, 40, 0)
+    view.seek._end(seek_finger, 40, 0)
+    player.seek_to = seek_to
+    if sought or view.seek.dragging or view.scrub_label.get_opacity():
+        raise SystemExit(f"FAILED: a finger on the seek bar moved the new video: {sought}")
     player.mpv.speed = 1.25
     view._released()
     pause_for(0.1)

@@ -209,6 +209,8 @@ class PlayerView(Gtk.Overlay):
         self._skippable = None
         self._normal_speed = None  # a finger may still hold: letting go must not give the new video the speed of this one
         self._drag_cancelled()
+        self.seek.let_go()  # or lifting the finger would seek in the new video
+        self.scrub_label.set_opacity(0)
         self.seek.ticks = []
         self.name = title or title_of(path)
         self.next_on = None

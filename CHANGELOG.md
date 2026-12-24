@@ -72,6 +72,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
   Library and backup, and a search over all of them.
 - Drawn icons everywhere instead of emoji.
 - Searching and sorting a folder run off the main thread.
+- **Opening a video**: its format is read once instead of twice (P71).
+- **Seek bar**: a video that ended while the finger was still on the bar made the next one start from 0:00 instead of its saved position (phone and Linux app).
+- **More time to tap**: the controls, the unlock button and the skip button stay as long as set in Android's Accessibility, "Time to take action".
 - **SFTP library** JSch 2.28.9 to 2.28.10 (P70).
 
 ### Fixed

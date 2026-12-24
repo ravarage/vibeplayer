@@ -113,6 +113,12 @@ object VideoFormatDetector {
     fun detect(context: Context, pathOrUri: String, identityKey: String? = null): VideoFormat =
         detectClip(context, pathOrUri, identityKey).format
 
+    private class Look(val key: String, val clip: ClipInfo, val atMs: Long)
+    @Volatile private var lastLook: Look? = null
+
+    /** The player screen looks at the file first and the service, which opens it, right after. */
+    private const val REMEMBERED_MS = 5_000L
+
     /**
      * [detect] plus the track's frame rate (KEY_FRAME_RATE, null when absent or implausible), size and
      * bit depth, for the MediaCodec operating-rate hint (P6-08 fix). Must be called off the main thread.
@@ -128,6 +134,8 @@ object VideoFormatDetector {
             return ClipInfo(VideoFormat.OTHER)
         }
         val startMs = SystemClock.elapsedRealtime()
+        val key = identityKey ?: pathOrUri
+        lastLook?.let { if (it.key == key && startMs - it.atMs < REMEMBERED_MS) return it.clip }
         val extractor = MediaExtractor()
         try {
             val targetUriString = when {
@@ -179,6 +187,7 @@ object VideoFormatDetector {
                     )
                     val costMs = SystemClock.elapsedRealtime() - startMs
                     Log.i("VP-Perf", "Format detection for $pathOrUri took ${costMs} ms: mime=$mime profile=$profile bitDepth=$bitDepth hdr=${clip.hdrTransfer} fps=$fps ${width}x$height -> $detected")
+                    lastLook = Look(key, clip, SystemClock.elapsedRealtime())
                     return clip
                 }
             }

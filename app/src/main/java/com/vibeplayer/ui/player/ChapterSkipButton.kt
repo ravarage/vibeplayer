@@ -29,6 +29,7 @@ import com.vibeplayer.R
 import com.vibeplayer.player.Chapter
 import com.vibeplayer.player.ChapterSkip
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.ui.common.shownFor
 import com.vibeplayer.ui.common.tag
 import kotlinx.coroutines.delay
 
@@ -49,10 +50,11 @@ fun ChapterSkipButton(
 ) {
     val chapter = remember(chapters, currentChapter) { ChapterSkip.skippableCurrent(chapters, currentChapter) }
     var recentlyStarted by remember { mutableStateOf(false) }
-    LaunchedEffect(chapter?.index) {
+    val shownMs = shownFor(SKIP_BUTTON_SHOW_MS)
+    LaunchedEffect(chapter?.index, shownMs) {
         recentlyStarted = chapter != null
         if (chapter != null) {
-            delay(SKIP_BUTTON_SHOW_MS)
+            delay(shownMs)
             recentlyStarted = false
         }
     }

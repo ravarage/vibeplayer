@@ -1,7 +1,13 @@
 package com.vibeplayer.ui.player
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.AccessibilityManager
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -23,8 +29,18 @@ class LockedScreenTest {
     private var unlocked = 0
     private val button get() = compose.onNodeWithTag("unlock")
 
+    /** Android's "Time to take action", 0 when the user left it alone. */
+    private var askedForMs by mutableLongStateOf(0L)
+
     @Before
-    fun show() = compose.setContent { LockedScreen { unlocked++ } }
+    fun show() = compose.setContent {
+        val time = object : AccessibilityManager {
+            override fun calculateRecommendedTimeoutMillis(
+                originalTimeoutMillis: Long, containsIcons: Boolean, containsText: Boolean, containsControls: Boolean
+            ) = maxOf(originalTimeoutMillis, askedForMs)
+        }
+        CompositionLocalProvider(LocalAccessibilityManager provides time) { LockedScreen { unlocked++ } }
+    }
 
     private fun pass(ms: Long) {
         compose.mainClock.advanceTimeBy(ms)
@@ -45,6 +61,16 @@ class LockedScreenTest {
         button.performClick()
         assertEquals(1, unlocked)
         hidden()
+    }
+
+    @Test
+    fun `it stays as long as the user asked Android for`() {
+        askedForMs = 10_000
+        compose.waitForIdle()
+        pass(9_000)
+        button.assertExists()
+        pass(2_000)
+        button.assertDoesNotExist()
     }
 
     @Test
