@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: be76c38
+Last reviewed commit: b619799
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -212,6 +212,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P68-01 | Scrolling over sliders (Linux); Resume while turning | IN PROGRESS | CLAUDE-CLOUD | see git log (P68) | 2026-12-24, cloud: real pointer events under Xvfb, smoke test, `ResumeActivityTest`. Next: on the phones. |
 | P67-01 | Swipe across a change of video; ShaderFiles | IN PROGRESS | CLAUDE-CLOUD | see git log (P67) | 2026-12-24, cloud: `SwipeSeekTest`, `ShaderFilesTest`. Next: on the phone. |
 | P66-01 | Linux: no waiting for a server on the main thread | IN PROGRESS | CLAUDE-CLOUD | see git log (P66) | 2026-12-24, cloud: `library.present`, `_look_around`; unit and smoke tests. Next: with a real NAS. |
 | P65-01 | Refused access to the videos | IN PROGRESS | CLAUDE-CLOUD | see git log (P65) | 2026-12-24, cloud: `ui/common/Permissions.kt`, `VideoPermissionTest`. Next: on the phone. |

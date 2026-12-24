@@ -74,6 +74,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Scrolling over a slider (P68, Linux app)**: a scroll of the settings or of a panel that began on a slider changed its value, for instance the subtitle size.
+- **Resume video while the phone turns (P68)**: the shortcut and the tile could say "Nothing to resume" and open the library on top of the video.
 - **A swipe while the next video opens (P67)**: lifting the finger moved the new video to the place meant for the one before. The swipe ends with its video now, as in
   the Linux app.
 - **A NAS out of reach (P66, Linux app)**: when a mounted server did not answer (the phone left the house), the home screen and the player could stand still while the
