@@ -152,6 +152,9 @@ class PlayerEngine(
     /** The current file was loaded with the file-local option `vid=no`, because there was no surface yet. */
     private var loadedWithoutVideo = false
 
+    /** Load number of a video without sound that mpv gave up because there was no surface yet; 0 when there is none. */
+    @Volatile private var needsSurface = 0
+
     // ---- B-08 safety net state ----
     private data class LoadRequest(
         val path: String,
@@ -485,6 +488,11 @@ class PlayerEngine(
             return listOf("opengl", "vulkan")
         }
 
+        /** mpv_error_string(MPV_ERROR_NOTHING_TO_PLAY) */
+        private const val NOTHING_PLAYED = "no audio or video data played"
+        private const val SURFACE_WAIT_MS = 3_000L
+        private const val LAST_FRAME_MS = 100L
+
         const val REPLY_PAUSE = 1L
         const val REPLY_DURATION = 2L
         const val REPLY_TIME_POS = 3L
@@ -571,7 +579,8 @@ class PlayerEngine(
                     }
                 }
                 "eof-reached" -> {
-                    _state.update { it.copy(eof = MpvValue.flag(value)) }
+                    // Without its picture mpv calls a silent video ended: what was true before stays.
+                    if (!silentAndHidden()) _state.update { it.copy(eof = MpvValue.flag(value)) }
                 }
                 "paused-for-cache" -> {
                     _state.update { it.copy(buffering = MpvValue.flag(value)) }
@@ -616,8 +625,8 @@ class PlayerEngine(
                 "chapter-list/count" -> chapterControl.update()
                 // Not an mpv property: mpv_jni.c reports a file that could not be opened or read this way.
                 "end-file-error" -> {
-                    Log.w("VP", "Playback failed: $value")
-                    _state.update { it.copy(error = value?.toString() ?: "unknown error", opening = false, buffering = false) }
+                    val reason = value?.toString() ?: "unknown error"
+                    if (reason == NOTHING_PLAYED) executeCommand { openOnceVisible(reason) } else fail(reason)
                 }
                 "container-fps" -> {
                     val f = (value as? Number)?.toDouble() ?: (value as? String)?.toDoubleOrNull()
@@ -1168,17 +1177,54 @@ class PlayerEngine(
             assertCommandThread()
             attachedSurface = surface
             if (handle != 0L) {
+                // The picture starts again at the key frame before; sound would lead mpv back to the right place.
+                val silentAt = if (fileLoaded && _state.value.isSilent) MpvNative.getPropertyDouble(handle, "time-pos") else null
                 MpvNative.attachSurface(handle, surface)
                 val restoreVid = savedVid ?: "auto"
                 MpvNative.setPropertyString(handle, "vid", restoreVid)
                 Log.i("VP", "Surface attached to mpv handle; restored vid=$restoreVid")
+                if (silentAt != null) MpvNative.command(handle, arrayOf("seek", String.format(Locale.US, "%.3f", silentAt), "absolute+exact"))
                 PerfLog.mark("surface-attached")
                 _threadChangeSerial.update { it + 1 }
                 savedVid = null
                 checkVulkanVoInitialization()
                 checkGlesInitialization()
+                loadForSurface()
             }
         }
+    }
+
+    private fun fail(reason: String) {
+        Log.w("VP", "Playback failed: $reason")
+        _state.update { it.copy(error = reason, opening = false, buffering = false) }
+    }
+
+    /**
+     * A video without sound, loaded with `vid=no` because there was no surface yet, leaves mpv nothing to play. It is loaded
+     * again when the surface comes; the failure is shown only when none comes soon (nobody has the player open).
+     */
+    private fun openOnceVisible(reason: String) {
+        assertCommandThread()
+        if (!loadedWithoutVideo) return fail(reason)
+        loadedWithoutVideo = false
+        needsSurface = loadSerial.get()
+        if (attachedSurface != null) return loadForSurface()
+        Log.i("VP", "Nothing to hear and no surface yet: waiting for it")
+        val serial = needsSurface
+        try {
+            watchdog.schedule({ if (needsSurface == serial && serial == loadSerial.get() && attachedSurface == null) fail(reason) }, SURFACE_WAIT_MS, TimeUnit.MILLISECONDS)
+        } catch (_: RejectedExecutionException) {
+            // released
+        }
+    }
+
+    private fun loadForSurface() {
+        assertCommandThread()
+        val serial = needsSurface
+        needsSurface = 0
+        val request = lastLoad
+        if (serial == 0 || serial != loadSerial.get() || request == null) return
+        reloadOnNewHandle(request, loadSerial.incrementAndGet(), paused = wantsPaused, why = "Surface for a video without sound")
     }
 
     /**
@@ -2220,7 +2266,14 @@ class PlayerEngine(
     }
 
     /** While the next video opens, mpv may still speak of the one that ended: starting over would lose the new one's position. */
-    private fun atEnd(): Boolean = fileLoaded && MpvNative.getPropertyBoolean(handle, "eof-reached") == true
+    private fun atEnd(): Boolean = fileLoaded && when {
+        silentAndHidden() -> _state.value.eof
+        MpvNative.getPropertyBoolean(handle, "eof-reached") == true -> true
+        // The surface came back after the end: mpv stands on the last frame and has forgotten that it ended.
+        else -> _state.value.run { isSilent && !isLive && _position.value >= durationMs - LAST_FRAME_MS }
+    }
+
+    private fun silentAndHidden(): Boolean = attachedSurface == null && _state.value.isSilent
 
     private fun sendAll(commands: List<List<String>>) = commands.forEach { MpvNative.command(handle, it.toTypedArray()) }
 

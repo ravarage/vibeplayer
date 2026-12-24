@@ -446,6 +446,20 @@ if half != "library":
     store["background_audio"] = False
     win.play(home + "/tv.mkv")
     wait("an interlaced video is deinterlaced by itself", lambda: player.path.endswith("tv.mkv") and 45 < fps() < 55)
+    store["background_audio"] = True
+    player.suspend(True)
+    wait("a video without sound waits while the window is hidden", lambda: player.mpv.pause)
+    pause_for(0.5)
+    assert not player.ended and player.path.endswith("tv.mkv"), "hidden without sound is not the end"
+    player.suspend(False)
+    win.play(first)
+    wait("one with sound goes on", lambda: player.path == first and player.position > 0.5)
+    player.suspend(True)
+    player.open(home + "/tv.mkv")
+    wait("opened out of sight there is nothing to play", lambda: player.failure)
+    player.suspend(False)
+    wait("but it plays when the window comes back", lambda: not player.failure and player.path.endswith("tv.mkv") and player.position > 0.3)
+    store["background_audio"] = False
     win.play(first)
     wait("others are left alone", lambda: player.path == first and player.position > 0.5 and 20 < fps() < 28)
     player.set_deinterlace(True)

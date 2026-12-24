@@ -76,6 +76,13 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 ### Fixed
 - **Back while a server is still opening a video (P48)**: the connection stayed open until the app was closed.
 - **Swipes from the edge of the screen (P48)**, for the notifications or Back, no longer change the brightness, the volume or the place in the video (both apps).
+- **Videos without sound (P49)**: locking the screen or leaving the app counted as the end of such a video, so the next one was offered or it
+  started over. Now it pauses and goes on from the same place, and one that opens before its screen is ready plays. Also in the Linux app.
+- **Faster start (P49)**: mpv no longer starts its own menu and console scripts, six threads fewer for the player and for every thumbnail.
+- **Linux app (P49)**: a phone that dies while the app saves no longer loses the settings and the history: a copy of the day before takes over.
+- **Library (P49)**: the list is there a quarter of a second earlier, and it fills while Android is still scanning a full card.
+- **Linux app (P49)**: videos copied to the phone or deleted meanwhile show up when the app comes to the front again.
+- **Log (P49)**: a password in a very long address could be cut in half and written to the system log.
 - **Locked screen (P48)**: the Unlock button hides after 3 seconds; a touch or Back shows it again (the Linux app did this already).
 - **Linux app, small player (P48)**: "Up next" and "Reset zoom" are there again when it is made large.
 - **Play on a TV (P48)**: when a TV leaves many connections open, the oldest is closed, not any of them.

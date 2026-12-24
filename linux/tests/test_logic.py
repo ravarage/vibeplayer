@@ -138,6 +138,9 @@ class Files(unittest.TestCase):
         self.assertEqual([os.path.basename(v) for v in library.videos_in(d)], ["50% done.mp4", "Ep 2.mkv", "Ep 10.mkv"])
         self.assertTrue(library.neighbour(os.path.join(d, "Ep 2.mkv"), 1).endswith("Ep 10.mkv"))
         self.assertIsNone(library.neighbour(os.path.join(d, "Ep 10.mkv"), 1))
+        os.symlink(os.path.join(d, "gone.mkv"), os.path.join(d, "link.mkv"))
+        os.mkdir(os.path.join(d, "folder.mkv"))
+        self.assertEqual(len(library.videos_in(d)), 3, "one that cannot be read does not hide the others")
         self.assertEqual(len(library.scan([d, d])), 1)
         self.assertEqual(library.scan(["/nonexistent"]), [])
 
@@ -192,8 +195,17 @@ class Files(unittest.TestCase):
         self.assertEqual((again.resume_at("/w.mkv"), again.bookmarks.get("/w.mkv")), (0, None))
         with open(path, "w") as f:
             f.write("{broken")
+        os.unlink(path + ".old")
         self.assertEqual(Store(path).files, {})
         self.assertTrue(os.path.exists(path + ".bad"))
+        store = Store(path)
+        store.set_position("/a.mkv", 5, 10)
+        store.save()
+        self.assertEqual(os.stat(path + ".old").st_mode & 0o777, 0o600)
+        store.set_position("/b.mkv", 5, 10)
+        store.save()
+        open(path, "w").close()  # the phone died while saving
+        self.assertEqual(list(Store(path).files), ["/a.mkv"], "from the copy, which is made once a day")
 
     def test_a_full_disk_keeps_the_last_state_and_leaves_nothing_behind(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -204,7 +216,7 @@ class Files(unittest.TestCase):
             store["skip_seconds"] = 30
             with unittest.mock.patch("json.dump", side_effect=OSError(errno.ENOSPC, "No space left on device")):
                 store.save()
-            self.assertEqual((["state.json"], before, 30), (os.listdir(folder), read(path), store["skip_seconds"]))
+            self.assertEqual((["state.json", "state.json.old"], before, 30), (sorted(os.listdir(folder)), read(path), store["skip_seconds"]))
             store.save()
             self.assertEqual(30, Store(path)["skip_seconds"])
 
@@ -372,6 +384,17 @@ class ThumbDetail(unittest.TestCase):
         self.assertEqual(thumbs.detail(*picture(90, 90, 90)), 144)
         self.assertEqual(thumbs.detail(*picture(90, 90, 10)), 16)
         self.assertEqual(thumbs.detail(*picture(1, 1, 1)), 144)
+
+    def test_damaged_thumbnail_notes(self):
+        with tempfile.TemporaryDirectory() as d:
+            shelf = thumbs.Thumbs.__new__(thumbs.Thumbs)
+            shelf.folder = d
+            good = '{"duration": 1, "width": 2, "height": 3}'
+            for text, there in ((good, True), ("[]", False), ("{}", False), ("{", False), ("", False), ("7", False)):
+                with open(os.path.join(d, "a.json"), "w") as f:
+                    f.write(text)
+                self.assertEqual(shelf._read("a") is not None, there, text)
+            self.assertIsNone(shelf._read("b"))
 
 
 class Zoom(unittest.TestCase):

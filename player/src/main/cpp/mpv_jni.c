@@ -130,6 +130,14 @@ static char *copy_string(JNIEnv *env, jstring text) {
     return result;
 }
 
+/* mpv's built-in scripts (menus, console, statistics page; all of them in 0.42) are for a keyboard and its own window. Each
+ * would take a thread and a Lua interpreter, started before the first video and for every thumbnail. */
+static void without_scripts(mpv_handle *mpv) {
+    static const char *const names[] = {"load-scripts", "load-stats-overlay", "load-console", "load-auto-profiles", "load-select",
+                                        "load-positioning", "load-commands", "load-context-menu", "ytdl"};
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) mpv_set_option_string(mpv, names[i], "no");
+}
+
 static void *event_thread_func(void *arg) {
     mpv_holder_t *holder = (mpv_holder_t *)arg;
     JNIEnv *env = NULL;
@@ -285,6 +293,7 @@ Java_com_vibeplayer_player_MpvNative_create(JNIEnv *env, jobject thiz, jboolean 
 
     mpv_request_log_messages(mpv, "terminal-default");
     mpv_set_option_string(mpv, "msg-level", debug_logs ? "all=v" : "all=warn");
+    without_scripts(mpv);
 
     mpv_holder_t *holder = (mpv_holder_t *)calloc(1, sizeof(mpv_holder_t));
     if (!holder) {
@@ -678,6 +687,7 @@ Java_com_vibeplayer_player_MpvNative_extractThumbnail(JNIEnv *env, jobject thiz,
         {"msg-level", "all=no"}, {NULL, NULL}
     };
     int result = -1;
+    without_scripts(mpv);
     for (int i = 0; options[i][0]; i++) {
         if (mpv_set_option_string(mpv, options[i][0], options[i][1]) < 0) goto cleanup;
     }

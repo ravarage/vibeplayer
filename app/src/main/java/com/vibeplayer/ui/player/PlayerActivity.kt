@@ -1154,7 +1154,7 @@ class PlayerActivity : ComponentActivity() {
             // screen off and background audio on, keep playing (the foreground service keeps the
             // audio alive); a mini player closed by the user pauses as before.
             val screenOff = !getSystemService(PowerManager::class.java).isInteractive
-            if (screenOff && viewModel.isBackgroundAudioEnabled()) {
+            if (screenOff && viewModel.playsUnseen()) {
                 Log.i("VP", "PiP stopped by screen-off -> background audio is on, continuing playback")
             } else {
                 Log.i("VP", "PiP dismissed/closed onStop -> stopping playback")
@@ -1164,8 +1164,8 @@ class PlayerActivity : ComponentActivity() {
         } else {
             if (isChangingConfigurations || PlaybackService.playersShown > 0) {
                 Log.i("VP", "PlayerActivity onStop: another player screen takes over, playback goes on")
-            } else if (!viewModel.isBackgroundAudioEnabled()) {
-                Log.i("VP", "PlayerActivity onStop outside PiP -> pausing playback (background audio off)")
+            } else if (!viewModel.playsUnseen()) {
+                Log.i("VP", "PlayerActivity onStop outside PiP -> pausing playback (background audio off, or nothing to hear)")
                 playerEngine.pause()
             } else {
                 Log.i("VP", "PlayerActivity onStop outside PiP -> background audio is on, continuing playback")

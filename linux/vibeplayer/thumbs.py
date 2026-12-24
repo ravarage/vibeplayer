@@ -18,6 +18,14 @@ def cache_folder():
     return os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "vibeplayer", "thumbs")
 
 
+def without_scripts(mpv):
+    """Options for a new `mpv.MPV`: its built-in scripts (menus, console, statistics page) take a thread and an interpreter each, and are for its own window."""
+    names = ["scripts", "stats_overlay", "auto_profiles", "osd_console"]
+    if mpv._mpv_client_api_version() >= (2, 6):  # mpv 0.42; those before have fewer
+        names = names[:3] + ["console", "select", "positioning", "commands", "context_menu"]
+    return {"ytdl": False, **{"load_" + name: "no" for name in names}}
+
+
 def is_remote(path):
     return "://" in path or "/gvfs/" in path
 
@@ -86,9 +94,10 @@ class Thumbs:
     def _read(self, key):
         try:
             with open(os.path.join(self.folder, key + ".json"), encoding="utf-8") as f:
-                return json.load(f)
+                info = json.load(f)
         except (OSError, ValueError):
             return None
+        return info if isinstance(info, dict) and {"duration", "width", "height"} <= info.keys() else None
 
     def _make(self, key, video):
         info = {"duration": 0, "width": 0, "height": 0}
@@ -165,7 +174,7 @@ def helper():
     os.nice(10)
     changed = threading.Event()
     state = {}
-    m = mpv.MPV(vo="null", ao="null", aid="no", sid="no", hwdec="no", pause=True, start=f"{PLACES[0]}%", keep_open="yes", ytdl=False, load_scripts=False,
+    m = mpv.MPV(vo="null", ao="null", aid="no", sid="no", hwdec="no", pause=True, start=f"{PLACES[0]}%", keep_open="yes", **without_scripts(mpv),
                 vf="lavfi=[scale=%d:-2]" % WIDTH, vd_lavc_threads=2, vd_lavc_skiploopfilter="all", audio_display="no", screenshot_format="jpg",
                 screenshot_jpeg_quality=80, cover_art_auto="no", sub_auto="no", audio_file_auto="no")
     m.event_callback("playback-restart")(lambda _: (state.update(ok=True), changed.set()))

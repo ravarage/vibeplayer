@@ -20,7 +20,7 @@ object FrameSaver {
     /** "Movie 01-02-03" for a frame at 1:02:03. */
     fun fileName(title: String, positionMs: Long): String {
         val s = positionMs.coerceAtLeast(0) / 1000
-        val name = (if (MediaNames.isVideo(title)) title.substringBeforeLast('.') else title).replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").trim().take(80).ifEmpty { "Video" }
+        val name = (if (MediaNames.isVideo(title)) title.substringBeforeLast('.') else title).replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").trim().cut(80).ifEmpty { "Video" }
         return "%s %02d-%02d-%02d".format(Locale.US, name, s / 3600, s / 60 % 60, s % 60)
     }
 

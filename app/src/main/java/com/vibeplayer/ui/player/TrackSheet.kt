@@ -228,5 +228,5 @@ internal fun trackAfter(tracks: List<Track>, current: Int?, off: Boolean): Track
 /** Short enough for a chip: "EN Signs & Songs", "JA", "#3". */
 internal fun trackLabel(t: Track): String {
     val name = listOfNotNull(t.lang?.uppercase(), t.title).filter { it.isNotBlank() }.joinToString(" ").ifEmpty { "#${t.id}" }
-    return if (name.length > 26) name.take(25).trimEnd() + "\u2026" else name
+    return if (name.length > 26) name.cut(25).trimEnd() + "\u2026" else name
 }

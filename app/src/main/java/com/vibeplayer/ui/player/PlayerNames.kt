@@ -4,6 +4,9 @@ import com.vibeplayer.player.ShaderPreset
 
 private val ASPECTS = listOf("fit", "crop", "stretch", "16:9", "4:3")
 
+/** The first [length] characters, without half an emoji at the end. */
+internal fun String.cut(length: Int): String = take(length).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
+
 /** The aspect button and the key for it go through [ASPECTS] in turn. */
 internal fun nextAspect(current: String?): String =
     ASPECTS[(ASPECTS.indexOf(current).coerceAtLeast(0) + 1) % ASPECTS.size]

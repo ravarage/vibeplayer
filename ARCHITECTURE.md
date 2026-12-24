@@ -46,7 +46,8 @@ Application id and base package: `com.vibeplayer`.
 ```
 
 ## JNI bridge
-- Own small C file `player/src/main/cpp/mpv_jni.c` built with CMake, linking the prebuilt `libmpv.so`.
+- Own small C file `player/src/main/cpp/mpv_jni.c` built with CMake, linking the prebuilt `libmpv.so`. Text goes through `text.h` (real UTF-8 in
+  both directions, broken bytes become U+FFFD); `tools/native_test.sh` tests that part on any computer.
   Modelled on mpv-android's `MPVLib`, but handle-based rather than a global singleton so a second
   instance can generate thumbnails.
 - Functions: `create`, `setOptionString` (pre-init), `initialize`, `command(String[])`,
@@ -521,7 +522,8 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
   RSA and EC keys go in. Without a readable list playback goes on unchecked, as before.
 - fontconfig's built-in cache folder does not exist on Android: `VibePlayerApp` points `XDG_CACHE_HOME` to the app's cache.
 - `mpv_jni.c` reports an `end-file` with an error as the property `end-file-error`; `PlayerState.error`, shown by `PlayerNotice` until the next load, which also draws the ring while `opening` or `buffering`. It also takes `user:password@` out
-  of mpv's log lines. `ytdl=no`: mpv would otherwise look for youtube-dl after every failed address.
+  of mpv's log lines. `ytdl=no`: mpv would otherwise look for youtube-dl after every failed address. mpv's built-in Lua
+  scripts are off (`without_scripts` in `mpv_jni.c` and `thumbs.py`): nothing in the app calls them.
 
 ## Versions
 See the Versions table in PROGRESS.md and the dependency policy in AGENT_RULES.md.

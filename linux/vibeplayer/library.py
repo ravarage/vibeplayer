@@ -1,6 +1,7 @@
 """Finds videos; their order, search and labels are the Android app's (VideoSort, VideoSearch, Library, VideoList)."""
 import os
 import re
+import stat
 import time
 import unicodedata
 from dataclasses import dataclass
@@ -48,11 +49,15 @@ def _videos_in(folder):
     try:
         with os.scandir(folder) as entries:
             for e in entries:
-                if os.path.splitext(e.name)[1].lower() in VIDEO and not e.name.startswith(".") and e.is_file():
-                    s = e.stat()
-                    out.append(Video(e.path, s.st_size, s.st_mtime, s.st_ctime))
+                if os.path.splitext(e.name)[1].lower() in VIDEO and not e.name.startswith("."):
+                    try:
+                        s = e.stat()
+                    except OSError:  # deleted meanwhile, or a link to nothing: only this one is left out
+                        continue
+                    if stat.S_ISREG(s.st_mode):
+                        out.append(Video(e.path, s.st_size, s.st_mtime, s.st_ctime))
     except OSError:
-        return []
+        pass  # the folder is gone or not ours to read
     return sorted(out, key=lambda v: natural(v.name))
 
 
