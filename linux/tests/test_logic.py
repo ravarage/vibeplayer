@@ -340,6 +340,15 @@ class CrashGuardTest(unittest.TestCase):
 
 
 class SameAsAndroid(unittest.TestCase):
+    def test_why_a_video_cannot_be_played(self):
+        android = read("app/src/main/java/com/vibeplayer/ui/player/PlayErrorText.kt")
+        for error in ("loading failed", "unrecognized file format", "no audio or video data played"):
+            self.assertIn(f'"{error}"', android)
+            for path in ("/home/me/film.mkv", "https://example.org/film.mkv"):
+                self.assertIn(f'"{net.failure_text(error, path)}"', android)
+        self.assertIn("server", net.failure_text("loading failed", "/run/user/1000/gvfs/sftp:host=nas/film.mkv"))
+        self.assertEqual(net.failure_text("something new", ""), "Cannot play this: something new")
+
     """The two apps look and behave alike: what one changes, the other has to follow."""
 
     def test_colors(self):

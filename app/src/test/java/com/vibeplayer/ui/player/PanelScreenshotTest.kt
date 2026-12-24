@@ -134,7 +134,7 @@ open class PanelScreenshotTest {
 
     @Test
     fun cannotPlayLandscape() = shot("cannot_play_land") {
-        PlayerNotice(waiting = false, error = "loading failed")
+        PlayerNotice(waiting = false, error = playErrorText("loading failed", "https://example.org/film.mkv"))
     }
 
     @Test

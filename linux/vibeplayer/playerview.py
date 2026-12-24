@@ -5,7 +5,7 @@ import time
 
 from gi.repository import Gdk, GLib, Gtk
 
-from . import jellyfin, library, policy, tracks
+from . import jellyfin, library, net, policy, tracks
 from .library import clock, frame_name, title_of
 from .panels import Panel, times
 from .player import ASPECTS, Player
@@ -412,6 +412,7 @@ class PlayerView(Gtk.Overlay):
             self._count_down()
         if isinstance(self.sleep, float) and time.monotonic() >= self.sleep:
             self.sleep = None
+            self._cancel_next()
             self.player.mpv.pause = True
         if self.controls and not self.seek.dragging:
             self._show_time()
@@ -427,7 +428,7 @@ class PlayerView(Gtk.Overlay):
             self.ring.set_visible(ring)
             self.ring.set_spinning(ring)
         if p.failure:
-            self.failure.set_label(f"Cannot play this: {p.failure}")
+            self.failure.set_label(net.failure_text(p.failure, p.path or ""))
         self.failure.set_visible(bool(p.failure) and not self.mini)
 
     def _show_time(self, at=None):

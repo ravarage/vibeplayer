@@ -261,7 +261,7 @@ if half != "library":
     wait("plays on after the switch", lambda: player.position > at + 1)
     path, at = player.path, player.position
     view.play("/nonexistent/film.mkv")
-    wait("says that a video cannot be played", lambda: view.failure.get_visible() and "Cannot play this" in view.failure.get_label() and not view.ring.get_visible())
+    wait("says that a video cannot be played", lambda: view.failure.get_visible() and "file is gone" in view.failure.get_label() and not view.ring.get_visible())
     shot("failed")
     view.play(path, start=at)
     wait("the next video plays without the message", lambda: player.position > at + 0.5 and not view.failure.get_visible() and not player.waiting)
@@ -289,6 +289,11 @@ if half != "library":
     player.seek_to(57)
     wait("offers the next video at the end", lambda: view.next_card.get_visible(), 20)
     shot("up_next")
+    view.sleep = time.monotonic()
+    wait("the sleep timer also stops the countdown", lambda: view.sleep is None and view._next is None and player.mpv.pause)
+    player.seek_to(57)
+    player.mpv.pause = False
+    wait("the countdown comes again after going back", lambda: view.next_card.get_visible(), 20)
     wait("plays it by itself", lambda: player.path == second and 0.3 < player.position < 20, 20)
     view.queue += [videos + "/deleted.mkv", movies + "/Old name.mkv"]
     view.renamed(movies + "/Old name.mkv", movies + "/A Film.mkv")

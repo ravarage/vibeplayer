@@ -7,6 +7,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,13 +39,24 @@ class PlayerNoticeTest {
         compose.mainClock.advanceTimeBy(800)
         ring.assertExists()
 
-        change { waiting = false; error = "loading failed" }
+        change { waiting = false; error = playErrorText("loading failed", "/sdcard/film.mkv") }
         compose.mainClock.advanceTimeBy(5_000)
         ring.assertDoesNotExist()
-        text.assertTextEquals("Cannot play this: loading failed")
+        text.assertTextEquals("The file is gone or cannot be read")
 
         change { error = null }
         compose.mainClock.advanceTimeBy(100)
         text.assertDoesNotExist()
+    }
+
+    @Test
+    fun `the reason tells a server from a file`() {
+        val file = playErrorText("loading failed", "/sdcard/film.mkv")
+        val server = playErrorText("loading failed", "https://example.org/film.mkv")
+        assertEquals(file, playErrorText("loading failed", null))
+        assertEquals(file, playErrorText("loading failed", "content://media/external/video/media/7"))
+        assertEquals(server, playErrorText("loading failed", "content://com.vibeplayer.netfiles/3/film.mkv"))
+        assertEquals("The server does not answer, or the video is no longer there", server)
+        assertEquals("Cannot play this: something new", playErrorText("something new", null))
     }
 }

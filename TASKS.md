@@ -1023,3 +1023,10 @@ plays in hardware with a patched FFmpeg, and Settings > Playback explains the so
 
 **P30-01 Weak and split decoders** — software after all hardware setups, 10-bit from any decoder of the format. *Accept*: on a phone that is not a
 778G, a video that stutters in hardware ends in the setup with the fewest dropped frames; the 778G plays as before.
+
+**P31-01 Service in parts, clearer errors** — audio focus and notification leave `PlaybackService`; mpv's error texts in plain words.
+*Accept*: a call pauses and resumes, a notification sound lowers the volume for a moment, unplugging headphones pauses, all notification
+buttons work, as before; a deleted file and a switched-off server give their own message.
+
+**P31-02 Sleep timer between episodes** — *Accept*: with the timer running out during the "Up next" countdown, the next episode does not start;
+running out during a call, the video stays paused when the call ends.
