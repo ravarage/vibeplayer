@@ -28,6 +28,13 @@ class SubtitleMatcherTest {
     }
 
     @Test
+    fun `the names of the videos cover every match`() {
+        assertEquals(listOf("movie.2020.en", "movie.2020", "movie"), SubtitleMatcher.videoNames("Movie.2020.en.srt").toList())
+        assertEquals(listOf("ep01"), SubtitleMatcher.videoNames("Ep01.srt").toList())
+        assertEquals(emptyList<String>(), SubtitleMatcher.videoNames(".srt").toList())
+    }
+
+    @Test
     fun selectPutsTheExactNameFirst() {
         val names = listOf("Ep01.ja.srt", "Ep02.srt", "Ep01.en.srt", "Ep01.srt", "cover.jpg")
         assertEquals(listOf("Ep01.srt", "Ep01.en.srt", "Ep01.ja.srt"), SubtitleMatcher.select("Ep01.mkv", names))

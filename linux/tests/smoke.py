@@ -6,6 +6,7 @@ Needs ffmpeg for the clips; with a directory it also saves screenshots (ImageMag
 A second word, library or player, runs only that half."""
 import http.server
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -161,14 +162,16 @@ if half != "player":
     win.nav.get_visible_page()._edit(None)
     shot("network_add")
     win.layers.close_top()
+    for file in ("Ep 2.en.srt", "Ep 10.srt"):
+        shutil.copy(home + "/ep.srt", os.path.join(videos, file))
     remote = RemotePage(win, store.sources[0])
     win.nav.push(remote)
-    wait("a web folder is listed", lambda: [e.name for e in remote.entries] == ["Ep 2.mkv", "Ep 10.mkv"])
+    wait("a web folder is listed", lambda: [e.name for e in remote.entries] == ["Ep 2.en.srt", "Ep 2.mkv", "Ep 10.mkv", "Ep 10.srt"])
     shot("remote")
-    remote._actions(remote.entries[0])
+    remote._actions(remote.entries[1])
     shot("remote_actions")
     win.layers.close_top()
-    win.downloads.add(remote.entries[0])
+    win.downloads.add(remote.entries[1])
     copy = home + "/Videos/Vibe Player/Ep 2.mkv"
     wait("a network video is saved to the phone", lambda: not win.downloads.busy and os.path.getsize(copy) == os.path.getsize(videos + "/Ep 2.mkv"))
     win.nav.pop()
@@ -177,13 +180,16 @@ if half != "player":
     shot("network_saved")
     os.remove(copy)
     win.nav.push(remote)
-    remote._enter(remote.entries[0])
+    remote._enter(remote.entries[1])
     wait("a network video plays", lambda: player.path and player.path.startswith("http") and player.position > 0.5)
-    wait("the next one of the network folder is known", lambda: "Ep%2010" in (view.next_path() or ""))
+    wait("the next one of the network folder is known", lambda: (view.next_path() or "").endswith("Ep%2010.mkv"))
+    wait("the subtitle file next to it is offered", lambda: [t["external-filename"] for t in player.tracks if t.get("external")] == [address + "Ep%202.en.srt"])
     view.leave()
+    for file in ("Ep 2.en.srt", "Ep 10.srt"):
+        os.remove(os.path.join(videos, file))
     wait("pictures are offered for a folder without any", lambda: remote.pictures.get_visible())
     remote._switch_frames()
-    wait("a frame of a network video is its picture", lambda: win.thumbs.get(library.Video(remote.entries[0].play), lambda _: None))
+    wait("a frame of a network video is its picture", lambda: win.thumbs.get(library.Video(remote.entries[1].play), lambda _: None))
     shot("remote_pictures")
 
     # An address with a user: the password is asked for, and written nowhere

@@ -85,6 +85,20 @@ def neighbour_in(paths, path, step):
     return paths[i] if 0 <= i < len(paths) else None
 
 
+def subtitles_beside(files):
+    """[files] are (name, address): the addresses of the subtitles of each video, "Ep01.srt" before "Ep01.en.srt"."""
+    found = {}
+    for name, address in files:
+        stem, end = os.path.splitext(name.casefold())
+        if end in (".srt", ".ass", ".ssa", ".vtt"):
+            start = stem
+            while start:
+                found.setdefault(start, []).append((stem != start, stem, address))
+                start = start.rpartition(".")[0]
+    stems = {address: os.path.splitext(name.casefold()) for name, address in files}
+    return {address: [s[2] for s in sorted(found[stem])] for address, (stem, end) in stems.items() if end not in SUBTITLE and stem in found}
+
+
 def sort(videos, order):
     field, _, way = order.partition("_")
     key = {"NAME": lambda v: natural(v.name), "DATE": lambda v: v.modified, "SIZE": lambda v: v.size}[field]

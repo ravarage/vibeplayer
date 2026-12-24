@@ -11,7 +11,6 @@ import android.view.Surface
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeoutException
 import kotlin.coroutines.resume
@@ -37,7 +36,6 @@ import kotlinx.coroutines.cancel
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -114,6 +112,19 @@ class PlayerEngine(
         if (handle != 0L) block(NativeMpv(handle))
     }
 
+    /** Like [onMpv] for a block that takes over [fdPath]; its descriptor is closed when the block cannot run. */
+    private fun onMpvWithFd(fdPath: String, block: (Mpv) -> Unit) {
+        val task = FdOwningTask(fdPath) {
+            assertCommandThread()
+            if (released || handle == 0L) closeFdPath(fdPath) else block(NativeMpv(handle))
+        }
+        try {
+            if (released) closeFdPath(fdPath) else commandExecutor.execute(task)
+        } catch (_: RejectedExecutionException) {
+            closeFdPath(fdPath)
+        }
+    }
+
     @Volatile private var handle: Long = 0L
     /** P3-09 temporary speed (hold to fast-forward). Never part of [PlayerState.speed], never persisted. */
     @Volatile private var speedOverride: Double? = null
@@ -158,28 +169,11 @@ class PlayerEngine(
         /** Format detection result (frame rate, size) for the MediaCodec operating-rate hint (P6-08 fix). */
         val clip: ClipInfo? = null,
         /** P13: per-file network options (NetOptions.build); kept for reloads on a new handle. */
-        val netOptions: List<String> = emptyList(),
-        /** Opened without playing. */
-        val paused: Boolean = false
+        val netOptions: List<String> = emptyList()
     )
+    /** What was asked last, play or pause: a stuck mpv does not take it, the handle after it does. */
+    @Volatile private var wantsPaused = false
     @Volatile private var lastLoad: LoadRequest? = null
-    private data class PendingSubtitle(
-        val fdPath: String,
-        val title: String,
-        val select: Boolean = true
-    )
-    /** Taken with getAndSet only: release() (main thread) and the command thread must not both close its fd. */
-    private val pendingSubtitle = AtomicReference<PendingSubtitle?>(null)
-    /**
-     * External subtitles added to the current file with their content URI: a reload on a new handle
-     * (reconfigure, thermal step-down, Vulkan/GLES fallback, B-08) loses them, and their fdclose://
-     * descriptor is gone, so they are reopened through [pathReopener] at that reload's file-loaded.
-     */
-    private data class ExternalSubSource(val fileIdentity: String, val uri: String, val title: String, val select: Boolean)
-    private val externalSubSources = CopyOnWriteArrayList<ExternalSubSource>()
-    /** The reload (load serial) whose file-loaded re-adds the external subtitles, and whether each (by URI) is selected. */
-    private class SubRestore(val serial: Int, val selectByUri: Map<String, Boolean>)
-    @Volatile private var subRestore: SubRestore? = null
     private val loadSerial = AtomicInteger(0)
     /** Highest load serial whose loadfile command has been issued. */
     @Volatile private var loadIssuedSerial = 0
@@ -520,7 +514,9 @@ class PlayerEngine(
             }
             when (name) {
                 "pause" -> {
-                    _state.update { it.copy(paused = MpvValue.flag(value)) }
+                    // A new handle starts unpaused. For a paused video that is only being opened again this is not
+                    // "playing": the service would take the sound away from another app.
+                    _state.update { it.copy(paused = MpvValue.flag(value) || (wantsPaused && !fileLoaded)) }
                 }
                 "duration" -> {
                     val durationMs = MpvValue.millis(value)
@@ -602,11 +598,11 @@ class PlayerEngine(
                     publishVideoSize()
                 }
                 "aid" -> {
-                    _state.update { it.copy(selectedAudioTrackId = MpvValue.trackId(value)) }
+                    if (value != MpvValue.AUTO) _state.update { it.copy(selectedAudioTrackId = MpvValue.trackId(value)) }
                     tracks.update()
                 }
                 "sid" -> {
-                    _state.update { it.copy(selectedSubTrackId = MpvValue.trackId(value)) }
+                    if (value != MpvValue.AUTO) _state.update { it.copy(selectedSubTrackId = MpvValue.trackId(value)) }
                     tracks.update()
                     checkDirect()
                 }
@@ -688,22 +684,10 @@ class PlayerEngine(
                     // After the remembered-track selection (queued just above): a pending external subtitle
                     // added with "select" then wins over a stale remembered sid, and one added without
                     // selection leaves that choice alone.
-                    executeCommand {
-                        assertCommandThread()
-                        val pending = pendingSubtitle.getAndSet(null)
-                        if (pending != null) {
-                            if (handle != 0L) {
-                                val cmd = SubtitleCommands.buildSubAddArgs(pending.fdPath, pending.title, pending.select)
-                                val res = MpvNative.command(handle, cmd)
-                                Log.i("VP", "Applied pending subtitle on FILE_LOADED: path=${pending.fdPath}, title=${pending.title}, select=${pending.select}, res=$res")
-                            } else {
-                                closeFdPath(pending.fdPath)
-                            }
-                        }
-                    }
-                    subRestore?.takeIf { it.serial == loadSerial.get() }?.let {
-                        subRestore = null
-                        restoreExternalSubtitles(it)
+                    onMpv(subtitleFiles::onLoaded)
+                    val serial = loadSerial.get()
+                    (subtitleReopener ?: pathReopener)?.let { reopen ->
+                        subtitleFiles.afterReload(serial, reopen) { !released && loadSerial.get() == serial }?.let { work -> ioScope.launch { work() } }
                     }
                     checkVulkanVoInitialization()
                     checkGlesInitialization()
@@ -794,7 +778,7 @@ class PlayerEngine(
             Log.w("VP", "B-08 recovery: ${request.identity} is decoded in software from now on")
             // An fdclose:// file gets a fresh descriptor: the stuck handle keeps the old one (and a
             // simulated stall closes it when its handle is destroyed).
-            reloadOnNewHandle(request, loadSerial.incrementAndGet(), paused = request.paused && _state.value.paused, why = "B-08 recovery", reuseOpenFd = true)
+            reloadOnNewHandle(request, loadSerial.incrementAndGet(), paused = wantsPaused, why = "B-08 recovery", reuseOpenFd = true)
         }
     }
 
@@ -887,7 +871,7 @@ class PlayerEngine(
             val latest = lastLoad ?: request
             tracks.selectAgain()
             lastLoad = latest
-            loadRequest(latest, latest.paused)
+            loadRequest(latest, wantsPaused)
             markIssued(latestSerial)
         }
     }
@@ -1041,6 +1025,9 @@ class PlayerEngine(
     private val chapterControl = ChapterControl(
         state = _state, onMpv = ::onMpv, isStale = ::isStaleCommandThread,
         onSeek = { lastPlaybackRestartMs = System.currentTimeMillis() }, say = { _onScreenMessage.tryEmit(it) }
+    )
+    private val subtitleFiles = ExternalSubtitles(
+        _state, ::onMpvWithFd, { currentFileIdentity }, { fileLoaded }, { released }, onAdded = { tracks.onSubtitleAdded() }, close = ::closeFdPath
     )
     private val tracks = TrackControl(::onMpv, _state, { fileLoaded }, ::isStaleCommandThread)
     private val videoZoom = VideoZoom(::onMpv, SystemClock::uptimeMillis)
@@ -1292,7 +1279,8 @@ class PlayerEngine(
         speedOverride = null // P3-09: a new file never inherits a hold
         _position.value = 0L
         _state.update { it.copy(durationMs = 0L, tracks = emptyList(), selectedAudioTrackId = null, selectedSubTrackId = null, chapters = emptyList(), currentChapter = -1, subDelayMs = SyncDelay.clamp(subDelayMs), audioDelayMs = SyncDelay.clamp(audioDelayMs)) }
-        val request = LoadRequest(path, startPositionMs, audioTrackId, audioEnabled, subTrackId, subEnabled, speed, aspect, subDelayMs, audioDelayMs, fileIdentity, clip, netOptions, paused)
+        val request = LoadRequest(path, startPositionMs, audioTrackId, audioEnabled, subTrackId, subEnabled, speed, aspect, subDelayMs, audioDelayMs, fileIdentity, clip, netOptions)
+        wantsPaused = paused
         lastLoad = request
         val serial = loadSerial.incrementAndGet()
         latestOpenSerial = serial
@@ -1359,7 +1347,7 @@ class PlayerEngine(
             _state.update { it.copy(abLoopAMs = null, abLoopBMs = null, loopFile = false, deinterlace = rememberedDeinterlace) }
         }
         currentFileIdentity = identity
-        externalSubSources.removeAll { it.fileIdentity != identity }
+        subtitleFiles.onLoad(identity)
         // B-08: one place every load passes through (open, reconfigure, fallbacks, stall reload).
         val wasRecovering = softwareRecoveryIdentity
         softwareRecoveryIdentity = StallPolicy.recoveryAfterLoad(softwareRecoveryIdentity, identity)
@@ -1367,7 +1355,6 @@ class PlayerEngine(
             Log.i("VP", "B-08 recovery over: $identity is another file, hardware decoding allowed again")
         }
         fileLoaded = false
-        pendingSubtitle.getAndSet(null)?.let { closeFdPath(it.fdPath) }
         lastPlaybackRestartMs = 0L
         seekPending = false
         hwdecNoSinceMs = 0L
@@ -1579,13 +1566,7 @@ class PlayerEngine(
     ) {
         assertCommandThread()
         // Tracks of the old handle are still in the state here (only load() clears them).
-        val tracks = _state.value.tracks
-        val selectedSubTitle = tracks.firstOrNull { it.type == "sub" && it.id == _state.value.selectedSubTrackId }?.title
-        subRestore = SubRestore(serial, externalSubSources.filter { it.fileIdentity == request.identity }.associate { src ->
-            src.uri to SubtitleCommands.selectOnRestore(
-                src.title, src.select, tracks.any { it.type == "sub" && it.external && it.title == src.title }, selectedSubTitle
-            )
-        })
+        subtitleFiles.beforeReload(serial, request.identity)
         val plan = ReloadPolicy.plan(request.path, request.identity, pathReopener != null)
         when {
             plan == ReloadPolicy.Plan.Same || (plan == ReloadPolicy.Plan.Impossible && reuseOpenFd) -> {
@@ -1766,7 +1747,8 @@ class PlayerEngine(
                 _position.value
             }
             val curIdentity = currentFileIdentity.ifEmpty { curPath }
-            val wasPaused = _state.value.paused
+            // Also paused by mpv itself, at the end of a video.
+            val wasPaused = _state.value.paused || wantsPaused
             val curAid = _state.value.selectedAudioTrackId
             val curAudioEnabled = curAid != null || _state.value.tracks.none { it.type == "audio" }
             val curSid = _state.value.selectedSubTrackId
@@ -2090,6 +2072,7 @@ class PlayerEngine(
     }
 
     fun play() {
+        wantsPaused = false
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
@@ -2100,6 +2083,7 @@ class PlayerEngine(
     }
 
     fun pause() {
+        wantsPaused = true
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
@@ -2223,10 +2207,13 @@ class PlayerEngine(
     }
 
     fun togglePause() {
+        wantsPaused = !_state.value.paused
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
-                sendAll(PlayCommands.toggle(MpvNative.getPropertyBoolean(handle, "pause"), atEnd()))
+                val paused = MpvNative.getPropertyBoolean(handle, "pause")
+                wantsPaused = paused != true
+                sendAll(PlayCommands.toggle(paused, atEnd()))
                 Log.i("VP", "togglePause")
             }
         }
@@ -2254,74 +2241,11 @@ class PlayerEngine(
     fun nextChapter() = chapterControl.step(1)
     fun previousChapter() = chapterControl.step(-1)
 
-    /**
-     * P4-14: Adds an external subtitle file to the player via mpv `sub-add`.
-     * If the video file is already loaded, executes immediately on the command thread.
-     * Otherwise, queues as [pendingSubtitle] to be applied once FILE_LOADED fires.
-     * Uses [FdOwningTask] so descriptor in [fdPath] is closed if the executor drops it.
-     */
-    fun addSubtitleTrack(fdPath: String, title: String, select: Boolean = true, sourceUri: String? = null) {
-        if (released) {
-            closeFdPath(fdPath)
-            return
-        }
-        val task = FdOwningTask(fdPath) {
-            assertCommandThread()
-            if (released || handle == 0L) {
-                closeFdPath(fdPath)
-                return@FdOwningTask
-            }
-            if (sourceUri != null) {
-                externalSubSources.removeAll { it.uri == sourceUri }
-                externalSubSources.add(ExternalSubSource(currentFileIdentity, sourceUri, title, select))
-            }
-            if (fileLoaded) {
-                val cmd = SubtitleCommands.buildSubAddArgs(fdPath, title, select)
-                val res = MpvNative.command(handle, cmd)
-                Log.i("VP", "sub-add: path=$fdPath, title=$title, select=$select, res=$res")
-                tracks.onSubtitleAdded()
-            } else {
-                pendingSubtitle.getAndSet(PendingSubtitle(fdPath, title, select))?.let { closeFdPath(it.fdPath) }
-                // release() may have taken (an empty) pendingSubtitle meanwhile: nobody else closes this one.
-                if (released) pendingSubtitle.getAndSet(null)?.let { closeFdPath(it.fdPath) }
-                Log.i("VP", "Queued pending subtitle: path=$fdPath, title=$title, select=$select")
-            }
-        }
-        try {
-            if (released) closeFdPath(fdPath) else commandExecutor.execute(task)
-        } catch (_: RejectedExecutionException) {
-            closeFdPath(fdPath)
-        }
-    }
+    /** Adds a subtitle file to the video, now or once it has loaded. [fdPath] (a path, an address or `fdclose://N`) is the engine's from here on. */
+    fun addSubtitleTrack(fdPath: String, title: String, select: Boolean = true, sourceUri: String? = null) =
+        subtitleFiles.add(fdPath, title, select, sourceUri)
 
-    /** Where the chosen subtitle comes from when it is a file of its own; null for one inside the video or none. */
-    fun chosenSubtitleFile(): String? {
-        val s = _state.value
-        val track = s.tracks.firstOrNull { it.type == "sub" && it.external && it.id == s.selectedSubTrackId } ?: return null
-        return externalSubSources.lastOrNull { it.fileIdentity == currentFileIdentity && it.title == track.title }?.uri
-            ?: track.file?.takeIf { it.startsWith("/") } // mpv found it next to the video
-    }
-
-    /** Re-adds the external subtitles of the current file after a reload on a new handle ([subRestore]). */
-    private fun restoreExternalSubtitles(restore: SubRestore) {
-        val reopener = subtitleReopener ?: pathReopener ?: return
-        val identity = currentFileIdentity
-        for (src in externalSubSources.filter { it.fileIdentity == identity }) {
-            val select = restore.selectByUri[src.uri] ?: continue
-            ioScope.launch {
-                val fresh = try { reopener(src.uri) } catch (t: Throwable) { null } ?: run {
-                    Log.w("VP", "Re-adding external subtitle ${src.uri} after reload failed: no descriptor")
-                    return@launch
-                }
-                if (released || loadSerial.get() != restore.serial) {
-                    closeFdPath(fresh)
-                    return@launch
-                }
-                Log.i("VP", "Re-adding external subtitle ${src.title} after reload on a new handle (select=$select)")
-                addSubtitleTrack(fresh, src.title, select, src.uri)
-            }
-        }
-    }
+    fun chosenSubtitleFile(): String? = subtitleFiles.chosen()
 
     fun setSpeed(speed: Double) {
         executeCommand {
@@ -2434,6 +2358,8 @@ class PlayerEngine(
     fun resetZoomAndPan() = videoZoom.reset()
 
     fun seekTo(positionMs: Long, exact: Boolean = false) {
+        // The end of the seek bar, "previous" in the notification: a live channel has no place to go to.
+        if (state.value.isLive) return
         lastPlaybackRestartMs = System.currentTimeMillis()
         if (!exact) {
             val now = SystemClock.uptimeMillis()
@@ -2507,7 +2433,7 @@ class PlayerEngine(
         }
         speedOverride = null
         savedVid = null
-        pendingSubtitle.getAndSet(null)?.let { closeFdPath(it.fdPath) }
+        subtitleFiles.closeWaiting()
         watchdog.shutdownNow()
         vulkanCheckJob?.cancel()
         vulkanCheckJob = null

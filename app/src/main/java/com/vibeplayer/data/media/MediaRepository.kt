@@ -147,7 +147,7 @@ class MediaRepository(private val context: Context) {
                 firstVideoSize = first?.sizeBytes ?: 0L,
                 firstVideoMtime = first?.dateModified ?: 0L
             )
-        }.sortedBy { it.name.lowercase() }
+        }.sortedWith(compareBy(NaturalOrder) { it.name })
 
         Log.d("VP", "Discovered ${folders.size} video folders in MediaStore:")
         for (folder in folders) {

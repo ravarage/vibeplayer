@@ -105,4 +105,7 @@ data class PlayerState(
     val loopFile: Boolean = false,
     /** Deinterlacing switched on by hand; cleared by a new file. */
     val deinterlace: Boolean = false
-)
+) {
+    /** Open and without a length, as a TV channel is: there is no place in it to seek to. */
+    val isLive: Boolean get() = tracks.isNotEmpty() && durationMs <= 0L
+}

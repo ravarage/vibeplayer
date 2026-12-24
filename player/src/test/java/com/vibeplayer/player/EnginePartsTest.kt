@@ -206,4 +206,10 @@ class EnginePartsTest {
         TrackControl({ it(mpv.withTracks()) }, state, { true }, { true }).update(select = true)
         assertEquals(PlayerState(), state.value)
     }
+
+    @Test
+    fun `live is an open video without a length`() {
+        val open = PlayerState(tracks = listOf(Track(1, "video")))
+        assertEquals(listOf(false, true, false), listOf(PlayerState(), open, open.copy(durationMs = 1)).map { it.isLive })
+    }
 }

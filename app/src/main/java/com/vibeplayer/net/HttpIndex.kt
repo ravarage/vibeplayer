@@ -29,7 +29,7 @@ object HttpIndex {
     }
 
     /** What some servers leave as it is and java.net.URI refuses, like the brackets of "[Group] Ep 1.mkv". */
-    private fun encode(path: String): String =
+    fun encode(path: String): String =
         if ("://" in path) path else buildString { for (c in path) if (c in " []{}|\\^`<>\"") append("%%%02X".format(c.code)) else append(c) }
 
     /** Entries under [folderUrl] (ending in /): sub-folders, videos, playlists and subtitles; parent and sort links dropped. */

@@ -14,6 +14,9 @@ internal object MpvValue {
         return (seconds * 1000).toLong()
     }
 
-    /** Null for "no" and "auto". */
+    /** A track that mpv has yet to choose. A handle starts with it: a reload still needs the choice of the one before. */
+    const val AUTO = "auto"
+
+    /** Null for "no" and [AUTO]. */
     fun trackId(value: Any?): Int? = (value as? Number)?.toInt() ?: (value as? String)?.toIntOrNull()
 }

@@ -71,9 +71,9 @@ object SignIns {
         return if (password.isEmpty()) address else found.with(password)
     }
 
-    /** Its password is asked for again. */
-    fun forget(context: Context, address: String) {
-        find(address)?.let { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { remove(it.id) } }
+    /** Its password is asked for again, unless one of [others] is for the same server and user. */
+    fun forget(context: Context, address: String, others: Collection<String> = emptyList()) {
+        find(address)?.takeIf { gone -> others.none { find(it)?.id == gone.id } }?.let { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { remove(it.id) } }
     }
 
     /** Takes the passwords out of what older versions (or their backups) have written. */

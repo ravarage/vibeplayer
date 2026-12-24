@@ -165,6 +165,19 @@ class TvCastTest {
             file.writeBytes(text.toByteArray(charset(stored)))
             assertEquals(text, TvCast.subtitle(app, TvCast.Video("/a", "a", subtitle = file.path), "windows-1251")?.decodeToString())
         }
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/a.srt") { ex ->
+                val body = text.toByteArray()
+                if (ex.requestHeaders.getFirst("X-Token") == "t") ex.sendResponseHeaders(200, body.size.toLong()) else ex.sendResponseHeaders(403, -1)
+                if (ex.responseCode == 200) ex.responseBody.write(body)
+                ex.close()
+            }
+            start()
+        }
+        val near = TvCast.Video("/a", "a", headers = listOf("X-Token: t"), subtitle = "http://127.0.0.1:${server.address.port}/a.srt")
+        assertEquals(text, TvCast.subtitle(app, near, "UTF-8")?.decodeToString())
+        assertNull(TvCast.subtitle(app, near.copy(headers = emptyList()), "UTF-8"))
+        server.stop(0)
     }
 
     @Test

@@ -59,7 +59,9 @@ class SignInsTest {
         assertEquals(address, SignIns.filled(context, shown))
         assertEquals("https://me@other/a.mkv", SignIns.filled(context, "https://me@other/a.mkv"))
         assertFalse(context.getSharedPreferences("sign_ins", Context.MODE_PRIVATE).all.toString().contains("p%40ss"))
-        SignIns.forget(context, shown)
+        SignIns.forget(context, shown, others = listOf("https://you@host:81/", "https://me@host:81/other.mkv"))
+        assertEquals("another link needs it", address, SignIns.filled(context, shown))
+        SignIns.forget(context, shown, others = listOf("https://you@host:81/", "/me@host:81/"))
         assertEquals(shown, SignIns.filled(context, shown))
     }
 

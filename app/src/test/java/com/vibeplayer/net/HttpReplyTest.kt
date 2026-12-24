@@ -1,6 +1,8 @@
 package com.vibeplayer.net
 
 import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -20,6 +22,15 @@ class HttpReplyTest {
     fun `an impossible chunk is an error, not all the memory`() {
         for (size in listOf("7fffffff", "-5")) {
             assertThrows(IOException::class.java) { read("HTTP/1.1 207 Multi-Status\nTransfer-Encoding: chunked\n\n$size\nx") }
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun `a server that takes the connection and says nothing`() {
+        ServerSocket(0, 5, InetAddress.getLoopbackAddress()).use { silent ->
+            for (scheme in listOf("http", "https")) {
+                assertThrows(IOException::class.java) { Http.propfind("$scheme://127.0.0.1:${silent.localPort}/", emptyList(), "", timeoutMs = 300) }
+            }
         }
     }
 

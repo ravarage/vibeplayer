@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: 4834ae2
+Last reviewed commit: 05028d2
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -212,6 +212,10 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P47-04 | Paused stays paused | IN PROGRESS | CLAUDE-CLOUD | see git log (P47) | 2026-12-24, cloud: `PlayerEngine.wantsPaused`; on the emulator a paused video stayed paused through a failed Vulkan start and a B-08 recovery, without asking for the sound. Next: on the phone. |
+| P47-03 | Subtitle files next to a network video | IN PROGRESS | CLAUDE-CLOUD | see git log (P47) | 2026-12-24, cloud: `ExternalSubtitles.kt` (split off `PlayerEngine`), `library.subtitles_beside`; tests `ExternalSubtitlesTest`, `SubtitleMatcherTest`, `TvCastTest`, Linux `Files` and the smoke test. On the emulator (web folder, two `.srt`): both offered, the chosen one kept through three reloads and chosen again on the next opening. Next: on the phone. |
+| P47-02 | Renamed video in the queue | IN PROGRESS | CLAUDE-CLOUD | see git log (P47) | 2026-12-24, cloud: `PlayQueue.renamed`, test `PlayQueueTest`. Next: on the phone. |
+| P47-01 | Live channels and the seek bar | IN PROGRESS | CLAUDE-CLOUD | see git log (P47) | 2026-12-24, cloud: `PlayerState.isLive`, guard in `PlayerEngine.seekTo`, test in `EnginePartsTest`. Next: on the phone. |
 | P46-03 | Swipe to seek | IN PROGRESS | CLAUDE-CLOUD | see git log (P46) | 2026-12-24, cloud: test `SwipeSeekTest`. Next: on the phone. |
 | P46-02 | No password in the history | IN PROGRESS | CLAUDE-CLOUD | see git log (P46) | 2026-12-24, cloud: `SignIns.kt`, `passwords.py`; tests `SignInsTest`, `SignIns` and the smoke test; on the emulator with a server that asks for a sign-in the video opens again from the history and no file of the app has the password. Next: on the phone. |
 | P46-01 | Pinch around the fingers | IN PROGRESS | CLAUDE-CLOUD | see git log (P46) | 2026-12-24, cloud: `ZoomArea.pinched`, `zoom.py`, with tests. Next: on the phone. |

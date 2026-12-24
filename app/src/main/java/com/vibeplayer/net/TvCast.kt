@@ -170,7 +170,11 @@ class TvCast(private val pollMs: Long = 1_000L) {
         /** The subtitle file as text a TV may know (SRT, in UTF-8; [encoding] is for old files); null for others, and when it cannot be read: the video matters more. */
         fun subtitle(context: Context, video: Video, encoding: String): ByteArray? = try {
             video.subtitle?.let { at ->
-                val stream = if (at.startsWith("content://")) context.contentResolver.openInputStream(Uri.parse(at)) else File(at.removePrefix("file://")).inputStream()
+                val stream = when {
+                    at.startsWith("content://") -> context.contentResolver.openInputStream(Uri.parse(at))
+                    at.startsWith("http", ignoreCase = true) -> Http.open(at, video.headers).inputStream // next to a video on a web server
+                    else -> File(at.removePrefix("file://")).inputStream()
+                }
                 stream?.use { srt(it.readNBytesCompat(MAX_SUBTITLE + 1)) }?.let { text -> SubtitleCharset.toUtf8OrNull(text, encoding) ?: text }
             }
         } catch (e: IOException) {

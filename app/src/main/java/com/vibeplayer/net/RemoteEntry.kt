@@ -1,5 +1,7 @@
 package com.vibeplayer.net
 
+import com.vibeplayer.data.media.NaturalOrder
+
 /**
  * One row of a network listing (P13): a folder to open, or something to play. [path] is the source's own
  * path (SFTP/SMB/FTP path, WebDAV href, DLNA object id, M3U group). [playUrl] is set when mpv can open the
@@ -45,20 +47,5 @@ object MediaNames {
 
     /** Folders first, then by natural name order ("ep2" before "ep10"). */
     fun sort(entries: List<RemoteEntry>): List<RemoteEntry> =
-        entries.sortedWith(compareBy<RemoteEntry> { !it.isDir }.thenComparator { a, b -> natural(a.name, b.name) })
-
-    fun natural(a: String, b: String): Int {
-        val ra = Regex("\\d+|\\D+").findAll(a.lowercase()).map { it.value }.toList()
-        val rb = Regex("\\d+|\\D+").findAll(b.lowercase()).map { it.value }.toList()
-        for (i in 0 until minOf(ra.size, rb.size)) {
-            val x = ra[i]
-            val y = rb[i]
-            val c = if (x[0].isDigit() && y[0].isDigit()) {
-                val n = x.trimStart('0').length.compareTo(y.trimStart('0').length)
-                if (n != 0) n else x.trimStart('0').compareTo(y.trimStart('0'))
-            } else x.compareTo(y)
-            if (c != 0) return c
-        }
-        return ra.size.compareTo(rb.size)
-    }
+        entries.sortedWith(compareBy<RemoteEntry> { !it.isDir }.thenBy(NaturalOrder) { it.name })
 }

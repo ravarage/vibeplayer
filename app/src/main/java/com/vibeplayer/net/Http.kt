@@ -89,14 +89,15 @@ object Http {
      * WebDAV PROPFIND: HttpURLConnection refuses methods outside the HTTP/1.1 set, so this one request is
      * written by hand over a (TLS) socket: HTTP/1.1, Connection: close, chunked or sized body.
      */
-    fun propfind(url: String, headers: List<String>, body: String): Reply {
+    fun propfind(url: String, headers: List<String>, body: String, timeoutMs: Int = TIMEOUT_MS): Reply {
         val u = URI(url)
         val tls = u.scheme.equals("https", ignoreCase = true)
         val port = if (u.port > 0) u.port else if (tls) 443 else 80
         val socket: Socket = if (tls) {
             (javax.net.ssl.SSLSocketFactory.getDefault().createSocket() as javax.net.ssl.SSLSocket).also { s ->
                 try {
-                    s.connect(InetSocketAddress(u.host, port), TIMEOUT_MS)
+                    s.soTimeout = timeoutMs // the handshake too: a server may take the connection and say nothing
+                    s.connect(InetSocketAddress(u.host, port), timeoutMs)
                     // Hostname check as HttpsURLConnection does; SNI only for names (not IPv4/IPv6 literals)
                     val params = s.sslParameters
                     params.endpointIdentificationAlgorithm = "HTTPS"
@@ -111,10 +112,10 @@ object Http {
                 }
             }
         } else {
-            Socket().also { it.connect(InetSocketAddress(u.host, port), TIMEOUT_MS) }
+            Socket().also { it.connect(InetSocketAddress(u.host, port), timeoutMs) }
         }
         socket.use { sock ->
-            sock.soTimeout = TIMEOUT_MS
+            sock.soTimeout = timeoutMs
             val payload = body.toByteArray(Charsets.UTF_8)
             val path = (u.rawPath ?: "/").ifEmpty { "/" } + (u.rawQuery?.let { "?$it" } ?: "")
             val hostHeader = if (u.port > 0) "${u.host}:${u.port}" else u.host

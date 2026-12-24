@@ -496,8 +496,8 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
   trials; dropped frames cannot show that a picture is green.
 - `PlaybackConfig.voList` gives mpv `gpu-next,gpu` on OpenGL ES, so a driver that refuses the first still shows a picture. Vulkan keeps
   its own check (`checkVulkanVoInitialization`), which changes the renderer.
-- `PlayerEngine` hands zoom, chapters, sound, looks and tracks to `VideoZoom`, `ChapterControl`, `SoundControl`, `PictureControl` and
-  `TrackControl` (P29, P32, P33). They see mpv only as `Mpv`, on
+- `PlayerEngine` hands zoom, chapters, sound, looks, tracks and subtitle files to `VideoZoom`, `ChapterControl`, `SoundControl`, `PictureControl`,
+  `TrackControl` (P29, P32, P33) and `ExternalSubtitles` (P47). They see mpv only as `Mpv`, on
   the command thread and only while there is a handle, so they are tested with a fake (`EnginePartsTest`). Its `init` is the last thing in
   the class: the command thread uses all fields at once.
 - `PlaybackService` leaves focus, ducking and unplugged headphones to `AudioFocus` (it sees the player only as `FocusedPlayer`, see
