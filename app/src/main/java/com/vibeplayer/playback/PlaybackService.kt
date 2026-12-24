@@ -18,13 +18,11 @@ import com.vibeplayer.data.media.VideoFileActions
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.db.FolderSettings
-import com.vibeplayer.data.db.WatchProgress
 import com.vibeplayer.data.prefs.AppSettings
 import com.vibeplayer.data.prefs.AppSettingsRepository
 import com.vibeplayer.data.prefs.PlaybackModeOption
 import com.vibeplayer.data.prefs.RendererOption
 import com.vibeplayer.data.prefs.ShaderPresetOption
-import com.vibeplayer.data.prefs.SubtitlePreferenceMode
 import com.vibeplayer.data.subs.SubtitleFiles
 import com.vibeplayer.net.NetPlaylist
 import com.vibeplayer.net.NetRepository
@@ -32,9 +30,6 @@ import com.vibeplayer.net.TvCast
 import com.vibeplayer.net.SignIns
 import com.vibeplayer.player.Chapters
 import com.vibeplayer.player.ClipInfo
-import com.vibeplayer.player.FileTrackChoice
-import com.vibeplayer.player.FolderTrackChoice
-import com.vibeplayer.player.LanguagePreferences
 import com.vibeplayer.player.Log
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.NetOptions
@@ -44,7 +39,6 @@ import com.vibeplayer.player.PerfLog
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.ShaderPreset
 import com.vibeplayer.player.PlayerState
-import com.vibeplayer.player.SubtitleMode
 import com.vibeplayer.player.SyncDelay
 import com.vibeplayer.player.TrackSelector
 import com.vibeplayer.player.VulkanFailureScope
@@ -1154,86 +1148,27 @@ class PlaybackService : Service() {
             deviceDeferred.await()
             if (generation != loadGeneration || currentVideoPath != path) return@launch
 
-            var resumedAt = 0L
-            // P23: it may have been watched further on another device.
-            val serverWatch = NetPlaylist.item(identityKey ?: path)?.entry?.watch
-            val startPositionMs = if (netHints?.live == true) {
-                0L // a live stream has no position to resume
-            } else if (startPositionOverride != null) {
-                Log.i("VP", "Resume: override starting from $startPositionOverride ms")
-                startPositionOverride
-            } else if (startFromBeginning) {
-                0L
-            } else if (fileSettings != null || serverWatch != null) {
-                val newer = serverWatch?.takeIf { it.at > (fileSettings?.lastPlayedAt ?: 0L) }
-                val dur = newer?.durationMs ?: fileSettings?.durationMs ?: 0L
-                val pos = newer?.positionMs ?: fileSettings?.positionMs ?: 0L
-                if (WatchProgress.isWatched(pos, dur)) {
-                    Log.i("VP", "Resume: pos $pos ms is in last 5% of duration $dur ms -> restarting from 0")
-                    0L
-                } else if (pos > 0L) {
-                    Log.i("VP", "Resume: resuming from $pos ms for key $key")
-                    resumedAt = pos
-                    pos
-                } else {
-                    0L
-                }
-            } else {
-                0L
-            }
-
-            val fileChoice = fileSettings?.let {
-                FileTrackChoice(
-                    audioTrackId = it.audioTrackId,
-                    audioTrackTitle = it.audioTrackTitle,
-                    audioTrackLang = it.audioTrackLang,
-                    audioEnabled = it.audioEnabled,
-                    subTrackId = it.subTrackId,
-                    subTrackTitle = it.subTrackTitle,
-                    subTrackLang = it.subTrackLang,
-                    subEnabled = it.subEnabled
-                )
-            }
-
-            val folderChoice = folderSettings?.let {
-                FolderTrackChoice(
-                    audioLang = it.audioLang,
-                    audioTitle = it.audioTitle,
-                    subLang = it.subLang,
-                    subTitle = it.subTitle,
-                    subKind = it.subKind,
-                    subEnabled = it.subEnabled
-                )
-            }
-
-            val subMode = when (appSettings.subtitleMode) {
-                SubtitlePreferenceMode.FORCED_ONLY -> SubtitleMode.FORCED_ONLY
-                SubtitlePreferenceMode.FULL -> SubtitleMode.FULL
-                SubtitlePreferenceMode.OFF -> SubtitleMode.OFF
-            }
-
-            val preferences = LanguagePreferences(
-                preferredAudioLanguages = appSettings.preferredAudioLanguages,
-                preferredSubtitleLanguages = appSettings.preferredSubtitleLanguages,
-                subtitleMode = subMode
+            val start = OpenPlan.start(
+                file = fileSettings,
+                server = NetPlaylist.item(identityKey ?: path)?.entry?.watch,
+                live = netHints?.live == true,
+                override = startPositionOverride,
+                fromBeginning = startFromBeginning
             )
+            start.why?.let { Log.i("VP", "Resume: $it, key $key") }
 
+            val fileChoice = fileSettings?.let(OpenPlan::tracks)
             playerEngine.setPendingTrackSelection(
                 fileChoice = fileChoice,
-                folderChoice = folderChoice,
-                preferences = preferences
+                folderChoice = folderSettings?.let(OpenPlan::tracks),
+                preferences = OpenPlan.languages(appSettings)
             )
 
-            val audioTrackId = fileChoice?.audioTrackId
             val audioEnabled = fileChoice?.audioEnabled ?: true
-            val subTrackId = fileChoice?.subTrackId
             val subEnabled = fileChoice?.subEnabled ?: true
-            // A file's own speed wins; a file left at 1x takes the folder's (show's) speed (P12-04).
-            val fileSpeed = fileSettings?.speed?.toDouble()?.takeIf { it != 1.0 }
             val showSettings = showFolderDeferred.await() ?: folderSettings
-            val folderSpeed = showSettings?.speed?.toDouble()
-            val speed = fileSpeed ?: folderSpeed ?: 1.0
-            if (fileSpeed == null && folderSpeed != null) Log.i("VP", "Speed $folderSpeed from folder $resolvedFolderKey")
+            val folderSpeed = OpenPlan.folderSpeed(fileSettings, showSettings)
+            if (folderSpeed != null) Log.i("VP", "Speed $folderSpeed from folder $resolvedFolderKey")
             // Only a real folder (not a content:// open from another app) gets the Whole folder settings.
             _folderShow.value = FolderShow(showFolderKey.takeIf { it.startsWith("/") }, showSettings?.speed, showSettings?.autoSkipChapters)
             applyAutoSkip()
@@ -1323,13 +1258,13 @@ class PlaybackService : Service() {
             thermalManager.onFileChanged(path)
             playerEngine.load(
                 path = path,
-                startPositionMs = startPositionMs,
+                startPositionMs = start.positionMs,
                 paused = paused || PlaybackLifecyclePolicy.opensPaused(playersShown, appSettings.backgroundAudio),
-                audioTrackId = if (audioEnabled) audioTrackId else null,
+                audioTrackId = if (audioEnabled) fileChoice?.audioTrackId else null,
                 audioEnabled = audioEnabled,
-                subTrackId = if (subEnabled) subTrackId else null,
+                subTrackId = if (subEnabled) fileChoice?.subTrackId else null,
                 subEnabled = subEnabled,
-                speed = speed,
+                speed = folderSpeed ?: fileSettings?.speed?.toDouble() ?: 1.0,
                 aspect = aspect,
                 subDelayMs = subDelayMs,
                 audioDelayMs = audioDelayMs,
@@ -1358,8 +1293,8 @@ class PlaybackService : Service() {
             currentKey = key
             _currentKeyFlow.value = key
             if (netHints?.live == true) liveKeys += key
-            if (resumedAt > 0L) {
-                _resumedFrom.value = ResumeInfo(path = path, positionMs = resumedAt, generation = generation)
+            if (start.resumed) {
+                _resumedFrom.value = ResumeInfo(path = path, positionMs = start.positionMs, generation = generation)
                 // Gone for good after its time, so a recreated activity (rotation) does not show it again.
                 resumeChipJob = serviceScope.launch {
                     delay(RESUME_CHIP_MS)

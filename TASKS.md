@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P57-01 Backup while playing** — *Accept*: with a video in the mini player, Settings > Library > Back up; restore that file: history, bookmarks and settings
+are back. Also open a half-watched video and one from a folder with its own speed: place, speed and tracks as before (`OpenPlan` came out of `openVideo`).
+
 **P56-01 The chosen subtitle stays** — *Accept*: choose the second of two saved subtitles, put another file before them (its name sorts first), open the video
 again: the chosen one shows.
 

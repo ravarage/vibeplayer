@@ -501,6 +501,7 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
   `TrackControl` (P29, P32, P33) and `ExternalSubtitles` (P47). They see mpv only as `Mpv`, on
   the command thread and only while there is a handle, so they are tested with a fake (`EnginePartsTest`). Its `init` is the last thing in
   the class: the command thread uses all fields at once.
+- `OpenPlan` holds what `openVideo` decides from the stored rows: start, speed, tracks (P57).
 - `PlaybackService` leaves focus, ducking and unplugged headphones to `AudioFocus` (it sees the player only as `FocusedPlayer`, see
   `AudioFocusTest`), the notification to `PlaybackNotification`, and the "Up next" countdown
   and the sleep timer to `NextAndSleep` (P31, P32). `PlayPauseTurns` tells it when playing starts or stops (from "paused", so the first

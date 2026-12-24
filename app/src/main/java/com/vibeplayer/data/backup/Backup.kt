@@ -41,25 +41,45 @@ object Backup {
     /** Writes the backup; returns the number of files in it. */
     fun export(context: Context, out: OutputStream, appVersion: String): Int {
         val db = AppDatabase.getInstance(context)
-        // Everything in the WAL goes into the main file first, so the copy is complete.
-        db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() }
+        val dbCopy = copyDatabase(db, context.getDatabasePath(DB_NAME), File(context.cacheDir, "backup.db"))
         var count = 0
-        ZipOutputStream(out).use { zip ->
-            val files = listOf(DB_ENTRY to context.getDatabasePath(DB_NAME)) +
-                DATASTORE_FILES.map { it to File(context.filesDir, "datastore/$it") }
-            for ((entry, file) in files) {
-                if (!file.isFile) continue
-                zip.putNextEntry(ZipEntry(entry))
-                file.inputStream().use { it.copyTo(zip) }
+        try {
+            ZipOutputStream(out).use { zip ->
+                val files = listOf(DB_ENTRY to dbCopy) +
+                    DATASTORE_FILES.map { it to File(context.filesDir, "datastore/$it") }
+                for ((entry, file) in files) {
+                    if (!file.isFile) continue
+                    zip.putNextEntry(ZipEntry(entry))
+                    file.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                    count++
+                }
+                zip.putNextEntry(ZipEntry(INFO_ENTRY))
+                zip.write("Vibe Player $appVersion backup, database version ${db.openHelper.readableDatabase.version}\n".toByteArray())
                 zip.closeEntry()
-                count++
             }
-            zip.putNextEntry(ZipEntry(INFO_ENTRY))
-            zip.write("Vibe Player $appVersion backup, database version ${db.openHelper.readableDatabase.version}\n".toByteArray())
-            zip.closeEntry()
+        } finally {
+            dbCopy.delete()
         }
         Log.i("VP", "Backup written: $count files")
         return count
+    }
+
+    /**
+     * A copy that nothing writes into meanwhile: a playing video saves its place every few seconds, and SQLite may then move its
+     * journal into the file at any time. [target] is on the phone: the backup itself may go to a slow cloud folder.
+     */
+    private fun copyDatabase(db: AppDatabase, file: File, target: File): File {
+        val sql = db.openHelper.writableDatabase
+        // Everything in the WAL goes into the main file first, so the copy is complete.
+        val busy = sql.query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() && it.getInt(0) != 0 }
+        if (busy) throw IOException("the history is in use, try again")
+        sql.beginTransactionNonExclusive() // nobody else writes until its end
+        try {
+            return file.copyTo(target, overwrite = true)
+        } finally {
+            sql.endTransaction()
+        }
     }
 
     /** What a backup zip holds, unpacked into [dir]; null with the reason when it cannot be restored. */
