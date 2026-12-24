@@ -14,11 +14,11 @@ import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.db.Bookmark
 import com.vibeplayer.data.prefs.AppSettings
 import com.vibeplayer.data.prefs.AppSettingsRepository
-import com.vibeplayer.data.prefs.RendererOption
 import com.vibeplayer.data.prefs.ShaderPresetOption
 import com.vibeplayer.net.Dlna
 import com.vibeplayer.playback.FolderShow
 import com.vibeplayer.playback.ForegroundStartPolicy
+import com.vibeplayer.playback.OpenPlan
 import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.playback.PlaybackService
 import com.vibeplayer.playback.ResumeInfo
@@ -313,11 +313,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         // IO: settings, gpu-api list and the Vulkan driver cache. The user's renderer setting
         // (e.g. OpenGL ES) and remembered per-format Vulkan failures must hold for the toggle too.
         viewModelScope.launch(Dispatchers.IO) {
-            val setting = when (appSettingsRepository.appSettingsFlow.first().renderer) {
-                RendererOption.AUTO -> RendererSetting.AUTO
-                RendererOption.VULKAN -> RendererSetting.VULKAN
-                RendererOption.OPENGL -> RendererSetting.GLES
-            }
+            val setting = OpenPlan.renderer(appSettingsRepository.appSettingsFlow.first())
             val libMpvHasVulkan = engine.availableGpuApis.ifEmpty { PlayerEngine.getGpuApiChoices() }
                 .any { it.equals("vulkan", ignoreCase = true) }
             val vulkanAvailable = VulkanDriverCache.isVulkanAvailable(

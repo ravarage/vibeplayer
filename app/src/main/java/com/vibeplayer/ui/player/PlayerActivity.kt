@@ -534,7 +534,7 @@ class PlayerActivity : ComponentActivity() {
                                 isLocked = isLocked,
                                 gesturesEnabled = gesturesEnabled,
                                 skipSeconds = skipSeconds,
-                                initialBrightness = initialBrightness(),
+                                currentBrightness = { ScreenBrightness.current(this@PlayerActivity) },
                                 onBrightnessChanged = { b ->
                                     val lp = window.attributes
                                     lp.screenBrightness = b
@@ -746,10 +746,6 @@ class PlayerActivity : ComponentActivity() {
         insetsController.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         insetsController.hide(WindowInsetsCompat.Type.systemBars())
-    }
-
-    private fun initialBrightness(): Float = window.attributes.screenBrightness.let {
-        if (it < 0f) 0.5f else it
     }
 
     override fun onNewIntent(intent: Intent) {

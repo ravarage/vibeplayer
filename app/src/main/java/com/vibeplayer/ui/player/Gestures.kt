@@ -78,7 +78,8 @@ fun GestureLayer(
     isLocked: Boolean = false,
     gesturesEnabled: Boolean = true,
     skipSeconds: Int = 10,
-    initialBrightness: Float = 0.5f,
+    /** The screen's brightness as it is now, read when a swipe starts. */
+    currentBrightness: () -> Float = { 0.5f },
     onBrightnessChanged: (Float) -> Unit = {},
     volumeFlow: StateFlow<Int> = MutableStateFlow(0),
     maxVolume: Int = 20,
@@ -125,8 +126,8 @@ fun GestureLayer(
         zoomState.collect { if (it == 0.0) zoomArea.set(ZoomArea()) } // a new file: its first pinch starts in the middle
     }
 
-    var brightnessLevel by remember { mutableFloatStateOf(initialBrightness) }
-    LaunchedEffect(initialBrightness) { brightnessLevel = initialBrightness }
+    var brightnessLevel by remember { mutableFloatStateOf(0.5f) }
+    val latestBrightness by rememberUpdatedState(currentBrightness)
     var showBrightnessIndicator by remember { mutableStateOf(false) }
     var hideIndicatorJob by remember { mutableStateOf<Job?>(null) }
 
@@ -311,6 +312,7 @@ fun GestureLayer(
                             } else {
                                 if (isLeftZone) {
                                     lockedGesture = GestureType.LEFT_VERTICAL
+                                    brightnessLevel = latestBrightness()
                                     Log.i("VP", "Gesture detected: LEFT_VERTICAL")
                                 } else {
                                     lockedGesture = GestureType.RIGHT_VERTICAL

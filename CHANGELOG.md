@@ -74,6 +74,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 - **Opening a video**: its format is read once instead of twice (P71).
 - **Seek bar**: a video that ended while the finger was still on the bar made the next one start from 0:00 instead of its saved position (phone and Linux app).
+- **Brightness swipe**: starts from the brightness the screen has. It started from 50 %, so the first swipe in a dark room lit the screen up.
+- **Speed slider**: a late answer of the player could move it back while the finger was on it, and the older speed was saved for the video.
+- **Linux app, panels**: a bookmark is where the video is when Here is tapped, not where it was when the panel opened; "Reset" for the picture shows as soon as something is changed.
 - **More time to tap**: the controls, the unlock button and the skip button stay as long as set in Android's Accessibility, "Time to take action".
 - **SFTP library** JSch 2.28.9 to 2.28.10 (P70).
 

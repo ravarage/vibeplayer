@@ -308,6 +308,15 @@ if half != "library":
     for kind in ("subtitles", "audio", "speed", "sync", "chapters", "bookmarks", "queue", "equalizer", "style", "more"):
         view.open_panel(kind)
         shot(f"panel_{kind}")
+    view.open_panel("bookmarks")
+    opened = player.position
+    player.seek_to(opened + 5)
+    wait("five seconds on", lambda: player.position > opened + 4)
+    view.panel.head.get_first_child().emit("clicked")
+    wait("a bookmark is where the video is now", lambda: any(at > opened + 3 for at in store.marks(first)))
+    for at in list(store.marks(first)):
+        store.toggle_bookmark(first, at)
+    player.seek_to(opened)
     view.close_panel()
     player.mpv.pause = False
     # On a TV and back

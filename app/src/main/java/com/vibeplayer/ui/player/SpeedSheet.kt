@@ -13,7 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,7 +38,9 @@ fun SpeedSheet(
 ) {
     TrackRecomposition("SpeedSheet")
     val presets = listOf(0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0)
-    var sliderSpeed by remember(currentSpeed) { mutableFloatStateOf(currentSpeed.toFloat()) }
+    // Where the finger is: mpv answers late, and an old answer must not move the slider or be what is saved.
+    var dragged by remember { mutableStateOf<Float?>(null) }
+    val sliderSpeed = dragged ?: currentSpeed.toFloat()
 
     fun step(delta: Double) {
         val next = (((currentSpeed + delta) * 100).roundToInt() / 100.0).coerceIn(0.25, 4.0)
@@ -69,10 +71,13 @@ fun SpeedSheet(
                     spoken = "Speed",
                     onValueChange = { newFloat ->
                         val speed = ((newFloat * 20).roundToInt() / 20.0).coerceIn(0.25, 4.0) // 0.05 steps
-                        sliderSpeed = speed.toFloat()
+                        dragged = speed.toFloat()
                         onSpeedChanged(speed)
                     },
-                    onValueChangeFinished = { onSpeedChangeFinished(sliderSpeed.toDouble()) },
+                    onValueChangeFinished = {
+                        dragged?.let { onSpeedChangeFinished((it * 100).roundToInt() / 100.0) }
+                        dragged = null
+                    },
                     valueRange = 0.25f..4.0f,
                     modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
                 )
