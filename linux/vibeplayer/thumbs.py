@@ -90,7 +90,11 @@ class Thumbs:
 
     def _make(self, key, video):
         info = {"duration": 0, "width": 0, "height": 0}
-        os.makedirs(self.folder, exist_ok=True)
+        try:
+            os.makedirs(self.folder, exist_ok=True)
+        except OSError as e:  # a full or read-only disk: no pictures, and tried again for the next one
+            print("thumbnails:", e)
+            return info
         if "/Images/Primary?" in video.path:
             self._fetch(video.path, os.path.join(self.folder, key + ".jpg"))
             return info
@@ -135,7 +139,10 @@ class Thumbs:
         except OSError:
             return
         for _, path in files[:max(0, len(files) - 2 * KEEP)]:
-            os.remove(path)
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
 
 def helper():

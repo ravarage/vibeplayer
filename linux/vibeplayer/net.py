@@ -58,7 +58,10 @@ class Entry:
 
 
 def is_link(text):
-    return "://" in text and text.split("://")[0].lower() in SCHEMES
+    try:
+        return "://" in text and urlsplit(text).scheme in SCHEMES
+    except ValueError:  # "http://[x"
+        return False
 
 
 class _Redirect(urllib.request.HTTPRedirectHandler):

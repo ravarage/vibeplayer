@@ -243,6 +243,8 @@ class Tracks(unittest.TestCase):
         self.assertEqual(self.pick(subtitle_mode="OFF"), (1, "no"))
         self.assertEqual(self.pick(audio_languages=["ja"], subtitle_languages=["de"]), (2, "no"))
         self.assertEqual(self.pick(audio_languages=["fr"], subtitle_languages=["de"]), (1, 3))
+        self.assertEqual(self.pick(audio_languages=["fr"], subtitle_languages=["de", "en"]), (1, 3))   # the user's order, not the file's
+        self.assertEqual(self.pick(audio_languages=["fr"], subtitle_languages=["ku", "en", "de"]), (1, 2))
 
     def test_choices_win(self):
         self.assertEqual(self.pick({"aid": 2, "sid": 3}), (2, 3))
@@ -315,7 +317,8 @@ http://[x/live
 
     def test_only_network_links_open(self):
         self.assertTrue(net.is_link("https://a.example/x.mkv"))
-        for bad in ("file:///etc/passwd", "lavfi://testsrc", "/etc/passwd", "av://x11grab:0", "fd://0"):
+        self.assertTrue(net.is_link("RTSP://a.example/x"))
+        for bad in ("file:///etc/passwd", "lavfi://testsrc", "/etc/passwd", "av://x11grab:0", "fd://0", "http://[x/a.mkv"):
             self.assertFalse(net.is_link(bad), bad)
 
     def test_web_folder(self):

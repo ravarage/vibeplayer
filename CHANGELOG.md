@@ -80,6 +80,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
   Android. And a video closed while the window was hidden could leave the next one without a picture.
 - **Linux app, "Up next" (P45)**: going back with a key, a double tap or the lock screen stops the countdown, as on Android.
 - **Linux app, Jellyfin (P45)**: a video of a slow server, opened from the history, no longer replaces one you opened after it.
+- **Preferred subtitle languages (P45)**: with several, the first one you wrote wins when the video has it; before, the video's own order decided.
 - **Network lists (P45)**: on Apache servers videos with an apostrophe or "&" in the name were missing or did not open; a channel "News, World" was
   called "World"; DLNA servers that do not tell the total showed only 200 items; one bad address no longer hides a whole list (Linux app).
 - **Rename (P45)**: a new name with a dot in it, like "Dr. Who", keeps its .mkv; before, the video was lost from the library.

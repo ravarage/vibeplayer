@@ -72,14 +72,14 @@ def _subtitle(tracks, audio, file, show, settings):
     if not lang and title is not None and (t := _first(tracks, lambda t: title and not t.get("lang") and _title(t) == title, outside)):
         return t["id"]
 
-    def wanted(t):
-        return any(same_language(t.get("lang"), w) for w in settings["subtitle_languages"])
-    full = (lambda t: not is_signs(t) and wanted(t), wanted)
+    # The first language that has one, whatever the order of the tracks in the file.
+    wanted = [lambda t, w=w: same_language(t.get("lang"), w) for w in settings["subtitle_languages"]]
+    full = [lambda t, f=f: not is_signs(t) and f(t) for f in wanted] + wanted
     if audio and any(same_language(audio.get("lang"), w) for w in settings["audio_languages"]):
         if settings["subtitle_mode"] == "OFF":
             return "no"
         if settings["subtitle_mode"] == "FORCED_ONLY":
-            t = _first(tracks, lambda t: is_signs(t) and wanted(t), lambda t: is_signs(t) and same_language(t.get("lang"), audio.get("lang")))
+            t = _first(tracks, *(lambda t, f=f: is_signs(t) and f(t) for f in wanted), lambda t: is_signs(t) and same_language(t.get("lang"), audio.get("lang")))
         else:
             t = _first(tracks, *full, outside)
     else:
