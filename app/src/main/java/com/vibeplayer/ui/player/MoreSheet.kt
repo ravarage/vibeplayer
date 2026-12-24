@@ -119,7 +119,9 @@ fun MoreSheet(
     decoder: DecoderControls? = null,
     deinterlace: Boolean = false,
     onSetDeinterlace: ((Boolean) -> Unit)? = null,
-    onSaveFrame: (() -> Unit)? = null
+    onSaveFrame: (() -> Unit)? = null,
+    tvName: String? = null,
+    onOpenTv: (() -> Unit)? = null
 ) {
     TrackRecomposition("MoreSheet")
     // The countdown in the sleep row ticks once a second while the panel is open.
@@ -215,6 +217,21 @@ fun MoreSheet(
                     modifier = Modifier.semantics {
                         contentDescription = "save_frame"
                         testTag = "save_frame"
+                    }
+                )
+            }
+        }
+        if (onOpenTv != null) {
+            item {
+                TrackRow(
+                    title = "Play on a TV",
+                    subtitle = if (tvName != null) "Playing on $tvName" else "On a TV in your Wi-Fi (DLNA)",
+                    isSelected = tvName != null,
+                    onClick = onOpenTv,
+                    icon = R.drawable.ic_cell_tower,
+                    modifier = Modifier.semantics {
+                        contentDescription = "play_on_tv"
+                        testTag = "play_on_tv"
                     }
                 )
             }

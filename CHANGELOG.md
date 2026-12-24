@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Built in a cloud session without the phone; `tools/shower_check.sh` runs the device checks.
 
 ### Added
+- **Play on a TV (P36)**: More > Play on a TV finds the DLNA TVs and boxes in the Wi-Fi and plays the video there from the same place, with
+  pause, seeking and a notification. Continue here goes on from where the TV was. Works for files on the phone and for network sources;
+  the phone passes the file on, so no password reaches the TV. The TV must know the format. Also in the Linux app.
 - **Best settings for each phone (P15)**: the app reads the phone's video decoders and graphics chip, starts with what
   suits them, counts dropped frames and changes the setup for the next video when it stutters.
 - **AV1 in hardware** on phones that have a decoder for it.

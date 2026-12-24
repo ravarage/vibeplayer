@@ -94,17 +94,17 @@ class NetRepository(private val context: Context, private val connector: ((NetSo
         }
 
     /**
-     * DLNA media servers answering an SSDP search on the Wi-Fi within [timeoutMs]. Needs the multicast lock
+     * DLNA media servers, or TVs ([Dlna.MEDIA_RENDERER], [Dlna.AV_TRANSPORT]), answering an SSDP search on the Wi-Fi within [timeoutMs]. Needs the multicast lock
      * (CHANGE_WIFI_MULTICAST_STATE) and, on Android 17, the local network permission.
      */
-    fun discoverDlna(timeoutMs: Int = 3000): List<Dlna.Server> {
+    fun discoverDlna(device: String = Dlna.MEDIA_SERVER, service: String = Dlna.CONTENT_DIRECTORY, timeoutMs: Int = 3000): List<Dlna.Server> {
         val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
         val lock = wifi?.createMulticastLock("vibeplayer-ssdp")?.apply { setReferenceCounted(false); acquire() }
         val locations = LinkedHashSet<String>()
         try {
             DatagramSocket().use { socket ->
                 socket.soTimeout = 500
-                val req = Dlna.searchRequest().toByteArray()
+                val req = Dlna.searchRequest(device).toByteArray()
                 val group = InetAddress.getByName(Dlna.SSDP_HOST)
                 repeat(2) { socket.send(DatagramPacket(req, req.size, group, Dlna.SSDP_PORT)) }
                 val end = System.currentTimeMillis() + timeoutMs
@@ -125,7 +125,7 @@ class NetRepository(private val context: Context, private val connector: ((NetSo
         return locations.mapNotNull { loc ->
             try {
                 val reply = Http.request(loc)
-                if (reply.code in 200..299) Dlna.describe(reply.text, reply.finalUrl) else null
+                if (reply.code in 200..299) Dlna.describe(reply.text, reply.finalUrl, service) else null
             } catch (e: Exception) {
                 Log.i("VP-Net", "DLNA description $loc: ${e.message}")
                 null

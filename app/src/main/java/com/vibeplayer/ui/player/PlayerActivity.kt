@@ -560,6 +560,7 @@ class PlayerActivity : ComponentActivity() {
                                 onSetAudioDelay = { viewModel.setAudioDelay(it) },
                                 onToggleMode = { viewModel.togglePlaybackMode() },
                                 onSaveFrame = { saveFrame() },
+                                onPlayOnTv = { viewModel.playOnTv(it) },
                                 onSetDeinterlace = { viewModel.setDeinterlace(it) },
                                 onPanelOpen = { panelOpen = it },
                                 onSetDecoder = { viewModel.setDecoder(it) },

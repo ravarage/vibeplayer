@@ -40,7 +40,7 @@ Application id and base package: `com.vibeplayer`.
   data.prefs       DataStore settings
   data.subs        subtitle files: encodings, the ones next to a video
   data.backup      backup and restore
-  net              P13: SFTP, SMB, FTP, WebDAV, HTTP, DLNA, M3U, Jellyfin; NetFileProvider hands files to mpv
+  net              P13: SFTP, SMB, FTP, WebDAV, HTTP, DLNA, M3U, Jellyfin; NetFileProvider hands files to mpv; TvRemote, FileServer, TvCast: a DLNA TV
   playback         PlaybackService (P5), MediaSession, queue, format detection, device profile and tuning (P15)
   diagnostics, profiling   how the app ended, ProfilingManager triggers (debug builds)
 ```
@@ -410,6 +410,15 @@ _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `en
   report is not repeated. A mark removed on another device has no time there, so this phone's own note stays.
 - `NetPictures` puts posters and frames through the library's `ThumbnailCache`; failures are not kept on disk. Frames come from
   Android's retriever only, so a format it cannot read keeps its icon. Linux: `jellyfin.py`, `thumb.py`, passwords in the keyring (libsecret).
+
+## Playing on a TV (P36)
+`TvRemote` steers a DLNA MediaRenderer (AVTransport over SOAP), `FileServer` hands it the one open file over HTTP with byte ranges, `TvCast` runs
+both and follows the TV's position once a second; `TvService` (foreground, mediaPlayback) keeps that alive with the app closed. The file server
+listens only while a TV plays, only on the address towards the TV, and only answers for a path with 128 random bits. The file is read
+through `RandomReader`, so SFTP, SMB, FTP and signed-in web sources pass through the phone and no password leaves it. A stream without a size is
+fetched by the TV itself, and refused when its address or headers hold a sign-in. A TV can seek only once it plays, so the start position is sent
+then. `PlaybackService` does not stop itself meanwhile, so that it can save where the TV stopped. Linux: `tv.py`, the same rules; the window hides
+instead of closing while a TV plays.
 
 ## Data layer
 - **MediaStore** (`data.media`): query `MediaStore.Video.Media` (id, data path, bucket id/name,

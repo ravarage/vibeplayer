@@ -69,6 +69,7 @@ Everything new in 0.10.0 (marked **new**) has not run on a phone yet; other open
 **Library**
 - Folders and videos as covers or lists (**new**), thumbnails also for AV1 and 10-bit video, Continue Watching, watched and NEW marks
 - Search across all videos, hide folders, rename and delete; resume shortcut and Quick Settings tile (**new**)
+- **Play on a TV** in the same Wi-Fi (DLNA): the video goes on there, and back here from where the TV stopped
 - Network: links (http, https, HLS, DASH, RTSP, UDP and more), SFTP, SMB, FTP, WebDAV, web folders, DLNA servers and M3U / IPTV
   playlists; passwords are encrypted with the Android Keystore
 - Jellyfin with posters and the watched state both ways (**new**); network videos saved to the phone for offline watching (**new**)

@@ -9,12 +9,14 @@ import threading
 import time
 import unittest
 import unittest.mock
+from urllib.error import HTTPError
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../tools"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fake_jellyfin import FakeJellyfin  # noqa: E402
-from vibeplayer import downloads, hardware as hw, jellyfin, library, net, policy, sound, theme, tracks  # noqa: E402
+from fake_tv import FakeTv  # noqa: E402
+from vibeplayer import downloads, hardware as hw, jellyfin, library, net, policy, sound, theme, tracks, tv  # noqa: E402
 from vibeplayer.crashguard import CrashGuard  # noqa: E402
 from vibeplayer.policy import Sample  # noqa: E402
 from vibeplayer.store import DEFAULTS, Store  # noqa: E402
@@ -400,6 +402,17 @@ class SameAsAndroid(unittest.TestCase):
             value = DEFAULTS[ours]
             self.assertEqual(android[theirs], str(value).lower() if isinstance(value, bool) else str(value), theirs)
 
+    def test_tv_panel_words(self):
+        with open(os.path.join(ROOT, "app/src/main/java/com/vibeplayer/ui/player/TvSheet.kt")) as f:
+            android = f.read()
+        with open(os.path.join(ROOT, "linux/vibeplayer/panels.py")) as f:
+            linux = f.read()
+        for words in ("Play on a TV", "Tap to play there", "Continue here", "Search again", "Looking for TVs in your Wi-Fi",
+                      "No TV found. It must be on, in the same Wi-Fi, and support DLNA.",
+                      "The TV plays the file by itself, so it must know the format. Shaders and picture settings stay here."):
+            self.assertIn(f'"{words}"', android)
+            self.assertIn(f'"{words}"', linux)
+
     def test_setting_titles(self):
         """Every setting here has the name it has on Android, but for those only Linux needs."""
         android = "".join(read("app/src/main/java/com/vibeplayer/ui/" + f) for f in ("settings/SettingsScreen.kt", "player/MoreSheet.kt"))
@@ -481,6 +494,109 @@ class DownloadsTest(unittest.TestCase):
         self.assertEqual(downloads.file_name(net.Entry("S1.E2 Name", "", play="http://x/22.webm?a=1")), "S1.E2 Name.webm")
         self.assertEqual(downloads.file_name(net.Entry(".Name", "")), "Name.mp4")
 
+
+
+class TvTest(unittest.TestCase):
+    def setUp(self):
+        self.film = os.urandom(700_000)
+        handle, self.path = tempfile.mkstemp(suffix=".mkv")
+        os.write(handle, self.film)
+        os.close(handle)
+        self.ended = []
+        self.cast = tv.Cast(lambda: None, self.ended.append, poll=0.01)
+        self.addCleanup(os.remove, self.path)
+
+    def until(self, what):
+        end = time.monotonic() + 8
+        while not what():
+            self.assertLess(time.monotonic(), end, "took too long")
+            time.sleep(0.005)
+
+    def test_from_the_same_place_and_back(self):
+        with FakeTv() as fake:
+            found = net.describe(net.fetch(fake.place), fake.place, tv.TRANSPORT)
+            self.assertEqual(found, ("Living room", fake.control))
+            self.cast.play(*found, tv.Video(self.path, "Fish & <Chips>.mkv", 30))
+            self.until(lambda: self.cast.status.started and self.cast.status.position > 30)
+            self.assertEqual(fake.fetched, self.film)
+            self.assertEqual(fake.calls, ["open Fish & <Chips>.mkv", "play", "seek 0:00:30"])
+            self.assertEqual(self.cast.status.duration, 100)
+            self.cast.set_playing(False)
+            self.until(lambda: fake.state == "PAUSED_PLAYBACK")
+            self.cast.seek_to(500)
+            self.cast.set_playing(True)
+            self.until(lambda: fake.calls[-1] == "play" and "seek 0:01:40" in fake.calls or self.cast.status is None)
+            self.cast.stop()
+            self.cast.thread.join(5)
+            self.assertEqual(fake.calls[-1], "stop")
+            self.assertIsNone(self.cast.status)
+            self.assertIsNone(self.cast.error)
+            self.assertGreater(self.ended[0].position, 30)
+            with self.assertRaises(OSError):
+                net.fetch(fake.uri)
+
+    def test_the_end_a_refused_video_and_a_lost_file(self):
+        with FakeTv(seconds=8) as fake, FakeTv(plays=False) as poor:
+            self.cast.play("a", fake.control, tv.Video(self.path, "a"))
+            self.cast.thread.join(8)
+            self.assertEqual((self.cast.status, self.cast.error, len(self.ended)), (None, None, 1))
+            self.cast.play("b", poor.control, tv.Video(self.path, "a"))
+            self.cast.thread.join(8)
+            self.assertEqual(self.cast.error, "The TV cannot play this video")
+            self.cast.play("a", fake.control, tv.Video("/nowhere.mkv", "a"))
+            self.cast.thread.join(8)
+            self.assertEqual(self.cast.error, "No such file or directory")
+
+    def test_a_stream_goes_there_itself_but_never_a_sign_in(self):
+        class Live(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+
+            def log_message(self, *_):
+                pass
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Live)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        live = f"http://127.0.0.1:{server.server_port}/live"
+        with FakeTv(seconds=4) as fake:
+            self.cast.play("a", fake.control, tv.Video(live, "News"))
+            self.cast.thread.join(8)
+            self.assertEqual(fake.uri, live)
+            for secret in (tv.Video(live, "News", signed=True), tv.Video(live.replace("//", "//me:pw@"), "News")):
+                fake.uri = ""
+                self.cast.play("a", fake.control, secret)
+                self.cast.thread.join(8)
+                self.assertEqual(fake.uri, "")
+                self.assertTrue(self.cast.error)
+
+    def test_only_the_one_file_in_parts(self):
+        server = tv.FileServer("127.0.0.1", "Ä film.MKV", "video/x-matroska", lambda: tv.LocalFile(self.path))
+        self.addCleanup(server.close)
+
+        def get(url, method="GET", **headers):
+            try:
+                with net.open_url(url, headers=headers, method=method) as reply:
+                    return reply.status, reply.headers, reply.read()
+            except HTTPError as e:
+                e.close()
+                return e.code, e.headers, b""
+        status, headers, body = get(server.url, Range="bytes=100-299")
+        self.assertEqual((status, headers["Content-Range"], headers["Content-Type"], body), (206, "bytes 100-299/700000", "video/x-matroska", self.film[100:300]))
+        self.assertTrue(server.url.endswith("/video.mkv"))
+        self.assertEqual(get(server.url, Range="bytes=-10")[2], self.film[-10:])
+        self.assertEqual(get(server.url, Range="bytes=700000-")[0], 416)
+        self.assertEqual(get(server.url, "HEAD")[1]["Content-Length"], "700000")
+        self.assertEqual(get(server.url.rpartition("/")[0] + "/other.mkv")[0], 404)
+        self.assertEqual(get(server.url.replace("/video.mkv", "x/video.mkv"))[0], 404)
+
+    def test_ranges_and_clocks(self):
+        for header, part in ((None, None), ("bytes=0-1,5-6", None), ("bytes=0-", (0, 99)), ("bytes=5-1000", (5, 99)), ("bytes=-1000", (0, 99)), ("bytes=9-5", False)):
+            self.assertEqual(tv.byte_range(header, 100), part, header)
+        self.assertEqual(tv.clock(3723.9), "1:02:03")
+        self.assertEqual(tv.seconds("1:02:03.5"), 3723.5)
+        self.assertIsNone(tv.seconds("NOT_IMPLEMENTED"))
 
 
 class JellyfinTest(unittest.TestCase):

@@ -109,6 +109,7 @@ class Player(Gtk.GLArea):
 
     def open(self, path, start=0, agent="", referrer=""):
         self.path = path
+        self.source = agent, referrer
         self.case = None
         self._forced = None
         self.failure = None

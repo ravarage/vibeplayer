@@ -217,6 +217,22 @@ if half != "library":
         shot(f"panel_{kind}")
     view.close_panel()
     player.mpv.pause = False
+    # On a TV and back
+    from fake_tv import FakeTv
+    with FakeTv() as tv:
+        view.tvs = [("Living room TV", tv.control)]
+        view.open_panel("tv")
+        shot("panel_tv")
+        view.play_on_tv(*view.tvs[0])
+        wait("the TV plays from the same place", lambda: win.cast.status and win.cast.status.started and win.cast.status.position > 22)
+        wait("the TV got the whole file", lambda: len(tv.fetched) == os.path.getsize(first))
+        shot("panel_tv_playing")
+        win.cast.seek_to(5)
+        wait("the TV obeys", lambda: tv.calls[-1] == "seek 0:00:05" and player.paused)
+        win.cast.stop()
+        wait("it goes on here where the TV was", lambda: win.cast.status is None and 4 < player.position < 15)
+    view.close_panel()
+    player.mpv.pause = False
     view.choose_subtitle(2)
     wait("the other subtitle is on", lambda: player.selected("sub") == 2)
     player.seek_to(30)

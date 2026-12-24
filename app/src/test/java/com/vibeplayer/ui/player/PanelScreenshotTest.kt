@@ -168,6 +168,18 @@ open class PanelScreenshotTest {
         )
     }
 
+    private val tvs = listOf(com.vibeplayer.net.Dlna.Server("Living room TV", "", "http://a/1"), com.vibeplayer.net.Dlna.Server("Kodi (bedroom)", "", "http://b/1"))
+
+    @Test
+    @Config(qualifiers = "w393dp-h873dp-port-xxhdpi")
+    fun tvList() = shot("tv_list_port") { TvPanel(null, tvs, null, {}, {}, {}, {}, {}, {}) }
+
+    @Test
+    fun tvPlaying() = shot("tv_playing_land") {
+        val video = com.vibeplayer.net.TvCast.Video("/a.mkv", "The.Long.Show.S01E03.1080p.WEB-DL.mkv")
+        TvPanel(com.vibeplayer.net.TvCast.Status(tvs[0], video, 754_000L, 1_420_000L, playing = true, started = true), tvs, null, {}, {}, {}, {}, {}, {})
+    }
+
     @Test
     fun indicatorsLandscape() = shot("indicators_land") {
         Box(Modifier.fillMaxSize()) {

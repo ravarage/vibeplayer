@@ -138,6 +138,11 @@
             android:exported="false" />
 
         <service
+            android:name=".playback.TvService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
+
+        <service
             android:name=".playback.DownloadService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />

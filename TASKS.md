@@ -1047,3 +1047,7 @@ picture; with Software (default) nothing changed.
 (compare with OpenGL ES, 8-bit, 10-bit and HDR), and fewer dropped frames than copy-back in docs/BENCHMARK.md.
 
 **P35-02 Starts on Android 8** — *Accept*: `native/check_api.py` passes on both library sets; the player opens a file on Android 8 or 8.1.
+
+**P36-01 Play on a TV** — *Accept*: with a real DLNA TV, or Kodi with "Allow remote control via UPnP": More > Play on a TV finds it, an MP4 plays there from the
+same place, pause and seeking work from the panel and the notification, it goes on for 10 minutes with the screen off, and Continue here goes on from
+the TV's position. Also from an SFTP or Jellyfin source.

@@ -5,7 +5,7 @@ import time
 
 from gi.repository import Gdk, GLib, Gtk
 
-from . import jellyfin, library, net, policy, tracks
+from . import jellyfin, library, net, policy, tracks, tv
 from .library import clock, frame_name, title_of
 from .panels import Panel, times
 from .player import ASPECTS, Player
@@ -38,6 +38,10 @@ class PlayerView(Gtk.Overlay):
         self._shade_level = 1.0   # stands in for the backlight where there is none
         self._timers = {}
         self._inhibit = 0
+        self.tvs = None           # [(name, control address)] once looked for
+        self.tv_problem = None
+        self._finding = False
+        self.steering = False     # a finger is on the TV's seek bar
         self._next = None         # (path, at) while "Up next" counts down
         self._chapter = -1
         self._skipped = set()
@@ -602,6 +606,31 @@ class PlayerView(Gtk.Overlay):
         GLib.timeout_add(600, lambda: self.refresh_panel() and False)
         if way != policy.SOFTWARE:
             GLib.timeout_add_seconds(2, lambda: None if self.player.in_hardware else self.window.toast("This phone cannot decode this video in hardware"))
+
+    def find_tvs(self):
+        if self._finding:
+            return
+        self._finding = True
+
+        def done(found, error):
+            self._finding, self.tvs, self.tv_problem = False, found or [], error
+            if self.panel and self.panel.kind == "tv":
+                self.refresh_panel()
+        in_thread(tv.discover, done)
+
+    def play_on_tv(self, name, control):
+        p = self.player
+        if p.path:
+            p.mpv.pause = True
+            agent, referrer = p.source
+            self.window.cast.play(name, control, tv.Video(p.path, self.name, p.position if p.duration else 0.0, p.duration, agent, referrer, bool(jellyfin.headers_for(p.path))))
+
+    def continue_from_tv(self, status):
+        """The TV stopped: go on from there here, and remember it."""
+        if status.started and self.player.path == status.video.path:
+            self.player.seek_to(status.position)
+        if status.started and status.duration:
+            self.store.set_position(status.video.path, status.position, status.duration)
 
     def save_frame(self):
         p = self.player
