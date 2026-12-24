@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: 05028d2
+Last reviewed commit: 0327972
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -212,6 +212,9 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P48-03 | Unlock button hides | IN PROGRESS | CLAUDE-CLOUD | see git log (P48) | 2026-12-24, cloud: `LockedScreen.kt` split off `PlayerControls`, `LockedScreenTest`; devcheck `lock_unlock` touches the screen first. Next: on the phone. |
+| P48-02 | Swipes from the edge | IN PROGRESS | CLAUDE-CLOUD | see git log (P48) | 2026-12-24, cloud: 24 dp in `GestureLayer` and the Linux player, `SwipeSeekTest`, smoke test. Next: on the phone. |
+| P48-01 | Back while a server opens a video | IN PROGRESS | CLAUDE-CLOUD | see git log (P48) | 2026-12-24, cloud: `ShownVideo` closes what the screen does not take over, `ShownVideoTest`. Next: on the phone. |
 | P47-04 | Paused stays paused | IN PROGRESS | CLAUDE-CLOUD | see git log (P47) | 2026-12-24, cloud: `PlayerEngine.wantsPaused`; on the emulator a paused video stayed paused through a failed Vulkan start and a B-08 recovery, without asking for the sound. Next: on the phone. |
 | P47-03 | Subtitle files next to a network video | IN PROGRESS | CLAUDE-CLOUD | see git log (P47) | 2026-12-24, cloud: `ExternalSubtitles.kt` (split off `PlayerEngine`), `library.subtitles_beside`; tests `ExternalSubtitlesTest`, `SubtitleMatcherTest`, `TvCastTest`, Linux `Files` and the smoke test. On the emulator (web folder, two `.srt`): both offered, the chosen one kept through three reloads and chosen again on the next opening. Next: on the phone. |
 | P47-02 | Renamed video in the queue | IN PROGRESS | CLAUDE-CLOUD | see git log (P47) | 2026-12-24, cloud: `PlayQueue.renamed`, test `PlayQueueTest`. Next: on the phone. |

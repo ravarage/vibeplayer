@@ -8,7 +8,6 @@ import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.view.InputDevice
@@ -34,7 +33,6 @@ import com.vibeplayer.player.NativeLibs
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.NetOptions
 import com.vibeplayer.player.ShaderPreset
-import com.vibeplayer.player.quietly
 import com.vibeplayer.ui.theme.VibeTheme
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -135,8 +133,6 @@ class PlayerActivity : ComponentActivity() {
     private var panelOpen = false
     private var aspectIndicatorText by mutableStateOf("")
     private var aspectIndicatorTrigger by mutableStateOf(0L)
-    /** P7-02: content:// URI whose display name / fd are resolved on IO (see resolveContentOnIo). */
-    @Volatile private var pendingContentUri: Uri? = null
 
     /** P7-02: everything the first open needs from settings, computed on IO while the UI comes up. */
     private class Startup(val config: PlaybackConfig, val preset: ShaderPreset?)
@@ -507,10 +503,6 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
 
-            BackHandler(enabled = isLocked && !isInPip) {
-                Log.i("VP", "Back press ignored: screen is locked")
-            }
-
             BackHandler(enabled = showDebugOverlay && !isLocked && !isInPip) {
                 Log.i("VP", "Back press: dismiss debug overlay")
                 showDebugOverlay = false
@@ -798,7 +790,7 @@ class PlayerActivity : ComponentActivity() {
             playbackStarted = true
             openResolvedVideo()
         } else {
-            shown.waiting = false
+            shown.handedOver()
             // Same file (notification tap, re-launch): setup.resolve() without settings and format
             // never equals the engine's per-format config, so reconfigure only on explicit extras.
             if (hasConfigExtras(intent)) {
@@ -816,37 +808,28 @@ class PlayerActivity : ComponentActivity() {
         "fast_profile", "profile_fast", "profile", "probe_vo", "probe_renderer", "mpv_msg_level"
     ).any { intent.hasExtra(it) }
 
-    /** Main thread: a content URI is only kept in [pendingContentUri]; [resolveContentOnIo] fills in its title and fd path. */
+    /** Main thread: a content URI is only noted ([ShownVideo.opening]); [resolveContentOnIo] fills in its title and fd path. */
     private fun resolveVideoPath() {
-        shown.waiting = hasTarget(intent)
         currentIdentityKey = null
         currentFolderKey = null
-        pendingContentUri = null
         val extraPath = intent.getStringExtra("path")
         val dataUri = intent.data
         if (!extraPath.isNullOrEmpty()) {
-            shown.path = extraPath
-            shown.title = File(extraPath).name
+            shown.ask(extraPath, File(extraPath).name)
         } else if (dataUri != null) {
-            val scheme = dataUri.scheme
-            if (scheme == "file") {
-                val path = dataUri.path ?: dataUri.toString()
-                shown.path = path
-                shown.title = File(path).name
-            } else if (scheme == "content") {
-                shown.title = dataUri.lastPathSegment ?: "Video"
-                shown.path = dataUri.toString()
-                pendingContentUri = dataUri
-                currentIdentityKey = dataUri.toString()
-                currentFolderKey = dataUri.toString().substringBeforeLast('/', "")
-            } else {
-                shown.path = dataUri.toString()
-                shown.title = dataUri.lastPathSegment ?: "Video"
-                currentIdentityKey = dataUri.toString()
-            }
             // P13: the network browser passes the name it showed (a channel, a DLNA title).
-            intent.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() }?.let { shown.title = it }
+            val given = intent.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() }
+            if (dataUri.scheme == "file") {
+                val path = dataUri.path ?: dataUri.toString()
+                shown.ask(path, given ?: File(path).name)
+            } else {
+                val content = dataUri.takeIf { it.scheme == "content" }
+                shown.ask(dataUri.toString(), given ?: dataUri.lastPathSegment ?: "Video", content)
+                currentIdentityKey = dataUri.toString()
+                if (content != null) currentFolderKey = dataUri.toString().substringBeforeLast('/', "")
+            }
         } else {
+            shown.drop()
             // Launched without a target (notification tap after the player was closed with background
             // audio on): show the file the service is playing.
             PlaybackService.currentInstance?.let { s ->
@@ -859,19 +842,10 @@ class PlayerActivity : ComponentActivity() {
 
     /** IO: display name and file descriptor of a content:// target (see resolveVideoPath). */
     private fun resolveContentOnIo() {
-        val uri = pendingContentUri
+        val uri = shown.opening
         if (uri != null) {
-            val title = queryDisplayName(uri)
-            val path = resolveContentUri(uri)
-            // A new intent (onNewIntent -> resolveVideoPath) may have replaced the target meanwhile.
-            if (pendingContentUri == uri) {
-                shown.title = title
-                shown.path = path
-                pendingContentUri = null
-            } else {
-                path.removePrefix("fdclose://").takeIf { path.startsWith("fdclose://") }?.toIntOrNull()
-                    ?.let { quietly { ParcelFileDescriptor.adoptFd(it).close() } }
-            }
+            // A new intent may replace the target meanwhile, or the screen go.
+            shown.opened(uri, queryDisplayName(uri), resolveContentUri(uri))
         } else if (!shown.path.startsWith("fdclose://")) {
             val file = File(shown.path)
             Log.i("VP", "File access: path=${shown.path} exists=${file.exists()} canRead=${file.canRead()} size=${file.length()}")
@@ -889,15 +863,16 @@ class PlayerActivity : ComponentActivity() {
                     computeStartup(viewModel.appSettingsRepository.appSettingsFlow.first())
                 }
             if (useStartup) contentDeferred?.await()
-            else if (pendingContentUri != null) withContext(Dispatchers.IO) { resolveContentOnIo() }
+            else if (shown.opening != null) withContext(Dispatchers.IO) { resolveContentOnIo() }
             val debugStartMs = if (intent.hasExtra("start_ms")) {
                 intent.getLongExtra("start_ms", -1L).takeIf { it >= 0 }
                     ?: intent.getIntExtra("start_ms", -1).toLong().takeIf { it >= 0 }
                     ?: intent.getStringExtra("start_ms")?.toLongOrNull()?.takeIf { it >= 0 }
             } else null
-            shown.waiting = false
+            val path = shown.path
+            shown.handedOver()
             viewModel.openVideo(
-                path = shown.path,
+                path = path,
                 identityKey = currentIdentityKey,
                 folderKey = currentFolderKey,
                 title = shown.title,
@@ -1216,6 +1191,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        shown.drop()
         applyHdrWindowMode(false)
         Log.i("VP", "PlayerActivity onDestroy")
         ThumbnailPause.setPaused(false)

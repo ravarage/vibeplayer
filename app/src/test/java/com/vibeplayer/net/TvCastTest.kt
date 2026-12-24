@@ -216,6 +216,18 @@ class TvCastTest {
     }
 
     @Test
+    fun `a TV that leaves connections open loses the oldest`() {
+        val server = FileServer(InetAddress.getLoopbackAddress(), "film.mkv", "video/x-matroska") { bytes() }.closing()
+        val url = URL(server.url)
+        val left = List(8) { java.net.Socket(url.host, url.port).apply { soTimeout = 5_000 }.closing() }
+        repeat(2) { assertEquals(-1, runCatching { left[it].getInputStream().read() }.getOrDefault(-1)) }
+        left.drop(2).forEach {
+            it.getOutputStream().write("HEAD ${url.path} HTTP/1.1\r\n\r\n".toByteArray())
+            assertEquals("HTTP/1.1 200 OK", it.getInputStream().bufferedReader().readLine())
+        }
+    }
+
+    @Test
     fun `only the one file, in parts`() {
         val server = FileServer(InetAddress.getLoopbackAddress(), "Ä film.MKV", "video/x-matroska") { bytes() }.closing()
         fun get(url: String, range: String? = null, method: String = "GET") = (URL(url).openConnection() as HttpURLConnection).apply {

@@ -319,8 +319,17 @@ if half != "library":
     view._held(type("G", (), {"set_state": lambda *_: None}), width - 20, 300)
     wait("holding plays faster", lambda: player.speed == store["hold_speed"])
     view._released()
-    wait("letting go plays at the old speed", lambda: player.speed == 1.0)
+    wait("letting go plays at the old speed", lambda: player.speed == 1.0 and view._normal_speed is None)
     fingers = type("G", (), {"set_state": lambda *_: None, "get_bounding_box_center": lambda *_: (True, view.size[0] * 0.75, view.size[1] / 2)})()
+    before = player.mpv.volume
+    for x, y, moved in ((width - 100, 5, False), (width - 100, 250, True)):  # from the edge: the system's own swipe
+        view._drag = {"x": x, "y": y, "kind": None}
+        view._dragged(fingers, 0, 60)
+        view._drag_ended()
+        if (player.mpv.volume != before) != moved:
+            raise SystemExit(f"FAILED: a swipe from {x},{y} set the volume to {player.mpv.volume}")
+    player.mpv.volume = before
+    print("ok a swipe from the edge changes nothing")
     view._zoom = (*player.zoom, fingers.get_bounding_box_center()[1:])
     view._zoomed(fingers, 2)
     wait("a pinch enlarges what is between the fingers", lambda: player.zoom[0] == 1 and -0.26 < player.zoom[1] < -0.05 and view.zoom_button.get_visible())
@@ -394,6 +403,12 @@ if half != "library":
     player.seek_to(57)
     player.mpv.pause = False
     wait("and once more", lambda: view.next_card.get_visible(), 20)
+    player.mpv.video_zoom = 1
+    view.shrink()
+    small = view.next_card.get_visible() or view.zoom_button.get_visible()
+    view.expand()
+    wait("made large again it shows what is next and the zoom", lambda: not small and view.next_card.get_visible() and view.zoom_button.get_visible())
+    view._reset_zoom()
     player.seek_by(-6)
     wait("a key that goes back stops the countdown", lambda: view._next is None and not view.next_card.get_visible())
     view._skippable = "ending"

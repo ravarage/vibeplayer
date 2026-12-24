@@ -1123,6 +1123,13 @@ player it stands paused. With the player open, open another video from a file ma
 **P46-01 Pinch around the fingers** — *Accept*: pinch on a face near the edge: it stays between the fingers, also while both move; no black gap at an
 edge of an enlarged picture. The same with "Straight to the screen".
 
+**P48-01 Back while a server opens a video** — *Accept*: open a video on a slow SFTP or SMB server and press Back at once, a few times: the next one opens as fast as ever.
+
+**P48-02 Swipes from the edge** — *Accept*: while a video plays, pull the notifications down from the top and go Back from both sides: brightness, volume and
+the place in the video stay. A swipe that begins further in works as before.
+
+**P48-03 Unlock button hides** — *Accept*: lock the screen: the button is gone after 3 seconds, a touch or Back shows it, and it unlocks.
+
 **P47-01 Live channels and the seek bar** — *Accept*: on a live channel, touch the seek bar and press "previous" in the notification: it plays on.
 
 **P47-03 Subtitle files next to a network video** — *Accept*: open a video from a WebDAV or web folder with two `.srt` files beside it and choose one. Change the
