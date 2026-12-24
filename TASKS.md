@@ -1131,6 +1131,11 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P70-01 Files from other apps and SFTP** — *Accept*: open a video from a file manager or a chat app: its real name shows and it plays; add a subtitle file with the picker: its name shows.
+An SFTP video plays, seeks, and goes on after Wi-Fi was off for a moment.
+
+**P70-02 A slow engine that was replaced** — *Accept*: `tools/stall_test.sh` passes; in a log with "abandoning the stuck handle", the video is loaded once by the new handle and plays, also from a file manager.
+
 **P69-01 The moment after a change of video** — *Accept*: next, next, back within a second or two, then Home: every video resumes where it was (or at its start), its own tracks and
 chapters show, subtitle files beside it load once.
 

@@ -10,8 +10,8 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
-import android.provider.OpenableColumns
 import androidx.media3.common.util.UnstableApi
+import com.vibeplayer.data.media.ContentFile
 import com.vibeplayer.ui.normalizeMediaPath
 import com.vibeplayer.data.media.VideoFileActions
 import com.vibeplayer.data.db.AppDatabase
@@ -953,35 +953,8 @@ class PlaybackService : Service() {
     }
 
     /** IO only. A fresh `fdclose://N` for a content:// [identity], or null (grant gone, file deleted). */
-    private fun reopenContentUri(identity: String): String? {
-        if (!identity.startsWith("content://")) return null
-        return try {
-            contentResolver.openFileDescriptor(Uri.parse(identity), "r")?.let { pfd ->
-                "fdclose://${pfd.detachFd()}"
-            }
-        } catch (e: Exception) {
-            // SecurityException when the URI grant ended with the activity, FileNotFoundException.
-            Log.w("VP", "Reopening $identity failed: ${e.message}")
-            null
-        }
-    }
-
-    private fun queryDisplayName(uri: Uri): String {
-        try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (idx != -1) {
-                        val name = cursor.getString(idx)
-                        if (!name.isNullOrEmpty()) return name
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            Log.w("VP", "Failed to query displayName in PlaybackService: ${e.message}")
-        }
-        return uri.lastPathSegment ?: "Video"
-    }
+    private fun reopenContentUri(identity: String): String? =
+        if (identity.startsWith("content://")) ContentFile.openForMpv(contentResolver, Uri.parse(identity)) else null
 
     fun computeKey(path: String, sizeBytes: Long = 0L): String {
         val normalized = SignIns.without(com.vibeplayer.ui.normalizeMediaPath(path))
@@ -1039,8 +1012,8 @@ class PlaybackService : Service() {
         _currentPath.value = path
         val resolvedTitle = title ?: when {
             path.startsWith("/") -> File(path).name
-            identityKey?.startsWith("content://") == true -> queryDisplayName(Uri.parse(identityKey))
-            path.startsWith("content://") -> queryDisplayName(Uri.parse(path))
+            identityKey?.startsWith("content://") == true -> ContentFile.name(contentResolver, Uri.parse(identityKey))
+            path.startsWith("content://") -> ContentFile.name(contentResolver, Uri.parse(path))
             else -> identityKey ?: "Video"
         }
         _currentVideoTitle.value = resolvedTitle
@@ -1283,7 +1256,7 @@ class PlaybackService : Service() {
     fun loadSubtitleFile(uri: Uri) {
         serviceScope.launch(Dispatchers.IO) {
             val key = currentKey ?: return@launch
-            val displayName = queryDisplayName(uri)
+            val displayName = ContentFile.name(contentResolver, uri)
             // A UTF-8 file goes to mpv as fdclose://<fd>; any other encoding as a converted UTF-8 copy.
             val fdPath = subtitleFiles.openForMpv(uri, displayName) ?: return@launch
             if (key != currentKey) return@launch PlayerEngine.closeFdPath(fdPath) // another video by now

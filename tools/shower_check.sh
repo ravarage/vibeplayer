@@ -116,10 +116,10 @@ set -e
 
 say "Done"
 echo "== P12 results ($OUT/p12):"
-grep -E "^(p1[24]_[a-z_]+|settings_version|browser|no_fatal) +(PASS|FAIL|SKIP)" "$OUT/p12.log" || true
+grep -E "^[a-z0-9_]+ +(PASS|FAIL|SKIP)" "$OUT/p12.log" || true
 if [ "$NETWORK" = 1 ]; then
   echo "== Network results ($(grep -o '/tmp/vp_network_check/[0-9-]*/p13' "$OUT/network.log" | tail -1)):"
-  grep -E "^(p13_[a-z_]+|no_fatal) +(PASS|FAIL|SKIP)" "$OUT/network.log" || true
+  grep -E "^[a-z0-9_]+ +(PASS|FAIL|SKIP)" "$OUT/network.log" || true
 fi
 echo "Share these lines; for a failure also its trace.txt and logcat.txt from the check's folder."
 exit $((RC | NET_RC))

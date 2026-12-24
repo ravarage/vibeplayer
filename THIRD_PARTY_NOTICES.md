@@ -65,7 +65,7 @@ For the network sources, directly or through the libraries above:
 
 | Component | Version | Licence | Source |
 |---|---|---|---|
-| JSch (mwiede fork) | 2.28.9 | BSD-3-Clause, parts ISC | https://github.com/mwiede/jsch |
+| JSch (mwiede fork) | 2.28.10 | BSD-3-Clause, parts ISC | https://github.com/mwiede/jsch |
 | smbj | 0.15.0 | Apache-2.0 | https://github.com/hierynomus/smbj |
 | asn-one | 0.6.0 | Apache-2.0 | https://github.com/hierynomus/asn-one |
 | MBassador | 1.3.2 | MIT | https://github.com/bennidi/mbassador |

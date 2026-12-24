@@ -56,6 +56,26 @@ class CommandExecutorTest {
     }
 
     @Test(timeout = 5_000L)
+    fun aSlowTaskOnAnAbandonedExecutorCannotReachTheNewHandle() {
+        val old = CommandExecutor("VP-Command-old") { 0L }
+        val fresh = CommandExecutor("VP-Command-new") { 0L }
+        var current = old
+        var handle by CurrentHandle { current }
+        try {
+            handle = 1L
+            assertEquals(1L, old.submit<Long> { handle }.get())
+            current = fresh
+            handle = 2L
+            assertEquals(0L, old.submit<Long> { handle }.get())
+            assertEquals(2L, fresh.submit<Long> { handle }.get())
+            assertEquals("outside the command threads", 2L, handle)
+        } finally {
+            old.shutdownNow()
+            fresh.shutdownNow()
+        }
+    }
+
+    @Test(timeout = 5_000L)
     fun abandoningClosesTheDescriptorOfADroppedReopenTask() {
         val executor = CommandExecutor("VP-Command-stuck") { 0L }
         val blocker = CountDownLatch(1)

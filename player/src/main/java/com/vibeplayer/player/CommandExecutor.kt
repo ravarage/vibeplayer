@@ -7,6 +7,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import kotlin.reflect.KProperty
 
 /**
  * The engine's single command thread. Records since when the running task has been busy, so a
@@ -56,6 +57,24 @@ internal class CommandExecutor(
 
         /** The executor whose task is running on the calling thread, null on any other thread. */
         fun ofCurrentThread(): CommandExecutor? = owner.get()
+    }
+}
+
+/**
+ * The mpv handle in use, 0 when there is none. The thread of an abandoned executor reads 0 as well: a task that was only slow
+ * goes on there after the new handle took over, and would load its video or write its options into that one.
+ */
+internal class CurrentHandle(private val executor: () -> CommandExecutor) {
+    @Volatile private var value = 0L
+
+    operator fun getValue(owner: Any?, property: KProperty<*>): Long {
+        val handle = value // first: a new handle is there only after its executor
+        val own = CommandExecutor.ofCurrentThread()
+        return if (own != null && own !== executor()) 0L else handle
+    }
+
+    operator fun setValue(owner: Any?, property: KProperty<*>, handle: Long) {
+        value = handle
     }
 }
 

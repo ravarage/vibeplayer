@@ -31,19 +31,23 @@ def base_of(source):
     return source["host"].strip().rstrip("/").removesuffix("/web")
 
 
+def account(source):
+    return base_of(source), source.get("user") or ""
+
+
 def keep_password(source, password):
     """Slow: the keyring may ask to be unlocked."""
-    passwords.keep(base_of(source), source.get("user") or "", password)
+    passwords.keep(*account(source), password)
     _sessions.pop(base_of(source), None)
 
 
 def forget_password(source):
-    passwords.drop(base_of(source), source.get("user") or "")
+    passwords.drop(*account(source))
     _sessions.pop(base_of(source), None)
 
 
 def _password(source):
-    found = passwords.find(base_of(source), source.get("user") or "")
+    found = passwords.find(*account(source))
     if found is None:
         raise NeedsPassword("The password is needed")
     return found
