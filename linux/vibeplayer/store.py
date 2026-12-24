@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import shutil
 import tempfile
 import time
 
@@ -11,6 +12,7 @@ from .policy import Sample
 
 MAX_FILES = 1000
 WATCHED = 0.95
+OLD_S = 86400
 # Same names, choices and defaults as the Android app (AppSettings.kt).
 DEFAULTS = {
     "quality": False, "background_audio": False, "auto_next": True, "countdown": 5, "auto_skip": False,
@@ -45,16 +47,23 @@ class Store:
         self.path = path or state_path()
         self.load({})
         try:
-            with open(self.path, encoding="utf-8") as f:
-                self.load(_is(json.load(f), dict))
+            self._read(self.path)
         except FileNotFoundError:
             pass
         except (OSError, ValueError):
-            # Keep the unreadable file for a look instead of writing over it.
+            # Keep the unreadable file for a look instead of writing over it, and go on from the copy of an earlier day.
             try:
                 os.replace(self.path, self.path + ".bad")
             except OSError:
                 pass
+            try:
+                self._read(self.path + ".old")
+            except (OSError, ValueError):
+                pass
+
+    def _read(self, path):
+        with open(path, encoding="utf-8") as f:
+            self.load(_is(json.load(f), dict))
 
     def load(self, data):
         saved = _is(data.get("settings"), dict)
@@ -102,11 +111,27 @@ class Store:
             fd, tmp = tempfile.mkstemp(dir=folder)
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(self.dump(), f, ensure_ascii=False)
+            self._keep_copy(tmp)
             os.replace(tmp, self.path)
         except OSError as e:
             print(f"store: not saved: {e}")
             if tmp:
                 os.unlink(tmp)
+
+    def _keep_copy(self, new):
+        """Once a day a copy goes all the way to the disk: a phone that dies while saving can leave an empty file behind."""
+        old = self.path + ".old"
+        try:
+            if os.path.exists(old) and 0 <= time.time() - os.path.getmtime(old) < OLD_S:
+                return
+            shutil.copy(new, old + ".new")  # with its rights: for the user only
+            with open(old + ".new", "rb+") as f:
+                os.fsync(f.fileno())
+            os.replace(old + ".new", old)
+        except OSError as e:
+            print(f"store: no copy: {e}")
+            if os.path.exists(old + ".new"):
+                os.unlink(old + ".new")
 
     def restore(self, data):
         """Takes over a backup; ValueError when it is something else."""

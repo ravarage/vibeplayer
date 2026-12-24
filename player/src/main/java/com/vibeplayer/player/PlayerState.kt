@@ -108,4 +108,7 @@ data class PlayerState(
 ) {
     /** Open and without a length, as a TV channel is: there is no place in it to seek to. */
     val isLive: Boolean get() = tracks.isNotEmpty() && durationMs <= 0L
+
+    /** Open and nothing to hear: without its picture mpv says that such a video has ended. */
+    val isSilent: Boolean get() = tracks.isNotEmpty() && selectedAudioTrackId == null
 }

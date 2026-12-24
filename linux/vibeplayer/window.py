@@ -257,6 +257,7 @@ class Window(Adw.ApplicationWindow):
         videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or os.path.expanduser("~/Videos")
         self.downloads = Downloads(os.path.join(videos, FOLDER), lambda: idle(self._downloads_changed), lambda: idle(self.reload))
         self.cast = tv.Cast(lambda: idle(self._cast_changed), lambda status: idle(lambda: self.view.continue_from_tv(status)))
+        self._scan = None        # the scan that is running
         self._asked = None       # the newest video asked for
         self._awake = 0          # keeps the phone from sleeping while a video is being saved or a TV fetches one
         self.nav = Adw.NavigationView()
@@ -274,6 +275,7 @@ class Window(Adw.ApplicationWindow):
         self.connect("close-request", self._on_close)
         if self.find_property("suspended"):  # GTK 4.12
             self.connect("notify::suspended", lambda *_: self.player.suspend(self.is_suspended()))
+        self.connect("notify::is-active", self._back_in_front)
         keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", self._on_key)
         self.add_controller(keys)
@@ -293,9 +295,19 @@ class Window(Adw.ApplicationWindow):
         threading.Thread(target=work, daemon=True).start()
 
     def _scanned(self, folders):
-        self.folders = sorted(folders, key=lambda f: library.natural(os.path.basename(f[0])))
-        self._refresh_page()
+        self._scan = None
+        folders = sorted(folders, key=lambda f: library.natural(os.path.basename(f[0])))
+        if folders != self.folders:
+            self.folders = folders
+            page = self.nav.get_visible_page()
+            if isinstance(page, (Home, FolderPage)):
+                page.refresh()
         return False
+
+    def _back_in_front(self, *_):
+        """Files may have come or gone meanwhile; Android tells its app about them."""
+        if self.is_active() and self.folders is not None and self._scan is None and (self.view.mini or not self.view.get_visible()):
+            self.reload()
 
     def shown_folders(self):
         return [f for f in self.folders or () if f[0] not in self.store.hidden]

@@ -32,15 +32,18 @@ data class RemoteEntry(
 
 /** Which file names are worth listing in a network folder. */
 object MediaNames {
-    private val VIDEO = setOf(
+    private val FILES = setOf(
         "mkv", "mp4", "m4v", "webm", "avi", "mov", "flv", "ts", "m2ts", "mts", "wmv", "mpg", "mpeg", "3gp", "ogv",
-        "vob", "rmvb", "m3u8", "mpd"
+        "vob", "rmvb"
     )
+    private val VIDEO = FILES + setOf("m3u8", "mpd")
     private val SUBTITLE = setOf("srt", "ass", "ssa", "vtt", "sub", "sup")
     private val PLAYLIST = setOf("m3u", "m3u8")
 
     private fun ext(name: String): String = name.substringAfterLast('.', "").lowercase()
 
+    /** Not the lists a stream is made of: they do not follow a video of a folder. */
+    fun isVideoFile(name: String): Boolean = ext(name) in FILES
     fun isVideo(name: String): Boolean = ext(name) in VIDEO
     fun isSubtitle(name: String): Boolean = ext(name) in SUBTITLE
     fun isPlaylist(name: String): Boolean = ext(name) in PLAYLIST

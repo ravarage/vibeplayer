@@ -10,6 +10,7 @@ from gi.repository import GLib, GObject, Gtk
 from . import crashguard, hardware, jellyfin, net, policy, sound, tracks
 from .crashguard import CrashGuard
 from .passwords import without
+from .thumbs import without_scripts
 
 _GL_DRAW_FRAMEBUFFER_BINDING = 0x8CA6
 _SETTLE_S = 5
@@ -25,6 +26,7 @@ SHADERS = {  # ShaderPreset.kt
     "ANIME4K_C": ("Anime4K_Clamp_Highlights.glsl", "Anime4K_Upscale_Denoise_CNN_x2_M.glsl", *_ANIME),
     "SNAPDRAGON_GSR": ("SGSR.glsl",), "FSRCNNX": ("FSRCNNX_x2_8-0-4-1.glsl",), "RAVU": ("ravu-lite-ar-r4.hook",),
 }
+_NOTHING_PLAYED = "no audio or video data played"  # mpv's words
 ASPECTS = ("fit", "crop", "stretch", "16:9", "4:3")
 
 
@@ -75,9 +77,9 @@ class Player(Gtk.GLArea):
         self._generation = 0
         self._change_queued = False
         self.mpv = mpv.MPV(
-            vo="libmpv", profile="fast", hwdec=self.hwdec, volume_max=200, keep_open="yes", keep_open_pause="no", ytdl=False, osc=False, input_default_bindings=False,
+            vo="libmpv", profile="fast", hwdec=self.hwdec, volume_max=200, keep_open="yes", keep_open_pause="no", osc=False, input_default_bindings=False,
             input_vo_keyboard=False, sub_auto="fuzzy", audio_client_name="Vibe Player", video_timing_offset=0,
-            log_handler=lambda level, prefix, text: print(f"mpv {prefix}: {net.hide_sign_in(text.strip())}"), loglevel="warn")
+            **without_scripts(mpv), log_handler=lambda level, prefix, text: print(f"mpv {prefix}: {net.hide_sign_in(text.strip())}"), loglevel="warn")
         for name in ("pause", "duration", "track-list", "hwdec-current", "speed", "chapter", "chapter-list", "ab-loop-a", "ab-loop-b", "loop-file"):
             self.mpv.observe_property(name, self._queue_change)
         if self.mpv.option_info("flatten-editions"):  # mpv 0.42: every quality and language of a stream in one list, as before
@@ -191,6 +193,12 @@ class Player(Gtk.GLArea):
     @property
     def tracks(self):
         return self.mpv.track_list or []
+
+    @property
+    def silent(self):
+        """Open and nothing to hear."""
+        found = self.tracks
+        return bool(found) and not any(t.get("type") == "audio" and t.get("selected") for t in found)
 
     @property
     def subtitle_file(self):
@@ -347,7 +355,9 @@ class Player(Gtk.GLArea):
         self._mark = None
         if not suspended:
             self.mpv["vid"] = "auto"  # also without a video: the next one needs its picture
-        elif self.store["background_audio"]:
+            if self.failure == _NOTHING_PLAYED:  # opened out of sight, and it has no sound
+                self.open(self.path, self._start, *self.source)
+        elif self.store["background_audio"] and not self.silent:  # without sound mpv would call it ended
             self.mpv["vid"] = "no"
         elif self.path:
             self.mpv.pause = True

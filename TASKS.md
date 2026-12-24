@@ -1123,6 +1123,14 @@ player it stands paused. With the player open, open another video from a file ma
 **P46-01 Pinch around the fingers** — *Accept*: pinch on a face near the edge: it stays between the fingers, also while both move; no black gap at an
 edge of an enlarged picture. The same with "Straight to the screen".
 
+**P49-01 Library while Android scans** — *Accept*: copy a folder with a few hundred videos to the phone and open the app at once: folders appear while the
+scan goes on.
+
+**P49-02 Text between mpv and Java** — *Accept*: a video with an emoji in its file name, a chapter title and a subtitle opens, and all three are shown.
+
+**P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
+The same with Background audio on. Let it end, lock, unlock, Play: from the start.
+
 **P48-01 Back while a server opens a video** — *Accept*: open a video on a slow SFTP or SMB server and press Back at once, a few times: the next one opens as fast as ever.
 
 **P48-02 Swipes from the edge** — *Accept*: while a video plays, pull the notifications down from the top and go Back from both sides: brightness, volume and

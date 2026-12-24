@@ -132,6 +132,18 @@ if half != "player":
     win.nav.get_visible_page()._switch()
     shot("videos_grid")
     win.nav.get_visible_page()._switch()
+    win.is_active = lambda: True
+    shown = win.nav.get_visible_page()._body.get_first_child()
+    win._back_in_front()
+    wait("looks for new files when it comes to the front, and keeps the list without any", lambda: win._scan is None and win.nav.get_visible_page()._body.get_first_child() is shown)
+    added = videos + "/New one.mkv"
+    os.link(second, added)
+    win._back_in_front()
+    wait("a file that came meanwhile is there", lambda: [v.name for v in win.nav.get_visible_page().videos()].count("New one.mkv") == 1 and win.nav.get_visible_page()._body.get_first_child() is not shown)
+    os.remove(added)
+    win._back_in_front()
+    wait("and gone when it is", lambda: len(dict(win.folders)[videos]) == 2)
+    del win.is_active
     win.video_actions(win.video(first))
     shot("actions")
     win.layers.close_top()
@@ -434,6 +446,20 @@ if half != "library":
     store["background_audio"] = False
     win.play(home + "/tv.mkv")
     wait("an interlaced video is deinterlaced by itself", lambda: player.path.endswith("tv.mkv") and 45 < fps() < 55)
+    store["background_audio"] = True
+    player.suspend(True)
+    wait("a video without sound waits while the window is hidden", lambda: player.mpv.pause)
+    pause_for(0.5)
+    assert not player.ended and player.path.endswith("tv.mkv"), "hidden without sound is not the end"
+    player.suspend(False)
+    win.play(first)
+    wait("one with sound goes on", lambda: player.path == first and player.position > 0.5)
+    player.suspend(True)
+    player.open(home + "/tv.mkv")
+    wait("opened out of sight there is nothing to play", lambda: player.failure)
+    player.suspend(False)
+    wait("but it plays when the window comes back", lambda: not player.failure and player.path.endswith("tv.mkv") and player.position > 0.3)
+    store["background_audio"] = False
     win.play(first)
     wait("others are left alone", lambda: player.path == first and player.position > 0.5 and 20 < fps() < 28)
     player.set_deinterlace(True)

@@ -300,8 +300,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun isBackgroundAudioEnabled(): Boolean =
-        service?.isBackgroundAudioEnabled() ?: backgroundAudioEnabled
+    /** Out of sight the sound goes on: the setting is on, and there is something to hear. */
+    fun playsUnseen(): Boolean =
+        (service?.isBackgroundAudioEnabled() ?: backgroundAudioEnabled) && !playerEngine.state.value.isSilent
 
     fun openVideo(
         path: String,

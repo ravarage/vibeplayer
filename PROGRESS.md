@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: 0327972
+Last reviewed commit: db44adf
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -212,6 +212,9 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P49-03 | Video without sound | IN PROGRESS | CLAUDE-CLOUD | see git log (P49) | 2026-12-24, cloud: found on the emulator (screen off = end of file); fixed and tried there, Linux smoke test. Also mpv's built-in scripts off. Next: on the phone. |
+| P49-02 | Text between mpv and Java | IN PROGRESS | CLAUDE-CLOUD | see git log (P49) | 2026-12-24, cloud: on the emulator an emoji file name and title come through; `player/src/main/cpp/text.h` converts UTF-8 itself instead of JNI's "modified UTF-8"; `tools/native_test.sh`. Next: on the phone. |
+| P49-01 | Library while Android scans | IN PROGRESS | CLAUDE-CLOUD | see git log (P49) | 2026-12-24, cloud: `readings` in `MediaRepository`, `ReadingsTest`. Next: on the phone. |
 | P48-03 | Unlock button hides | IN PROGRESS | CLAUDE-CLOUD | see git log (P48) | 2026-12-24, cloud: `LockedScreen.kt` split off `PlayerControls`, `LockedScreenTest`; devcheck `lock_unlock` touches the screen first. Next: on the phone. |
 | P48-02 | Swipes from the edge | IN PROGRESS | CLAUDE-CLOUD | see git log (P48) | 2026-12-24, cloud: 24 dp in `GestureLayer` and the Linux player, `SwipeSeekTest`, smoke test. Next: on the phone. |
 | P48-01 | Back while a server opens a video | IN PROGRESS | CLAUDE-CLOUD | see git log (P48) | 2026-12-24, cloud: `ShownVideo` closes what the screen does not take over, `ShownVideoTest`. Next: on the phone. |
