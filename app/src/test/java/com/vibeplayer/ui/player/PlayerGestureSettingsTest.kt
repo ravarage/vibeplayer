@@ -15,25 +15,6 @@ class PlayerGestureSettingsTest {
     }
 
     @Test
-    fun doubleTapStepCalculationHandlesVariousIntervals() {
-        val intervals = listOf(5, 10, 15, 20, 30)
-        for (sec in intervals) {
-            val step = sec.coerceAtLeast(1)
-            assertEquals(sec, step)
-            // Initial double tap
-            val initialAccum = step
-            val initialDeltaLeft = -step.toDouble()
-            val initialDeltaRight = step.toDouble()
-            assertEquals(-sec.toDouble(), initialDeltaLeft, 0.0)
-            assertEquals(sec.toDouble(), initialDeltaRight, 0.0)
-
-            // Second tap in streak
-            val streakAccum = initialAccum + step
-            assertEquals(sec * 2, streakAccum)
-        }
-    }
-
-    @Test
     fun gesturesDisabledSuppressesHold() {
         val gesturesEnabled = false
         val holdEnabled = true

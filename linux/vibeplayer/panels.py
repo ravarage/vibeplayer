@@ -90,7 +90,7 @@ def audio(view):
     rows.append(track_row("Mute / Off", "", aid == "no", lambda: view.choose_audio("no")))
     head = [chip("Equalizer", lambda: view.open_panel("equalizer"), sound.active(s["eq_on"], s["eq_gains"]), "equalizer"),
             chip("Night", lambda: view.set("night_mode", not s["night_mode"]), s["night_mode"], "nightlight")]
-    return "Audio", head, rows
+    return "Audio Tracks", head, rows
 
 
 def speed(view):
@@ -150,8 +150,12 @@ def bookmarks(view):
                 icon_button("close", f"Delete {clock(at)}", lambda at=at: toggle(at), 16, "small", "muted")) for at in marks]
     for row in rows:
         row.get_first_child().set_hexpand(True)
-    here = int(view.player.position)
-    return "Bookmarks", [chip("Here", lambda: here in marks or toggle(here), symbol="add")], rows or [section("No bookmarks yet: tap Here to save this spot")]
+
+    def here():
+        at = int(view.player.position)  # of the tap, not of when the panel was opened
+        if at not in marks:
+            toggle(at)
+    return "Bookmarks", [chip("Here", here, symbol="add")], rows or [section("No bookmarks yet: tap Here to save this spot")]
 
 
 def queue(view):
@@ -268,7 +272,7 @@ def more(view):
     rows.append(box(H, section("Picture"), _reset(reset) if any(s[k] for k in names) else None, margin_end=8))
     for key in names:
         rows.append(slider_row(key.capitalize(), -100, 100, s[key], 5, _signed, lambda v, key=key: (s.__setitem__(key, round(v)), p.mpv.__setitem__(key, round(v))),
-                               lambda _: s.save()))
+                               lambda _: (s.save(), view.refresh_panel())))
     return "More", [], rows
 
 

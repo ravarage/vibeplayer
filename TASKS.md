@@ -1131,6 +1131,11 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P72-01 Brightness from where it is** — *Accept*: system brightness very low, automatic brightness once on and once off: the first small swipe up at the
+left makes the screen a little brighter, without a jump. After the swipe, leave and open a video again: it starts from the system's brightness.
+
+**P72-02 Speed slider** — *Accept*: drag the speed slider quickly and let go, leave the video and open it again: the same speed as shown when letting go.
+
 **P71-01 One look at the file** — *Accept*: on a cold start from the library the log has one `Format detection for` line, and the time from `intent-received` to
 `playback-restart` is not longer than in 0.9.0 (docs/BENCHMARK.md).
 
