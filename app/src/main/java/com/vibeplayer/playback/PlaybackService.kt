@@ -441,6 +441,11 @@ class PlaybackService : Service() {
             }
         }
 
+        // A video that failed ends the service when nobody has the player open; the wait gives a retry its chance.
+        serviceScope.launch {
+            playerEngine.state.map { it.error != null }.distinctUntilChanged().collect { failed -> if (failed) scheduleStopCheck() }
+        }
+
         serviceScope.launch {
             // Title, file and folder neighbours feed the MediaSession playlist.
             combine(currentPath, currentVideoTitle, neighbours) { _, _, _ -> }.collect {
@@ -777,7 +782,8 @@ class PlaybackService : Service() {
         val keepPlaying = PlaybackLifecyclePolicy.shouldKeepPlayingOnTaskRemoved(
             backgroundAudioEnabled = backgroundAudioEnabled,
             isPaused = state.paused,
-            isEof = state.eof
+            isEof = state.eof,
+            failed = state.error != null
         )
         if (!keepPlaying) {
             Log.i("VP", "onTaskRemoved: stopping service and releasing engine")
@@ -809,7 +815,9 @@ class PlaybackService : Service() {
             backgroundAudioEnabled = backgroundAudioEnabled,
             isPaused = state.paused,
             isEof = state.eof,
-            pausedTimeoutExpired = isPausedTimeout
+            pausedTimeoutExpired = isPausedTimeout,
+            failed = state.error != null,
+            nextComes = upNext.value != null
         )
         // A TV plays our video: the position it reaches still has to be saved (continueFromTv).
         if (shouldStop && TvCast.shared.status.value == null && !movingOnTv) {
@@ -820,7 +828,7 @@ class PlaybackService : Service() {
             isForegroundService = false
             stopSelf()
         } else {
-            val shouldBeInFg = PlaybackLifecyclePolicy.shouldBeInForeground(boundClients, state.paused, audioFocus.resumesOnGain)
+            val shouldBeInFg = PlaybackLifecyclePolicy.shouldBeInForeground(boundClients, state.paused, audioFocus.resumesOnGain || upNext.value != null)
             if (!shouldBeInFg) {
                 detachFromForeground()
                 updateNotification()
@@ -969,6 +977,7 @@ class PlaybackService : Service() {
             } else item.entry.playUrl
             if (path == null) {
                 playerEngine.showOnScreenMessage("Cannot open ${item.title}")
+                scheduleStopCheck()
                 return@launch
             }
             val e = item.entry

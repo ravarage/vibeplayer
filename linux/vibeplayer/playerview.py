@@ -16,6 +16,7 @@ HIDE_MS = 3000
 RESUME_CHIP_MS = 8000
 WAIT_SHOWN_AFTER_S = 0.8
 SKIP_BUTTON_MS = 10000
+SCREEN_ON_WHILE_PAUSED_MS = 5 * 60000
 STREAK_MS = 700
 SECONDS_PER_PIXEL = 0.1    # Android: 40 ms for each physical pixel of a 2.5x screen
 
@@ -57,7 +58,7 @@ class PlayerView(Gtk.Overlay):
         self._gestures()
         p = self.player
         self._handlers = [p.connect("notice", lambda _, text: self.window.toast(text)), p.connect("changed", lambda *_: self._changed()), p.connect("loaded", lambda *_: self._loaded()), p.connect("ended", lambda *_: self._ended()),
-                          p.connect("failed", lambda *_: self._show_waiting())]
+                          p.connect("failed", lambda *_: (self._show_waiting(), self._changed()))]
         p.connect("resize", lambda *_: GLib.idle_add(self._resized))
         self._clocks = [GLib.timeout_add(250, self._tick), GLib.timeout_add_seconds(10, self.save_position)]
 
@@ -66,10 +67,12 @@ class PlayerView(Gtk.Overlay):
         self.light.restore()
         for handler in self._handlers:
             self.player.disconnect(handler)
+        self._set_active(False)
         for source in (*self._clocks, *self._timers.values()):
             GLib.source_remove(source)
         self._timers.clear()
-        self._set_active(False)
+        if self._inhibit:
+            self._let_sleep()
 
     @property
     def compact(self):
@@ -388,9 +391,12 @@ class PlayerView(Gtk.Overlay):
         else:
             self.show_controls(False)
 
-    def _later(self, key, ms, action):
+    def _stop_timer(self, key):
         if key in self._timers:
             GLib.source_remove(self._timers.pop(key))
+
+    def _later(self, key, ms, action):
+        self._stop_timer(key)
 
         def run():
             self._timers.pop(key, None)
@@ -405,7 +411,7 @@ class PlayerView(Gtk.Overlay):
         self.steps.set_visible(paused)
         self.previous.set_sensitive(bool(self.previous_path()))
         self.next.set_sensitive(bool(self.next_path()))
-        self._set_active(bool(self.player.path) and not paused)
+        self._set_active(bool(self.player.path) and not paused and not self.player.failure)
         self._chapter_changed()
         if self.controls:
             self._fill_top()
@@ -420,9 +426,17 @@ class PlayerView(Gtk.Overlay):
         self.lock_screen.show(bool(self.player.path))
         if playing and not self._inhibit:
             self._inhibit = app.inhibit(self.window, Gtk.ApplicationInhibitFlags.IDLE, "Playing a video")
-        elif not playing and self._inhibit:
-            app.uninhibit(self._inhibit)
-            self._inhibit = 0
+        if playing or not self.player.path:
+            self._stop_timer("awake")
+        if not playing and self._inhibit:
+            if not self.player.path:
+                self._let_sleep()
+            elif "awake" not in self._timers:  # a pause to look at the picture keeps the screen on, a forgotten player does not
+                self._later("awake", SCREEN_ON_WHILE_PAUSED_MS, self._let_sleep)
+
+    def _let_sleep(self):
+        self.window.get_application().uninhibit(self._inhibit)
+        self._inhibit = 0
 
     def _tick(self):
         if self._next:

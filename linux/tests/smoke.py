@@ -40,7 +40,7 @@ subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=720x57
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from vibeplayer.__main__ import App, GLib  # noqa: E402
 from gi.repository import Gdk, Gtk  # noqa: E402
-from vibeplayer import library, policy  # noqa: E402
+from vibeplayer import library, playerview, policy  # noqa: E402
 from vibeplayer.network import NetworkPage, RemotePage  # noqa: E402
 from vibeplayer.settings import PAGES, SettingsPage  # noqa: E402
 from vibeplayer.window import FolderPage  # noqa: E402
@@ -302,6 +302,19 @@ if half != "library":
     shot("failed")
     view.play(path, start=at)
     wait("the next video plays without the message", lambda: player.position > at + 0.5 and not view.failure.get_visible() and not player.waiting)
+    held, app = set(), view.window.get_application()  # there is no session manager here to ask
+    app.inhibit, app.uninhibit = lambda *_: held.add(7) or 7, held.remove
+
+    def awake():
+        return bool(held)
+    view._changed()
+    wait("the screen is kept on", lambda: awake() and "awake" not in view._timers)
+    playerview.SCREEN_ON_WHILE_PAUSED_MS = 600
+    view.toggle_pause()
+    wait("a pause keeps it on for a while", lambda: awake() and "awake" in view._timers)
+    wait("then the screen may go off", lambda: not awake())
+    view.toggle_pause()
+    wait("and stays on again while playing", awake)
     player.guard.careful = True
     view.play(path, start=at)
     wait("after a crash a video starts in software and changes to hardware", lambda: player.position > at + 0.5 and player.way == "hw" and player.guard._starting)
