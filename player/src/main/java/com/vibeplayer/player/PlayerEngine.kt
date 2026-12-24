@@ -682,6 +682,7 @@ class PlayerEngine(
                     _firstFrameReady.value = true
                     // An error of the video before may have arrived after this one was asked for.
                     _state.update { if (it.opening || it.error != null) it.copy(opening = false, error = null) else it }
+                    publishVideoSize()
                     scheduleFallbackCheck()
                     checkDirect(playing = true)
                 }
@@ -1395,10 +1396,8 @@ class PlayerEngine(
         fallbackCheckJob = null
         videoZoom.forget()
         val clipFps = clip?.fps?.takeIf { SurfaceFrameRateHelper.isValidFps(it) }
-        // The surface gets the shape of the video before the decoder draws on it; mpv tells the exact size later.
-        val w = clip?.width ?: 0
-        val h = clip?.height ?: 0
-        if (playbackConfig.isDirect && w > 0 && h > 0) _state.update { it.copy(videoWidth = w, videoHeight = h) }
+        // The player turns, and a direct surface gets its shape, before the first picture; mpv tells the exact size later.
+        clip?.shownSize?.let { (w, h) -> _state.update { it.copy(videoWidth = w, videoHeight = h) } }
         _state.update {
             it.copy(
                 videoCodec = null,
@@ -1700,6 +1699,9 @@ class PlayerEngine(
     @Volatile private var videoRotate = 0
 
     private fun publishVideoSize() {
+        // Without a file mpv reports its empty window, 960x540: the player turned to landscape for it before an
+        // upright clip was there. A video of just that size changes nothing, so the first frame publishes too.
+        if (!fileLoaded) return
         val (w, h) = VideoRotation.displaySize(rawVideoWidth, rawVideoHeight, videoRotate)
         _state.update { if (it.videoWidth == w && it.videoHeight == h) it else it.copy(videoWidth = w, videoHeight = h) }
         if (FormatProfileTable.isAboveCopyBackLimit(ClipInfo(VideoFormat.OTHER, width = w, height = h))) leaveCopyBackForLargeVideo()
@@ -2488,7 +2490,7 @@ class PlayerEngine(
                 return read
             }
         }
-        return lastKnownPositionMs().also { Log.w("VP", "currentPositionMs: mpv did not answer within $timeoutMs ms, using $it ms") }
+        return lastKnownPositionMs().also { Log.w("VP", "currentPositionMs: no position from mpv (nothing loaded, or no answer within $timeoutMs ms), using $it ms") }
     }
 
     /**

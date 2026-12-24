@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: 55f749d
+Last reviewed commit: 07ce722
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -212,6 +212,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P42-01 | Upright clips no longer turn to landscape first | IN PROGRESS | CLAUDE-CLOUD | see git log (P42) | 2026-12-24, cloud: mpv reported its empty 960x540 window before the file was open and the player turned for it. The size now comes from the file itself (with its rotation) at load, mpv corrects it later. Emulator: upright clip straight to portrait, 960x540 clip to landscape. |
 | P41-01 | Debug build opens videos again | IN PROGRESS | CLAUDE-CLOUD | see git log (P41) | 2026-12-24, cloud: crashed at every open since P33 (field of PlayerActivity needed the ViewModel too early); release builds were not affected. ComponentsTest makes every activity and service. |
 | P40-01 | List of keys | IN PROGRESS | CLAUDE-CLOUD | see git log (P40) | 2026-12-24, cloud: runs in the Linux app test; Android: unit test. |
 | P40-02 | Subtitle files without a language | IN PROGRESS | CLAUDE-CLOUD | see git log (P40) | 2026-12-24, cloud: unit tests in both apps; two episodes on an Android 14 emulator. |

@@ -174,7 +174,8 @@ object VideoFormatDetector {
                         height = height,
                         tenBit = isTenBit(mime, profile, bitDepth),
                         hdrTransfer = HdrOutputPolicy.transferFromMediaFormat(intOrNull(format, MediaFormat.KEY_COLOR_TRANSFER)),
-                        dolbyVision = if (mime.lowercase() == DOLBY_VISION) dolbyProfile(profile) else null
+                        dolbyVision = if (mime.lowercase() == DOLBY_VISION) dolbyProfile(profile) else null,
+                        rotation = intOrNull(format, MediaFormat.KEY_ROTATION) ?: 0
                     )
                     val costMs = SystemClock.elapsedRealtime() - startMs
                     Log.i("VP-Perf", "Format detection for $pathOrUri took ${costMs} ms: mime=$mime profile=$profile bitDepth=$bitDepth hdr=${clip.hdrTransfer} fps=$fps ${width}x$height -> $detected")
