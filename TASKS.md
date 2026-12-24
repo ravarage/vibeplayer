@@ -1058,3 +1058,6 @@ as HDR. The battery use against Hardware over 20 minutes each is in docs/BENCHMA
 
 **P38-01 Subtitle file on the TV** — *Accept*: with an SRT file chosen in the player, a real TV (note brand and year) or Kodi shows it, or offers it in its
 subtitle menu.
+
+**P38-02 Next episode on the TV** — *Accept*: with the app closed and the screen off, the next episode of a folder starts on the TV within 20 seconds of the end,
+the first one is marked as watched, the phone stays silent, and stopping with the TV's own remote starts nothing.

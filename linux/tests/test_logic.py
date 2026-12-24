@@ -534,6 +534,7 @@ class TvTest(unittest.TestCase):
             self.assertIsNone(self.cast.status)
             self.assertIsNone(self.cast.error)
             self.assertGreater(self.ended[0].position, 30)
+            self.assertFalse(self.ended[0].finished)
             with self.assertRaises(OSError):
                 net.fetch(fake.uri)
 
@@ -565,6 +566,7 @@ class TvTest(unittest.TestCase):
             self.cast.play("a", fake.control, tv.Video(self.path, "a"))
             self.cast.thread.join(8)
             self.assertEqual((self.cast.status, self.cast.error, len(self.ended)), (None, None, 1))
+            self.assertTrue(self.ended[0].finished)
             self.cast.play("b", poor.control, tv.Video(self.path, "a"))
             self.cast.thread.join(8)
             self.assertEqual(self.cast.error, "The TV cannot play this video")

@@ -1302,7 +1302,8 @@ class PlayerEngine(
         /** P13: network options for this file (cache, reconnect, sign-in headers). */
         netOptions: List<String> = emptyList(),
         /** The remembered choice for this file. */
-        deinterlace: Boolean = false
+        deinterlace: Boolean = false,
+        paused: Boolean = false
     ) {
         val fileIdentity = identity ?: path
         val hadOverride = speedOverride != null
@@ -1333,7 +1334,7 @@ class PlayerEngine(
                 aspect = aspect,
                 subDelayMs = subDelayMs,
                 audioDelayMs = audioDelayMs,
-                paused = false,
+                paused = paused,
                 identity = fileIdentity,
                 clip = clip,
                 netOptions = netOptions

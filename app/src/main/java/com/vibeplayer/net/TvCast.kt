@@ -36,7 +36,10 @@ class TvCast(private val pollMs: Long = 1_000L) {
     data class Status(
         val tv: Dlna.Server, val video: Video, val positionMs: Long = video.positionMs, val durationMs: Long = video.durationMs,
         val playing: Boolean = false, val started: Boolean = false
-    )
+    ) {
+        /** It stopped by itself; a TV that is told to stop with its own remote is somewhere in the middle. */
+        val atEnd: Boolean get() = started && durationMs > 0 && positionMs >= minOf(durationMs - 10_000L, durationMs * 95 / 100)
+    }
 
     private val _status = MutableStateFlow<Status?>(null)
     /** Null when nothing plays on a TV. */

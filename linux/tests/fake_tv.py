@@ -47,7 +47,7 @@ class FakeTv:
     def action(self, name, call):
         out = ""
         if name == "SetAVTransportURI":
-            self.uri, self.state = net.text_of(call, "CurrentURI"), "STOPPED"
+            self.uri, self.at, self.state = net.text_of(call, "CurrentURI"), 0, "STOPPED"
             self.metadata = net.text_of(call, "CurrentURIMetaData")
             self.calls.append("open " + net.text_of(ET.fromstring(net.text_of(call, "CurrentURIMetaData")), "title"))
         elif name == "Play":

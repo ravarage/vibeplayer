@@ -224,6 +224,18 @@ class TvCastTest {
     }
 
     @Test
+    fun `the end is not a stop in the middle`() {
+        val device = Dlna.Server("TV", "", "http://a/1")
+        fun at(position: Long, duration: Long, started: Boolean = true) =
+            TvCast.Status(device, TvCast.Video("/a.mkv", "a"), position, duration, started = started).atEnd
+        assertTrue(at(1_419_000, 1_420_000))
+        assertTrue("the last question may be a while ago", at(1_400_000, 1_420_000))
+        assertEquals(false, at(1_200_000, 1_420_000))
+        assertEquals(false, at(1_420_000, 1_420_000, started = false))
+        assertEquals("a stream without an end", false, at(5_000, 0))
+    }
+
+    @Test
     fun `ranges and clocks`() {
         assertNull(FileServer.range(null, 100))
         assertNull(FileServer.range("bytes=0-1,5-6", 100))

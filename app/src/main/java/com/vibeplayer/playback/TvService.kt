@@ -66,8 +66,7 @@ class TvService : Service() {
     }
 
     private suspend fun play() {
-        val (tv, video) = next.also { next = null } ?: return
-        cast.prepare(tv, video)
+        val (tv, first) = next.also { next = null } ?: return
         val awake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vibeplayer:tv").apply { setReferenceCounted(false) }
         @Suppress("DEPRECATION") // the newer mode works only while the screen is on
         val wifi = applicationContext.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "vibeplayer:tv")
@@ -80,7 +79,14 @@ class TvService : Service() {
         try {
             awake.acquire(LIMIT_MS)
             wifi.acquire()
-            cast.run({ TvCast.subtitle(applicationContext, it) }) { TvCast.reader(applicationContext, it) }
+            var video = first
+            while (true) {
+                cast.prepare(tv, video)
+                cast.run({ TvCast.subtitle(applicationContext, it) }) { TvCast.reader(applicationContext, it) }
+                val ended = last?.takeIf { cast.error.value == null && it.atEnd } ?: break
+                video = PlaybackService.currentInstance?.nextForTv(ended) ?: break
+                last = null
+            }
         } finally {
             shown.cancel()
             if (awake.isHeld) awake.release()

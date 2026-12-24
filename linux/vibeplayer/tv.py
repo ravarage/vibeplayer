@@ -254,6 +254,12 @@ class Status:
     duration: float = field(default=0.0)
     playing: bool = False
     started: bool = False
+    control: str = ""
+    finished: bool = False      # it played to its end; a TV that is told to stop with its own remote is somewhere in the middle
+
+    @property
+    def at_end(self):
+        return self.started and self.duration > 0 and self.position >= min(self.duration - 10, self.duration * 0.95)
 
 
 class Refused(OSError):
@@ -297,7 +303,7 @@ class Cast:
         self.stop()
         with self._lock:
             self.error = None
-            self.status = Status(tv, video, video.position, video.duration)
+            self.status = Status(tv, video, video.position, video.duration, control=control)
             self._run = mine = (threading.Event(), queue.Queue())
         self.thread = threading.Thread(target=self._work, args=(control, video, *mine), daemon=True)
         self.thread.start()
@@ -355,7 +361,7 @@ class Cast:
                 if self._run and self._run[0] is stop:
                     last, self.status, self.error, self._run = self.status, None, None if stop.is_set() else why, None
             if last:
-                self._ended(last)
+                self._ended(replace(last, finished=last.at_end and not why and not stop.is_set()))
             self._changed()
 
     def _follow(self, remote, video, stop, orders):
