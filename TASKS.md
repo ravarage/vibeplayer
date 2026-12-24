@@ -1131,6 +1131,8 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P66-01 A NAS out of reach, Linux phone** — *Accept*: play a video of an SFTP or SMB source, leave the Wi-Fi, open the app: the home screen shows at once and scrolls.
+
 **P65-01 Refused access** — *Accept*: take the access to videos away in Android's settings, open the app, refuse twice: "Open settings" leads to the app's page; after
 allowing it there and coming back, the library shows by itself.
 

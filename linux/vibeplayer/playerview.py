@@ -9,6 +9,7 @@ from . import jellyfin, library, net, policy, tracks, tv, zoom
 from .library import clock, frame_name, title_of
 from .panels import Panel, times
 from .player import ASPECTS, Player
+from .thumbs import is_remote
 from .system import Backlight, LockScreen
 from .widgets import CENTER, END, FILL, H, START, V, Slider, box, button, clear, icon, icon_button, in_thread, label, name
 
@@ -32,6 +33,7 @@ class PlayerView(Gtk.Overlay):
         self.name = ""
         self.queue = []
         self.playlist = None      # paths of a network folder or channel list
+        self._folder = []         # the videos next to this one, when there is no playlist
         self.sleep = None         # monotonic seconds, "end" or None
         self.locked = self.mini = False
         self.panel = None
@@ -200,6 +202,7 @@ class PlayerView(Gtk.Overlay):
         self.save_position(stopped=True)
         jellyfin.adopt(path, self.store)
         self.playlist = playlist
+        self._look_around(path)
         self._cancel_next()
         self._skipped.clear()
         self._chapter = -1
@@ -298,17 +301,30 @@ class PlayerView(Gtk.Overlay):
 
     # What plays next
 
-    def _in_folder(self, step):
+    def _look_around(self, path):
+        """The videos of the same folder, for the previous and next buttons. In a thread: it may be large, or on a server."""
+        self._folder = []
+        if self.playlist or "://" in path:
+            return
+
+        def found(videos, _):
+            if self.player.path == path:
+                self._folder = videos or []
+                self._changed()
+        in_thread(lambda: library.videos_in(os.path.dirname(path)), found)
+
+    def _in_folder(self, step, again=True):
+        """[again]: the folder is read once more, as videos may have come or gone; not for one on a server."""
         path = self.player.path
         if not path:
             return None
-        if self.playlist:
-            return library.neighbour_in(self.playlist, path, step)
-        return library.neighbour(path, step) if "://" not in path else None
+        if again and not self.playlist and not is_remote(path):
+            self._folder = library.videos_in(os.path.dirname(path))
+        return library.neighbour_in(self.playlist or self._folder, path, step)
 
     def queued(self):
         """The next video of the queue; files that are gone by now are dropped, like PlayQueue.peekExisting."""
-        while self.queue and "://" not in self.queue[0] and not os.path.exists(self.queue[0]):
+        while self.queue and not library.present(self.queue[0]):
             self.queue.pop(0)
         return self.queue[0] if self.queue else None
 
@@ -318,6 +334,7 @@ class PlayerView(Gtk.Overlay):
         if self.player.path == old:  # its position is saved under the new name from now on
             self.player.path = new
             self.name = title_of(new)
+            self._look_around(new)
 
     def deleted(self, path):
         """The video that plays here is gone: it stops, before its history is forgotten."""
@@ -327,10 +344,10 @@ class PlayerView(Gtk.Overlay):
             self.leave()
 
     def next_path(self):
-        return self.queued() or self._in_folder(1)
+        return self.queued() or self._in_folder(1, again=False)
 
     def previous_path(self):
-        return self._in_folder(-1)
+        return self._in_folder(-1, again=False)
 
     def go(self, step):
         if step > 0 and self.queued():
@@ -701,7 +718,7 @@ class PlayerView(Gtk.Overlay):
         here = self.player.path == status.video.path
         if status.started and here:
             self.player.seek_to(status.position)
-        if status.started and status.duration and ("://" in status.video.path or os.path.exists(status.video.path)):
+        if status.started and status.duration and library.present(status.video.path):
             self.store.set_position(status.video.path, status.position, status.duration)
         if status.finished and here and (path := self._follower()):
             mini = self.mini

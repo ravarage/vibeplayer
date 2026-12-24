@@ -7,7 +7,7 @@ import time
 import mpv
 from gi.repository import GLib, GObject, Gtk
 
-from . import crashguard, hardware, jellyfin, net, policy, sound, tracks
+from . import crashguard, hardware, jellyfin, library, net, policy, sound, tracks
 from .crashguard import CrashGuard
 from .passwords import without
 from .thumbs import without_scripts
@@ -433,7 +433,7 @@ class Player(Gtk.GLArea):
             return
         self.ready = True
         loaded = self.store.file(self.path).get("sub_file")
-        if loaded and os.path.isfile(loaded):
+        if loaded and library.present(loaded):
             self.add_subtitle(loaded)
         aid, sid = tracks.select(self.tracks, self.store.file(self.path), self.store.show(self.path), self.store.settings)
         self.mpv["aid"], self.mpv["sid"] = aid, sid

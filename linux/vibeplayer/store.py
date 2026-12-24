@@ -6,7 +6,7 @@ import shutil
 import tempfile
 import time
 
-from . import hardware, policy, sound
+from . import hardware, library, policy, sound
 from .net import tidied
 from .passwords import without
 from .policy import Sample
@@ -216,7 +216,7 @@ class Store:
     def continue_watching(self):
         """Paths started and not finished, the latest first."""
         return [p for p, f in reversed(list(self.files.items())) if f.get("position", 0) > 0 and f.get("duration") and not self.watched(p)
-                and os.path.dirname(p) not in self.hidden and ("://" in p or os.path.exists(p))]
+                and os.path.dirname(p) not in self.hidden and library.present(p)]
 
     def marks(self, path):
         return self.bookmarks.get(without(path), [])

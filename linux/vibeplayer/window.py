@@ -13,7 +13,7 @@ from .page import Page
 from .playerview import PlayerView
 from .settings import SettingsPage
 from .thumb import Thumb
-from .thumbs import Thumbs
+from .thumbs import Thumbs, is_remote
 from .widgets import (CENTER, H, START, V, Layers, Ratio, box, button, empty_state, icon, label, name, idle, in_thread, on_hold, password_field, pill,
                       scroller)
 
@@ -319,10 +319,10 @@ class Window(Adw.ApplicationWindow):
                     if v.path == path:
                         return v
         try:
-            s = os.stat(path)
-            return Video(path, s.st_size, s.st_mtime)
+            s = None if is_remote(path) else os.stat(path)
         except OSError:
-            return Video(path)
+            s = None
+        return Video(path, s.st_size, s.st_mtime) if s else Video(path)
 
     def _refresh_page(self):
         page = self.nav.get_visible_page()

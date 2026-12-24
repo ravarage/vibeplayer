@@ -149,13 +149,22 @@ class Files(unittest.TestCase):
         for n in ("Ep 10.mkv", "Ep 2.mkv", "Ep 2.srt", ".hidden.mkv", "50% done.mp4"):
             open(os.path.join(d, n), "w").close()
         self.assertEqual([os.path.basename(v) for v in library.videos_in(d)], ["50% done.mp4", "Ep 2.mkv", "Ep 10.mkv"])
-        self.assertTrue(library.neighbour(os.path.join(d, "Ep 2.mkv"), 1).endswith("Ep 10.mkv"))
-        self.assertIsNone(library.neighbour(os.path.join(d, "Ep 10.mkv"), 1))
+        found = library.videos_in(d)
+        self.assertTrue(library.neighbour_in(found, os.path.join(d, "Ep 2.mkv"), 1).endswith("Ep 10.mkv"))
+        self.assertIsNone(library.neighbour_in(found, os.path.join(d, "Ep 10.mkv"), 1))
         os.symlink(os.path.join(d, "gone.mkv"), os.path.join(d, "link.mkv"))
         os.mkdir(os.path.join(d, "folder.mkv"))
         self.assertEqual(len(library.videos_in(d)), 3, "one that cannot be read does not hide the others")
         self.assertEqual(len(library.scan([d, d])), 1)
         self.assertEqual(library.scan(["/nonexistent"]), [])
+
+    def test_a_server_is_not_asked_whether_a_video_is_there(self):
+        d = self.tmp.name
+        open(os.path.join(d, "a.mkv"), "w").close()
+        os.makedirs(os.path.join(d, "gvfs", "smb-share:server=nas,share=films"))
+        there = [p for p in (d + "/a.mkv", d + "/b.mkv", "http://h/c.mkv", d + "/gvfs/smb-share:server=nas,share=films/Kids/d.mkv", d + "/gvfs/sftp:host=away/e.mkv",
+                             "/nonexistent/gvfs/sftp:host=nas/f.mkv") if library.present(p)]
+        self.assertEqual([os.path.basename(p) for p in there], ["a.mkv", "c.mkv", "d.mkv"])
 
     def test_log_hides_the_sign_in(self):
         self.assertEqual(net.hide_sign_in("Failed to open https://user:p@w@nas:1/a@b.mkv."), "Failed to open https://***@nas:1/a@b.mkv.")

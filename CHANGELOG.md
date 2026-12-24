@@ -74,6 +74,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **A NAS out of reach (P66, Linux app)**: when a mounted server did not answer (the phone left the house), the home screen and the player could stand still while the
+  app looked for its files. It does not ask a server on the way any more. A folder with many videos is no longer read again at every pause or chapter.
 - **Access to the videos (P65)**: after the question had been refused twice, Android does not show it again and "Grant Permission" did nothing. Now the button
   leads to the app's page in the settings, and what is allowed there counts as soon as you come back; the Network screen notices it too.
 - **Thumbnails (P64)**: the pictures of videos that were deleted, moved or changed stayed in the app's cache until Android cleared it; now the 6000 newest files

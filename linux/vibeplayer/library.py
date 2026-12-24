@@ -7,6 +7,8 @@ import unicodedata
 from dataclasses import dataclass
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from .thumbs import is_remote
+
 VIDEO = {".mkv", ".mp4", ".webm", ".m4v", ".mov", ".avi", ".ts", ".m2ts", ".flv", ".wmv", ".mpg", ".mpeg", ".ogv", ".3gp", ".mts", ".vob", ".rmvb"}
 SAVED = "Vibe Player"         # the folder for saved network videos
 SUBTITLE = {".srt", ".ass", ".ssa", ".vtt", ".sub", ".sup"}
@@ -82,9 +84,20 @@ def scan(roots, max_depth=5):
     return list(found.items())
 
 
-def neighbour(path, step):
-    """The next or previous video of the same folder, or None."""
-    return neighbour_in(videos_in(os.path.dirname(path)), path, step)
+def present(path):
+    """
+    Whether [path] may still be opened, without asking a server: one that is mounted and out of reach lets every look at its files
+    wait for minutes. For those it only counts that the server is mounted, which GVfs knows by itself.
+    """
+    if "://" in path:
+        return True
+    if not is_remote(path):
+        return os.path.exists(path)
+    root, _, rest = path.partition("/gvfs/")
+    try:
+        return rest.partition("/")[0] in os.listdir(root + "/gvfs")
+    except OSError:
+        return False
 
 
 def neighbour_in(paths, path, step):
