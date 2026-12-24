@@ -1,5 +1,7 @@
 package com.vibeplayer.data.subs
 
+import com.vibeplayer.net.MediaNames
+
 /**
  * Finds subtitle files that belong to a video by name ("Ep01.mkv" -> "Ep01.srt", "Ep01.en.ass",
  * "Ep01.eng.forced.srt") and maps a video path to the folder's document id inside a granted tree.
@@ -33,6 +35,16 @@ object SubtitleMatcher {
         val base = videoName.substringBeforeLast('.')
         return names.filter { matches(videoName, it) }
             .sortedWith(compareBy<String>({ it.substringBeforeLast('.').length != base.length }, { it.lowercase() }))
+    }
+
+    /**
+     * The subtitles among [names] (all files of the folder) that belong to [videoName] and to no other video there:
+     * "Film.Part 2.srt" is not Film.mkv's when there is a "Film.Part 2.mkv", and "Film.srt" is nobody's own next to a "Film.mp4".
+     */
+    fun ownOf(videoName: String, names: List<String>): List<String> {
+        val length = videoName.substringBeforeLast('.').length
+        val rivals = names.filter { it != videoName && MediaNames.isVideo(it) && it.substringBeforeLast('.').length >= length }
+        return names.filter { s -> matches(videoName, s) && rivals.none { matches(it, s) } }
     }
 
     /**

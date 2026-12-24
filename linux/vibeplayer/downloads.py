@@ -10,7 +10,6 @@ from urllib.parse import urlsplit
 from . import jellyfin, net
 from .library import SUBTITLE, VIDEO
 
-FOLDER = "Vibe Player"
 WAITING, RUNNING, DONE, FAILED = "waiting", "running", "done", "failed"
 RETRY_S = (2, 5, 15, 30, 60)
 SUBTITLE_LIMIT = 16 << 20
