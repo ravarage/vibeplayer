@@ -75,6 +75,10 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 
 ### Fixed
 - **Back while a server is still opening a video (P48)**: the connection stayed open until the app was closed.
+- **Swipes from the edge of the screen (P48)**, for the notifications or Back, no longer change the brightness, the volume or the place in the video (both apps).
+- **Locked screen (P48)**: the Unlock button hides after 3 seconds; a touch or Back shows it again (the Linux app did this already).
+- **Linux app, small player (P48)**: "Up next" and "Reset zoom" are there again when it is made large.
+- **Play on a TV (P48)**: when a TV leaves many connections open, the oldest is closed, not any of them.
 - **Live channels (P47)**: touching the seek bar or "previous" in the notification no longer asks a channel for its beginning.
 - **Folders (P47)** are sorted like their videos, "Season 2" before "Season 10", and auto-play next also finds `.vob` and `.rmvb` files.
 - **Paused stays paused (P47)**: a video that had to be opened again because its decoder got stuck started to play by itself.

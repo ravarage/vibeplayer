@@ -18,6 +18,7 @@ WAIT_SHOWN_AFTER_S = 0.8
 SKIP_BUTTON_MS = 10000
 SCREEN_ON_WHILE_PAUSED_MS = 5 * 60000
 STREAK_MS = 700
+EDGE = 24                  # a swipe that begins this close to an edge of the screen is the system's
 SECONDS_PER_PIXEL = 0.1    # Android: 40 ms for each physical pixel of a 2.5x screen
 
 
@@ -206,11 +207,11 @@ class PlayerView(Gtk.Overlay):
         self.name = title or title_of(path)
         self.next_on = None
         at = self.store.resume_at(path) if start is None else start
+        self.expand()
         for w in (self.resume_card, self.skip_button, self.hold, self.zoom_button):
             w.set_visible(False)
         self._resume = at
         self.set_locked(False)
-        self.expand()
         self.player.open(path, at, entry.agent if entry else "", entry.referrer if entry else "")
         self.show_controls(True)
 
@@ -225,6 +226,8 @@ class PlayerView(Gtk.Overlay):
         self.set_size_request(-1, -1)
         self.set_overflow(Gtk.Overflow.VISIBLE)
         self.set_visible(True)
+        self.next_card.set_visible(bool(self._next))
+        self.zoom_button.set_visible(self.player.zoom[0] > 0.01)
         self.window.player_shown(True)
         self.player.grab_focus()
 
@@ -724,7 +727,7 @@ class PlayerView(Gtk.Overlay):
         click = Gtk.GestureClick()
         click.connect("released", self._tapped)
         drag = Gtk.GestureDrag()
-        drag.connect("drag-begin", lambda _, x, y: setattr(self, "_drag", {"x": x, "kind": None}))
+        drag.connect("drag-begin", lambda _, x, y: setattr(self, "_drag", {"x": x, "y": y, "kind": None}))
         drag.connect("drag-update", self._dragged)
         drag.connect("drag-end", self._drag_ended)
         drag.connect("cancel", lambda *_: setattr(self, "_drag", None))
@@ -783,6 +786,9 @@ class PlayerView(Gtk.Overlay):
         width, height = self.size
         if d["kind"] is None:
             if math.hypot(dx, dy) < 12:
+                return
+            if min(d["x"], d["y"], width - d["x"], height - d["y"]) < EDGE:
+                d["kind"] = "edge"
                 return
             d["kind"] = "seek" if abs(dx) > abs(dy) else "light" if d["x"] < width / 2 else "volume"
             gesture.set_state(Gtk.EventSequenceState.CLAIMED)

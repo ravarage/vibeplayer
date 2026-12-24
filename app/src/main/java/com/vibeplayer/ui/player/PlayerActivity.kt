@@ -503,10 +503,6 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
 
-            BackHandler(enabled = isLocked && !isInPip) {
-                Log.i("VP", "Back press ignored: screen is locked")
-            }
-
             BackHandler(enabled = showDebugOverlay && !isLocked && !isInPip) {
                 Log.i("VP", "Back press: dismiss debug overlay")
                 showDebugOverlay = false

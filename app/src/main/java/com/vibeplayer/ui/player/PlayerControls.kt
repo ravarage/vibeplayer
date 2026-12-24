@@ -7,8 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -78,6 +76,7 @@ import kotlinx.coroutines.flow.collectLatest
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
@@ -190,54 +189,7 @@ fun PlayerControls(
 
     Box(modifier = modifier.fillMaxSize()) {
         if (isLocked) {
-            Box(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // Background touch interceptor: consumes all gestures
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                awaitFirstDown()
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    event.changes.forEach { it.consume() }
-                                    if (event.changes.none { it.pressed }) break
-                                }
-                            }
-                        }
-                )
-
-                // Unlock button
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(top = 28.dp, start = 28.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xCC1E1E1E))
-                        .clickable { onToggleLock() }
-                        .semantics {
-                            contentDescription = "unlock"
-                            testTag = "unlock"
-                        }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        VibeIcon(R.drawable.ic_lock, size = 22.dp, tint = Color.White)
-                        Text(
-                            text = "Unlock",
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
+            LockedScreen(onToggleLock)
         } else {
             AnimatedVisibility(
                 visible = controlsVisible,

@@ -12,7 +12,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.URI
 import java.security.SecureRandom
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
@@ -27,7 +27,7 @@ class FileServer(
     private val folder = "/" + ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
     private val path = "$folder/video" + extension(name)
     private val subtitlePath = "$folder/video.srt"
-    private val clients: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
+    private val clients = ConcurrentLinkedQueue<Socket>() // the oldest first
     private val threads = Executors.newFixedThreadPool(MAX_CLIENTS + 1) { Thread(it, "tv-server").apply { isDaemon = true } }
     private val host = "http://${address.hostAddress?.let { if (':' in it) "[${it.substringBefore('%')}]" else it }}:${socket.localPort}"
     val url = host + path
@@ -41,7 +41,7 @@ class FileServer(
         while (!socket.isClosed) {
             val client = try { socket.accept() } catch (_: IOException) { break }
             // A TV that opens a new connection for each seek leaves the old ones behind.
-            if (clients.size >= MAX_CLIENTS) clients.firstOrNull()?.let { quietly { it.close() } }
+            if (clients.size >= MAX_CLIENTS) clients.poll()?.let { quietly { it.close() } }
             clients += client
             try {
                 threads.execute {

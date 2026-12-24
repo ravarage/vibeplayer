@@ -66,6 +66,9 @@ private class SwipeSeek(private val durationMs: Long, dx: Float) {
     }
 }
 
+/** A swipe that begins this close to an edge of the screen is the system's. */
+private val EDGE = 24.dp
+
 @Composable
 fun GestureLayer(
     modifier: Modifier = Modifier,
@@ -138,7 +141,6 @@ fun GestureLayer(
     var doubleTapStreakActive by remember { mutableStateOf(false) }
     var doubleTapIsLeft by remember { mutableStateOf(false) }
     var doubleTapAccumulatedSec by remember { mutableIntStateOf(0) }
-    var doubleTapBasePosMs by remember { mutableStateOf(0L) }
     var doubleTapRippleTrigger by remember { mutableLongStateOf(0L) }
     var doubleTapHideJob by remember { mutableStateOf<Job?>(null) }
 
@@ -172,6 +174,7 @@ fun GestureLayer(
             if (!enabled || isLocked) return@pointerInput
 
             val touchSlop = viewConfiguration.touchSlop
+            val edge = EDGE.toPx()
 
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = true)
@@ -181,6 +184,8 @@ fun GestureLayer(
                 val width = size.width.toFloat()
                 val height = size.height.toFloat()
                 val isLeftZone = startPos.x < width / 2f
+                // Android's own swipes begin there (notifications, Back, Home), and the hidden bars let the app see them too.
+                val fromEdge = minOf(startPos.x, startPos.y, width - startPos.x, height - startPos.y) < edge
 
                 var lockedGesture = GestureType.NONE
                 var directionLocked = false
@@ -278,7 +283,7 @@ fun GestureLayer(
                         if (distance > touchSlop) {
                             directionLocked = true
                             forgetTaps()
-                            if (!latestGesturesEnabled) {
+                            if (!latestGesturesEnabled || fromEdge) {
                                 lockedGesture = GestureType.NONE
                                 change.consume()
                             } else if (absDx > absDy) {
@@ -358,7 +363,6 @@ fun GestureLayer(
                             doubleTapAccumulatedSec += step
                             doubleTapRippleTrigger = now
                             val deltaSec = if (doubleTapIsLeft) -step.toDouble() else step.toDouble()
-                            val targetMs = (doubleTapBasePosMs + (if (doubleTapIsLeft) -doubleTapAccumulatedSec else doubleTapAccumulatedSec) * 1000L).coerceIn(0L, latestDurationMs)
                             Log.i("VP", "Double-tap streak accumulate: isLeft=$doubleTapIsLeft, sec=$doubleTapAccumulatedSec, deltaSec=$deltaSec")
                             onSeekRelative(deltaSec, true)
                             onDoubleTap(doubleTapIsLeft)
@@ -388,7 +392,6 @@ fun GestureLayer(
                                 onDoubleTap(isLeft)
                                 HapticFeedbackHelper.triggerTick(view, "skip")
                                 doubleTapHideJob = coroutineScope.launch {
-                                    doubleTapBasePosMs = getCurrentPositionMs()
                                     delay(700L)
                                     doubleTapStreakActive = false
                                     doubleTapAccumulatedSec = 0

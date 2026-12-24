@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
@@ -30,9 +31,9 @@ class SwipeSeekTest {
         )
     }
 
-    private fun swipe(pixels: Float) {
+    private fun swipe(pixels: Float, from: TouchInjectionScope.() -> Offset = { center }) {
         compose.onNodeWithTag("layer").performTouchInput {
-            down(center)
+            down(from())
             repeat(4) { moveBy(Offset(pixels / 4, 0f)) }
             up()
         }
@@ -48,6 +49,14 @@ class SwipeSeekTest {
         swipe(-100f)
         swipe(-10_000f)
         assertEquals(listOf(64_000L, 296_000L, 0L), seeks)
+    }
+
+    @Test
+    fun `a swipe from the edge of the screen is Android's`() {
+        show(durationMs = 600_000)
+        swipe(100f) { Offset(3f, centerY) }
+        swipe(-100f) { Offset(right - 3f, centerY) }
+        assertEquals(emptyList<Long>(), seeks)
     }
 
     @Test

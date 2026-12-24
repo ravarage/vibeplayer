@@ -277,6 +277,9 @@ def lock_unlock(ctx):
     ctx.log.refresh()
     need(not ctx.log.find(r"Gesture detected: HORIZONTAL", since=m), "swipe still recognised while locked")
     ctx.shot("locked")
+    # The button hides after 3 seconds; a touch brings it back.
+    ctx.phone.tap(w // 2, h // 2)
+    ctx.sleep(0.6)
     if unlock:
         ctx.phone.tap(*uix.center(unlock))
     else:
