@@ -79,7 +79,8 @@ def entry(o, base):
     if not item or not folder and (o.get("MediaType") != "Video" or o.get("LocationType") == "Virtual"):
         return None
     plain, episode = o.get("Name") or "Video", kind == "Episode"
-    number = f"S{o.get('ParentIndexNumber', 1):02d}E{o['IndexNumber']:02d} " if episode and o.get("IndexNumber") is not None else ""
+    season = 1 if o.get("ParentIndexNumber") is None else o["ParentIndexNumber"]
+    number = f"S{season:02d}E{o['IndexNumber']:02d} " if episode and o.get("IndexNumber") is not None else ""
     year = f" ({o['ProductionYear']})" if kind == "Movie" and o.get("ProductionYear") and f"({o['ProductionYear']})" not in plain else ""
     name = " ".join(filter(None, (o.get("SeriesName") if episode else "", number + plain + year)))
     data, own = o.get("UserData") or {}, (o.get("ImageTags") or {}).get("Primary")
@@ -142,7 +143,15 @@ class Session:
                     raise
 
     def _entries(self, reply):
-        out = [e for e in (entry(o, self.base) for o in reply.get("Items") or ()) if e]
+        out = []
+        for o in reply.get("Items") or ():
+            try:
+                e = entry(o, self.base)
+            except (AttributeError, TypeError, ValueError) as x:  # one strange item does not hide the others
+                print(f"jellyfin: left out an item: {x!r}")
+                continue
+            if e:
+                out.append(e)
         _known.update((e.play, e.watch) for e in out if e.play)
         return out
 

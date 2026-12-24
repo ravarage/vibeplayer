@@ -46,12 +46,17 @@ class FtpFs(
     override fun list(path: String): List<RemoteEntry> {
         val c = client?.takeIf { it.isConnected } ?: connect().also { client = it }
         val dir = path.ifBlank { "/" }
+        // Into the folder first: with a name behind LIST some servers take [ ] * ? as wildcards.
+        if (!c.changeWorkingDirectory(dir)) throw IOException("FTP: cannot open $dir (${c.replyString?.trim()})")
         val out = ArrayList<RemoteEntry>()
-        for (f in c.listFiles(dir) ?: emptyArray()) {
+        for (f in c.listFiles() ?: emptyArray()) {
             val name = f.name ?: continue
             if (name == "." || name == ".." || name.startsWith(".")) continue
-            if (!f.isDirectory && !MediaNames.isVideo(name) && !MediaNames.isSubtitle(name)) continue
-            out += RemoteEntry(name = name, path = dir.trimEnd('/') + "/" + name, isDir = f.isDirectory, size = f.size)
+            val full = dir.trimEnd('/') + "/" + name
+            val media = MediaNames.isVideo(name) || MediaNames.isSubtitle(name)
+            val isDir = f.isDirectory || f.isSymbolicLink && !media && c.changeWorkingDirectory(full)
+            if (!isDir && !media) continue
+            out += RemoteEntry(name = name, path = full, isDir = isDir, size = f.size)
         }
         return MediaNames.sort(out)
     }

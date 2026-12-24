@@ -1131,6 +1131,8 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P50-01 Lists of real servers again** — *Accept*: open the DLNA, WebDAV, web folder and Jellyfin sources in use: the same folders and videos as before.
+
 **P48-01 Back while a server opens a video** — *Accept*: open a video on a slow SFTP or SMB server and press Back at once, a few times: the next one opens as fast as ever.
 
 **P48-02 Swipes from the edge** — *Accept*: while a video plays, pull the notifications down from the top and go Back from both sides: brightness, volume and

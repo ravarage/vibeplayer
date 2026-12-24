@@ -37,22 +37,25 @@ object Jellyfin {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
+    /** Android reads a JSON null as the text "null". */
+    private fun JSONObject.text(name: String): String = if (isNull(name)) "" else optString(name)
+
     /** One BaseItemDto as a row; null for what this player cannot show (music, photos, episodes that are not on the server). */
     fun entry(o: JSONObject, base: String, headers: List<String>): RemoteEntry? {
-        val id = o.optString("Id").ifEmpty { return null }
-        val type = o.optString("Type")
+        val id = o.text("Id").ifEmpty { return null }
+        val type = o.text("Type")
         val folder = o.optBoolean("IsFolder")
-        if (!folder && (o.optString("MediaType") != "Video" || o.optString("LocationType") == "Virtual")) return null
-        val plain = o.optString("Name").ifEmpty { "Video" }
-        val number = if (type == "Episode" && o.has("IndexNumber")) {
+        if (!folder && (o.text("MediaType") != "Video" || o.text("LocationType") == "Virtual")) return null
+        val plain = o.text("Name").ifEmpty { "Video" }
+        val number = if (type == "Episode" && !o.isNull("IndexNumber")) {
             String.format(Locale.US, "S%02dE%02d ", o.optInt("ParentIndexNumber", 1), o.optInt("IndexNumber"))
         } else ""
         val year = o.optInt("ProductionYear").takeIf { it > 0 && type == "Movie" && "($it)" !in plain }?.let { " ($it)" } ?: ""
-        val name = listOf(o.optString("SeriesName").takeIf { type == "Episode" }.orEmpty(), number + plain + year).filter { it.isNotEmpty() }.joinToString(" ")
+        val name = listOf(o.text("SeriesName").takeIf { type == "Episode" }.orEmpty(), number + plain + year).filter { it.isNotEmpty() }.joinToString(" ")
         val data = o.optJSONObject("UserData") ?: JSONObject()
         val duration = o.optLong("RunTimeTicks") / TICKS_PER_MS
-        val own = o.optJSONObject("ImageTags")?.optString("Primary").orEmpty()
-        val series = o.optString("SeriesPrimaryImageTag")
+        val own = o.optJSONObject("ImageTags")?.text("Primary").orEmpty()
+        val series = o.text("SeriesPrimaryImageTag")
         val left = data.optInt("UnplayedItemCount")
         return RemoteEntry(
             name = name,
@@ -64,7 +67,7 @@ object Jellyfin {
             detail = "$left to watch".takeIf { folder && left > 0 },
             picture = when {
                 own.isNotEmpty() -> "$base/Items/$id/Images/Primary?maxHeight=360&quality=80&tag=$own"
-                series.isNotEmpty() && type == "Episode" -> "$base/Items/${o.optString("SeriesId")}/Images/Primary?maxHeight=360&quality=80&tag=$series"
+                series.isNotEmpty() && type == "Episode" -> "$base/Items/${o.text("SeriesId")}/Images/Primary?maxHeight=360&quality=80&tag=$series"
                 else -> null
             },
             poster = type in setOf("Movie", "Series", "Season", "BoxSet"),
@@ -72,7 +75,7 @@ object Jellyfin {
                 positionMs = data.optLong("PlaybackPositionTicks") / TICKS_PER_MS,
                 durationMs = duration,
                 played = data.optBoolean("Played"),
-                at = runCatching { Instant.parse(data.optString("LastPlayedDate")).toEpochMilli() }.getOrDefault(0L)
+                at = runCatching { Instant.parse(data.text("LastPlayedDate")).toEpochMilli() }.getOrDefault(0L)
             )
         )
     }
@@ -117,15 +120,15 @@ object Jellyfin {
             return JSONObject(reply.text)
         }
 
-        private fun rows(o: JSONObject): List<JSONObject> = o.optJSONArray("Items")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+        private fun rows(o: JSONObject): List<JSONObject> = o.optJSONArray("Items")?.let { a -> (0 until a.length()).mapNotNull(a::optJSONObject) }.orEmpty()
 
         fun list(path: String): List<RemoteEntry> = when {
             path == ROOT -> listOf(
                 RemoteEntry(name = "Continue watching", path = RESUME, isDir = true), RemoteEntry(name = "Next up", path = NEXT, isDir = true)
             ) + rows(get({ "/UserViews?userId=$it" }, { "/Users/$it/Views" }))
-                .filter { it.optString("CollectionType") !in NOT_VIDEO }
+                .filter { it.text("CollectionType") !in NOT_VIDEO }
                 .mapNotNull { o ->
-                    entry(o, base, headers())?.copy(path = "${o.optString("CollectionType").ifEmpty { "folder" }}/${o.optString("Id")}", detail = null, watch = null)
+                    entry(o, base, headers())?.copy(path = "${o.text("CollectionType").ifEmpty { "folder" }}/${o.optString("Id")}", detail = null, watch = null)
                 }
             path == RESUME -> entries(get({ "/UserItems/Resume?userId=$it&mediaTypes=Video&limit=50" }, { "/Users/$it/Items/Resume?mediaTypes=Video&limit=50" }))
             path == NEXT -> entries(get({ "/Shows/NextUp?userId=$it&limit=50" }))

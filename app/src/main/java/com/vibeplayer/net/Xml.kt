@@ -8,7 +8,14 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /** Small namespace-aware DOM helpers for the WebDAV and DLNA replies (P13). */
 internal object Xml {
-    fun parse(text: String): Element? = try {
+    /** Titles with a bare "&" or a control character are common in the lists of small servers: those are put right. */
+    fun parse(text: String): Element? = read(text)
+        ?: CONTROL.replace(BARE_AMPERSAND.replace(text, "&amp;"), "").takeIf { it != text }?.let(::read)
+
+    private val BARE_AMPERSAND = Regex("&(?!(?:amp|lt|gt|quot|apos|#\\d{1,7}|#x[0-9a-fA-F]{1,6});)")
+    private val CONTROL = Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]")
+
+    private fun read(text: String): Element? = try {
         val f = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             // No external entities or DTDs from a server.

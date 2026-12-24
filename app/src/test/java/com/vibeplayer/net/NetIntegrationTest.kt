@@ -84,6 +84,50 @@ class NetIntegrationTest {
         }
     }
 
+    /** Names that are patterns to some servers and libraries, and linked folders ([root] holds "Odd"). */
+    private fun checkOddNames(fs: ReadableFs, root: String, links: Boolean) = fs.use {
+        val odd = fs.list("$root/Odd")
+        assertEquals(if (links) listOf("Linked", "What? [1]* a\\b") else listOf("What? [1]* a\\b"), odd.filter { it.isDir }.map { it.name })
+        if (links) assertEquals(listOf("Ep 1 (spaced).mkv"), fs.list(odd.first { it.name == "Linked" }.path).map { it.name })
+        val files = fs.list(odd.first { it.name.startsWith("What") }.path)
+        assertEquals(listOf("Who? [2]* c\\d.mkv", "Whom [2]x c\\d.mkv"), files.map { it.name })
+        checkReader(fs.open(files.first().path))
+    }
+
+    @Test
+    fun sftpOddNames() = checkOddNames(SftpFs("127.0.0.1", 2222, user, pass, knownHosts(), ""), "/srv/vptest", links = true)
+
+    @Test
+    fun ftpOddNames() = checkOddNames(FtpFs("127.0.0.1", 2121, user, pass, ""), "", links = true)
+
+    @Test
+    fun webDavOddNames() {
+        val fs = WebDavFs("http://127.0.0.1:8081/dav/Odd/", user, pass)
+        val folder = fs.list(fs.root).first { it.name.startsWith("What") }
+        assertEquals("What? [1]* a\\b", folder.name)
+        val files = fs.list(folder.path)
+        assertEquals(listOf("Who? [2]* c\\d.mkv", "Whom [2]x c\\d.mkv"), files.map { it.name })
+        assertEquals(ep01.length(), rangeLength(files.first().playUrl!!, files.first().headers, "bytes=0-"))
+    }
+
+    /** Wi-Fi away for a moment: every connection of the server ends, the reader goes on by itself. */
+    @Test
+    fun sftpReaderSurvivesADroppedConnection() {
+        SftpFs("127.0.0.1", 2222, user, pass, knownHosts(), "/srv/vptest/Movies").use { fs ->
+            fs.open("/srv/vptest/Movies/ep01.mkv").use { r ->
+                assertTrue(r.read(0, ByteArray(1000), 0, 1000) > 0)
+                ProcessBuilder("pkill", "-u", user, "sshd").start().waitFor()
+                Thread.sleep(300)
+                val want = ByteArray(1000)
+                RandomAccessFile(ep01, "r").use { it.seek(200_000); it.readFully(want) }
+                val got = ByteArray(1000)
+                var n = 0
+                while (n < 1000) n += r.read(200_000L + n, got, n, 1000 - n).also { assertTrue(it > 0) }
+                assertArrayEquals(want, got)
+            }
+        }
+    }
+
     @Test
     fun sftpWrongPasswordIsExplained() {
         try {

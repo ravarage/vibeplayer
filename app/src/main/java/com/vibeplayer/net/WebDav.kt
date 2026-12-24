@@ -1,5 +1,6 @@
 package com.vibeplayer.net
 
+import java.io.IOException
 import java.net.URLDecoder
 
 /** P13: WebDAV PROPFIND (Depth: 1) replies, as Nextcloud, Apache mod_dav, nginx-dav and rclone serve write them. */
@@ -12,7 +13,7 @@ object WebDav {
      * can be requested again; a folder that the server left unencoded is encoded here); the name is decoded.
      */
     fun parse(xml: String, folderHref: String): List<RemoteEntry> {
-        val root = Xml.parse(xml) ?: return emptyList()
+        val root = Xml.parse(xml) ?: throw IOException("The server sent no WebDAV listing")
         val self = normalize(folderHref)
         val out = ArrayList<RemoteEntry>()
         for (resp in Xml.all(root, "response")) {

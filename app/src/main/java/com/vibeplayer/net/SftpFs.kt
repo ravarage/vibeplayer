@@ -59,14 +59,15 @@ class SftpFs(
         val dir = if (path.isBlank() || path == ".") ch.pwd() else path
         val out = ArrayList<RemoteEntry>()
         @Suppress("UNCHECKED_CAST")
-        val items = ch.ls(dir) as Vector<ChannelSftp.LsEntry>
+        val items = ch.ls(literal(dir)) as Vector<ChannelSftp.LsEntry>
         for (e in items) {
             val name = e.filename
             if (name == "." || name == ".." || name.startsWith(".")) continue
             val full = dir.trimEnd('/') + "/" + name
-            val isDir = e.attrs.isDir || (e.attrs.isLink && runCatching { ch.stat(full).isDir }.getOrDefault(false))
+            val attrs = if (e.attrs.isLink) runCatching { ch.stat(literal(full)) }.getOrDefault(e.attrs) else e.attrs
+            val isDir = attrs.isDir
             if (!isDir && !MediaNames.isVideo(name) && !MediaNames.isSubtitle(name)) continue
-            out += RemoteEntry(name = name, path = full, isDir = isDir, size = e.attrs.size)
+            out += RemoteEntry(name = name, path = full, isDir = isDir, size = attrs.size)
         }
         return MediaNames.sort(out)
     }
@@ -89,7 +90,7 @@ class SftpFs(
 
         init {
             try {
-                size = reconnectChannel().stat(path).size
+                size = reconnectChannel().stat(literal(path)).size
             } catch (e: Exception) {
                 close()
                 throw e
@@ -103,7 +104,7 @@ class SftpFs(
             return (session.openChannel("sftp") as ChannelSftp).also { it.connect(Http.TIMEOUT_MS); ch = it }
         }
 
-        override fun openAt(offset: Long): InputStream = (ch ?: reconnectChannel()).get(path, null, offset)
+        override fun openAt(offset: Long): InputStream = (ch ?: reconnectChannel()).get(literal(path), null, offset)
 
         override fun reconnect() {
             reconnectChannel()
@@ -139,6 +140,9 @@ class SftpFs(
     }
 
     companion object {
+        /** JSch reads * and ? in a path as wildcards and drops a backslash: this is the path as it is. */
+        internal fun literal(path: String): String = path.replace(Regex("""[\\*?]"""), """\\$0""")
+
         /** A friendlier message for the common failures. */
         fun explain(e: Throwable): String = when {
             e.message?.contains("Auth fail", ignoreCase = true) == true ||

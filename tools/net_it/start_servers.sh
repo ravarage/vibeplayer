@@ -22,7 +22,14 @@ done
 printf '1\n00:00:00,500 --> 00:00:02,000\nhello\n' > "$M/ep01.srt"
 echo notes > "$M/notes.txt"
 cp -n "$M/ep01.mkv" "$M/Season1/Ep 1 (spaced).mkv"
-chown -R vptest:vptest /srv/vptest
+# Names that are patterns for some servers and libraries, and a linked folder.
+ODD="/srv/vptest/Odd/What? [1]* a\\b"
+mkdir -p "$ODD"
+cp -n "$M/ep01.mkv" "$ODD/Who? [2]* c\\d.mkv"
+cp -n "$M/ep02.mkv" "$ODD/Whom [2]x c\\d.mkv"
+ln -sfn ../Movies/Season1 /srv/vptest/Odd/Linked
+ln -sfn nowhere /srv/vptest/Odd/Broken
+chown -hR vptest:vptest /srv/vptest
 chmod -R a+rX /srv/vptest
 
 ssh-keygen -A >/dev/null 2>&1
