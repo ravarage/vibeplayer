@@ -190,4 +190,18 @@ open class PanelScreenshotTest {
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 40.dp))
         }
     }
+
+    /** Drawn by the app while the decoder fills the screen by itself. */
+    @Test
+    fun plainSubtitles() = shot("plain_subtitles_land") {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF557799))) {
+            PlainSubtitles("I was here first.\nWere you?", "A second language", com.vibeplayer.player.SubtitleStyle(), 1920, 1080, null)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w393dp-h873dp-port-xxhdpi")
+    fun plainSubtitlesPortrait() = shot("plain_subtitles_port") {
+        PlainSubtitles("In a box, yellow, higher up", "", com.vibeplayer.player.SubtitleStyle(pos = 90, color = com.vibeplayer.player.SubColor.YELLOW, box = true), 1920, 1080, null)
+    }
 }

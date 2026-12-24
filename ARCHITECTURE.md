@@ -420,6 +420,13 @@ fetched by the TV itself, and refused when its address or headers hold a sign-in
 then. `PlaybackService` does not stop itself meanwhile, so that it can save where the TV stopped. Linux: `tv.py`, the same rules; the window hides
 instead of closing while a TV plays.
 
+## Straight to the screen (P37)
+`DecoderChoice.DIRECT` is path A of the table above, off by default and by the user's choice only, in Efficient mode and for videos the hardware decodes.
+The surface then holds the bare video, so the app does what mpv's renderer did: `VideoSurface` gives the surface the shape, zoom and position of
+the picture (`DirectOutput.place`), and `PlainSubtitles` draws mpv's `sub-text` and `secondary-sub-text` without their styles. Whatever else needs the
+graphics chip (`DirectOutput.problem`) goes back to path B for this file through `PlayerEngine.checkDirect`, with a message.
+Not in the Linux app: there mpv always draws into the app's own OpenGL area.
+
 ## Data layer
 - **MediaStore** (`data.media`): query `MediaStore.Video.Media` (id, data path, bucket id/name,
   duration, size, date modified, resolution). Folders are buckets. A `ContentObserver` refreshes.

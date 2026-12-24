@@ -149,6 +149,8 @@ fun VideoSurface(
     // Surface stays connected to that handle's video output.
     val surfaceEpoch by playerEngine.surfaceEpoch.collectAsStateWithLifecycle()
     val playerState by playerEngine.state.collectAsStateWithLifecycle()
+    // Read while placing the picture only: a pinch does not compose anything again.
+    val zoomArea = playerEngine.zoomArea.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val controller = remember(surfaceEpoch) { VideoSurfaceFrameRateController() }
@@ -216,13 +218,13 @@ fun VideoSurface(
             },
             // The graphics chip places the picture on a surface as large as the screen; the decoder alone fills whatever it gets.
             modifier = modifier.fillMaxSize().layout { measurable, screen ->
-                val (width, height) = if (playerState.direct) {
-                    DirectOutput.size(playerState.aspect, playerState.videoWidth, playerState.videoHeight, screen.maxWidth, screen.maxHeight)
+                val (left, top, width, height) = if (playerState.direct) {
+                    DirectOutput.place(playerState.aspect, playerState.videoWidth, playerState.videoHeight, screen.maxWidth, screen.maxHeight, zoomArea.value)
                 } else {
-                    screen.maxWidth to screen.maxHeight
+                    listOf(0, 0, screen.maxWidth, screen.maxHeight)
                 }
                 val view = measurable.measure(Constraints.fixed(width, height))
-                layout(screen.maxWidth, screen.maxHeight) { view.place((screen.maxWidth - width) / 2, (screen.maxHeight - height) / 2) }
+                layout(screen.maxWidth, screen.maxHeight) { view.place(left, top) }
             }
         )
     }

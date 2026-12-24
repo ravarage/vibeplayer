@@ -1051,3 +1051,7 @@ picture; with Software (default) nothing changed.
 **P36-01 Play on a TV** — *Accept*: with a real DLNA TV, or Kodi with "Allow remote control via UPnP": More > Play on a TV finds it, an MP4 plays there from the
 same place, pause and seeking work from the panel and the notification, it goes on for 10 minutes with the screen off, and Continue here goes on from
 the TV's position. Also from an SFTP or Jellyfin source.
+
+**P37-01 Straight to the screen** — *Accept*: with HEVC set to "Straight to the screen" a 1080p film plays with the right shape in portrait, landscape and
+mini player, zoom and subtitles work, a PGS subtitle or a changed picture setting goes back to the graphics chip at the same place, and an HDR film shows
+as HDR. The battery use against Hardware over 20 minutes each is in docs/BENCHMARK.md.

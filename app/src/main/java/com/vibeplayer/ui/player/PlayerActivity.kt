@@ -491,8 +491,8 @@ class PlayerActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize()
                         )
                         if (playerState.direct) {
-                            val subtitle by playerEngine.plainSubtitle.collectAsState()
-                            PlainSubtitles(subtitle, subtitleStyle, playerState.videoWidth, playerState.videoHeight, playerState.aspect)
+                            val subtitles by playerEngine.plainSubtitles.collectAsState()
+                            PlainSubtitles(subtitles.first, subtitles.second, subtitleStyle, playerState.videoWidth, playerState.videoHeight, playerState.aspect)
                         }
 
                         if (!isInPip) {

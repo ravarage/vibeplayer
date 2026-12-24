@@ -508,6 +508,7 @@ class PlayerEngine(
         const val REPLY_CHAPTER_COUNT = 17L
         const val REPLY_ROTATE = 18L
         const val REPLY_SUB_TEXT = 19L
+        const val REPLY_SECOND_SUB_TEXT = 20L
     }
 
     private val eventCallback = object : MpvNative.EventCallback {
@@ -616,7 +617,8 @@ class PlayerEngine(
                     rawVideoHeight = (value as? Number)?.toInt() ?: 0
                     publishVideoSize()
                 }
-                "sub-text" -> _plainSubtitle.value = (value as? String).orEmpty()
+                "sub-text" -> _plainSubtitles.update { it.copy(first = (value as? String).orEmpty()) }
+                "secondary-sub-text" -> _plainSubtitles.update { it.copy(second = (value as? String).orEmpty()) }
                 "video-out-params/rotate" -> {
                     videoRotate = (value as? Number)?.toInt() ?: 0
                     checkDirect()
@@ -1167,8 +1169,11 @@ class PlayerEngine(
         MpvNative.observeProperty(handle, REPLY_SID, "sid", MpvFormat.STRING)
         MpvNative.observeProperty(handle, REPLY_CONTAINER_FPS, "container-fps", MpvFormat.DOUBLE)
         MpvNative.observeProperty(handle, REPLY_HDR_GAMMA, "video-params/gamma", MpvFormat.STRING)
-        if (playbackConfig.isDirect) MpvNative.observeProperty(handle, REPLY_SUB_TEXT, "sub-text", MpvFormat.STRING)
-        _plainSubtitle.value = ""
+        _plainSubtitles.value = "" to ""
+        if (playbackConfig.isDirect) {
+            MpvNative.observeProperty(handle, REPLY_SUB_TEXT, "sub-text", MpvFormat.STRING)
+            MpvNative.observeProperty(handle, REPLY_SECOND_SUB_TEXT, "secondary-sub-text", MpvFormat.STRING)
+        }
         MpvNative.observeProperty(handle, REPLY_CHAPTER, "chapter", MpvFormat.INT64)
         MpvNative.observeProperty(handle, REPLY_CHAPTER_COUNT, "chapter-list/count", MpvFormat.INT64)
 
@@ -1676,6 +1681,7 @@ class PlayerEngine(
             assertCommandThread()
             applyShaderPresetInternal()
         }
+        checkDirect()
     }
 
     // dwidth/dheight (video-out-params) are the frame size before the VO's rotation; a phone clip filmed upright
@@ -2035,9 +2041,9 @@ class PlayerEngine(
         mode to decoder
     }
 
-    private val _plainSubtitle = MutableStateFlow("")
-    /** The subtitle on the screen now, for the app to draw while the decoder draws the picture ([DecoderChoice.DIRECT]). */
-    val plainSubtitle: StateFlow<String> = _plainSubtitle.asStateFlow()
+    private val _plainSubtitles = MutableStateFlow("" to "")
+    /** The subtitle and the second one on the screen now, for the app to draw while the decoder draws the picture ([DecoderChoice.DIRECT]). */
+    val plainSubtitles: StateFlow<Pair<String, String>> = _plainSubtitles.asStateFlow()
 
     /** Goes back to the graphics chip when this video needs it; for this file only. */
     private fun checkDirect(playing: Boolean = false) {
@@ -2047,7 +2053,11 @@ class PlayerEngine(
             if (handle == 0L || !playbackConfig.isDirect) return@executeCommand
             val s = _state.value
             val why = DirectOutput.problem(
-                rotate = videoRotate, subtitleCodec = s.tracks.firstOrNull { it.type == "sub" && it.id == s.selectedSubTrackId }?.codec, deinterlace = s.deinterlace,
+                rotate = videoRotate,
+                subtitleCodecs = s.tracks.filter { it.type == "sub" && (it.id == s.selectedSubTrackId || it.id == s.secondSubTrackId) }.map { it.codec },
+                deinterlace = s.deinterlace,
+                pictureAdjusted = !picture.adjust.isDefault,
+                shaders = currentShaderPreset.toGlslShadersProperty(playbackConfig.mode, shaderDirectory, playbackConfig.renderer).isNotEmpty(),
                 hwdec = if (playing && s.tracks.any { it.type == "video" }) MpvNative.getPropertyString(handle, "hwdec-current") ?: "no" else null
             ) ?: return@executeCommand
             Log.i("VP", "Not straight to the screen: $why")
@@ -2172,11 +2182,13 @@ class PlayerEngine(
         val surface = attachedSurface?.takeIf { it.isValid } ?: return null
         val area = BoundedCall.onExecutor(commandExecutor, POSITION_READ_TIMEOUT_MS) {
             if (released || handle == 0L) return@onExecutor null
+            // The surface is the picture; without subtitles, which the app draws over it.
+            if (playbackConfig.isDirect) return@onExecutor FrameArea.of(_state.value.videoWidth, _state.value.videoHeight, 0, 0, 0, 0)
             fun size(name: String) = MpvNative.getPropertyLong(handle, "osd-dimensions/$name")?.toInt() ?: 0
             FrameArea.of(size("w"), size("h"), size("ml"), size("mt"), size("mr"), size("mb"))
         } ?: return null
         val bitmap = Bitmap.createBitmap(area.width, area.height, Bitmap.Config.ARGB_8888)
-        val rect = Rect(area.left, area.top, area.left + area.width, area.top + area.height)
+        val rect = if (playbackConfig.isDirect) null else Rect(area.left, area.top, area.left + area.width, area.top + area.height)
         val result = suspendCancellableCoroutine { done ->
             try {
                 PixelCopy.request(surface, rect, bitmap, { done.resume(it) }, Handler(Looper.getMainLooper()))
@@ -2234,7 +2246,10 @@ class PlayerEngine(
     fun setAudioTrack(trackId: Int?) = tracks.setAudio(trackId)
     fun setSubtitleTrack(trackId: Int?) = tracks.setSubtitle(trackId)
     fun setSecondSubtitleLanguages(languages: List<String>) = tracks.setSecondLanguages(languages)
-    fun setSecondSubtitle(trackId: Int?) = tracks.setSecondSubtitle(trackId)
+    fun setSecondSubtitle(trackId: Int?) {
+        tracks.setSecondSubtitle(trackId)
+        checkDirect()
+    }
 
     var autoSkipChapters: Boolean by chapterControl::autoSkip
 
@@ -2356,7 +2371,10 @@ class PlayerEngine(
 
     /** P4-13: applies to the current file now and to every later load. */
     fun setSubtitleStyle(style: SubtitleStyle) = picture.setSubtitles(style)
-    fun setPictureAdjust(adjust: PictureAdjust) = picture.setAdjust(adjust)
+    fun setPictureAdjust(adjust: PictureAdjust) {
+        picture.setAdjust(adjust)
+        checkDirect()
+    }
     fun setDeband(on: Boolean) = picture.setDeband(on)
 
     fun setAspect(aspect: String?) {
@@ -2406,6 +2424,7 @@ class PlayerEngine(
     private var lastKeyframeSeekTime: Long = 0L
 
     val zoomState: StateFlow<Double> get() = videoZoom.zoom
+    val zoomArea: StateFlow<ZoomArea> get() = videoZoom.area
 
     fun setVideoZoom(zoom: Double, commit: Boolean = false) = videoZoom.zoomTo(zoom, commit)
     fun setVideoPan(panX: Double, panY: Double, commit: Boolean = false) = videoZoom.panTo(panX, panY, commit)

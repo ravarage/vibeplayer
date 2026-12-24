@@ -102,7 +102,6 @@ Hardware techniques looked at 2026-12-23 and left out:
   MediaCodec reaches the same decoder block on every phone. FFmpeg stays built without Vulkan.
 - Waiting for the decoder's fence on OpenGL ES (the same fork as below has it, against tearing): it changes the way the 778G plays HEVC, so it
   needs a measurement there first.
-- `mediacodec_embed` (the display hardware shows the frames, the GPU sleeps): saves power but cannot draw subtitles.
 
 Network playback (links, SFTP, SMB, FTP, WebDAV, DLNA as a client, M3U / IPTV) is in scope since 2026-10-21 (P13).
 Playing on a DLNA TV is in since 2026-12-24 (P36, asked for by the owner). Chromecast stays out: the Google Cast library is closed

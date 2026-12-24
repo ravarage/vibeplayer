@@ -18,6 +18,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **AV1 in hardware** on phones that have a decoder for it.
 - **Choice of decoder**: Hardware, Hardware copied (for phones that show a green, broken or black picture) or Software; per format in
   Settings > Playback > Video decoders, and for the current video in More > Video decoder.
+- **Straight to the screen (P37)**, a fourth decoder choice: the decoder draws on the screen without the graphics chip. Meant to save
+  battery, and the phone shows HDR its own way. Subtitles are plain text then. Videos that need more (picture subtitles, a turned
+  video, deinterlacing, shaders, picture settings) go back to the graphics chip by themselves. Not measured on a phone yet; off by default.
 - **VP8, MPEG-2 and MPEG-4 in hardware** as a choice in Settings > Playback > Video decoders, on phones that have the decoder. Software
   stays the default for these old formats.
 - **Vulkan without copying** (new, not tried on a phone yet): with the renderer set to Vulkan, videos above 1440p go from the hardware

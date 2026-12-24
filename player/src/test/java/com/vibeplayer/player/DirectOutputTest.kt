@@ -47,12 +47,14 @@ class DirectOutputTest {
 
     @Test
     fun `videos that need the graphics chip`() {
-        assertNull(DirectOutput.problem(0, "ass", false, null))
-        assertNull(DirectOutput.problem(360, null, false, "mediacodec"))
-        assertNotNull(DirectOutput.problem(90, null, false, null))
-        assertNotNull(DirectOutput.problem(0, "hdmv_pgs_subtitle", false, null))
-        assertNotNull(DirectOutput.problem(0, null, true, null))
-        assertNotNull(DirectOutput.problem(0, null, false, "no"))
+        assertNull(DirectOutput.problem(subtitleCodecs = listOf("ass", "subrip", null)))
+        assertNull(DirectOutput.problem(rotate = 360, hwdec = "mediacodec"))
+        assertNotNull(DirectOutput.problem(rotate = 90))
+        assertNotNull(DirectOutput.problem(subtitleCodecs = listOf("subrip", "hdmv_pgs_subtitle")))
+        assertNotNull(DirectOutput.problem(deinterlace = true))
+        assertNotNull(DirectOutput.problem(pictureAdjusted = true))
+        assertNotNull(DirectOutput.problem(shaders = true))
+        assertNotNull(DirectOutput.problem(hwdec = "no"))
     }
 
     @Test
@@ -66,5 +68,12 @@ class DirectOutputTest {
         assertEquals(2400 to 1004, size("fit", 1920, 803))
         assertEquals("not known yet", 2400 to 1080, size("fit", 0, 0))
         assertEquals(1080 to 608, DirectOutput.size("fit", 1920, 1080, 1080, 2400))
+    }
+
+    @Test
+    fun `zoom and pan as in mpv`() {
+        assertEquals(listOf(240, 0, 1920, 1080), DirectOutput.place("fit", 1920, 1080, 2400, 1080, ZoomArea()))
+        assertEquals(listOf(-720, -540, 3840, 2160), DirectOutput.place("fit", 1920, 1080, 2400, 1080, ZoomArea(1.0)))
+        assertEquals(listOf(-336, -756, 3840, 2160), DirectOutput.place("fit", 1920, 1080, 2400, 1080, ZoomArea(1.0, 0.1, -0.1)))
     }
 }

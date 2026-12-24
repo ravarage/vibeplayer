@@ -4,10 +4,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** As in mpv: [zoom] doubles the picture with every 1.0, the pan is a part of the enlarged picture's size. */
+data class ZoomArea(val zoom: Double = 0.0, val panX: Double = 0.0, val panY: Double = 0.0)
+
 /** Pinch zoom and the position of the enlarged picture. */
 internal class VideoZoom(private val onMpv: ((Mpv) -> Unit) -> Unit, private val now: () -> Long) {
     private val _zoom = MutableStateFlow(0.0)
     val zoom: StateFlow<Double> = _zoom.asStateFlow()
+
+    private val _area = MutableStateFlow(ZoomArea())
+    /** For a picture the app has to place itself ([DecoderChoice.DIRECT]). */
+    val area: StateFlow<ZoomArea> = _area.asStateFlow()
 
     @Volatile private var panX = 0.0
     @Volatile private var panY = 0.0
@@ -21,6 +28,7 @@ internal class VideoZoom(private val onMpv: ((Mpv) -> Unit) -> Unit, private val
         val time = now()
         if (!commit && time - zoomedAt < STEP_MS) return
         zoomedAt = time
+        publish()
         onMpv { it.set("video-zoom", value) }
     }
 
@@ -30,6 +38,7 @@ internal class VideoZoom(private val onMpv: ((Mpv) -> Unit) -> Unit, private val
         val time = now()
         if (!commit && time - pannedAt < STEP_MS) return
         pannedAt = time
+        publish()
         onMpv {
             it.set("video-pan-x", panX)
             it.set("video-pan-y", panY)
@@ -41,6 +50,11 @@ internal class VideoZoom(private val onMpv: ((Mpv) -> Unit) -> Unit, private val
         _zoom.value = 0.0
         panX = 0.0
         panY = 0.0
+        publish()
+    }
+
+    private fun publish() {
+        _area.value = ZoomArea(_zoom.value, panX, panY)
     }
 
     fun reset() {
