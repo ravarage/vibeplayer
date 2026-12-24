@@ -212,6 +212,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P41-01 | Debug build opens videos again | IN PROGRESS | CLAUDE-CLOUD | see git log (P41) | 2026-12-24, cloud: crashed at every open since P33 (field of PlayerActivity needed the ViewModel too early); release builds were not affected. ComponentsTest makes every activity and service. |
 | P40-01 | List of keys | IN PROGRESS | CLAUDE-CLOUD | see git log (P40) | 2026-12-24, cloud: runs in the Linux app test; Android: unit test. |
 | P40-02 | Subtitle files without a language | IN PROGRESS | CLAUDE-CLOUD | see git log (P40) | 2026-12-24, cloud: unit tests in both apps; two episodes on an Android 14 emulator. |
 | P40-03 | Opened paused stays paused | IN PROGRESS | CLAUDE-CLOUD | see git log (P40) | 2026-12-24, cloud: found on an Android 14 emulator. |

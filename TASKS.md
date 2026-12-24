@@ -1073,3 +1073,5 @@ and enter picture-in-picture: the whole picture is there in the right shape each
 also on a TV.
 
 **P40-03 Opened paused stays paused** — *Accept*: the next episode on a TV never starts on the phone, also when the old player core hangs.
+
+**P41-01 Debug build opens videos again** — *Accept*: `tools/shower_check.sh` gets past its first check.
