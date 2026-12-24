@@ -28,7 +28,9 @@ def keep(server, user, password):
 
 
 def forget(address):
-    """The server refused the password of [address]: it is asked for again."""
+    """The password of [address] was refused, or its link removed: it is asked for again."""
+    if not parts(address):
+        return
     scheme, user, _, server = parts(address)
     _known.pop((scheme + server, user), None)
     if Secret:

@@ -7,9 +7,9 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.os.SystemClock
-import android.util.Log
 import com.vibeplayer.player.ClipInfo
 import com.vibeplayer.player.HdrOutputPolicy
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.NetOptions
 import com.vibeplayer.player.OperatingRate
 import com.vibeplayer.player.VideoFormat

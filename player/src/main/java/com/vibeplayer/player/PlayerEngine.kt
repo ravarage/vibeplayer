@@ -6,7 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
-import android.util.Log
 import android.view.PixelCopy
 import android.view.Surface
 import java.text.SimpleDateFormat
@@ -1522,7 +1521,7 @@ class PlayerEngine(
                 val optStr = options.joinToString(",")
                 // Sign-in headers stay out of the log (P13).
                 val shown = options.joinToString(",") { if (it.startsWith("http-header-fields=")) "http-header-fields=<hidden>" else it }
-                Log.i("VP", "Loading ${NetOptions.redact(path)} with options: $shown")
+                Log.i("VP", "Loading $path with options: $shown")
                 arrayOf("loadfile", path, "replace", "-1", optStr)
             } else {
                 Log.i("VP", "Loading $path from start without options")

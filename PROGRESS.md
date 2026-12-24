@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: db73959
+Last reviewed commit: 4834ae2
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -213,7 +213,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
 | P46-03 | Swipe to seek | IN PROGRESS | CLAUDE-CLOUD | see git log (P46) | 2026-12-24, cloud: test `SwipeSeekTest`. Next: on the phone. |
-| P46-02 | No password in the history | IN PROGRESS | CLAUDE-CLOUD | see git log (P46) | 2026-12-24, cloud: `SignIns.kt`, `passwords.py`; tests `SignInsTest`, `SignIns` and the smoke test. Next: on the phone. |
+| P46-02 | No password in the history | IN PROGRESS | CLAUDE-CLOUD | see git log (P46) | 2026-12-24, cloud: `SignIns.kt`, `passwords.py`; tests `SignInsTest`, `SignIns` and the smoke test; on the emulator with a server that asks for a sign-in the video opens again from the history and no file of the app has the password. Next: on the phone. |
 | P46-01 | Pinch around the fingers | IN PROGRESS | CLAUDE-CLOUD | see git log (P46) | 2026-12-24, cloud: `ZoomArea.pinched`, `zoom.py`, with tests. Next: on the phone. |
 | P45-07 | Network lists of real servers | IN PROGRESS | CLAUDE-CLOUD | see git log (P45) | 2026-12-24, cloud: both parsers; tests `RealServersTest`, `test_web_folder_names`. Next: on the phone. |
 | P45-06 | Linux: hidden window, Up next, slow Jellyfin | IN PROGRESS | CLAUDE-CLOUD | see git log (P45) | 2026-12-24, cloud: five new smoke checks pass on mpv 0.42. Next: on a Linux phone. |

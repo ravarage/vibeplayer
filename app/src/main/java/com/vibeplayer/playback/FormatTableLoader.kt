@@ -1,8 +1,8 @@
 package com.vibeplayer.playback
 
 import android.content.Context
-import android.util.Log
 import com.vibeplayer.player.FormatProfileTable
+import com.vibeplayer.player.Log
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean

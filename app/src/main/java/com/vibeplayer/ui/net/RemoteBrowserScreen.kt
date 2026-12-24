@@ -1,6 +1,5 @@
 package com.vibeplayer.ui.net
 
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +50,7 @@ import com.vibeplayer.net.NetSource
 import com.vibeplayer.net.RemoteEntry
 import com.vibeplayer.net.RemoteSession
 import com.vibeplayer.net.SignIns
+import com.vibeplayer.player.Log
 import com.vibeplayer.ui.browser.ActionSheet
 import com.vibeplayer.ui.common.ActionRow
 import com.vibeplayer.ui.common.EmptyState

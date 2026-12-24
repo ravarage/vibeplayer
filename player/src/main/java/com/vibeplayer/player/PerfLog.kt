@@ -1,6 +1,5 @@
 package com.vibeplayer.player
 
-import android.util.Log
 
 /**
  * P7-02: one release-safe `VP-Perf` line per start-up milestone, stamped with the device epoch clock

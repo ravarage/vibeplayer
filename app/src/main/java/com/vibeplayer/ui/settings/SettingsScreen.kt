@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
-import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,6 +63,7 @@ import com.vibeplayer.data.subs.SubtitleCharset
 import com.vibeplayer.diagnostics.ExitDiagnostics
 import com.vibeplayer.player.DecoderChoice
 import com.vibeplayer.player.DevicePolicy
+import com.vibeplayer.player.Log
 import com.vibeplayer.ui.player.DecoderControls
 import com.vibeplayer.player.PlaybackTuning
 import com.vibeplayer.player.PlayerEngine

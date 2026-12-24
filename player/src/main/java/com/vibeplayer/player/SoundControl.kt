@@ -1,6 +1,5 @@
 package com.vibeplayer.player
 
-import android.util.Log
 
 /** Loudness and sound filters, kept for every file and every new mpv handle. tools/devcheck reads the log lines. */
 internal class SoundControl(private val onMpv: ((Mpv) -> Unit) -> Unit) {

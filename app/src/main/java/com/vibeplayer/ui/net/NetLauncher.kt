@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.util.Log
 import com.vibeplayer.data.media.Library
 import com.vibeplayer.data.subs.SubtitleMatcher
 import com.vibeplayer.net.MediaNames
@@ -13,6 +12,7 @@ import com.vibeplayer.net.NetPlaylist
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.RemoteEntry
 import com.vibeplayer.net.SignIns
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.NetOptions
 import com.vibeplayer.ui.player.PlayerActivity
 import kotlinx.coroutines.Dispatchers

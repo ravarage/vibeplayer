@@ -1,8 +1,8 @@
 package com.vibeplayer.ui.player
 
-import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.View
+import com.vibeplayer.player.Log
 
 object HapticFeedbackHelper {
     fun triggerTick(view: View, reason: String) {

@@ -8,11 +8,11 @@ import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.GLES20
 import android.os.Build
-import android.util.Log
 import androidx.core.content.edit
 import com.vibeplayer.BuildConfig
 import com.vibeplayer.player.DeviceProfile
 import com.vibeplayer.player.HwDecoder
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.PlaybackTuning
 import com.vibeplayer.player.VideoFormat
 import com.vibeplayer.player.together

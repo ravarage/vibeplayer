@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.Bundle
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
@@ -15,6 +14,7 @@ import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.media.Library
 import com.vibeplayer.data.prefs.BrowserPreferences
 import com.vibeplayer.net.NetRepository
+import com.vibeplayer.player.Log
 import com.vibeplayer.ui.browser.ContinueWatchingItem
 import com.vibeplayer.ui.net.NetLauncher
 import com.vibeplayer.ui.player.PlayerActivity

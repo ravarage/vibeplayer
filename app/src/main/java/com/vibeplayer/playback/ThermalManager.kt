@@ -5,10 +5,10 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.util.Log
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.ShaderPreset
 import com.vibeplayer.player.ThermalDecisionHelper

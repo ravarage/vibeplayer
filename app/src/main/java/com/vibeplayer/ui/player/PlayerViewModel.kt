@@ -7,7 +7,6 @@ import android.net.Uri
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
-import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,6 +26,7 @@ import com.vibeplayer.playback.TvService
 import com.vibeplayer.playback.UpNext
 import com.vibeplayer.playback.VulkanDriverCache
 import com.vibeplayer.player.Equalizer
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.PerfLog
 import com.vibeplayer.player.PictureAdjust

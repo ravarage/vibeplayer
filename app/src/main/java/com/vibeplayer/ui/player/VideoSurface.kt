@@ -1,7 +1,6 @@
 package com.vibeplayer.ui.player
 
 import android.os.Build
-import android.util.Log
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -21,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibeplayer.player.DirectOutput
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.SurfaceFrameRateHelper
 

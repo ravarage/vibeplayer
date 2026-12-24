@@ -4,8 +4,8 @@ import android.content.Context
 import android.os.Build
 import android.os.ProfilingManager
 import android.os.ProfilingResult
-import android.util.Log
 import androidx.annotation.RequiresApi
+import com.vibeplayer.player.Log
 import java.util.concurrent.Executors
 import java.util.function.Consumer
 

@@ -1,6 +1,5 @@
 package com.vibeplayer.player
 
-import android.util.Log
 
 /** How the picture and the subtitles look, kept for every file and every new mpv handle. */
 internal class PictureControl(private val onMpv: ((Mpv) -> Unit) -> Unit) {

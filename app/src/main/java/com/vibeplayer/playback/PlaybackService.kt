@@ -12,7 +12,6 @@ import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import android.provider.OpenableColumns
-import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.db.FileSettings
@@ -34,6 +33,7 @@ import com.vibeplayer.player.ClipInfo
 import com.vibeplayer.player.FileTrackChoice
 import com.vibeplayer.player.FolderTrackChoice
 import com.vibeplayer.player.LanguagePreferences
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.NetOptions
 import com.vibeplayer.player.PlaybackConfig
@@ -489,7 +489,7 @@ class PlaybackService : Service() {
             openVideo(u.path, playAfterLoad = !onTv, paused = onTv, leavingPositionSaved = onTv)
             return
         }
-        Log.i("VP", "Auto-play: ${u.endedPath} ended -> ${com.vibeplayer.player.NetOptions.redact(u.path)}")
+        Log.i("VP", "Auto-play: ${u.endedPath} ended -> ${u.path}")
         val netItem = NetPlaylist.neighbour(currentIdentity, forward = true)?.takeIf { it.identity == u.path }
         if (netItem != null) openNetItem(netItem, startFromBeginning = true, leavingPositionSaved = onTv, paused = onTv)
         else openVideo(u.path, startFromBeginning = true, playAfterLoad = !onTv, paused = onTv, leavingPositionSaved = onTv)

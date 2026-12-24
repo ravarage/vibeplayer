@@ -114,6 +114,7 @@ class NetworkPage(Page):
             self.window.play(url)
 
     def _forget(self, link):
+        in_thread(lambda: passwords.forget(link), lambda *_: None)
         self.window.store.links.remove(link)
         self.window.store.save()
         self.refresh()
@@ -270,7 +271,7 @@ class RemotePage(Page):
         try:
             return net.browse({**self.source, "host": host}, self.path)
         except HTTPError as e:
-            if e.code == 401 and passwords.parts(host):
+            if e.code == 401:
                 passwords.forget(host)
             raise
 
@@ -351,10 +352,8 @@ class RemotePage(Page):
                 if error:
                     self.window.toast(error)
                     return
-                store = self.window.store
-                length = store.file(e.play).get("duration") or e.watch.duration
-                store.set_position(e.play, 0 if done else length, length)
-                store.save()
+                self.window.store.mark(e.play, not done, e.watch.duration)
+                self.window.store.save()
                 self.refresh()
             in_thread(lambda: jellyfin.set_watched(e.play, self.window.store.sources, not done), marked)
         self.window.layers.sheet(e.name, library.file_size(e.size) if e.size > 0 else "", [

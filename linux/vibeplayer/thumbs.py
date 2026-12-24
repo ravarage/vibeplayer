@@ -196,7 +196,7 @@ def helper():
                         m.command("screenshot-to-file", picture, "video")
                         best = found
                 except Exception as e:
-                    print(f"no picture of {path}: {e}", file=sys.stderr)
+                    print(f"no picture of {os.path.basename(path)}: {e}", file=sys.stderr)
                     break
                 if best >= USABLE:
                     break

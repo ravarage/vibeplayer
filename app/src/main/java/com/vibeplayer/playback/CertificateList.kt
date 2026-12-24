@@ -3,7 +3,7 @@ package com.vibeplayer.playback
 import android.content.Context
 import android.os.Build
 import android.util.Base64
-import android.util.Log
+import com.vibeplayer.player.Log
 import java.io.File
 import java.security.KeyStore
 import java.security.cert.X509Certificate

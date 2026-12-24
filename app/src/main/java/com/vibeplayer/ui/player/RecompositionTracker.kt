@@ -1,7 +1,7 @@
 package com.vibeplayer.ui.player
 
-import android.util.Log
 import com.vibeplayer.BuildConfig
+import com.vibeplayer.player.Log
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger

@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.provider.OpenableColumns
-import android.util.Log
 import android.view.InputDevice
 import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
@@ -30,6 +29,7 @@ import com.vibeplayer.playback.DeviceProfiler
 import com.vibeplayer.playback.FormatTableLoader
 import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.player.ClipInfo
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.NativeLibs
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.NetOptions

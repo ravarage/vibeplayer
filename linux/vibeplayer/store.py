@@ -157,6 +157,11 @@ class Store:
             if old in table:
                 table[new] = table.pop(old)
 
+    def mark(self, path, watched, duration=0):
+        """Watched: the position goes to the end; not watched: back to the start. Tracks and bookmarks stay."""
+        length = self.file(path).get("duration") or duration or 1
+        self.set_position(path, length if watched else 0, length)
+
     def watched(self, path):
         f = self.file(path)
         return bool(f.get("duration")) and f.get("position", 0) >= f["duration"] * WATCHED

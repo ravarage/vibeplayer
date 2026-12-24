@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.vibeplayer.data.media.VideoItem
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.NativeLibs
 import com.vibeplayer.ui.browser.BrowserRoot
 import com.vibeplayer.ui.theme.VibeTheme

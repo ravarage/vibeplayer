@@ -5,10 +5,10 @@ import android.content.ContentValues
 import android.content.IntentSender
 import android.net.Uri
 import android.provider.MediaStore
-import android.util.Log
 import androidx.annotation.RequiresApi
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.net.MediaNames
+import com.vibeplayer.player.Log
 import com.vibeplayer.ui.normalizeMediaPath
 import java.io.File
 

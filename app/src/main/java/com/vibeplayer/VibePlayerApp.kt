@@ -3,12 +3,12 @@ package com.vibeplayer
 import android.app.Application
 import android.system.ErrnoException
 import android.system.Os
-import android.util.Log
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.prefs.AppSettingsRepository
 import com.vibeplayer.data.prefs.BrowserPreferences
 import com.vibeplayer.diagnostics.ExitDiagnostics
 import com.vibeplayer.net.SignIns
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.quietly
 import com.vibeplayer.profiling.ProfilingController
 import kotlinx.coroutines.CoroutineScope

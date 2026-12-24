@@ -3,8 +3,8 @@ package com.vibeplayer.net
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import android.util.Log
 import com.vibeplayer.data.subs.SubtitleCharset
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.quietly
 import java.io.ByteArrayOutputStream
 import java.io.File

@@ -5,7 +5,6 @@ import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.SystemClock
-import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.ThumbnailEngine
 
 /**

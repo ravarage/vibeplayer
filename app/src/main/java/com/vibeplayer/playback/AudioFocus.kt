@@ -7,8 +7,8 @@ import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.util.Log
 import androidx.core.content.ContextCompat
+import com.vibeplayer.player.Log
 
 /** What [AudioFocus] does to the player. */
 interface FocusedPlayer {

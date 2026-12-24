@@ -1,10 +1,10 @@
 package com.vibeplayer.net
 
 import android.content.Context
-import android.util.Log
 import androidx.core.content.edit
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.prefs.BrowserPreferences
+import com.vibeplayer.player.Log
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -69,6 +69,11 @@ object SignIns {
         if (found.password != null) return address
         val password = Secrets.decrypt(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(found.id, null))
         return if (password.isEmpty()) address else found.with(password)
+    }
+
+    /** Its password is asked for again. */
+    fun forget(context: Context, address: String) {
+        find(address)?.let { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { remove(it.id) } }
     }
 
     /** Takes the passwords out of what older versions (or their backups) have written. */

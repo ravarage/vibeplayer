@@ -285,9 +285,11 @@ class Window(Adw.ApplicationWindow):
     def reload(self):
         videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS)
         roots = [r for r in (videos, *self.store.folders) if r]
+        self._scan = scan = object()
 
         def work():
-            GLib.idle_add(self._scanned, library.scan(roots))
+            found = library.scan(roots)
+            idle(lambda: self._scan is scan and self._scanned(found))  # a newer scan may have begun, after a rename for example
         threading.Thread(target=work, daemon=True).start()
 
     def _scanned(self, folders):
@@ -323,11 +325,7 @@ class Window(Adw.ApplicationWindow):
                  clock(found["duration"]) if found and found["duration"] else None, time.strftime("%x", time.localtime(video.modified))]
 
         def mark():
-            if watched:
-                store.forget(video.path)
-            else:
-                length = (found or {}).get("duration") or 1
-                store.set_position(video.path, length, length)
+            store.mark(video.path, not watched, (found or {}).get("duration"))
             store.save()
             w._refresh_page()
         self.layers.sheet(video.name, " · ".join(filter(None, facts)) + "\n" + video.folder, [

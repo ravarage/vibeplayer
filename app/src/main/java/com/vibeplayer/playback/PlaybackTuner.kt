@@ -5,9 +5,9 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
-import android.util.Log
 import android.view.Display
 import com.vibeplayer.player.DecodeMode
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.PlaybackTuning
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.TuningKey

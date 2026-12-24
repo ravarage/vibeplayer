@@ -59,6 +59,8 @@ class SignInsTest {
         assertEquals(address, SignIns.filled(context, shown))
         assertEquals("https://me@other/a.mkv", SignIns.filled(context, "https://me@other/a.mkv"))
         assertFalse(context.getSharedPreferences("sign_ins", Context.MODE_PRIVATE).all.toString().contains("p%40ss"))
+        SignIns.forget(context, shown)
+        assertEquals(shown, SignIns.filled(context, shown))
     }
 
     @Test

@@ -179,6 +179,10 @@ class Files(unittest.TestCase):
         self.assertEqual(again.show("/show/b.mkv").get("speed"), 1.5)
         again.renamed("/v.mkv", "/w.mkv")
         self.assertEqual((again.resume_at("/w.mkv"), again.file("/w.mkv")["sid"], again.bookmarks["/w.mkv"]), (600, 2, [30]))
+        again.mark("/w.mkv", True)
+        self.assertTrue(again.watched("/w.mkv"))
+        again.mark("/w.mkv", False)
+        self.assertEqual((again.resume_at("/w.mkv"), again.watched("/w.mkv"), again.file("/w.mkv")["sid"], again.marks("/w.mkv")), (0, False, 2, [30]))
         again.forget("/w.mkv")
         self.assertEqual((again.resume_at("/w.mkv"), again.bookmarks.get("/w.mkv")), (0, None))
         with open(path, "w") as f:
@@ -292,6 +296,8 @@ class SignIns(unittest.TestCase):
         self.assertEqual(passwords.filled(self.ADDRESS), self.ADDRESS)
         self.assertEqual(passwords.filled(self.SHOWN), self.ADDRESS)
         self.assertEqual(passwords.filled("https://me@other/a.mkv"), "https://me@other/a.mkv")
+        passwords.forget(self.SHOWN)
+        self.assertEqual(passwords.filled(self.SHOWN), self.SHOWN)
 
     def test_no_password_is_written_to_the_disk(self):
         with tempfile.TemporaryDirectory() as folder:

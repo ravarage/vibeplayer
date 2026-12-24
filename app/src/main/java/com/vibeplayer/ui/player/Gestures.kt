@@ -1,7 +1,6 @@
 package com.vibeplayer.ui.player
 
 import android.os.SystemClock
-import android.util.Log
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -27,6 +26,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.ZoomArea
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Job

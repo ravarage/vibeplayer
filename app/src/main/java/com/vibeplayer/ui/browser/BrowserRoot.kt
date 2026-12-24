@@ -2,7 +2,6 @@ package com.vibeplayer.ui.browser
 
 import android.app.Activity
 import android.content.Intent
-import android.util.Log
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -18,6 +17,7 @@ import com.vibeplayer.data.prefs.AppSettingsRepository
 import com.vibeplayer.data.prefs.BrowserPreferences
 import com.vibeplayer.data.thumbs.ThumbnailCache
 import com.vibeplayer.data.thumbs.ThumbnailGenerator
+import com.vibeplayer.player.Log
 import com.vibeplayer.ui.BrowserNavGraph
 import java.io.File
 
