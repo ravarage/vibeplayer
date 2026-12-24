@@ -78,6 +78,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Folders (P47)** are sorted like their videos, "Season 2" before "Season 10", and auto-play next also finds `.vob` and `.rmvb` files.
 - **Paused stays paused (P47)**: a video that had to be opened again because its decoder got stuck started to play by itself.
   And changing the renderer of a paused video no longer stops the music of another app.
+- **WebDAV (P47)**: folders whose name the server sends unencoded (`[Group] Show`) open, and a server that never answers gives a message instead of an endless wait.
 - **Queue (P47)**: a video that is renamed stays in the queue; before, it was dropped without a word.
 - **Subtitle files next to a network video (P47)**: they stay when the decoder or renderer changes, with the chosen one on (this
   went wrong for every subtitle file), the one chosen last time is chosen again, and a TV gets it.

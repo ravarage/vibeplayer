@@ -9,7 +9,7 @@ object WebDav {
     /**
      * Entries of the folder [folderHref] (absolute path on the server, e.g. "/remote.php/dav/files/me/Movies/"),
      * without the folder itself. Each entry's path is its href as the server wrote it (still %-encoded, so it
-     * can be requested again); the name is decoded.
+     * can be requested again; a folder that the server left unencoded is encoded here); the name is decoded.
      */
     fun parse(xml: String, folderHref: String): List<RemoteEntry> {
         val root = Xml.parse(xml) ?: return emptyList()
@@ -27,7 +27,7 @@ object WebDav {
             val size = value("getcontentlength")?.toLongOrNull() ?: -1L
             val name = value("displayname")
                 ?: href.trimEnd('/').substringAfterLast('/')
-            out += RemoteEntry(name = name, path = rawPath, isDir = isDir, size = size)
+            out += RemoteEntry(name = name, path = if (isDir) HttpIndex.encode(rawPath) else rawPath, isDir = isDir, size = size)
         }
         return out
     }

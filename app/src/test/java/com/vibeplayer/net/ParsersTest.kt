@@ -153,6 +153,13 @@ class RealServersTest {
     }
 
     @Test
+    fun webDavFolderTheServerDidNotEncode() {
+        val xml = """<d:multistatus xmlns:d="DAV:"><d:response><d:href>/v/[Group] Show%201/</d:href></d:response></d:multistatus>"""
+        val e = WebDav.parse(xml, "/v/").single()
+        assertEquals("[Group] Show 1" to "/v/%5BGroup%5D%20Show%201/", e.name to e.path)
+    }
+
+    @Test
     fun webDavPropertiesInAnyOrder() {
         val xml = """<d:multistatus xmlns:d="DAV:"><d:response><d:href>/v/S1/</d:href><d:propstat><d:prop><d:getcontentlength/></d:prop></d:propstat>
             <d:propstat><d:prop><d:displayname>Season 1</d:displayname><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response></d:multistatus>"""
