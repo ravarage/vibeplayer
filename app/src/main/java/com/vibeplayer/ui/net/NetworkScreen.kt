@@ -2,10 +2,7 @@ package com.vibeplayer.ui.net
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,7 +61,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.vibeplayer.R
 import com.vibeplayer.data.prefs.BrowserPreferences
 import com.vibeplayer.net.Dlna
@@ -79,6 +75,8 @@ import com.vibeplayer.ui.common.IconAction
 import com.vibeplayer.ui.common.IconTile
 import com.vibeplayer.ui.common.VibeIcon
 import com.vibeplayer.player.NetOptions
+import com.vibeplayer.ui.common.openAppSettings
+import com.vibeplayer.ui.common.rememberGranted
 import com.vibeplayer.ui.common.tag
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -124,19 +122,12 @@ fun NetworkScreen(
     var passwordFor by remember { mutableStateOf<String?>(null) }
 
     // Android 17: the home network (NAS, PC, DLNA) needs the local network permission.
-    var localAllowed by remember {
-        mutableStateOf(Build.VERSION.SDK_INT < 37 || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED)
-    }
-    val askLocal = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { localAllowed = it }
+    var localGranted by rememberGranted(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    val localAllowed = Build.VERSION.SDK_INT < 37 || localGranted
+    val askLocal = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { localGranted = it }
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 37 && !localAllowed) askLocal.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
 
     val network = rememberNetworkState()
-    val openAppSettings = {
-        context.startActivity(
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                .setData(Uri.fromParts("package", context.packageName, null))
-        )
-    }
 
     fun open(u: String) {
         val name = u.substringBefore('?').substringAfterLast('/')
@@ -187,7 +178,7 @@ fun NetworkScreen(
                                     else "Nothing here can open until the phone is back online.",
                                     style = MaterialTheme.typography.bodySmall
                                 )
-                                if (blocked) TextButton(onClick = openAppSettings) { Text("Open app settings") }
+                                if (blocked) TextButton(onClick = { openAppSettings(context) }) { Text("Open app settings") }
                             }
                         }
                     }
@@ -201,7 +192,7 @@ fun NetworkScreen(
                             "Servers on your Wi-Fi (NAS, PC, DLNA) need the Nearby devices permission. Internet links work without it.",
                             style = MaterialTheme.typography.bodySmall
                         )
-                        TextButton(onClick = openAppSettings) { Text("Open app permissions") }
+                        TextButton(onClick = { openAppSettings(context) }) { Text("Open app permissions") }
                     }
                 }
             }

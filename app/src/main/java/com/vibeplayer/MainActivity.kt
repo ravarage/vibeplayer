@@ -2,11 +2,11 @@ package com.vibeplayer
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,21 +23,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import com.vibeplayer.data.media.VideoItem
 import com.vibeplayer.playback.PlaybackService
 import com.vibeplayer.player.Log
 import com.vibeplayer.player.NativeLibs
 import com.vibeplayer.ui.browser.BrowserRoot
+import com.vibeplayer.ui.common.openAppSettings
+import com.vibeplayer.ui.common.rememberGranted
 import com.vibeplayer.ui.theme.VibeTheme
-import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -54,22 +54,7 @@ class MainActivity : ComponentActivity() {
             VibeTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     BrowserPermissionWrapper {
-                        BrowserRoot(
-                            onPlayVideo = { item: VideoItem ->
-                                val uri = android.net.Uri.fromFile(File(item.path))
-                                Log.i("VP", "Starting ACTION_VIEW intent for Uri: $uri")
-                                val intent = Intent(Intent.ACTION_VIEW).apply {
-                                    setDataAndType(uri, "video/*")
-                                    setClassName(packageName, "com.vibeplayer.ui.player.PlayerActivity")
-                                }
-                                try {
-                                    startActivity(intent)
-                                } catch (e: Exception) {
-                                    Log.w("VP", "PlayerActivity not found or failed to start for $uri: ${e.message}")
-                                    Toast.makeText(this@MainActivity, "Player not available: ${e.message}", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        )
+                        BrowserRoot()
                     }
                 }
             }
@@ -103,36 +88,29 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Asks for the videos of this phone, and shows [content] once they may be read. */
 @Composable
 fun BrowserPermissionWrapper(content: @Composable () -> Unit) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_VIDEO
     } else {
         Manifest.permission.READ_EXTERNAL_STORAGE
     }
 
-    var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-        )
-    }
+    var hasPermission by rememberGranted(permission)
+    // Refused twice: Android shows no dialog any more and answers "no" at once.
+    var asksNoMore by rememberSaveable { mutableStateOf(false) }
 
-    val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasPermission = granted
-        if (granted) {
-            Log.d("VP", "READ_MEDIA_VIDEO permission granted by user")
-        } else {
-            Log.w("VP", "READ_MEDIA_VIDEO permission denied by user")
-        }
+        asksNoMore = !granted && activity?.shouldShowRequestPermissionRationale(permission) == false
+        Log.i("VP", "$permission granted by user: $granted, asks no more: $asksNoMore")
     }
 
-    LaunchedEffect(hasPermission) {
-        if (!hasPermission) {
-            launcher.launch(permission)
-        }
+    LaunchedEffect(Unit) {
+        if (!hasPermission) launcher.launch(permission)
     }
 
     if (hasPermission) {
@@ -145,10 +123,16 @@ fun BrowserPermissionWrapper(content: @Composable () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text = "Permission required to access video library")
+                Text(
+                    text = if (asksNoMore) "Vibe Player may not see your videos. Allow it in the settings, under Permissions."
+                    else "Permission required to access video library",
+                    textAlign = TextAlign.Center
+                )
                 Spacer(modifier = Modifier.height(12.dp))
-                Button(onClick = { launcher.launch(permission) }) {
-                    Text("Grant Permission")
+                Button(onClick = {
+                    if (asksNoMore) openAppSettings(context) else launcher.launch(permission)
+                }) {
+                    Text(if (asksNoMore) "Open settings" else "Grant Permission")
                 }
             }
         }

@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P65-01 Refused access** — *Accept*: take the access to videos away in Android's settings, open the app, refuse twice: "Open settings" leads to the app's page; after
+allowing it there and coming back, the library shows by itself.
+
 **P64-01 Thumbnails** — *Accept*: the library shows its pictures as before, also after the app was closed and opened again; a video opened from the file manager
 and one from the library both play (`PlayerViewModel` opens them in a simpler way).
 
