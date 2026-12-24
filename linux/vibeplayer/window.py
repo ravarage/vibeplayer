@@ -256,6 +256,7 @@ class Window(Adw.ApplicationWindow):
         videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or os.path.expanduser("~/Videos")
         self.downloads = Downloads(os.path.join(videos, FOLDER), lambda: idle(self._downloads_changed), lambda: idle(self.reload))
         self.cast = tv.Cast(lambda: idle(self._cast_changed), lambda status: idle(lambda: self.view.continue_from_tv(status)))
+        self._asked = None       # the newest video asked for
         self._awake = 0          # keeps the phone from sleeping while a video is being saved or a TV fetches one
         self.nav = Adw.NavigationView()
         self.home = Home(self)
@@ -379,8 +380,10 @@ class Window(Adw.ApplicationWindow):
             return
         if "://" not in path:
             path = os.path.abspath(path)
-        elif jellyfin.video(path) and "entry" not in more:  # from the history: it may have been watched further elsewhere
-            in_thread(lambda: jellyfin.refresh(path, self.store.sources), lambda *_: self.view.play(path, **more))
+        self._asked = asked = object()
+        if jellyfin.video(path) and "entry" not in more:  # from the history: it may have been watched further elsewhere
+            # A slow server: another video may have been opened meanwhile.
+            in_thread(lambda: jellyfin.refresh(path, self.store.sources), lambda *_: self._asked is asked and self.view.play(path, **more))
             return
         self.view.play(path, **more)
 

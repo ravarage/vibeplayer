@@ -202,6 +202,16 @@ if half != "player":
     wait("it goes on where the other device stopped", lambda: player.path == resume.entries[0].play and player.position > 30)
     view.leave()
     wait("the server knows how far", lambda: any(b["PositionTicks"] > 300_000_000 for _, _, b in jf.said("/Sessions/Playing/Stopped")))
+    refresh, answered = jellyfin.refresh, []
+    jellyfin.refresh = lambda *_: (time.sleep(1.5), answered.append(True))
+    win.play(resume.entries[0].play)
+    win.play(first)
+    wait("a slow server does not replace a newer video", lambda: answered and player.path == first and player.position > 0.3)
+    pause_for(0.5)
+    assert player.path == first, player.path
+    jellyfin.refresh = refresh
+    view.leave()
+    store.forget(first)
     back_home()
 
 if half != "library":
