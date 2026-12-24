@@ -321,6 +321,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (active != null) {
             active.openVideo(path, sizeBytes, identityKey, folderKey, startFromBeginning, playAfterLoad, title, playbackConfig, shaderPreset, startPositionOverride, netHints = netHints)
         } else {
+            pendingOpen?.let { PlayerEngine.closeFdPath(it.path) }
             pendingOpen = PendingOpen(path, sizeBytes, identityKey, folderKey, startFromBeginning, playAfterLoad, title, playbackConfig, shaderPreset, startPositionOverride, netHints)
         }
     }
@@ -408,6 +409,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             isBound = false
         }
         service = null
+        pendingOpen?.let { PlayerEngine.closeFdPath(it.path) }
+        pendingOpen = null
         super.onCleared()
     }
 }
