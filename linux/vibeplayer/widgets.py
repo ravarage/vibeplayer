@@ -182,7 +182,7 @@ class Slider(Gtk.Widget):
         self.track, self.handle, self.gap = (16, 44, 6) if big else (4, 18, 2)
         self.rest = _VIDEO_REST if video else _BIG_REST if big else _REST
         self.ticks = ()
-        self.dragging = False
+        self.dragging = self._over = False
         self._scrolls = scrolls
         drag = Gtk.GestureDrag()
         drag.connect("drag-begin", self._begin)
@@ -227,7 +227,13 @@ class Slider(Gtk.Widget):
             self.dragging = True
             self._take(x)
 
+    def let_go(self):
+        """What the finger holds is gone: the rest of this drag does nothing, not even `done`."""
+        self.dragging, self._over = False, True
+
     def _update(self, gesture, dx, dy):
+        if self._over:
+            return
         if not self.dragging:
             if abs(dy) > 10 and abs(dy) > abs(dx):
                 self._over = True  # a scroll of the page; GTK reports its end here all the same

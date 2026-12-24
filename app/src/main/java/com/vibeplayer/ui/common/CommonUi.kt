@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -112,3 +113,11 @@ fun sliderState(value: Float, range: ClosedFloatingPointRange<Float> = 0f..1f, s
     state.value = value
     return state
 }
+
+/**
+ * How long something with buttons stays on the screen: [ms], or longer when the user asked Android for more time
+ * (Accessibility, "Time to take action").
+ */
+@Composable
+fun shownFor(ms: Long): Long =
+    LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(ms, containsIcons = true, containsText = true, containsControls = true) ?: ms

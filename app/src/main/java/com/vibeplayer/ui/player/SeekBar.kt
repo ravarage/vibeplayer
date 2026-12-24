@@ -51,6 +51,8 @@ fun VideoSeekBar(
     onSeekProgress: (Long) -> Unit,
     onSeekFinished: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    /** The video went away under the finger (its end, the next one): there is nothing to seek in. */
+    onSeekCancelled: () -> Unit = {},
     chapters: List<Chapter> = emptyList()
 ) {
     val positionMs by positionFlow.collectAsState()
@@ -60,6 +62,7 @@ fun VideoSeekBar(
         onSeekProgress = onSeekProgress,
         onSeekFinished = onSeekFinished,
         modifier = modifier,
+        onSeekCancelled = onSeekCancelled,
         chapters = chapters
     )
 }
@@ -71,6 +74,8 @@ fun VideoSeekBar(
     onSeekProgress: (Long) -> Unit,
     onSeekFinished: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    /** The video went away under the finger (its end, the next one): there is nothing to seek in. */
+    onSeekCancelled: () -> Unit = {},
     chapters: List<Chapter> = emptyList()
 ) {
     val view = LocalView.current
@@ -176,8 +181,8 @@ fun VideoSeekBar(
                     onSeekProgress(targetMs)
                 },
                 onValueChangeFinished = {
-                    val targetMs = (dragProgress * durationMs).toLong()
-                    onSeekFinished(targetMs)
+                    // Without a length the target would be 0: the next video would lose its resume position.
+                    if (durationMs > 0) onSeekFinished((dragProgress * durationMs).toLong()) else onSeekCancelled()
                     isDragging = false
                     lastEndHit = null
                 },

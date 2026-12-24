@@ -78,6 +78,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import com.vibeplayer.ui.common.shownFor
 import com.vibeplayer.ui.common.spokenOf
 import com.vibeplayer.ui.common.tag
 
@@ -89,7 +90,6 @@ fun PlayerControls(
     controlsVisible: Boolean,
     onBack: () -> Unit,
     onToggleDebug: () -> Unit = {},
-    onResetInactivity: () -> Unit = {},
     onHideControls: () -> Unit = {},
     isLocked: Boolean = false,
     onToggleLock: () -> Unit = {},
@@ -166,12 +166,13 @@ fun PlayerControls(
     BackHandler(enabled = anySheetOpen, onBack = closePanel)
     LaunchedEffect(anySheetOpen) { onPanelOpen(anySheetOpen) }
 
+    val hideAfterMs = shownFor(3000L)
     // Auto-hide controls after 3 seconds of inactivity (paused while sheet is open)
-    LaunchedEffect(controlsVisible, playerState.paused, anySheetOpen) {
+    LaunchedEffect(controlsVisible, playerState.paused, anySheetOpen, hideAfterMs) {
         if (controlsVisible && !playerState.paused && !anySheetOpen) {
             interactionEvents.collectLatest { timestamp ->
                 if (timestamp != Long.MAX_VALUE) {
-                    delay(3000)
+                    delay(hideAfterMs)
                     onHideControls()
                 }
             }
@@ -647,6 +648,10 @@ private fun SeekControls(
             },
             onSeekFinished = { targetMs ->
                 onSeekFinished(targetMs)
+                userSeeking = false
+                onScrubbingChanged(false)
+            },
+            onSeekCancelled = {
                 userSeeking = false
                 onScrubbingChanged(false)
             },

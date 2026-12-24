@@ -1131,6 +1131,12 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P71-01 One look at the file** — *Accept*: on a cold start from the library the log has one `Format detection for` line, and the time from `intent-received` to
+`playback-restart` is not longer than in 0.9.0 (docs/BENCHMARK.md).
+
+**P71-02 A finger on the seek bar** — *Accept*: hold the seek bar at the end of an episode until the next one starts, then let go: the next one
+plays from its own saved position. With Accessibility, "Time to take action" set to 30 seconds, the controls stay for 30 seconds.
+
 **P70-01 Files from other apps and SFTP** — *Accept*: open a video from a file manager or a chat app: its real name shows and it plays; add a subtitle file with the picker: its name shows.
 An SFTP video plays, seeks, and goes on after Wi-Fi was off for a moment.
 

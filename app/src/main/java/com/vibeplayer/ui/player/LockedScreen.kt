@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.vibeplayer.R
 import com.vibeplayer.player.Log
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.ui.common.shownFor
 import com.vibeplayer.ui.common.tag
 import kotlinx.coroutines.delay
 
@@ -43,9 +44,10 @@ import kotlinx.coroutines.delay
 internal fun LockedScreen(onUnlock: () -> Unit) {
     var asked by remember { mutableIntStateOf(0) }
     var shown by remember { mutableStateOf(true) }
-    LaunchedEffect(asked) {
+    val shownMs = shownFor(3000L)
+    LaunchedEffect(asked, shownMs) {
         shown = true
-        delay(3000)
+        delay(shownMs)
         shown = false
     }
     BackHandler {

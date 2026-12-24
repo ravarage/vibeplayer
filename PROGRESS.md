@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: eb67092
+Last reviewed commit: b5798b4
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -212,6 +212,8 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P71-01 | The format of a video is read once per open | IN PROGRESS | CLAUDE-CLOUD | see git log (P71) | 2026-12-24, cloud: `VideoFormatLookTest`. Next: on the phone. |
+| P71-02 | Seek bar held across two videos; Android's "Time to take action" | IN PROGRESS | CLAUDE-CLOUD | see git log (P71) | 2026-12-24, cloud: `SeekBarTest` (failed before: sought to 0), `LockedScreenTest`, the same case in `linux/tests/smoke.py`. Next: on the phone. |
 | P70-02 | An abandoned command thread cannot reach the new mpv handle | IN PROGRESS | CLAUDE-CLOUD | see git log (P70) | 2026-12-24, cloud: seen on the emulator (loadfile from both threads), `CommandExecutorTest`. Next: on the phone. |
 | P70-01 | JSch 2.28.10; opening content:// files in one place | IN PROGRESS | CLAUDE-CLOUD | see git log (P70) | 2026-12-24, cloud: `NetIntegrationTest` against real servers, `ContentFileTest`, `StartupHintsTest`. Next: on the phone. |
 | P69-01 | Answers about the video before are ignored | IN PROGRESS | CLAUDE-CLOUD | see git log (P69) | 2026-12-24, cloud: `EnginePartsTest`; emulator: two videos switched within a second. Next: on the phone. |
