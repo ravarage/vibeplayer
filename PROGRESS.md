@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: aa95037
+Last reviewed commit: 3cce21b
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -212,6 +212,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P57-01 | Backup while playing | IN PROGRESS | CLAUDE-CLOUD | see git log (P57) | 2026-12-24, cloud: `Backup.copyDatabase`, `OpenPlan`. Next: on the phone. |
 | P56-01 | The chosen subtitle stays | IN PROGRESS | CLAUDE-CLOUD | see git log (P56) | 2026-12-24, cloud: `TrackSelector.remembered`, the same in `tracks.py`. Next: on the phone. |
 | P55-02 | Library beside the mini player | IN PROGRESS | CLAUDE-CLOUD | see git log (P55) | 2026-12-24, cloud: found and checked on the emulator (Android 14); `MainActivity.leaveMiniPlayer`. Next: on the phone. |
 | P55-01 | Subtitles once | IN PROGRESS | CLAUDE-CLOUD | see git log (P55) | 2026-12-24, cloud: `SubtitleFiles.mpvHas`; also `ShaderControl` and `HdrControl` split from `PlayerEngine`. Next: on the phone. |
