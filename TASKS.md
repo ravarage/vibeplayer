@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P73-01 Rename and leave** — *Accept*: rename a half-watched video, allow it and press Back at once: under the new name it still has its position and
+bookmarks.
+
 **P72-01 Brightness from where it is** — *Accept*: system brightness very low, automatic brightness once on and once off: the first small swipe up at the
 left makes the screen a little brighter, without a jump. After the swipe, leave and open a video again: it starts from the system's brightness.
 

@@ -37,7 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -50,6 +49,7 @@ import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.media.VideoFileActions
 import com.vibeplayer.data.media.VideoFolder
 import com.vibeplayer.data.media.VideoItem
+import com.vibeplayer.ui.common.finishedWork
 import com.vibeplayer.ui.common.tag
 import java.text.DateFormat
 import java.util.Date
@@ -143,8 +143,7 @@ data class PendingFileAction(
  */
 @Composable
 fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, history: Map<String, FileSettings> = emptyMap()) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val context = LocalContext.current.applicationContext
     var step by remember(target) { mutableStateOf(VideoActionStep.MENU) }
     // Saveable: the activity can be recreated while Android's consent dialog is up (rotation, low memory).
     var pending by rememberSaveable(stateSaver = PendingFileAction.Saver) { mutableStateOf<PendingFileAction?>(null) }
@@ -161,7 +160,7 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, hi
     }
 
     /** Android's dialog was accepted: a delete is done by then, a rename follows now. */
-    fun finish(action: PendingFileAction) = scope.launch {
+    fun finish(action: PendingFileAction) = finishedWork.launch {
         val newName = action.newName
         if (newName == null) PlaybackService.currentInstance?.deleted(action.path)
         val finalName = withContext(Dispatchers.IO) {
@@ -181,7 +180,7 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, hi
         report(action, finalName, deleted = true)
     }
 
-    fun change(action: PendingFileAction) = scope.launch {
+    fun change(action: PendingFileAction) = finishedWork.launch {
         val done = withContext(Dispatchers.IO) {
             VideoFileActions.changeDirectly(context.contentResolver, Uri.parse(action.uri), action.path, action.newName)
         }
@@ -252,7 +251,7 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, hi
                         if (watched) "Mark as not watched" else "Mark as watched",
                         "toggle_watched"
                     ) {
-                        scope.launch(Dispatchers.IO) { VideoFileActions.setWatched(db, video.path, video.sizeBytes, video.durationMs, !watched) }
+                        finishedWork.launch(Dispatchers.IO) { VideoFileActions.setWatched(db, video.path, video.sizeBytes, video.durationMs, !watched) }
                         onDone()
                     }
                 }

@@ -20,6 +20,14 @@ import kotlinx.coroutines.withContext
 
 /** P13: starts the player on a network entry, with the listing it came from as the playlist. */
 object NetLauncher {
+    /** Counts what was chosen to play. A slow server may answer seconds after the tap; by then it may be another video. */
+    private var chosen = 0
+
+    /** A video plays that did not come through here. On the main thread, as all of this. */
+    fun anotherChosen() {
+        chosen++
+    }
+
     fun identity(context: Context, sourceId: Long, e: RemoteEntry): String =
         e.playUrl ?: NetFileProvider.uri(context.packageName, sourceId, e.path).toString()
 
@@ -60,6 +68,7 @@ object NetLauncher {
      * folder gets that source's sign-in back; the listing it came from is not loaded, so there is no next file.
      */
     suspend fun resume(context: Context, address: String) {
+        val mine = ++chosen
         val identity = withContext(Dispatchers.IO) { SignIns.filled(context, address) }
         val title = Library.networkTitle(identity)
         val id = sourceId(context, identity)
@@ -69,10 +78,11 @@ object NetLauncher {
             val headers = withContext(Dispatchers.IO) { runCatching { NetRepository(context).headersFor(identity) }.getOrDefault(emptyList()) }
             RemoteEntry(name = title, path = identity, isDir = false, playUrl = identity, headers = headers)
         }
-        play(context, id ?: 0L, entry, listOf(entry))
+        if (chosen == mine) play(context, id ?: 0L, entry, listOf(entry))
     }
 
     private fun play(context: Context, identity: String, title: String, entry: RemoteEntry?) {
+        anotherChosen()
         Log.i("VP-Net", "Play $title")
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(identity)).apply {
             setClassName(context.packageName, PlayerActivity::class.java.name)
