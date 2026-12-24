@@ -1123,6 +1123,7 @@ class PlayerEngine(
         handleHwdecCodecs = optionTable["hwdec-codecs"]
         movedToZeroCopy = false
         directBeforeDeinterlace = null
+        leavingDirect = false
         if (playbackConfig.debugMpvOptions.isNotEmpty()) {
             Log.i("VP", "Debug mpv_opts applied at init: ${playbackConfig.debugMpvOptions}")
         }
@@ -2045,12 +2046,15 @@ class PlayerEngine(
     /** The subtitle and the second one on the screen now, for the app to draw while the decoder draws the picture ([DecoderChoice.DIRECT]). */
     val plainSubtitles: StateFlow<Pair<String, String>> = _plainSubtitles.asStateFlow()
 
+    /** Command thread: the way back is on its way already; a new handle starts over. */
+    private var leavingDirect = false
+
     /** Goes back to the graphics chip when this video needs it; for this file only. */
     private fun checkDirect(playing: Boolean = false) {
         if (!playbackConfig.isDirect) return
         executeCommand {
             assertCommandThread()
-            if (handle == 0L || !playbackConfig.isDirect) return@executeCommand
+            if (handle == 0L || !playbackConfig.isDirect || leavingDirect) return@executeCommand
             val s = _state.value
             val why = DirectOutput.problem(
                 rotate = videoRotate,
@@ -2060,6 +2064,7 @@ class PlayerEngine(
                 shaders = currentShaderPreset.toGlslShadersProperty(playbackConfig.mode, shaderDirectory, playbackConfig.renderer).isNotEmpty(),
                 hwdec = if (playing && s.tracks.any { it.type == "video" }) MpvNative.getPropertyString(handle, "hwdec-current") ?: "no" else null
             ) ?: return@executeCommand
+            leavingDirect = true
             Log.i("VP", "Not straight to the screen: $why")
             _onScreenMessage.tryEmit(why)
             setDecoder(DecoderChoice.AUTO)
