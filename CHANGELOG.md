@@ -74,6 +74,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Access to the videos (P65)**: after the question had been refused twice, Android does not show it again and "Grant Permission" did nothing. Now the button
+  leads to the app's page in the settings, and what is allowed there counts as soon as you come back; the Network screen notices it too.
 - **Thumbnails (P64)**: the pictures of videos that were deleted, moved or changed stayed in the app's cache until Android cleared it; now the 6000 newest files
   are kept. On Android 8 to 10 they are saved as WebP too, not as PNG many times the size.
 - **Next pressed twice quickly (P64, Linux app)**: for some milliseconds after a video opened, the player still told the place and the chapters of the one before; they

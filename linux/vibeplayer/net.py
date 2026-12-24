@@ -1,6 +1,7 @@
 """Network sources: channel lists, web folders and DLNA servers (the rules of app/.../net/*.kt). SFTP, SMB, FTP and WebDAV go through GVfs."""
 import re
 import socket
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 from base64 import b64encode
@@ -217,10 +218,11 @@ def search(device, service, seconds=3):
              f"ST: {device}\r\n\r\n").encode()
     places = []
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        s.settimeout(seconds)
         s.sendto(query, ("239.255.255.250", 1900))
+        end = time.monotonic() + seconds
         try:
-            while True:
+            while (left := end - time.monotonic()) > 0:  # for all answers together: a device that never stops sending is not waited for
+                s.settimeout(left)
                 found = re.search(r"(?im)^location:\s*(\S+)", s.recv(4096).decode("utf-8", "replace"))
                 if found and found.group(1) not in places:
                     places.append(found.group(1))
