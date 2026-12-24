@@ -59,11 +59,13 @@ fi
 download_deps() {
 	cd "$BUILDSCRIPTS_DIR"
 	./download.sh
-	local patch_file
-	for patch_file in "$SCRIPT_DIR"/patches/ffmpeg/*.patch; do
-		if ! git -C deps/ffmpeg apply --reverse --check "$patch_file" >/dev/null 2>&1; then
-			git -C deps/ffmpeg apply "$patch_file"
-		fi
+	local dep patch_file
+	for dep in ffmpeg mpv; do
+		for patch_file in "$SCRIPT_DIR/patches/$dep"/*.patch; do
+			if ! git -C "deps/$dep" apply --reverse --check "$patch_file" >/dev/null 2>&1; then
+				git -C "deps/$dep" apply "$patch_file"
+			fi
+		done
 	done
 	native_sources > "$stamp"
 }
@@ -114,6 +116,7 @@ else
 fi
 mkdir -p "$out_dir"
 cp -v "$BUILDSCRIPTS_DIR/prefix/arm64/lib"/*.so "$out_dir/"
+python3 "$SCRIPT_DIR/check_api.py" "$BUILDSCRIPTS_DIR/sdk" "$out_dir"
 echo "Native $variant build complete: $out_dir"
 mkdir -p "$REPO_ROOT/native/out/$variant"
 native_sources > "$REPO_ROOT/native/out/$variant/SOURCES"

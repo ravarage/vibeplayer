@@ -17,6 +17,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
   Settings > Playback > Video decoders, and for the current video in More > Video decoder.
 - **VP8, MPEG-2 and MPEG-4 in hardware** as a choice in Settings > Playback > Video decoders, on phones that have the decoder. Software
   stays the default for these old formats.
+- **Vulkan without copying** (new, not tried on a phone yet): with the renderer set to Vulkan, videos above 1440p go from the hardware
+  decoder straight to the graphics chip. Copying them dropped most frames. Other phones than the 778G also try it by themselves when
+  OpenGL stutters.
 - **Dolby Vision**: files with a normal picture underneath play like any HEVC video. Profile 5 files, green and purple before, are
   decoded in software to get the right colors (Android only; the Linux app says that it cannot show them).
 - **One APK for every 64-bit phone**: it carries fast and generic libraries and picks the right ones at start.
@@ -60,6 +63,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Android 8**: the video library needed two functions that only Android 9 has, so the player would not have started. The build now checks
+  this for every library.
 - A ring shows while a video from the network opens or buffers, and a video that cannot be opened says so until the next one, instead of
   a black screen. A user name and password in an address stay out of the log.
 - An https video that needs a sign-in is played only from a server with a valid certificate.

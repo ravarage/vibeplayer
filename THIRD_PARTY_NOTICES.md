@@ -17,6 +17,7 @@ Most dependencies are linked statically into these.
 | Component | Version | Licence as built | Source |
 |---|---|---|---|
 | mpv | v0.42.0 | GPL-2.0-or-later (mpv is LGPL-2.1-or-later by default, but this build links FFmpeg configured with GPL options, so the combined work is GPL) | https://github.com/mpv-player/mpv |
+| MediaCodec frames on Vulkan (`hwdec_aimagereader_vk.c`, inside mpv) | commit 0cd1cd3bf, 2026 | LGPL-2.1-or-later, copyright Quven contributors | https://github.com/quventv/mpv |
 | FFmpeg | n9.1 | GPL-3.0-or-later as configured (`--enable-gpl --enable-version3`) | https://github.com/FFmpeg/FFmpeg |
 | dav1d | 1.5.5 | BSD-2-Clause | https://code.videolan.org/videolan/dav1d |
 | libass | 0.17.5 | ISC | https://github.com/libass/libass |

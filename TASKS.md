@@ -1042,3 +1042,8 @@ the Quality and Efficient setups and `tools/devcheck.py` work as before.
 
 **P34-02 Old formats in hardware by choice** — *Accept*: with Hardware chosen for MPEG-2, VP8 or MPEG-4 the player shows a MediaCodec decoder and a correct
 picture; with Software (default) nothing changed.
+
+**P35-01 Frames straight to Vulkan** — *Accept*: 4K HEVC with renderer Vulkan shows `hwdec-current` = mediacodec (not mediacodec-copy), the right colors
+(compare with OpenGL ES, 8-bit, 10-bit and HDR), and fewer dropped frames than copy-back in docs/BENCHMARK.md.
+
+**P35-02 Starts on Android 8** — *Accept*: `native/check_api.py` passes on both library sets; the player opens a file on Android 8 or 8.1.

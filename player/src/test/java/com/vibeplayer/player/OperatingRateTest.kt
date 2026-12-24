@@ -101,6 +101,12 @@ class OperatingRateTest {
     }
 
     @Test
+    fun `the direct way on vulkan gets the hint too`() {
+        assertEquals(60, OperatingRate.hint(OperatingRatePolicy.AUTO, DecodeMode.MEDIACODEC_VULKAN.hwdec, ClipInfo(VideoFormat.HEVC, 24.0), "hevc", "vulkan"))
+        assertNull(OperatingRate.hint(OperatingRatePolicy.AUTO, "mediacodec", ClipInfo(VideoFormat.HEVC, 24.0), "hevc", "vulkan"))
+    }
+
+    @Test
     fun `policy tokens`() {
         assertEquals(OperatingRatePolicy.AUTO, OperatingRatePolicy.fromToken("auto"))
         assertEquals(OperatingRatePolicy.OFF, OperatingRatePolicy.fromToken(" OFF "))

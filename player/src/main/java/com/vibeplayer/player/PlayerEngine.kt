@@ -222,7 +222,7 @@ class PlayerEngine(
     /** [leaveCopyBackForLargeVideo] changed this handle's decoder for the current file only. Command thread. */
     private var movedToZeroCopy = false
     /** The deinterlacer needs frames in memory: hwdec went from zero-copy to copy-back for this file. */
-    private var copiedForDeinterlace = false
+    private var directBeforeDeinterlace: String? = null
     /** [load]'s choice for the file it opens. Command thread. */
     private var rememberedDeinterlace = false
     private val watchdog: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
@@ -1115,7 +1115,7 @@ class PlayerEngine(
         handleHwdec = optionTable["hwdec"]
         handleHwdecCodecs = optionTable["hwdec-codecs"]
         movedToZeroCopy = false
-        copiedForDeinterlace = false
+        directBeforeDeinterlace = null
         if (playbackConfig.debugMpvOptions.isNotEmpty()) {
             Log.i("VP", "Debug mpv_opts applied at init: ${playbackConfig.debugMpvOptions}")
         }
@@ -1456,9 +1456,9 @@ class PlayerEngine(
 
             applyShaderPresetInternal()
 
-            if (movedToZeroCopy || copiedForDeinterlace) {
+            if (movedToZeroCopy || directBeforeDeinterlace != null) {
                 movedToZeroCopy = false
-                copiedForDeinterlace = false
+                directBeforeDeinterlace = null
                 playbackConfig.getOptionTable()["hwdec"]?.let {
                     MpvNative.setPropertyString(handle, "hwdec", it)
                     handleHwdec = it
@@ -2124,16 +2124,12 @@ class PlayerEngine(
      */
     private fun applyDeinterlace(whenOff: String = "auto") {
         val on = _state.value.deinterlace
-        val zeroCopy = DecodeMode.MEDIACODEC_ZERO_COPY.hwdec
-        val hwdec = when {
-            on && handleHwdec == zeroCopy -> DecodeMode.MEDIACODEC_COPY.hwdec
-            !on && copiedForDeinterlace -> zeroCopy
-            else -> null
-        }
+        val direct = handleHwdec == DecodeMode.MEDIACODEC_ZERO_COPY.hwdec || handleHwdec == DecodeMode.MEDIACODEC_VULKAN.hwdec
+        val hwdec = if (on && direct) DecodeMode.MEDIACODEC_COPY.hwdec else directBeforeDeinterlace.takeIf { !on }
         if (hwdec != null) {
+            directBeforeDeinterlace = if (on) handleHwdec else null
             MpvNative.setPropertyString(handle, "hwdec", hwdec)
             handleHwdec = hwdec
-            copiedForDeinterlace = on
         }
         MpvNative.setPropertyString(handle, "deinterlace", if (on) "yes" else whenOff)
     }

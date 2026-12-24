@@ -188,8 +188,8 @@ object FormatProfileTable {
      * 4. Quality mode: vo is "gpu-next"; decode is mediacodec-copy for hardware formats, software stays.
      * 5. Efficient mode: the row's vo and decode. A Vulkan row that lands on OpenGL ES uses its "gles"
      *    values (measured separately; gpu-next is never carried over to GLES unmeasured).
-     * 6. Zero-copy (hwdec=mediacodec) needs OpenGL ES: mpv's MediaCodec interop (hwdec_aimagereader)
-     *    refuses a non-GL renderer, so on Vulkan it becomes mediacodec-copy.
+     * 6. A zero-copy row that lands on Vulkan becomes mediacodec-copy: the direct way there is new (P35) and unmeasured.
+     *    With renderer VULKAN chosen by hand and a clip above 1440p it is used, since copying drops most frames.
      * 7. Renderer AUTO or GLES, copy-back decode of a clip above 1440p ([clip] size known): zero-copy on
      *    OpenGL ES instead (gpu-next in Quality mode). Copy-back cannot carry 4K: hevc10_4k (4K 60 fps 10-bit)
      *    dropped 48 of 60 frames/s on Vulkan and 25 on GLES, 0 with zero-copy (2026-10-23). The upscaling
@@ -246,9 +246,12 @@ object FormatProfileTable {
         if (targetRenderer == Renderer.VULKAN && targetDecode == DecodeMode.MEDIACODEC_ZERO_COPY) {
             targetDecode = DecodeMode.MEDIACODEC_COPY
         }
-        if (targetDecode == DecodeMode.MEDIACODEC_COPY && rendererSetting != RendererSetting.VULKAN &&
-            isAboveCopyBackLimit(clip)
+        if (targetDecode == DecodeMode.MEDIACODEC_COPY && targetRenderer == Renderer.VULKAN &&
+            rendererSetting == RendererSetting.VULKAN && isAboveCopyBackLimit(clip)
         ) {
+            targetDecode = DecodeMode.MEDIACODEC_VULKAN
+        }
+        if (targetDecode == DecodeMode.MEDIACODEC_COPY && isAboveCopyBackLimit(clip)) {
             return ResolvedConfiguration(
                 format = format,
                 profile = profile,

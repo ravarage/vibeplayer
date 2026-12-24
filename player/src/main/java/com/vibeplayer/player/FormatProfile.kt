@@ -20,7 +20,10 @@ enum class VideoFormat(val label: String, val formatKey: String) {
  */
 enum class DecodeMode(val hwdec: String) {
     MEDIACODEC_COPY("mediacodec-copy"),
+    /** On OpenGL ES. */
     MEDIACODEC_ZERO_COPY("mediacodec"),
+    /** The same on Vulkan (native/patches/mpv); copies where the driver cannot take the decoder's frames. */
+    MEDIACODEC_VULKAN("mediacodec,mediacodec-copy"),
     SOFTWARE("no");
 
     companion object {

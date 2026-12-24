@@ -61,15 +61,20 @@ object DevicePolicy {
         val direct = FormatProfile(
             format, DecodeMode.MEDIACODEC_ZERO_COPY, Renderer.GLES, "gpu", "hardware decoder, frames go straight to the GPU"
         )
-        // Copying 4K frames through the CPU drops frames (FormatProfileTable rule 7): software is the only other way.
+        val onVulkan = FormatProfile(
+            format, DecodeMode.MEDIACODEC_VULKAN, Renderer.VULKAN, "gpu-next", "hardware decoder, frames go straight to Vulkan",
+            glesDecodeMode = DecodeMode.MEDIACODEC_COPY, glesVo = "gpu"
+        )
+        // Copying 4K frames through the CPU drops frames (FormatProfileTable rule 7): after the two direct ways only software is left.
         if (FormatProfileTable.isAboveCopyBackLimit(clip)) {
             val software = software(format, device, vulkan, "hardware path failed on this phone")
-            return listOf(direct) + software.first() + software.filter { it.light }
+            return listOf(direct) + listOfNotNull(onVulkan.takeIf { vulkan && !device.isReferenceChip }) + software.first() + software.filter { it.light }
         }
         return buildList {
             add(direct)
             add(copied(format))
             if (vulkan) {
+                if (!device.isReferenceChip) add(onVulkan)
                 add(FormatProfile(
                     format, DecodeMode.MEDIACODEC_COPY, Renderer.VULKAN, "gpu-next", "hardware decoder with copy, Vulkan",
                     glesDecodeMode = DecodeMode.MEDIACODEC_COPY, glesVo = "gpu"

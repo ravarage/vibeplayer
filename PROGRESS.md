@@ -207,6 +207,8 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P33-01 | Tracks, volume and setup in their own classes | IN PROGRESS | CLAUDE-CLOUD | see git log (P33) | 2026-12-24, cloud: unit tests, incl. the second subtitle over a new mpv handle (fake mpv). Not run on a phone. |
 | P34-01 | Decoder hints on other phones | IN PROGRESS | CLAUDE-CLOUD | see git log (P34) | 2026-12-24, cloud: FFmpeg patch, unit tests; mpv 0.42 takes the option string. Not run on a phone. |
 | P34-02 | Old formats in hardware by choice | IN PROGRESS | CLAUDE-CLOUD | see git log (P34) | 2026-12-24, cloud: unit tests in both apps. Not run on a phone. |
+| P35-01 | Frames straight to Vulkan | IN PROGRESS | CLAUDE-CLOUD | see git log (P35) | 2026-12-24, cloud: built, unit tests of the choice. Not run on a phone. |
+| P35-02 | Starts on Android 8 | IN PROGRESS | CLAUDE-CLOUD | see git log (P35) | 2026-12-24, cloud: check_api.py found two Vulkan 1.1 functions in libmpv.so; now looked up at run time. Not run on Android 8. |
 | STAB-01 | Stability audit | DONE | CLAUDE-STAB | pending | Audit of lifecycle, threading, JNI, Room, DataStore, MediaStore, and lint. Hardened mpv_jni.c NULL/exception checks; verified Room migrations 1..5 in DatabaseMigrationTest; added DataStore corruption handler and catch for IOExceptions; added MediaStore SecurityException & missing column guards; moved container-fps read off mpv event thread; gated callbacks on !released; cancelled vulkan/gles checks and scope in PlayerEngine.release(); managed service observation coroutines in PlayerViewModel; resolved 42 lint errors (:app:lintDebug clean); noted ThumbnailEngine native extractor hr-seek=no keyframe limitation for reviewer. |
 
 

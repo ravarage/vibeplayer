@@ -67,7 +67,7 @@ object OperatingRate {
         raw?.takeIf { it.isFinite() && it > 0.0 && it <= MAX_PLAUSIBLE_FPS }
 
     /** True for the hwdec values that decode with MediaCodec (zero-copy and copy-back). */
-    fun isMediaCodec(hwdec: String?): Boolean = hwdec == "mediacodec" || hwdec == "mediacodec-copy"
+    fun isMediaCodec(hwdec: String?): Boolean = DecodeMode.entries.any { it != DecodeMode.SOFTWARE && it.hwdec == hwdec }
 
     /** mpv's default `hwdec-codecs` (mpv 0.42 `video/decode/vd_lavc.c`, `hwdec_conf` defaults). */
     const val MPV_DEFAULT_HWDEC_CODECS = "h264,vc1,hevc,vp8,vp9,av1,prores,prores_raw,ffv1,dpx,apv"
@@ -102,8 +102,8 @@ object OperatingRate {
      * (vd_lavc.c `select_and_set_hwdec`) picks MediaCodec first:
      * - hwdec is `mediacodec` or `mediacodec-copy`;
      * - the codec is on `hwdec-codecs` (otherwise mpv goes straight to software decoding);
-     * - zero-copy `mediacodec` is not on Vulkan: its device comes from the VO's AImageReader interop, which
-     *   only the GL renderer offers, so mpv logs "Could not create device." and decodes in software.
+     * - plain `mediacodec` is not on Vulkan: a driver without the interop leaves it in software
+     *   ([DecodeMode.MEDIACODEC_VULKAN] names the copying decoder as well).
      */
     fun mediaCodecOpens(hwdec: String?, format: VideoFormat, hwdecCodecs: String?, gpuApi: String?): Boolean {
         if (!isMediaCodec(hwdec)) return false

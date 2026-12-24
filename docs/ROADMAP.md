@@ -86,7 +86,7 @@ With the phone at hand, after the checks above:
   rejects the Anime4K passes.
 - Anime4K A and B drop about 13 frames/s on 1080p even on Vulkan (GPU-bound, P8-04); the lighter presets are
   smooth.
-- With renderer set to Vulkan, 4K clips keep copy-back and drop frames (needed for experimental HDR output);
+- With renderer set to Vulkan, 4K clips dropped frames because of copy-back. Since P35 the frames go straight to Vulkan; not measured yet.
   Auto and OpenGL ES play them smoothly.
 - Subtitle files next to a video load automatically only from folders granted in Settings > Subtitles > Subtitle folders
   (the app may only read videos on its own).
@@ -98,9 +98,10 @@ With the phone at hand, after the checks above:
 
 Hardware techniques looked at 2026-12-23 and left out:
 
-- Vulkan Video decoding (FFmpeg's `vulkan` hwdec): needs FFmpeg built with Vulkan and a driver with the video extensions, which the
-  reference phone's does not promise. MediaCodec reaches the same decoder block on every phone.
-- Zero-copy MediaCodec frames on Vulkan: mpv 0.42 has the AImageReader path for OpenGL ES only.
+- Vulkan Video decoding (FFmpeg's `vulkan` hwdec): looked at again 2026-12-24. No sign that Android drivers offer the video extensions, and
+  MediaCodec reaches the same decoder block on every phone. FFmpeg stays built without Vulkan.
+- Waiting for the decoder's fence on OpenGL ES (the same fork as below has it, against tearing): it changes the way the 778G plays HEVC, so it
+  needs a measurement there first.
 - `mediacodec_embed` (the display hardware shows the frames, the GPU sleeps): saves power but cannot draw subtitles.
 
 Network playback (links, SFTP, SMB, FTP, WebDAV, DLNA as a client, M3U / IPTV) is in scope since 2026-10-21 (P13).

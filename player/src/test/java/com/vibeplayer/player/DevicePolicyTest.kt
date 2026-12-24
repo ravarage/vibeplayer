@@ -165,7 +165,7 @@ class DevicePolicyTest {
     @Test
     fun `a stuttering setup is replaced and the best one stays when all stutter`() {
         val order = mutableListOf<String>()
-        val rates = listOf(300L, 100L, 200L, 250L)
+        val rates = listOf(300L, 100L, 200L, 220L, 250L)
         for (drops in rates) {
             val key = resolve(gen2, VideoFormat.H264_8BIT).tuning!!
             order += key.candidate
@@ -173,7 +173,7 @@ class DevicePolicyTest {
             assertEquals("not judged on a few seconds", key, resolve(gen2, VideoFormat.H264_8BIT).tuning)
             PlaybackTuning.record(key.case, key.candidate, 1_000, drops)
         }
-        assertEquals(listOf("mediacodec+gles+gpu", "mediacodec-copy+gles+gpu", "mediacodec-copy+vulkan+gpu-next", "no+vulkan+gpu"), order)
+        assertEquals(listOf("mediacodec+gles+gpu", "mediacodec-copy+gles+gpu", "mediacodec,mediacodec-copy+vulkan+gpu-next", "mediacodec-copy+vulkan+gpu-next", "no+vulkan+gpu"), order)
         assertEquals(order[1], resolve(gen2, VideoFormat.H264_8BIT).tuning!!.candidate)
         // Another size is another case.
         assertEquals(order[0], resolve(gen2, VideoFormat.H264_8BIT, ClipInfo(VideoFormat.H264_8BIT, 24.0, 1280, 720)).tuning!!.candidate)
@@ -188,6 +188,9 @@ class DevicePolicyTest {
         assertEquals("mediacodec-copy+gles+gpu", resolve(dimensity, VideoFormat.VP9).tuning!!.candidate)
         val large = resolve(dimensity, VideoFormat.HEVC, uhd).tuning!!
         PlaybackTuning.recordFailure(large.case, large.candidate)
+        val second = resolve(dimensity, VideoFormat.HEVC, uhd)
+        assertEquals("straight to Vulkan", DecodeMode.MEDIACODEC_VULKAN to Renderer.VULKAN, second.decodeMode to second.renderer)
+        PlaybackTuning.recordFailure(second.tuning!!.case, second.tuning.candidate)
         assertEquals("4K never goes to copy-back", DecodeMode.SOFTWARE, resolve(dimensity, VideoFormat.HEVC, uhd).decodeMode)
     }
 
@@ -221,7 +224,7 @@ class DevicePolicyTest {
         assertNull(DeviceProfile.decode("soc=x"))
         assertNull(DeviceProfile.decode(gen2.encode().replace("8192", "many")))
         assertEquals("Vulkan 1.3", gen2.vulkanText)
-        val samples = mapOf("av1/fhd/30/8|no+gles+gpu" to TuningSample(2_000, 40), "x|y" to TuningSample(failed = true))
+        val samples = mapOf("av1/fhd/30/8|no+gles+gpu" to TuningSample(2_000, 40), "av1/uhd/30/8|${PlaybackTuning.candidateId(resolve(dimensity, VideoFormat.HEVC, uhd).profile.copy(decodeMode = DecodeMode.MEDIACODEC_VULKAN))}" to TuningSample(failed = true))
         assertEquals(samples, PlaybackTuning.decode(PlaybackTuning.encode(samples)))
         assertTrue(PlaybackTuning.decode("junk\n=1\na=b").isEmpty())
         assertFalse(TuningSample(29_000, 29_000).plus(2_000, 0).frames > TuningSample.FADE_FRAMES)
@@ -263,7 +266,7 @@ class DevicePolicyTest {
     @Test
     fun `software comes after a hardware decoder that stutters every way`() {
         val cheap = DeviceProfile("MT6769", "Mali-G52 MC2", (1 shl 22) or (1 shl 12), threeCodecs)
-        for ((vulkan, hardwareWays) in listOf(true to 3, false to 2)) {
+        for ((vulkan, hardwareWays) in listOf(true to 4, false to 2)) {
             PlaybackTuning.install(cheap, emptyMap())
             val tried = List(hardwareWays + 1) {
                 val r = resolve(cheap, VideoFormat.HEVC, vulkan = vulkan)
