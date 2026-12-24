@@ -228,7 +228,7 @@ fun NetworkScreen(
                 ) {
                     VibeIcon(R.drawable.ic_history, size = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(r, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    IconAction(R.drawable.ic_close, "remove_link", { SignIns.forget(context, r); scope.launch { preferences.removeRecentLink(r) } }, size = 18.dp,
+                    IconAction(R.drawable.ic_close, "remove_link", { SignIns.forget(context, r, recent - r); scope.launch { preferences.removeRecentLink(r) } }, size = 18.dp,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

@@ -114,10 +114,14 @@ class NetworkPage(Page):
             self.window.play(url)
 
     def _forget(self, link):
-        in_thread(lambda: passwords.forget(link), lambda *_: None)
         self.window.store.links.remove(link)
+        self._forget_password(link)
         self.window.store.save()
         self.refresh()
+
+    def _forget_password(self, address):
+        others = [*self.window.store.links, *(s["host"] for s in self.window.store.sources)]
+        in_thread(lambda: passwords.forget(address, others), lambda *_: None)
 
     def _discover(self):
         def done(found, _error):
@@ -131,6 +135,10 @@ class NetworkPage(Page):
         def delete():
             self.window.store.sources.remove(source)
             self.window.store.save()
+            if source["type"] == "JELLYFIN":
+                in_thread(lambda: jellyfin.forget_password(source), lambda *_: None)
+            else:
+                self._forget_password(source["host"])
             self.refresh()
         self.window.dialog(source["name"], f"{net.TYPES[source['type']]}\n{source['host']}", [("Delete", delete, "error"), ("Edit", lambda: self._edit(source))])
 

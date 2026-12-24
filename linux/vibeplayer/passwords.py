@@ -27,15 +27,23 @@ def keep(server, user, password):
             print("keyring:", e)
 
 
-def forget(address):
-    """The password of [address] was refused, or its link removed: it is asked for again."""
-    if not parts(address):
-        return
-    scheme, user, _, server = parts(address)
-    _known.pop((scheme + server, user), None)
+def _place(address):
+    found = parts(address)
+    return found and (found[0] + found[3], found[1])
+
+
+def forget(address, others=()):
+    """The password of [address] was refused, or its link removed: it is asked for again, unless one of [others] is for the same server and user."""
+    place = _place(address)
+    if place and place not in map(_place, others):
+        drop(*place)
+
+
+def drop(server, user):
+    _known.pop((server, user), None)
     if Secret:
         try:
-            Secret.password_clear_sync(_SCHEMA, {"server": scheme + server, "user": user}, None)
+            Secret.password_clear_sync(_SCHEMA, {"server": server, "user": user}, None)
         except Exception as e:
             print("keyring:", e)
 

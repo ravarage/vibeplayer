@@ -37,6 +37,11 @@ def keep_password(source, password):
     _sessions.pop(base_of(source), None)
 
 
+def forget_password(source):
+    passwords.drop(base_of(source), source.get("user") or "")
+    _sessions.pop(base_of(source), None)
+
+
 def _password(source):
     found = passwords.find(base_of(source), source.get("user") or "")
     if found is None:

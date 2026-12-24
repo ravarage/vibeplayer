@@ -319,7 +319,9 @@ class SignIns(unittest.TestCase):
         self.assertEqual(passwords.filled(self.ADDRESS), self.ADDRESS)
         self.assertEqual(passwords.filled(self.SHOWN), self.ADDRESS)
         self.assertEqual(passwords.filled("https://me@other/a.mkv"), "https://me@other/a.mkv")
-        passwords.forget(self.SHOWN)
+        passwords.forget(self.SHOWN, ["https://you@host:81/", self.SHOWN.rpartition("/")[0] + "/other.mkv"])
+        self.assertEqual(passwords.filled(self.SHOWN), self.ADDRESS, "another link needs it")
+        passwords.forget(self.SHOWN, ["https://you@host:81/", "/films"])
         self.assertEqual(passwords.filled(self.SHOWN), self.SHOWN)
 
     def test_no_password_is_written_to_the_disk(self):

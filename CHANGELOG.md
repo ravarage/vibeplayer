@@ -82,7 +82,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Linux app, subtitle files on a web server (P47)** are offered with the video beside them, and "next" no longer opens one as a video.
 - **Linux app (P47)**: a renamed video keeps its place in Continue Watching, and a damaged state file or backup cannot stop the app from starting.
 - **Passwords in links (P46)**: a link like `http://me:secret@server/film.mkv` was written to the history, the recent links and the backup as it is.
-  Now they hold only the user; the password is kept encrypted (Linux: in the keyring) and put back when you open it again. Removing a recent link forgets its password. The log does not show it either. What older versions
+  Now they hold only the user; the password is kept encrypted (Linux: in the keyring) and put back when you open it again. Removing a recent link forgets its password, unless another one needs it. The log does not show it either. What older versions
   wrote is cleaned at the first start. Backups made before may still hold such links.
 - **Web folders and playlists with a sign-in in the address (P46)** can be listed; before, the server refused them.
 - **Swipe to seek (P46)**: the video lands exactly at the time shown; before, it landed later by as long as the swipe took, and a quick flick could
