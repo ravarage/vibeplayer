@@ -74,6 +74,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- A clip filmed upright no longer turns the player to landscape for a moment while it opens.
 - **Android 8**: the video library needed two functions that only Android 9 has, so the player would not have started. The build now checks
   this for every library.
 - A ring shows while a video from the network opens or buffers, and a video that cannot be opened says so until the next one, instead of
