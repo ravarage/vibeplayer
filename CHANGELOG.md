@@ -75,6 +75,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 
 ### Fixed
 - **Live channels (P47)**: touching the seek bar or "previous" in the notification no longer asks a channel for its beginning.
+- **Folders (P47)** are sorted like their videos, "Season 2" before "Season 10", and auto-play next also finds `.vob` and `.rmvb` files.
 - **Queue (P47)**: a video that is renamed stays in the queue; before, it was dropped without a word.
 - **Subtitle files next to a network video (P47)**: they stay when the decoder or renderer changes, the one chosen last time is chosen again, and a TV gets it.
   When several subtitle files come before the video has loaded, all are added; before, only the last one.
