@@ -77,6 +77,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Brightness swipe**: starts from the brightness the screen has. It started from 50 %, so the first swipe in a dark room lit the screen up.
 - **Speed slider**: a late answer of the player could move it back while the finger was on it, and the older speed was saved for the video.
 - **Linux app, panels**: a bookmark is where the video is when Here is tapped, not where it was when the panel opened; "Reset" for the picture shows as soon as something is changed.
+- **Rename and delete**: leaving the screen right after Android's question could stop the app before the saved position and bookmarks had moved to the new name; they were lost.
+- **Continue Watching from a slow server**: when another video was opened meanwhile, the late answer no longer takes its place.
 - **More time to tap**: the controls, the unlock button and the skip button stay as long as set in Android's Accessibility, "Time to take action".
 - **SFTP library** JSch 2.28.9 to 2.28.10 (P70).
 

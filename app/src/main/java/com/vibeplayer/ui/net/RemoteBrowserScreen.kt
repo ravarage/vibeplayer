@@ -27,7 +27,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,6 +54,7 @@ import com.vibeplayer.ui.browser.ActionSheet
 import com.vibeplayer.ui.common.ActionRow
 import com.vibeplayer.ui.common.EmptyState
 import com.vibeplayer.ui.common.IconAction
+import com.vibeplayer.ui.common.finishedWork
 import com.vibeplayer.ui.common.tag
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +84,6 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
         val files = entries.orEmpty().filter { !it.isDir }
         SubtitleMatcher.select(video.name, files.map { it.name }).mapNotNull { name -> files.firstOrNull { it.name == name } }
     }
-    val scope = rememberCoroutineScope()
     val pictures = rememberNetPictures()
     // P24: frames read out of the videos, only when asked for: each one downloads a piece of its file.
     var frames by remember { mutableStateOf(false) }
@@ -94,7 +93,7 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
 
     fun mark(e: RemoteEntry, watched: Boolean) {
         val address = NetLauncher.identity(context, source.id, e)
-        scope.launch {
+        finishedWork.launch {
             try {
                 withContext(Dispatchers.IO) { repo.setJellyfinWatched(address, watched) }
                 files.edit(SignIns.without(address)) {

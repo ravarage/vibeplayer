@@ -96,6 +96,10 @@ fun BrowserNavGraph(
             )
         }.flowOn(Dispatchers.IO)
     }
+    val playVideo: (VideoItem) -> Unit = {
+        NetLauncher.anotherChosen()
+        onPlayVideo(it)
+    }
     val library by libraryFlow.collectAsStateWithLifecycle(initialValue = Library())
 
     NavHost(
@@ -142,9 +146,9 @@ fun BrowserNavGraph(
                     },
                     onPlay = { item ->
                         if (item.network) coroutineScope.launch { NetLauncher.resume(context, item.video.path) }
-                        else onPlayVideo(item.video)
+                        else playVideo(item.video)
                     },
-                    onPlayVideo = onPlayVideo,
+                    onPlayVideo = playVideo,
                     onSettingsClick = {
                         Log.d("VP", "Navigating to settings")
                         navController.navigate(NavRoutes.SETTINGS)
@@ -248,7 +252,7 @@ fun BrowserNavGraph(
                         Log.d("VP", "Navigating back to folders")
                         navController.popBackStack()
                     },
-                    onPlayVideo = onPlayVideo,
+                    onPlayVideo = playVideo,
                     thumbnailCache = thumbnailCache,
                     thumbnailContent = thumbnailContent,
                     db = db
