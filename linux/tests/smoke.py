@@ -345,7 +345,11 @@ if half != "library":
     player.seek_to(57)
     player.mpv.pause = False
     wait("the countdown comes again after going back", lambda: view.next_card.get_visible(), 20)
-    wait("plays it by itself", lambda: player.path == second and 0.3 < player.position < 20, 20)
+    player.suspend(True)
+    wait("the next one waits while the window is hidden", lambda: player.path == second and player.duration and player.mpv.pause, 20)
+    player.suspend(False)
+    view.toggle_pause()
+    wait("and plays when asked to", lambda: player.path == second and 0.3 < player.position < 20, 20)
     view.queue += [videos + "/deleted.mkv", movies + "/Old name.mkv"]
     view.renamed(movies + "/Old name.mkv", movies + "/A Film.mkv")
     view.go(1)
@@ -355,6 +359,10 @@ if half != "library":
     shot("home_after")
     wait("a finished video is watched", lambda: store.watched(first))
     fps = lambda: player.mpv.estimated_vf_fps or 0
+    store["background_audio"] = True
+    player.suspend(True)
+    player.suspend(False)
+    store["background_audio"] = False
     win.play(home + "/tv.mkv")
     wait("an interlaced video is deinterlaced by itself", lambda: player.path.endswith("tv.mkv") and 45 < fps() < 55)
     win.play(first)

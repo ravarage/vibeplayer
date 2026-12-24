@@ -76,6 +76,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 ### Fixed
 - **A paused video fits after turning the phone (P45)**: the still picture could stay enlarged and cut off until you pressed Play, also when
   the paused video went into the mini player.
+- **Linux app, window hidden (P45)**: with Background audio off the next episode started aloud when the countdown ran out; now it waits, as on
+  Android. And a video closed while the window was hidden could leave the next one without a picture.
 - **SFTP and FTP videos go on when the Wi-Fi is back (P45)**: after a longer break a seek did nothing until the video was opened again.
 - **Network folders after a film (P45)**: SFTP, SMB and FTP servers close a connection that is idle for some minutes; the next folder showed an
   error until you pressed Retry. The app connects again by itself.

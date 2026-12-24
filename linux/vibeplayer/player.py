@@ -124,7 +124,7 @@ class Player(Gtk.GLArea):
         m, mine = self.mpv, self.store.file(path)
         self._set_decoder(policy.SOFTWARE if self.guard.careful else policy.HARDWARE)
         self._apply_deinterlace()
-        m.pause = False
+        m.pause = self._suspended and not self.store["background_audio"]  # "Up next" ran out while nobody looked
         m.speed = mine.get("speed") or self.store.show(path).get("speed") or 1.0
         m["ab-loop-a"] = m["ab-loop-b"] = m["loop-file"] = "no"
         m["secondary-sid"] = "no"
@@ -342,13 +342,12 @@ class Player(Gtk.GLArea):
             return
         self._suspended = suspended
         self._mark = None
-        if self.path and suspended:
-            if self.store["background_audio"]:
-                self.mpv["vid"] = "no"
-            else:
-                self.mpv.pause = True
+        if not suspended:
+            self.mpv["vid"] = "auto"  # also without a video: the next one needs its picture
+        elif self.store["background_audio"]:
+            self.mpv["vid"] = "no"
         elif self.path:
-            self.mpv["vid"] = "auto"
+            self.mpv.pause = True
 
     # Decoder
 
