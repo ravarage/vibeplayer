@@ -1030,3 +1030,6 @@ buttons work, as before; a deleted file and a switched-off server give their own
 
 **P31-02 Sleep timer between episodes** — *Accept*: with the timer running out during the "Up next" countdown, the next episode does not start;
 running out during a call, the video stays paused when the call ends.
+
+**P32-01 Second subtitle survives a new setup** — *Accept*: pick a second subtitle by hand, switch to Quality mode and back: it is still shown;
+the next video chooses by language again. Countdown, Play now, Cancel, sleep timer, picture settings and subtitle style work as before.

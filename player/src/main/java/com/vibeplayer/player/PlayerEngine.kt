@@ -142,9 +142,6 @@ class PlayerEngine(
     /** The current file was loaded with the file-local option `vid=no`, because there was no surface yet. */
     private var loadedWithoutVideo = false
 
-    /** P4-13 global subtitle appearance; applied to every loadfile and live when changed. */
-    @Volatile private var subtitleStyle = SubtitleStyle()
-
     // ---- B-08 safety net state ----
     private data class LoadRequest(
         val path: String,
@@ -1171,8 +1168,7 @@ class PlayerEngine(
         MpvNative.setPropertyLong(handle, "volume-max", VolumeBoost.MPV_VOLUME_MAX.toLong())
         sound.applyTo(NativeMpv(handle))
         if (audioSessionId > 0) MpvNative.setPropertyString(handle, "audiotrack-session-id", audioSessionId.toString())
-        if (!pictureAdjust.isDefault) pictureAdjust.mpvProperties().forEach { (k, v) -> MpvNative.setPropertyString(handle, k, v) }
-        if (deband) MpvNative.setPropertyString(handle, "deband", "yes")
+        picture.applyTo(NativeMpv(handle))
 
         MpvNative.setPropertyString(handle, "keepaspect", "yes")
 
@@ -1362,6 +1358,7 @@ class PlayerEngine(
                 shaderCompare = false
                 _shaderUi.value = ShaderUi(currentShaderPreset, false)
             }
+            secondSubtitleChoice = null
             _state.update { it.copy(abLoopAMs = null, abLoopBMs = null, loopFile = false, deinterlace = rememberedDeinterlace) }
         }
         currentFileIdentity = identity
@@ -1438,10 +1435,9 @@ class PlayerEngine(
             // so the defaults are written explicitly. The subtitle style is global.
             options.add("sub-delay=${SyncDelay.toSeconds(subDelayMs)}")
             options.add("audio-delay=${SyncDelay.toSeconds(audioDelayMs)}")
-            subtitleStyle.mpvOptions().forEach { (k, v) -> options.add("$k=$v") }
+            picture.subtitles.mpvOptions().forEach { (k, v) -> options.add("$k=$v") }
             // Chosen again by language once the new file's tracks are known (applySecondSubtitle).
             options.add("secondary-sid=no")
-            secondSubtitleChosen = false
 
             if (paused) {
                 options.add("pause=yes")
@@ -2328,19 +2324,18 @@ class PlayerEngine(
 
     @Volatile private var secondSubtitleLanguages: List<String> = emptyList()
 
-    /** The second subtitle of this file was picked by hand, so its language does not decide (command thread). */
-    private var secondSubtitleChosen = false
+    /** The second subtitle picked by hand for this file (or none), so languages do not decide; kept when the engine reloads it. */
+    private class SecondSubtitle(val trackId: Int?)
+    private var secondSubtitleChoice: SecondSubtitle? = null // command thread
 
     /** Command thread: shows the second subtitle the languages ask for, or none. */
     private fun applySecondSubtitle() {
         assertCommandThread()
         if (handle == 0L || !fileLoaded) return
         val st = _state.value
-        val wanted = if (secondSubtitleChosen) {
-            st.secondSubTrackId.takeIf { st.selectedSubTrackId != null && it != st.selectedSubTrackId }
-        } else {
-            TrackSelector.secondSubtitle(st.tracks, st.selectedSubTrackId, secondSubtitleLanguages)
-        }
+        val choice = secondSubtitleChoice
+        val wanted = if (choice != null) TrackSelector.secondSubtitle(st.tracks, st.selectedSubTrackId, choice.trackId)
+        else TrackSelector.secondSubtitle(st.tracks, st.selectedSubTrackId, secondSubtitleLanguages)
         if (wanted != st.secondSubTrackId) setSecondSubtitleInternal(wanted)
     }
 
@@ -2349,7 +2344,7 @@ class PlayerEngine(
         executeCommand {
             assertCommandThread()
             if (handle != 0L) {
-                secondSubtitleChosen = true
+                secondSubtitleChoice = SecondSubtitle(trackId)
                 setSecondSubtitleInternal(trackId)
             }
         }
@@ -2424,7 +2419,7 @@ class PlayerEngine(
                 val res = MpvNative.command(handle, cmd)
                 Log.i("VP", "sub-add: path=$fdPath, title=$title, select=$select, res=$res")
                 updateTracks()
-                if (secondSubtitleLanguages.isNotEmpty()) executeCommand { applySecondSubtitle() }
+                if (secondSubtitleLanguages.isNotEmpty() || secondSubtitleChoice != null) executeCommand { applySecondSubtitle() }
             } else {
                 pendingSubtitle.getAndSet(PendingSubtitle(fdPath, title, select))?.let { closeFdPath(it.fdPath) }
                 // release() may have taken (an empty) pendingSubtitle meanwhile: nobody else closes this one.
@@ -2508,16 +2503,12 @@ class PlayerEngine(
         }
     }
 
-    /** P4-13: global subtitle style; applies to the current file now and to every later load. */
-    fun setSubtitleStyle(style: SubtitleStyle) {
-        val s = style.normalized()
-        if (s == subtitleStyle) return // P7-02: no extra mpv work when loadfile already applied it
-        subtitleStyle = s
-        executeCommand {
-            assertCommandThread()
-            if (handle != 0L) s.mpvOptions().forEach { (k, v) -> MpvNative.setPropertyString(handle, k, v) }
-        }
-    }
+    private val picture = PictureControl(::onMpv)
+
+    /** P4-13: applies to the current file now and to every later load. */
+    fun setSubtitleStyle(style: SubtitleStyle) = picture.setSubtitles(style)
+    fun setPictureAdjust(adjust: PictureAdjust) = picture.setAdjust(adjust)
+    fun setDeband(on: Boolean) = picture.setDeband(on)
 
     fun setAspect(aspect: String?) {
         executeCommand {
@@ -2547,40 +2538,6 @@ class PlayerEngine(
             // A file already playing keeps its AudioTrack until the audio output is rebuilt.
             if (fileLoaded) MpvNative.command(handle, arrayOf("ao-reload"))
             Log.i("VP", "audiotrack-session-id $id")
-        }
-    }
-
-    /** Picture adjustments (video equalizer), kept for every file and new handle. */
-    @Volatile var pictureAdjust: PictureAdjust = PictureAdjust()
-        private set
-
-    fun setPictureAdjust(adjust: PictureAdjust) {
-        val a = adjust.normalized()
-        if (a == pictureAdjust) return
-        pictureAdjust = a
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            a.mpvProperties().forEach { (k, v) -> MpvNative.setPropertyString(handle, k, v) }
-            Log.i("VP", "setPictureAdjust $a")
-        }
-    }
-
-    /** Night mode (dynaudnorm), kept for every file and new handle. */
-    @Volatile var nightMode: Boolean = false
-        private set
-
-    /** Debanding in the GPU renderer (Quality mode; the Efficient path has no renderer to apply it). */
-    @Volatile private var deband = false
-
-    fun setDeband(on: Boolean) {
-        if (on == deband) return
-        deband = on
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            val res = MpvNative.setPropertyString(handle, "deband", if (on) "yes" else "no")
-            Log.i("VP", "setDeband $on res=$res")
         }
     }
 

@@ -465,7 +465,7 @@ class PlaybackService : Service() {
             playerEngine.state.collect { state ->
                 if (state.eof && !wasEof && state.durationMs > 0L) {
                     onPlaybackEnded()
-                } else if (!state.eof && wasEof && _upNext.value != null) {
+                } else if (!state.eof && wasEof && upNext.value != null) {
                     // Seeked back from the end during the countdown: keep watching this file.
                     cancelUpNext(stopIfIdle = false)
                 }
@@ -489,17 +489,13 @@ class PlaybackService : Service() {
         playerEngine.seekTo(0L, exact = true)
     }
 
-    /** P12-02: the next file while the "Up next" countdown runs, or null. */
-    private val _upNext = MutableStateFlow<UpNext?>(null)
-    val upNext: StateFlow<UpNext?> = _upNext
-    private var upNextJob: Job? = null
+    private val clocks = NextAndSleep(serviceScope, ::playNext, ::fallAsleep)
+    val upNext: StateFlow<UpNext?> get() = clocks.upNext
+    val sleepTimer: StateFlow<SleepTimer?> get() = clocks.sleepTimer
 
-    /** Plays the counted-down file now (the card's Play now, or the end of the countdown). */
-    fun playUpNext() {
-        val u = _upNext.value ?: return
-        upNextJob?.cancel()
-        upNextJob = null
-        _upNext.value = null
+    fun playUpNext() = clocks.playNow()
+
+    private fun playNext(u: UpNext) {
         if (currentVideoPath != u.endedPath) return // file changed meanwhile
         if (u.queueId != null) {
             PlayQueue.shared.remove(u.queueId)
@@ -516,44 +512,24 @@ class PlaybackService : Service() {
 
     /** Stops the countdown; the ended file stays on its last frame. */
     fun cancelUpNext(stopIfIdle: Boolean = true) {
-        if (_upNext.value == null) return
-        upNextJob?.cancel()
-        upNextJob = null
-        _upNext.value = null
+        if (!clocks.cancelNext()) return
         Log.i("VP", "Up next cancelled")
         if (stopIfIdle) checkShouldStop()
     }
 
-    private val _sleepTimer = MutableStateFlow<SleepTimer?>(null)
-    /** The running sleep timer, or null. */
-    val sleepTimer: StateFlow<SleepTimer?> = _sleepTimer
-    private var sleepTimerJob: Job? = null
-
-    /** Starts a sleep timer (replacing a running one), or stops it with null. */
     fun setSleepTimer(timer: SleepTimer?) {
-        sleepTimerJob?.cancel()
-        sleepTimerJob = null
-        _sleepTimer.value = timer
-        Log.i("VP", "Sleep timer: $timer")
+        clocks.setSleepTimer(timer)
         if (timer?.atEndOfFile == true) {
             // A loop would keep the file from ever ending, so the timer could never fire.
             playerEngine.setLoopFile(false)
             playerEngine.clearAbLoop()
         }
-        val endsAt = timer?.endsAtElapsedMs ?: return
-        sleepTimerJob = serviceScope.launch {
-            delay((endsAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
-            onSleepTimerFired()
-        }
     }
 
-    private fun onSleepTimerFired() {
-        Log.i("VP", "Sleep timer fired: pausing")
-        sleepTimerJob = null
-        _sleepTimer.value = null
+    /** The sleep timer ran out. */
+    private fun fallAsleep() {
         val alreadyPaused = playerEngine.state.value.paused
         audioFocus.forgetInterruption()
-        cancelUpNext()
         playerEngine.pause()
         if (alreadyPaused) {
             // Between two episodes or during a call: nothing may start by itself any more, so let go of what waited for it.
@@ -562,6 +538,7 @@ class PlaybackService : Service() {
         }
         playerEngine.showOnScreenMessage("Sleep timer: paused")
     }
+
     @Volatile private var isForegroundService = false
 
     private fun mapShaderPreset(option: ShaderPresetOption): ShaderPreset = when (option) {
@@ -846,9 +823,8 @@ class PlaybackService : Service() {
             checkShouldStop()
             return
         }
-        if (_sleepTimer.value?.atEndOfFile == true) {
-            // keep-open already holds the last frame paused; nothing more is played.
-            onSleepTimerFired()
+        // keep-open already holds the last frame paused; nothing more is played.
+        if (clocks.videoEnded()) {
             checkShouldStop()
             return
         }
@@ -868,23 +844,14 @@ class PlaybackService : Service() {
         }
         if (currentVideoPath != endedPath) return // file changed meanwhile
         val countdown = appSettings.nextCountdownSeconds
-        _upNext.value = UpNext(
+        if (countdown > 0) Log.i("VP", "Up next: $next in $countdown s")
+        clocks.countDown(UpNext(
             endedPath = endedPath,
             path = next,
             title = queued?.title ?: netNext?.title ?: File(next).name,
             endsAtElapsedMs = SystemClock.elapsedRealtime() + countdown * 1000L,
             queueId = queued?.id
-        )
-        if (countdown <= 0) {
-            playUpNext()
-            return
-        }
-        Log.i("VP", "Up next: $next in $countdown s")
-        upNextJob?.cancel()
-        upNextJob = serviceScope.launch {
-            delay(countdown * 1000L)
-            playUpNext()
-        }
+        ))
     }
 
     /** P14: plays an entry of the queue now, ahead of the ones before it. */
@@ -1028,9 +995,7 @@ class PlaybackService : Service() {
         val generation = ++loadGeneration
         loadJob?.cancel()
         // Any other open replaces a pending "Up next" and an old resume chip.
-        upNextJob?.cancel()
-        upNextJob = null
-        _upNext.value = null
+        clocks.cancelNext()
         _resumedFrom.value = null
         resumeChipJob?.cancel()
         // Bookmarks belong to the file in the engine: none while the next one loads.

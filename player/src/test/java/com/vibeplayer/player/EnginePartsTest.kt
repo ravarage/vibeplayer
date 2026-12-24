@@ -107,4 +107,21 @@ class EnginePartsTest {
         sound.setBoost(5_000.0)
         assertEquals(VolumeBoost.MPV_VOLUME_MAX.toDouble(), mpv.properties["volume"])
     }
+
+    @Test
+    fun `the look of the picture follows to a new engine, defaults are left to mpv`() {
+        val picture = PictureControl { it(mpv) }
+        picture.applyTo(mpv)
+        picture.setAdjust(PictureAdjust())
+        picture.setDeband(false)
+        assertEquals(emptyMap<String, Any>(), mpv.properties)
+        picture.setAdjust(PictureAdjust(brightness = 10))
+        picture.setDeband(true)
+        val next = FakeMpv()
+        picture.applyTo(next)
+        assertEquals("yes", next.properties["deband"])
+        assertEquals(mpv.properties, next.properties)
+        picture.setSubtitles(SubtitleStyle(scale = 1.5))
+        for ((name, value) in picture.subtitles.mpvOptions()) assertEquals(value, mpv.properties[name])
+    }
 }
