@@ -2,7 +2,6 @@ package com.vibeplayer.ui
 
 import android.net.Uri
 import android.os.Environment
-import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,6 +27,7 @@ import com.vibeplayer.data.prefs.VideoSortOrder
 import com.vibeplayer.data.thumbs.ThumbnailCache
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.NetSource
+import com.vibeplayer.player.Log
 import com.vibeplayer.ui.browser.FolderListScreen
 import com.vibeplayer.ui.browser.VideoListScreen
 import com.vibeplayer.ui.net.NetLauncher

@@ -4,9 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.HandlerThread
-import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.heifwriter.AvifWriter
+import com.vibeplayer.player.Log
 import java.io.File
 
 /** Writes a picture as AVIF with the phone's AV1 encoder, which every phone has since Android 14. */

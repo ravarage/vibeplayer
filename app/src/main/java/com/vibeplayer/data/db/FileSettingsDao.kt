@@ -47,6 +47,10 @@ interface FileSettingsDao {
         return updated
     }
 
+    /** Network addresses that may have a password in them. */
+    @Query("SELECT `key` FROM file_settings WHERE `key` LIKE '%://%:%@%'")
+    suspend fun keysWithSignIn(): List<String>
+
     @Delete
     suspend fun delete(settings: FileSettings)
 

@@ -12,12 +12,12 @@ import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import android.provider.OpenableColumns
-import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.db.FolderSettings
 import com.vibeplayer.data.db.WatchProgress
+import com.vibeplayer.data.prefs.AppSettings
 import com.vibeplayer.data.prefs.AppSettingsRepository
 import com.vibeplayer.data.prefs.PlaybackModeOption
 import com.vibeplayer.data.prefs.RendererOption
@@ -27,11 +27,13 @@ import com.vibeplayer.data.subs.SubtitleFiles
 import com.vibeplayer.net.NetPlaylist
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.TvCast
+import com.vibeplayer.net.SignIns
 import com.vibeplayer.player.Chapters
 import com.vibeplayer.player.ClipInfo
 import com.vibeplayer.player.FileTrackChoice
 import com.vibeplayer.player.FolderTrackChoice
 import com.vibeplayer.player.LanguagePreferences
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.NetOptions
 import com.vibeplayer.player.PlaybackConfig
@@ -252,6 +254,11 @@ class PlaybackService : Service() {
         }.stateIn(serviceScope, SharingStarted.Eagerly, _neighbours.value)
     }
 
+    /** Runs [apply] with a setting now and whenever it changes. Main thread. */
+    private fun <T> onSetting(read: (AppSettings) -> T, apply: suspend (T) -> Unit) {
+        serviceScope.launch { appSettingsRepository.appSettingsFlow.map(read).distinctUntilChanged().collect(apply) }
+    }
+
     override fun onCreate() {
         super.onCreate()
         Log.i("VP", "PlaybackService onCreate")
@@ -298,10 +305,7 @@ class PlaybackService : Service() {
         PlaybackTuner(applicationContext, playerEngine).start(serviceScope)
 
         // P10-09: HDR output for HDR content on Vulkan gpu-next (setting, default off).
-        serviceScope.launch {
-            appSettingsRepository.appSettingsFlow.map { it.hdrOutput }.distinctUntilChanged()
-                .collect { playerEngine.setHdrOutputEnabled(it) }
-        }
+        onSetting({ it.hdrOutput }) { playerEngine.setHdrOutputEnabled(it) }
 
         // Shader presets (P7): the service owns the engine, so it owns the directory and the setting.
         playerEngine.setShaderDirectory(File(filesDir, "shaders").absolutePath)
@@ -311,16 +315,11 @@ class PlaybackService : Service() {
             withTimeoutOrNull(DEFERRED_WORK_TIMEOUT_MS) { playerEngine.firstFrameReady.first { it } }
             shaderExtraction.start()
         }
-        serviceScope.launch {
-            appSettingsRepository.appSettingsFlow
-                .map { it.shaderPreset }
-                .distinctUntilChanged()
-                .collect {
-                    val preset = mapShaderPreset(it)
-                    // A preset picked in the player (P12-08) may come before the files are unpacked.
-                    if (preset != ShaderPreset.NONE) shaderExtraction.await()
-                    playerEngine.setShaderPreset(preset)
-                }
+        onSetting({ it.shaderPreset }) {
+            val preset = mapShaderPreset(it)
+            // A preset picked in the player (P12-08) may come before the files are unpacked.
+            if (preset != ShaderPreset.NONE) shaderExtraction.await()
+            playerEngine.setShaderPreset(preset)
         }
 
         // P7-02: the Media3 adapter and MediaSession are built after the first frame (see
@@ -343,54 +342,25 @@ class PlaybackService : Service() {
         }
         PerfLog.mark("service-created")
 
-        serviceScope.launch {
-            appSettingsRepository.appSettingsFlow.map { it.autoSkipChapters }.distinctUntilChanged()
-                .collect {
-                    globalAutoSkip = it
-                    applyAutoSkip()
-                }
+        onSetting({ it.autoSkipChapters }) {
+            globalAutoSkip = it
+            applyAutoSkip()
         }
-        serviceScope.launch {
-            appSettingsRepository.appSettingsFlow.map { it.subtitleEncoding }.distinctUntilChanged()
-                .collect { subtitleFiles.encoding = it }
-        }
-        serviceScope.launch {
-            appSettingsRepository.appSettingsFlow.map { it.equalizer() }.distinctUntilChanged()
-                .collect { playerEngine.setEqualizer(it) }
-        }
-        serviceScope.launch {
-            appSettingsRepository.appSettingsFlow.map { it.pictureAdjust() }.distinctUntilChanged()
-                .collect { playerEngine.setPictureAdjust(it) }
-        }
-        serviceScope.launch {
-            appSettingsRepository.appSettingsFlow.map { it.nightMode }.distinctUntilChanged()
-                .collect { playerEngine.setNightMode(it) }
-        }
-        serviceScope.launch {
-            appSettingsRepository.appSettingsFlow.map { it.deband }.distinctUntilChanged()
-                .collect { playerEngine.setDeband(it) }
-        }
-        serviceScope.launch {
-            appSettingsRepository.appSettingsFlow.map { it.secondSubtitleLanguage }.distinctUntilChanged()
-                .collect { lang -> playerEngine.setSecondSubtitleLanguages(listOf(lang).filter { it.isNotBlank() }) }
-        }
+        onSetting({ it.subtitleEncoding }) { subtitleFiles.encoding = it }
+        onSetting({ it.equalizer() }) { playerEngine.setEqualizer(it) }
+        onSetting({ it.pictureAdjust() }) { playerEngine.setPictureAdjust(it) }
+        onSetting({ it.nightMode }) { playerEngine.setNightMode(it) }
+        onSetting({ it.deband }) { playerEngine.setDeband(it) }
+        onSetting({ it.secondSubtitleLanguage }) { lang -> playerEngine.setSecondSubtitleLanguages(listOf(lang).filter { it.isNotBlank() }) }
 
-        serviceScope.launch {
-            appSettingsRepository.appSettingsFlow.map { it.skipSeconds to it.headsetSkips }.distinctUntilChanged()
-                .collect { (seconds, onHeadset) ->
-                    skipSeconds = seconds
-                    headsetSkips = onHeadset
-                    playerAdapter?.notifyStateChanged()
-                }
+        onSetting({ it.skipSeconds to it.headsetSkips }) { (seconds, onHeadset) ->
+            skipSeconds = seconds
+            headsetSkips = onHeadset
+            playerAdapter?.notifyStateChanged()
         }
 
         // Listen for background audio setting changes
-        serviceScope.launch {
-            appSettingsRepository.appSettingsFlow
-                .map { it.backgroundAudio }
-                .distinctUntilChanged()
-                .collect { backgroundAudioEnabled = it }
-        }
+        onSetting({ it.backgroundAudio }) { backgroundAudioEnabled = it }
 
         // Periodic save only while actively playing; pause transitions save below.
         periodicSaveJob = serviceScope.launch(Dispatchers.IO) {
@@ -519,7 +489,7 @@ class PlaybackService : Service() {
             openVideo(u.path, playAfterLoad = !onTv, paused = onTv, leavingPositionSaved = onTv)
             return
         }
-        Log.i("VP", "Auto-play: ${u.endedPath} ended -> ${com.vibeplayer.player.NetOptions.redact(u.path)}")
+        Log.i("VP", "Auto-play: ${u.endedPath} ended -> ${u.path}")
         val netItem = NetPlaylist.neighbour(currentIdentity, forward = true)?.takeIf { it.identity == u.path }
         if (netItem != null) openNetItem(netItem, startFromBeginning = true, leavingPositionSaved = onTv, paused = onTv)
         else openVideo(u.path, startFromBeginning = true, playAfterLoad = !onTv, paused = onTv, leavingPositionSaved = onTv)
@@ -1029,7 +999,7 @@ class PlaybackService : Service() {
     }
 
     fun computeKey(path: String, sizeBytes: Long = 0L): String {
-        val normalized = com.vibeplayer.ui.normalizeMediaPath(path)
+        val normalized = SignIns.without(com.vibeplayer.ui.normalizeMediaPath(path))
         val size = if (sizeBytes > 0L) {
             sizeBytes
         } else {
@@ -1080,7 +1050,7 @@ class PlaybackService : Service() {
         currentKey = null
         _currentKeyFlow.value = null
         currentVideoPath = path
-        currentFolderPath = folderKey ?: File(path).parent
+        currentFolderPath = folderKey?.let(SignIns::without) ?: File(SignIns.without(path)).parent
         _currentPath.value = path
         val resolvedTitle = title ?: when {
             path.startsWith("/") -> File(path).name
@@ -1117,8 +1087,9 @@ class PlaybackService : Service() {
         val isUrlOpen = NetOptions.isUrl(path)
         val isProxiedOpen = identityKey?.startsWith("content://${com.vibeplayer.net.NetFileProvider.authority(packageName)}/") == true
         val isNetworkOpen = isUrlOpen || isProxiedOpen
+        if (isUrlOpen) serviceScope.launch(Dispatchers.IO) { SignIns.keep(applicationContext, path) }
         loadJob = serviceScope.launch {
-            val resolvedFolderKey = folderKey ?: (File(path).parent ?: "")
+            val resolvedFolderKey = folderKey?.let(SignIns::without) ?: (File(SignIns.without(path)).parent ?: "")
             // The same folder may be opened as /sdcard/... or /storage/emulated/0/...: one key for the show settings.
             val showFolderKey = com.vibeplayer.ui.normalizeMediaPath(resolvedFolderKey)
             // P7-02: key (File.exists/length), per-file row, folder row, app settings, and format detection in parallel,

@@ -1,5 +1,4 @@
-"""A Jellyfin server through its own API: libraries, posters, watched state both ways (Jellyfin.kt). Passwords live in the
-phone's keyring, or only until the app closes when there is none; never in the app's own files."""
+"""A Jellyfin server through its own API: libraries, posters, watched state both ways (Jellyfin.kt)."""
 import json
 import platform
 import queue
@@ -10,16 +9,8 @@ from calendar import timegm
 from time import strptime
 from urllib.parse import quote, quote_plus
 
+from . import passwords
 from .net import Entry, Watch, fetch
-
-try:
-    import gi
-    gi.require_version("Secret", "1")
-    from gi.repository import Secret
-    _SCHEMA = Secret.Schema.new("io.github.vibeplayer.Jellyfin", Secret.SchemaFlags.NONE,
-                                {"server": Secret.SchemaAttributeType.STRING, "user": Secret.SchemaAttributeType.STRING})
-except (ImportError, ValueError):
-    Secret = None
 
 STREAM = re.compile(r"^(https?://.+)/Videos/([0-9a-fA-F-]+)/stream\?static=true&name=")
 RESUME, NEXT = "resume", "nextup"
@@ -27,7 +18,6 @@ NOT_VIDEO = ("music", "books", "photos", "livetv")
 TICKS = 10_000_000
 PAGE, LIMIT = 500, 20_000
 
-_passwords = {}                  # (server, user) -> password, while the app runs
 _sessions = {}                   # server -> the session used last
 _known = {}                      # address -> Watch, what the listings said
 _reports = queue.Queue()
@@ -41,33 +31,16 @@ def base_of(source):
     return source["host"].strip().rstrip("/").removesuffix("/web")
 
 
-def _attributes(source):
-    return {"server": base_of(source), "user": source.get("user") or ""}
-
-
 def keep_password(source, password):
     """Slow: the keyring may ask to be unlocked."""
-    a = _attributes(source)
-    _passwords[a["server"], a["user"]] = password
-    _sessions.pop(a["server"], None)
-    if Secret:
-        try:
-            Secret.password_store_sync(_SCHEMA, a, Secret.COLLECTION_DEFAULT, f"Vibe Player: {a['server']}", password, None)
-        except Exception as e:  # no keyring runs: asked for again next time
-            print("keyring:", e)
+    passwords.keep(base_of(source), source.get("user") or "", password)
+    _sessions.pop(base_of(source), None)
 
 
 def _password(source):
-    a = _attributes(source)
-    found = _passwords.get((a["server"], a["user"]))
-    if found is None and Secret:
-        try:
-            found = Secret.password_lookup_sync(_SCHEMA, a, None)
-        except Exception as e:
-            print("keyring:", e)
+    found = passwords.find(base_of(source), source.get("user") or "")
     if found is None:
         raise NeedsPassword("The password is needed")
-    _passwords[a["server"], a["user"]] = found
     return found
 
 

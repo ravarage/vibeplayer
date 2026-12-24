@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.provider.OpenableColumns
-import android.util.Log
 import android.view.InputDevice
 import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
@@ -30,6 +29,7 @@ import com.vibeplayer.playback.DeviceProfiler
 import com.vibeplayer.playback.FormatTableLoader
 import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.player.ClipInfo
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.NativeLibs
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.NetOptions
@@ -64,6 +64,7 @@ import com.vibeplayer.data.prefs.AppSettingsRepository
 import com.vibeplayer.playback.PlaybackService
 import com.vibeplayer.player.PerfLog
 import com.vibeplayer.player.HdrOutputPolicy
+import com.vibeplayer.player.DirectOutput
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.SubtitleCommands
 import com.vibeplayer.player.VolumeBoost
@@ -552,14 +553,15 @@ class PlayerActivity : ComponentActivity() {
                                 getCurrentPositionMs = { playerEngine.currentPositionMs() },
                                 durationMs = playerState.durationMs,
                                 zoomState = zoomState,
-                                onZoomChange = { z -> playerEngine.setVideoZoom(z, commit = false) },
-                                onPanChange = { px, py -> playerEngine.setVideoPan(px, py, commit = false) },
-                                onZoomCommit = { z -> playerEngine.setVideoZoom(z, commit = true) },
-                                onPanCommit = { px, py -> playerEngine.setVideoPan(px, py, commit = true) },
+                                onZoom = playerEngine::setZoom,
+                                pictureSize = { screen ->
+                                    DirectOutput.size(playerState.aspect, playerState.videoWidth, playerState.videoHeight, screen.width, screen.height)
+                                },
                                 onResetZoom = { playerEngine.resetZoomAndPan() },
                                 onSeekRelative = { deltaSec, exact ->
                                     playerEngine.seekRelative(deltaSec, exact)
                                 },
+                                onSeekTo = { playerEngine.seekTo(it, exact = true) },
                                 holdSpeed = { viewModel.holdSpeed.value },
                                 onHoldStart = { playerEngine.setSpeedOverride(it) },
                                 onHoldEnd = { playerEngine.setSpeedOverride(null) },

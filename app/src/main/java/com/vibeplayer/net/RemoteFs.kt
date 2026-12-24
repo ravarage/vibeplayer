@@ -3,7 +3,6 @@ package com.vibeplayer.net
 import com.vibeplayer.player.quietly
 import java.io.Closeable
 import java.io.EOFException
-import java.io.IOException
 import java.io.InputStream
 
 /** A connected network source that lists folders (P13). Blocking; IO thread only. */
@@ -48,7 +47,7 @@ abstract class ReopeningReader : RandomReader {
         if (offset >= size) return -1
         return try {
             readOnce(offset, buf, bufOffset, len).also { if (it < 0) throw EOFException("stream ended at $offset of $size") }
-        } catch (e: IOException) {
+        } catch (e: Exception) { // JSch has its own, which are no IOException
             // A server idle timeout or a dropped connection: reconnect once, then give up (mpv sees EIO).
             dropStream()
             reconnect()

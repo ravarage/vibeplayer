@@ -1,0 +1,59 @@
+package com.vibeplayer.ui.player
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import kotlinx.coroutines.delay
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class SwipeSeekTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private var position = 60_000L
+    private val seeks = ArrayList<Long>()
+
+    private fun show(durationMs: Long) = compose.setContent {
+        GestureLayer(
+            modifier = Modifier.fillMaxSize().testTag("layer"), durationMs = durationMs,
+            getCurrentPositionMs = { position.also { delay(200) } }, // a busy engine
+            onSeekTo = { seeks += it }, onSeekRelative = { delta, _ -> error("relative seek by $delta") }
+        )
+    }
+
+    private fun swipe(pixels: Float) {
+        compose.onNodeWithTag("layer").performTouchInput {
+            down(center)
+            repeat(4) { moveBy(Offset(pixels / 4, 0f)) }
+            up()
+        }
+        compose.mainClock.advanceTimeBy(500) // the answer comes after the finger is gone
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `a swipe goes to the place it shows, counted from where it began`() {
+        show(durationMs = 600_000)
+        swipe(100f)
+        position = 300_000
+        swipe(-100f)
+        swipe(-10_000f)
+        assertEquals(listOf(64_000L, 296_000L, 0L), seeks)
+    }
+
+    @Test
+    fun `a live stream stays where it is`() {
+        show(durationMs = 0)
+        swipe(100f)
+        assertEquals(emptyList<Long>(), seeks)
+    }
+}

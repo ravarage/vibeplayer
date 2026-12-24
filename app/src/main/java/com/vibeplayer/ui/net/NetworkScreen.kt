@@ -74,6 +74,7 @@ import com.vibeplayer.net.MediaNames
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.NetSource
 import com.vibeplayer.net.NetType
+import com.vibeplayer.net.SignIns
 import com.vibeplayer.player.quietly
 import com.vibeplayer.ui.common.IconAction
 import com.vibeplayer.ui.common.IconTile
@@ -120,6 +121,7 @@ fun NetworkScreen(
     var actionsFor by remember { mutableStateOf<NetSource?>(null) }
     var servers by remember { mutableStateOf<List<Dlna.Server>?>(null) }
     var searching by remember { mutableStateOf(false) }
+    var passwordFor by remember { mutableStateOf<String?>(null) }
 
     // Android 17: the home network (NAS, PC, DLNA) needs the local network permission.
     var localAllowed by remember {
@@ -136,18 +138,24 @@ fun NetworkScreen(
         )
     }
 
-    fun openLink(url: String) {
-        val u = url.trim()
-        if (u.isEmpty()) return
-        scope.launch { preferences.addRecentLink(u) }
+    fun open(u: String) {
         val name = u.substringBefore('?').substringAfterLast('/')
         // A channel list opens as a list; anything else (a video, an HLS stream) plays.
         if (name.endsWith(".m3u", ignoreCase = true)) {
             onBrowse(NetSource(type = NetType.M3U.name, name = name, host = u))
         } else if (u.endsWith("/")) {
-            onBrowse(NetSource(type = NetType.HTTP.name, name = u, host = u))
+            onBrowse(NetSource(type = NetType.HTTP.name, name = SignIns.without(u), host = u))
         } else {
             NetLauncher.playLink(context, u)
+        }
+    }
+
+    fun openLink(url: String) {
+        if (url.isBlank()) return
+        scope.launch {
+            val address = withContext(Dispatchers.IO) { SignIns.keep(context, url.trim()); SignIns.filled(context, url.trim()) }
+            preferences.addRecentLink(SignIns.without(address))
+            if (SignIns.userWithoutPassword(address) != null) passwordFor = address else open(address)
         }
     }
 
@@ -220,7 +228,7 @@ fun NetworkScreen(
                 ) {
                     VibeIcon(R.drawable.ic_history, size = 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(r, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    IconAction(R.drawable.ic_close, "remove_link", { scope.launch { preferences.removeRecentLink(r) } }, size = 18.dp,
+                    IconAction(R.drawable.ic_close, "remove_link", { SignIns.forget(context, r); scope.launch { preferences.removeRecentLink(r) } }, size = 18.dp,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -308,6 +316,27 @@ fun NetworkScreen(
                     actionsFor = null
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             }
+        )
+    }
+
+    passwordFor?.let { address ->
+        val password = remember(address) { TextFieldState() }
+        AlertDialog(
+            onDismissRequest = { passwordFor = null },
+            title = { Text("Sign in") },
+            text = {
+                OutlinedSecureTextField(password, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "net_link_password" },
+                    textObfuscationMode = TextObfuscationMode.Hidden, label = { Text("The password of ${SignIns.userWithoutPassword(address)}") })
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val whole = SignIns.given(address, password.text.toString())
+                    passwordFor = null
+                    scope.launch(Dispatchers.IO) { SignIns.keep(context, whole) }
+                    open(whole)
+                }) { Text("Sign in") }
+            },
+            dismissButton = { TextButton(onClick = { passwordFor = null }) { Text("Cancel") } }
         )
     }
 
@@ -461,7 +490,7 @@ internal fun SourceDialog(initial: NetSource, onDismiss: () -> Unit, onSave: (Ne
                 onClick = {
                     val source = initial.copy(
                         type = type.name,
-                        name = name.ifBlank { host.substringAfter("://").substringBefore('/') },
+                        name = name.ifBlank { host.substringAfter("://").substringBefore('/').substringAfterLast('@') },
                         host = host.trim(),
                         port = port.toIntOrNull() ?: 0,
                         path = path.trim(),

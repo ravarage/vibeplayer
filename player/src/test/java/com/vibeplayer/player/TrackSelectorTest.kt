@@ -37,6 +37,22 @@ class TrackSelectorTest {
         assertTrue(result.subEnabled)
     }
 
+    @Test
+    fun theFirstPreferredLanguageWinsWhateverTheOrderInTheFile() {
+        val tracks = listOf(
+            Track(id = 1, type = "audio", lang = "ja"),
+            Track(id = 1, type = "sub", title = "Full", lang = "en"),
+            Track(id = 2, type = "sub", title = "Signs", lang = "de"),
+            Track(id = 3, type = "sub", title = "Voll", lang = "de")
+        )
+        fun pick(audio: String, languages: List<String>, mode: SubtitleMode) =
+            TrackSelector.selectTracks(tracks, preferences = LanguagePreferences(listOf(audio), languages, mode)).selectedSubTrackId
+        assertEquals(3, pick("en", listOf("de", "en"), SubtitleMode.OFF))
+        assertEquals(1, pick("en", listOf("ku", "en", "de"), SubtitleMode.OFF))
+        assertEquals(3, pick("ja", listOf("de", "en"), SubtitleMode.FULL))
+        assertEquals(2, pick("ja", listOf("en", "de"), SubtitleMode.FORCED_ONLY))
+    }
+
     // Test 2: Japanese-only audio
     // Audio: Japanese (id=1)
     // Sub: Signs (id=1, "eng"), Full Dialogue (id=2, "eng")

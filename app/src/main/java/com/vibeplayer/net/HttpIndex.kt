@@ -13,7 +13,24 @@ object HttpIndex {
     fun sameOrigin(a: URI, b: URI): Boolean =
         a.scheme.equals(b.scheme, ignoreCase = true) && a.host.equals(b.host, ignoreCase = true) && port(a) == port(b)
 
-    private val HREF = Regex("""<a\s[^>]*href\s*=\s*["']([^"'#?]+)["'][^>]*>""", RegexOption.IGNORE_CASE)
+    private val HREF = Regex("""<a\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOption.IGNORE_CASE)
+    private val ENTITY = Regex("&(?:#(\\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|(amp|lt|gt|quot|apos));")
+    private val NAMED = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'")
+
+    /** An attribute's text: Apache writes the & of "Tom & Jerry" as &amp;. */
+    private fun unescape(s: String): String = ENTITY.replace(s) { m ->
+        val (dec, hex, name) = m.destructured
+        val code = dec.toIntOrNull() ?: hex.toIntOrNull(16)
+        when {
+            code == null -> NAMED.getValue(name)
+            Character.isValidCodePoint(code) -> String(Character.toChars(code))
+            else -> m.value
+        }
+    }
+
+    /** What some servers leave as it is and java.net.URI refuses, like the brackets of "[Group] Ep 1.mkv". */
+    private fun encode(path: String): String =
+        if ("://" in path) path else buildString { for (c in path) if (c in " []{}|\\^`<>\"") append("%%%02X".format(c.code)) else append(c) }
 
     /** Entries under [folderUrl] (ending in /): sub-folders, videos, playlists and subtitles; parent and sort links dropped. */
     fun parse(html: String, folderUrl: String): List<RemoteEntry> {
@@ -23,8 +40,8 @@ object HttpIndex {
         val seen = HashSet<String>()
         val out = ArrayList<RemoteEntry>()
         for (m in HREF.findAll(html)) {
-            val href = m.groupValues[1].trim()
-            if (href.isEmpty() || href.startsWith("..") || href.startsWith("mailto:") || href.startsWith("javascript:")) continue
+            val href = encode(unescape(m.groupValues[1] + m.groupValues[2]).trim())
+            if (href.isEmpty() || '?' in href || '#' in href || href.startsWith("..") || href.startsWith("mailto:") || href.startsWith("javascript:")) continue
             val abs = M3u.resolve(href, base)
             val uri = try { URI(abs) } catch (e: Exception) { continue }
             val path = uri.rawPath ?: continue

@@ -7,7 +7,6 @@ import android.net.Uri
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
-import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,6 +26,7 @@ import com.vibeplayer.playback.TvService
 import com.vibeplayer.playback.UpNext
 import com.vibeplayer.playback.VulkanDriverCache
 import com.vibeplayer.player.Equalizer
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.PerfLog
 import com.vibeplayer.player.PictureAdjust
@@ -131,7 +131,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun playQueued(item: PlayQueue.Item) {
-        (service ?: PlaybackService.currentInstance)?.playQueued(item)
+        active?.playQueued(item)
     }
 
     fun setNightMode(on: Boolean) {
@@ -152,6 +152,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     @Volatile private var backgroundAudioEnabled = false
 
     @Volatile private var service: PlaybackService? = null
+    /** The running service, before this screen is bound to it too. */
+    private val active: PlaybackService? get() = service ?: PlaybackService.currentInstance
     @Volatile private var isBound = false
 
     private data class PendingOpen(
@@ -178,7 +180,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val sleepTimer: StateFlow<SleepTimer?> = _sleepTimer.asStateFlow()
 
     fun setSleepTimer(timer: SleepTimer?) {
-        (service ?: PlaybackService.currentInstance)?.setSleepTimer(timer)
+        active?.setSleepTimer(timer)
     }
 
     private val _resumedFrom = MutableStateFlow<ResumeInfo?>(null)
@@ -191,20 +193,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _folderShow = MutableStateFlow(FolderShow())
     val folderShow: StateFlow<FolderShow> = _folderShow.asStateFlow()
 
-    fun addBookmark() { (service ?: PlaybackService.currentInstance)?.addBookmark() }
-    fun deleteBookmark(id: Long) { (service ?: PlaybackService.currentInstance)?.deleteBookmark(id) }
-    fun setFolderSpeed(speed: Float?) { (service ?: PlaybackService.currentInstance)?.setFolderSpeed(speed) }
-    fun setFolderAutoSkip(on: Boolean?) { (service ?: PlaybackService.currentInstance)?.setFolderAutoSkip(on) }
+    fun addBookmark() { active?.addBookmark() }
+    fun deleteBookmark(id: Long) { active?.deleteBookmark(id) }
+    fun setFolderSpeed(speed: Float?) { active?.setFolderSpeed(speed) }
+    fun setFolderAutoSkip(on: Boolean?) { active?.setFolderAutoSkip(on) }
 
     fun playOnTv(tv: Dlna.Server) {
-        val active = service ?: PlaybackService.currentInstance ?: return
+        val active = active ?: return
         val video = active.videoForTv() ?: return
         active.playerEngine.pause()
         TvService.play(active, tv, video)
     }
-    fun startOver() { (service ?: PlaybackService.currentInstance)?.startOver() }
-    fun playUpNext() { (service ?: PlaybackService.currentInstance)?.playUpNext() }
-    fun cancelUpNext() { (service ?: PlaybackService.currentInstance)?.cancelUpNext() }
+    fun startOver() { active?.startOver() }
+    fun playUpNext() { active?.playUpNext() }
+    fun cancelUpNext() { active?.cancelUpNext() }
 
     private val _neighbours = MutableStateFlow(Neighbours())
     val neighbours: StateFlow<Neighbours> = _neighbours.asStateFlow()
@@ -315,7 +317,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         netHints: NetHints? = null
     ) {
         _nowPlaying.value = NowPlaying(path, title ?: File(path).name)
-        val active = service ?: PlaybackService.currentInstance
+        val active = active
         if (active != null) {
             active.openVideo(path, sizeBytes, identityKey, folderKey, startFromBeginning, playAfterLoad, title, playbackConfig, shaderPreset, startPositionOverride, netHints = netHints)
         } else {
@@ -350,47 +352,47 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun skipToNeighbour(forward: Boolean) {
-        (service ?: PlaybackService.currentInstance)?.skipToNeighbour(forward)
+        active?.skipToNeighbour(forward)
     }
 
     fun setAudioTrack(trackId: Int?) {
-        (service ?: PlaybackService.currentInstance)?.setAudioTrack(trackId)
+        active?.setAudioTrack(trackId)
     }
 
     fun setSubtitleTrack(trackId: Int?) {
-        (service ?: PlaybackService.currentInstance)?.setSubtitleTrack(trackId)
+        active?.setSubtitleTrack(trackId)
     }
 
     fun loadSubtitleFile(uri: Uri) {
-        (service ?: PlaybackService.currentInstance)?.loadSubtitleFile(uri)
+        active?.loadSubtitleFile(uri)
     }
 
     fun setSpeed(speed: Double) {
-        (service ?: PlaybackService.currentInstance)?.setSpeed(speed)
+        active?.setSpeed(speed)
     }
 
     fun persistSpeed(speed: Double) {
-        (service ?: PlaybackService.currentInstance)?.persistSpeed(speed)
+        active?.persistSpeed(speed)
     }
 
     fun setSubDelay(ms: Int) {
-        (service ?: PlaybackService.currentInstance)?.setSubDelay(ms)
+        active?.setSubDelay(ms)
     }
 
     fun setAudioDelay(ms: Int) {
-        (service ?: PlaybackService.currentInstance)?.setAudioDelay(ms)
+        active?.setAudioDelay(ms)
     }
 
     fun setDeinterlace(on: Boolean) {
-        (service ?: PlaybackService.currentInstance)?.setDeinterlace(on)
+        active?.setDeinterlace(on)
     }
 
     fun setAspect(aspect: String?) {
-        (service ?: PlaybackService.currentInstance)?.setAspect(aspect)
+        active?.setAspect(aspect)
     }
 
     fun saveCurrentPosition() {
-        (service ?: PlaybackService.currentInstance)?.saveCurrentPosition()
+        active?.saveCurrentPosition()
     }
 
     override fun onCleared() {

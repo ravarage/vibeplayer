@@ -6,7 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
-import android.util.Log
 import android.view.PixelCopy
 import android.view.Surface
 import java.text.SimpleDateFormat
@@ -408,6 +407,8 @@ class PlayerEngine(
         private const val DETACH_TIMEOUT_MS = 1500L
         private const val INITIAL_CONFIG_WAIT_MS = 600L
         private const val CHECK_LOG_PERIOD_MS = 2_000L
+        /** Long enough for mpv to have drawn into the old buffer, short enough not to be seen. */
+        private const val DRAW_AGAIN_MS = 150L
         /** Position reads for skip/save: a stalled core never answers. */
         const val POSITION_READ_TIMEOUT_MS = 1_000L
         /** hwdec-current must read "no" this long, and playback must have restarted this long ago, to count. */
@@ -1249,7 +1250,20 @@ class PlayerEngine(
             if (handle != 0L) {
                 MpvNative.setSurfaceSize(handle, width, height)
                 Log.i("VP", "Surface size updated to ${width}x$height")
+                drawStillPictureAgain()
             }
+        }
+    }
+
+    /**
+     * Android had already handed out the next buffer in the old size, and mpv draws a paused video only once after
+     * the change: into that one, cut off or too small. The buffer after it has the new size.
+     */
+    private fun drawStillPictureAgain() {
+        try {
+            watchdog.schedule({ if (_state.value.paused || _state.value.buffering) picture.drawAgain() }, DRAW_AGAIN_MS, TimeUnit.MILLISECONDS)
+        } catch (_: RejectedExecutionException) {
+            // released
         }
     }
 
@@ -1507,7 +1521,7 @@ class PlayerEngine(
                 val optStr = options.joinToString(",")
                 // Sign-in headers stay out of the log (P13).
                 val shown = options.joinToString(",") { if (it.startsWith("http-header-fields=")) "http-header-fields=<hidden>" else it }
-                Log.i("VP", "Loading ${NetOptions.redact(path)} with options: $shown")
+                Log.i("VP", "Loading $path with options: $shown")
                 arrayOf("loadfile", path, "replace", "-1", optStr)
             } else {
                 Log.i("VP", "Loading $path from start without options")
@@ -2416,8 +2430,7 @@ class PlayerEngine(
     val zoomState: StateFlow<Double> get() = videoZoom.zoom
     val zoomArea: StateFlow<ZoomArea> get() = videoZoom.area
 
-    fun setVideoZoom(zoom: Double, commit: Boolean = false) = videoZoom.zoomTo(zoom, commit)
-    fun setVideoPan(panX: Double, panY: Double, commit: Boolean = false) = videoZoom.panTo(panX, panY, commit)
+    fun setZoom(area: ZoomArea, commit: Boolean) = videoZoom.show(area, commit)
     fun resetZoomAndPan() = videoZoom.reset()
 
     fun seekTo(positionMs: Long, exact: Boolean = false) {

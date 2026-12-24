@@ -26,6 +26,7 @@ class NetOptionsTest {
     fun hidesCredentialsInTheLog() {
         assertEquals("ftp://***@nas/a.mkv", NetOptions.redact("ftp://me:secret@nas/a.mkv"))
         assertEquals("http://host/a.mkv", NetOptions.redact("http://host/a.mkv"))
+        assertEquals("open 'http://***@h/a@b' and ftp://***@n/ (me@home)", NetOptions.redact("open 'http://me:p%40s@h/a@b' and ftp://x@n/ (me@home)"))
     }
 
     @Test
@@ -59,5 +60,12 @@ class NetOptionsTest {
         val o = NetOptions.build(url = true, proxied = false, hints = signedIn, caFile = "/data/a.pem")
         assertTrue("tls-verify=yes" in o && "tls-ca-file=%11%/data/a.pem" in o)
         assertTrue(NetOptions.build(url = true, proxied = false, hints = null).none { it.startsWith("tls-") })
+    }
+
+    @Test
+    fun `every line for the log goes through Log`() {
+        val others = listOf("src/main", "../app/src/main").flatMap { java.io.File(it).walk().filter { f -> f.extension == "kt" } }
+            .filter { "android.util.Log" in it.readText() }.map { it.name }
+        assertEquals(listOf("Log.kt"), others)
     }
 }

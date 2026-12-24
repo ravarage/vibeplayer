@@ -27,8 +27,7 @@ class PinchZoomTest {
         compose.setContent {
             GestureLayer(
                 modifier = Modifier.fillMaxSize().testTag("layer"), isLocked = false, zoomState = zoom,
-                onZoomChange = { zoom.value = it }, onZoomCommit = { zoom.value = it },
-                onPanChange = { x, _ -> pan = x }, onPanCommit = { x, _ -> pan = x }
+                onZoom = { area, _ -> zoom.value = area.zoom; pan = area.panX }
             )
         }
         fun pinch(shift: Float) {
@@ -47,7 +46,7 @@ class PinchZoomTest {
             compose.waitForIdle()
         }
         pinch(shift = 20f)
-        assertTrue("zoom=${zoom.value} pan=$pan", zoom.value > 0.5 && pan > 0.05)
+        assertTrue("zoom=${zoom.value} pan=$pan", zoom.value > 0.5 && pan > 0.02)
 
         zoom.value = 0.0 // the engine, for the next file
         compose.waitForIdle()

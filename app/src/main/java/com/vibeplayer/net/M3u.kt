@@ -27,7 +27,7 @@ object M3u {
                 line.isEmpty() -> Unit
                 line.startsWith("#EXTINF", ignoreCase = true) -> {
                     val attrs = ATTR.findAll(line).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
-                    // The name is after the last comma that is outside quotes.
+                    // The name is after the first comma that is outside quotes, and may have commas itself.
                     title = nameAfterComma(line) ?: attrs["tvg-name"]
                     entryGroup = attrs["group-title"]?.ifBlank { null }
                     logo = attrs["tvg-logo"]?.ifBlank { null }
@@ -67,14 +67,11 @@ object M3u {
 
     private fun nameAfterComma(line: String): String? {
         var inQuote = false
-        var last = -1
-        for (i in line.indices) {
-            when (line[i]) {
-                '"' -> inQuote = !inQuote
-                ',' -> if (!inQuote) last = i
-            }
+        val comma = line.indexOfFirst { c ->
+            if (c == '"') inQuote = !inQuote
+            c == ',' && !inQuote
         }
-        return if (last < 0) null else line.substring(last + 1).trim().ifBlank { null }
+        return if (comma < 0) null else line.substring(comma + 1).trim().ifBlank { null }
     }
 
     fun resolve(url: String, base: String?): String {

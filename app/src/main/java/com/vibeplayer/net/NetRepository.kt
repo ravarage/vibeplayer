@@ -3,8 +3,8 @@ package com.vibeplayer.net
 import android.content.Context
 import android.net.Uri
 import android.net.wifi.WifiManager
-import android.util.Log
 import com.vibeplayer.data.db.AppDatabase
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.quietly
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -26,8 +26,14 @@ class NetRepository(private val context: Context, private val connector: ((NetSo
 
     suspend fun get(id: Long): NetSource? = dao.get(id)
 
-    /** Saves [source] with [password] encrypted; returns its id. */
+    /** Saves [source] with [password] encrypted, also one that stands in its address; returns its id. */
     suspend fun save(source: NetSource, password: String?): Long {
+        val inAddress = SignIns.split(source.host)?.takeIf { source.netType != NetType.DLNA }
+        if (inAddress != null) {
+            val (host, user, secret) = inAddress
+            val typed = source.username.isNotEmpty()
+            return save(source.copy(host = host, username = if (typed) source.username else user), if (typed || !password.isNullOrEmpty()) password else secret)
+        }
         val withSecret = if (password == null) source else source.copy(secret = Secrets.encrypt(password))
         return if (withSecret.id == 0L) dao.insert(withSecret) else withSecret.id.also { dao.update(withSecret) }
     }
@@ -45,15 +51,15 @@ class NetRepository(private val context: Context, private val connector: ((NetSo
             NetType.WEBDAV -> WebDavFs(s.host, s.username, pw)
             NetType.HTTP -> HttpIndexFs(s.host, s.username, pw)
             NetType.DLNA -> DlnaFs(s.host)
-            NetType.M3U -> M3uFs(s.host) { readText(it, s.username, pw) }
+            NetType.M3U -> M3uFs(s.host, listOfNotNull(Http.basicAuth(s.username, pw))) { readText(it, s.username, pw) }
             NetType.JELLYFIN -> JellyfinFs(Jellyfin.session(s, pw))
             null -> throw IOException("unknown source type ${s.type}")
         }
     }
 
-    /** The sign-in header of the saved WebDAV or web folder source [url] belongs to; empty for any other address. */
+    /** The sign-in header of the saved WebDAV, web folder or playlist source [url] belongs to; empty for any other address. */
     suspend fun headersFor(url: String): List<String> =
-        dao.all().firstOrNull { it.username.isNotEmpty() && it.netType in setOf(NetType.WEBDAV, NetType.HTTP) && sameOrigin(it.host, url) }
+        dao.all().firstOrNull { it.username.isNotEmpty() && it.netType in setOf(NetType.WEBDAV, NetType.HTTP, NetType.M3U) && sameOrigin(it.host, url) }
             ?.let { listOfNotNull(Http.basicAuth(it.username, Secrets.decrypt(it.secret))) } ?: emptyList()
 
     /** The saved Jellyfin source a video address belongs to, signed in when needed, and the video's id there. Network. */

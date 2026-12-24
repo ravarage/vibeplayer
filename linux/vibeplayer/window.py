@@ -5,7 +5,7 @@ import time
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
-from . import hardware, jellyfin, library, tv
+from . import hardware, jellyfin, library, passwords, tv
 from .downloads import FOLDER, Downloads
 from .library import Video, clock, count, file_size
 from .network import NetworkPage, RemotePage
@@ -14,7 +14,8 @@ from .playerview import PlayerView
 from .settings import SettingsPage
 from .thumb import Thumb
 from .thumbs import Thumbs
-from .widgets import (CENTER, H, START, V, Layers, Ratio, box, button, empty_state, icon, label, name, idle, in_thread, on_hold, pill, scroller)
+from .widgets import (CENTER, H, START, V, Layers, Ratio, box, button, empty_state, icon, label, name, idle, in_thread, on_hold, password_field, pill,
+                      scroller)
 
 
 def _details(video, info=None):
@@ -256,6 +257,7 @@ class Window(Adw.ApplicationWindow):
         videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or os.path.expanduser("~/Videos")
         self.downloads = Downloads(os.path.join(videos, FOLDER), lambda: idle(self._downloads_changed), lambda: idle(self.reload))
         self.cast = tv.Cast(lambda: idle(self._cast_changed), lambda status: idle(lambda: self.view.continue_from_tv(status)))
+        self._asked = None       # the newest video asked for
         self._awake = 0          # keeps the phone from sleeping while a video is being saved or a TV fetches one
         self.nav = Adw.NavigationView()
         self.home = Home(self)
@@ -283,9 +285,11 @@ class Window(Adw.ApplicationWindow):
     def reload(self):
         videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS)
         roots = [r for r in (videos, *self.store.folders) if r]
+        self._scan = scan = object()
 
         def work():
-            GLib.idle_add(self._scanned, library.scan(roots))
+            found = library.scan(roots)
+            idle(lambda: self._scan is scan and self._scanned(found))  # a newer scan may have begun, after a rename for example
         threading.Thread(target=work, daemon=True).start()
 
     def _scanned(self, folders):
@@ -321,11 +325,7 @@ class Window(Adw.ApplicationWindow):
                  clock(found["duration"]) if found and found["duration"] else None, time.strftime("%x", time.localtime(video.modified))]
 
         def mark():
-            if watched:
-                store.forget(video.path)
-            else:
-                length = (found or {}).get("duration") or 1
-                store.set_position(video.path, length, length)
+            store.mark(video.path, not watched, (found or {}).get("duration"))
             store.save()
             w._refresh_page()
         self.layers.sheet(video.name, " · ".join(filter(None, facts)) + "\n" + video.folder, [
@@ -379,10 +379,32 @@ class Window(Adw.ApplicationWindow):
             return
         if "://" not in path:
             path = os.path.abspath(path)
-        elif jellyfin.video(path) and "entry" not in more:  # from the history: it may have been watched further elsewhere
-            in_thread(lambda: jellyfin.refresh(path, self.store.sources), lambda *_: self.view.play(path, **more))
+        self._asked = asked = object()
+        if jellyfin.video(path) and "entry" not in more:  # from the history: it may have been watched further elsewhere
+            # A slow server: another video may have been opened meanwhile.
+            in_thread(lambda: jellyfin.refresh(path, self.store.sources), lambda *_: self._asked is asked and self.view.play(path, **more))
             return
-        self.view.play(path, **more)
+        self.signed_in(path, lambda address: self._asked is asked and self.view.play(address, **more))
+
+    def signed_in(self, address, then, cancelled=lambda: None):
+        """[then] gets [address] with the password that belongs into it; it is asked for when it is not known."""
+        if "://" not in address or "@" not in address:
+            then(address)
+            return
+
+        def found(filled, _):
+            if not passwords.lacks(filled or address):
+                then(filled)
+                return
+            cancelled()
+            _, user, _, server = passwords.parts(address)
+            self.ask_password(user, server, lambda password: self.signed_in(passwords.given(address, password), then))
+        in_thread(lambda: passwords.filled(address), found)
+
+    def ask_password(self, user, server, then):
+        field = password_field("Password")
+        self.dialog("Sign in", box(V, label(f"The password of {user} on {server}", "body-m", "muted", wrap=True), field, spacing=12),
+                    [("Cancel", None), ("Sign in", lambda: then(field.get_text()))])
 
     def player_shown(self, shown):
         """The whole screen on a phone, like Android; a desktop window stays as it is."""

@@ -11,7 +11,6 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -24,6 +23,7 @@ import com.vibeplayer.net.HttpFile
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.RandomReader
 import com.vibeplayer.net.ReadableFs
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.quietly
 import java.io.IOException
 import kotlinx.coroutines.CancellationException

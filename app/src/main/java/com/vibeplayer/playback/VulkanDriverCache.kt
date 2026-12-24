@@ -2,7 +2,7 @@ package com.vibeplayer.playback
 
 import android.content.Context
 import android.os.Build
-import android.util.Log
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.VideoFormat
 import java.io.File
 

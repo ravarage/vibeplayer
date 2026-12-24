@@ -87,6 +87,20 @@ def shot(name, settle=0.6):
         subprocess.run(["import", "-window", "root", os.path.join(shots, f"linux_{name}.png")], check=True)
 
 
+def mapped(kind, widget=None):
+    """The widgets of this kind on the screen, the last one on top."""
+    widget = widget or win
+    found, child = [widget] if isinstance(widget, kind) and widget.get_mapped() else [], widget.get_first_child()
+    while child:
+        found += mapped(kind, child)
+        child = child.get_next_sibling()
+    return found
+
+
+def password_fields():
+    return [e for e in mapped(Gtk.Entry) if not e.get_visibility()]
+
+
 def back_home():
     win.nav.pop_to_page(win.home)
     pause_for(0.4)
@@ -172,6 +186,20 @@ if half != "player":
     wait("a frame of a network video is its picture", lambda: win.thumbs.get(library.Video(remote.entries[0].play), lambda _: None))
     shot("remote_pictures")
 
+    # An address with a user: the password is asked for, and written nowhere
+    from vibeplayer import passwords
+    win.nav.push(NetworkPage(win))
+    win.nav.get_visible_page()._open(address.replace("//", "//me@"))
+    wait("the password of the address is asked for", password_fields)
+    shot("address_password")
+    password_fields()[0].set_text("p@ss")
+    mapped(Gtk.Button)[-1].emit("clicked")
+    signed = win.nav.get_visible_page()
+    wait("the folder is listed with it", lambda: [e.name for e in signed.entries] == ["Ep 2.mkv", "Ep 10.mkv"])
+    assert "me:p%40ss@" in signed.entries[0].play and "p%40ss" not in str(store.dump()) and passwords.find(address[:-1], "me") == "p%40ss"
+    store.links.clear()
+    win.nav.pop()
+
     # Jellyfin
     from fake_jellyfin import FakeJellyfin
     from vibeplayer import jellyfin
@@ -184,7 +212,7 @@ if half != "player":
     page = RemotePage(win, source)
     win.nav.push(page)
     wait("the password is asked for", lambda: win.layers.close_top())
-    jellyfin._passwords[jf.address, "me"] = "right"
+    passwords._known[jf.address, "me"] = "right"
     page.load()
     wait("libraries", lambda: [e.name for e in page.entries][2:] == ["Shows", "Films"])
     page._enter(page.entries[3])
@@ -202,6 +230,16 @@ if half != "player":
     wait("it goes on where the other device stopped", lambda: player.path == resume.entries[0].play and player.position > 30)
     view.leave()
     wait("the server knows how far", lambda: any(b["PositionTicks"] > 300_000_000 for _, _, b in jf.said("/Sessions/Playing/Stopped")))
+    refresh, answered = jellyfin.refresh, []
+    jellyfin.refresh = lambda *_: (time.sleep(1.5), answered.append(True))
+    win.play(resume.entries[0].play)
+    win.play(first)
+    wait("a slow server does not replace a newer video", lambda: answered and player.path == first and player.position > 0.3)
+    pause_for(0.5)
+    assert player.path == first, player.path
+    jellyfin.refresh = refresh
+    view.leave()
+    store.forget(first)
     back_home()
 
 if half != "library":
@@ -276,6 +314,11 @@ if half != "library":
     wait("holding plays faster", lambda: player.speed == store["hold_speed"])
     view._released()
     wait("letting go plays at the old speed", lambda: player.speed == 1.0)
+    fingers = type("G", (), {"set_state": lambda *_: None, "get_bounding_box_center": lambda *_: (True, view.size[0] * 0.75, view.size[1] / 2)})()
+    view._zoom = (*player.zoom, fingers.get_bounding_box_center()[1:])
+    view._zoomed(fingers, 2)
+    wait("a pinch enlarges what is between the fingers", lambda: player.zoom[0] == 1 and -0.26 < player.zoom[1] < -0.05 and view.zoom_button.get_visible())
+    view._reset_zoom()
     view.set("night_mode", True)
     view.set("eq_on", True)
     wait("the equalizer and night mode are heard", lambda: player.mpv.af)
@@ -344,8 +387,17 @@ if half != "library":
     wait("the sleep timer also stops the countdown", lambda: view.sleep is None and view._next is None and player.mpv.pause)
     player.seek_to(57)
     player.mpv.pause = False
+    wait("and once more", lambda: view.next_card.get_visible(), 20)
+    player.seek_by(-6)
+    wait("a key that goes back stops the countdown", lambda: view._next is None and not view.next_card.get_visible())
+    view._skippable = "ending"
     wait("the countdown comes again after going back", lambda: view.next_card.get_visible(), 20)
-    wait("plays it by itself", lambda: player.path == second and 0.3 < player.position < 20, 20)
+    player.suspend(True)
+    wait("the next one waits while the window is hidden", lambda: player.path == second and player.duration and player.mpv.pause, 20)
+    assert view._skippable != "ending", "the last video's skip button"
+    player.suspend(False)
+    view.toggle_pause()
+    wait("and plays when asked to", lambda: player.path == second and 0.3 < player.position < 20, 20)
     view.queue += [videos + "/deleted.mkv", movies + "/Old name.mkv"]
     view.renamed(movies + "/Old name.mkv", movies + "/A Film.mkv")
     view.go(1)
@@ -355,6 +407,10 @@ if half != "library":
     shot("home_after")
     wait("a finished video is watched", lambda: store.watched(first))
     fps = lambda: player.mpv.estimated_vf_fps or 0
+    store["background_audio"] = True
+    player.suspend(True)
+    player.suspend(False)
+    store["background_audio"] = False
     win.play(home + "/tv.mkv")
     wait("an interlaced video is deinterlaced by itself", lambda: player.path.endswith("tv.mkv") and 45 < fps() < 55)
     win.play(first)

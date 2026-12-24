@@ -5,6 +5,7 @@ import tempfile
 import time
 
 from . import hardware, policy, sound
+from .passwords import without
 from .policy import Sample
 
 MAX_FILES = 1000
@@ -54,12 +55,13 @@ class Store:
         if len(self.settings["eq_gains"]) != len(sound.BANDS):
             self.settings["eq_gains"] = list(sound.FLAT)
         # path -> {"position", "duration", "at", and what was chosen for this file}; the oldest first.
-        self.files = {k: v for k, v in _is(data.get("files"), dict).items() if isinstance(v, dict)}
+        # Passwords in addresses are not written here (passwords.py); older files may have some.
+        self.files = {without(k): v for k, v in _is(data.get("files"), dict).items() if isinstance(v, dict)}
         self.shows = _is(data.get("shows"), dict)          # folder -> its tracks, speed and skipping
-        self.bookmarks = _is(data.get("bookmarks"), dict)  # path -> [seconds]
+        self.bookmarks = {without(k): v for k, v in _is(data.get("bookmarks"), dict).items()}  # path -> [seconds]
         self.hidden = _is(data.get("hidden"), list)
-        self.links = _is(data.get("links"), list)
-        self.sources = _is(data.get("sources"), list)
+        self.links = [a for a in _is(data.get("links"), list) if isinstance(a, str)]
+        self.sources = [s for s in _is(data.get("sources"), list) if isinstance(s, dict) and all(isinstance(s.get(k), str) for k in ("type", "name", "host"))]
         self.software = set(_is(data.get("software"), list))   # codecs always decoded in software
         self.copied = set(_is(data.get("copied"), list))       # codecs decoded in hardware by the copying way
         self.folders = _is(data.get("folders"), list)
@@ -67,7 +69,8 @@ class Store:
 
     def dump(self):
         return {"version": 1, "settings": self.settings, "files": self.files, "shows": self.shows, "bookmarks": self.bookmarks, "hidden": self.hidden,
-                "links": self.links, "sources": self.sources, "software": sorted(self.software), "copied": sorted(self.copied), "folders": self.folders,
+                "links": [without(a) for a in self.links], "sources": [{**s, "host": without(s.get("host") or "")} for s in self.sources],
+                "software": sorted(self.software), "copied": sorted(self.copied), "folders": self.folders,
                 "samples": {k: [s.frames, s.drops] for k, s in self.samples.items()}}
 
     def decoder_for(self, codec):
@@ -81,12 +84,18 @@ class Store:
             (codecs.add if choice == way else codecs.discard)(codec)
 
     def save(self):
-        folder = os.path.dirname(self.path)
-        os.makedirs(folder, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=folder)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(self.dump(), f, ensure_ascii=False)
-        os.replace(tmp, self.path)
+        """A full disk must not stop the player: the app goes on with what it has in memory, and tries again at the next change."""
+        folder, tmp = os.path.dirname(self.path), None
+        try:
+            os.makedirs(folder, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=folder)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(self.dump(), f, ensure_ascii=False)
+            os.replace(tmp, self.path)
+        except OSError as e:
+            print(f"store: not saved: {e}")
+            if tmp:
+                os.unlink(tmp)
 
     def restore(self, data):
         """Takes over a backup; ValueError when it is something else."""
@@ -105,11 +114,12 @@ class Store:
     # Files
 
     def file(self, path):
-        return self.files.get(path, {})
+        return self.files.get(without(path), {})
 
     def set_position(self, path, position, duration):
         if not duration:
             return
+        path = without(path)
         entry = self.files.pop(path, {})
         entry.update(position=round(position, 1), duration=round(duration, 1), at=int(time.time()))
         self.files[path] = entry
@@ -118,7 +128,7 @@ class Store:
 
     def choose(self, path, **values):
         """Something chosen for this file only; None forgets it."""
-        entry = self.files.setdefault(path, {})
+        entry = self.files.setdefault(without(path), {})
         for key, value in values.items():
             if value is None:
                 entry.pop(key, None)
@@ -139,13 +149,18 @@ class Store:
                 entry[key] = value
 
     def forget(self, path):
-        self.files.pop(path, None)
-        self.bookmarks.pop(path, None)
+        self.files.pop(without(path), None)
+        self.bookmarks.pop(without(path), None)
 
     def renamed(self, old, new):
         for table in (self.files, self.bookmarks):
             if old in table:
                 table[new] = table.pop(old)
+
+    def mark(self, path, watched, duration=0):
+        """Watched: the position goes to the end; not watched: back to the start. Tracks and bookmarks stay."""
+        length = self.file(path).get("duration") or duration or 1
+        self.set_position(path, length if watched else 0, length)
 
     def watched(self, path):
         f = self.file(path)
@@ -164,8 +179,11 @@ class Store:
         return [p for p, f in reversed(list(self.files.items())) if f.get("position", 0) > 0 and f.get("duration") and not self.watched(p)
                 and os.path.dirname(p) not in self.hidden and ("://" in p or os.path.exists(p))]
 
+    def marks(self, path):
+        return self.bookmarks.get(without(path), [])
+
     def toggle_bookmark(self, path, seconds):
-        marks = self.bookmarks.setdefault(path, [])
+        marks = self.bookmarks.setdefault(without(path), [])
         marks.remove(seconds) if seconds in marks else marks.append(seconds)
         marks.sort()
 

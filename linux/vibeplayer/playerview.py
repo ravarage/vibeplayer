@@ -5,7 +5,7 @@ import time
 
 from gi.repository import Gdk, GLib, Gtk
 
-from . import jellyfin, library, net, policy, tracks, tv
+from . import jellyfin, library, net, policy, tracks, tv, zoom
 from .library import clock, frame_name, title_of
 from .panels import Panel, times
 from .player import ASPECTS, Player
@@ -201,11 +201,12 @@ class PlayerView(Gtk.Overlay):
         self._cancel_next()
         self._skipped.clear()
         self._chapter = -1
+        self._skippable = None
         self.seek.ticks = []
         self.name = title or title_of(path)
         self.next_on = None
         at = self.store.resume_at(path) if start is None else start
-        for w in (self.resume_card, self.skip_button, self.hold):
+        for w in (self.resume_card, self.skip_button, self.hold, self.zoom_button):
             w.set_visible(False)
         self._resume = at
         self.set_locked(False)
@@ -439,7 +440,9 @@ class PlayerView(Gtk.Overlay):
         self._inhibit = 0
 
     def _tick(self):
-        if self._next:
+        if self._next and not self.player.ended:  # went back, by whatever key or button: this video goes on
+            self._cancel_next()
+        elif self._next:
             self._count_down()
         if isinstance(self.sleep, float) and time.monotonic() >= self.sleep:
             self.sleep = None
@@ -729,11 +732,11 @@ class PlayerView(Gtk.Overlay):
         press.connect("pressed", self._held)
         press.connect("end", lambda *_: self._released())
         press.connect("cancel", lambda *_: self._released())
-        zoom = Gtk.GestureZoom()
-        zoom.connect("begin", lambda g, _: setattr(self, "_zoom", (*self.player.zoom, g.get_bounding_box_center()[1:])))
-        zoom.connect("scale-changed", self._zoomed)
-        zoom.connect("end", lambda *_: self.player.zoom[0] < 0.05 and self._reset_zoom())
-        for g in (click, drag, press, zoom):
+        pinch = Gtk.GestureZoom()
+        pinch.connect("begin", lambda g, _: setattr(self, "_zoom", (*self.player.zoom, g.get_bounding_box_center()[1:])))
+        pinch.connect("scale-changed", self._zoomed)
+        pinch.connect("end", lambda *_: self.player.zoom[0] < 0.05 and self._reset_zoom())
+        for g in (click, drag, press, pinch):
             self.add_controller(g)
         move = Gtk.EventControllerMotion()
         move.connect("motion", self._mouse)
@@ -850,10 +853,14 @@ class PlayerView(Gtk.Overlay):
         if self.mini or self.locked or self.panel or not self.store["gestures"]:
             return
         gesture.set_state(Gtk.EventSequenceState.CLAIMED)
-        zoom, x, y, center = self._zoom
-        now = gesture.get_bounding_box_center()[1:]
-        size = 2 ** max(0, zoom + math.log2(max(scale, 0.01)))
-        self.player.set_zoom(math.log2(size), x + (now[0] - center[0]) / self.size[0] / size, y + (now[1] - center[1]) / self.size[1] / size)
+        *area, start = self._zoom
+        width, height = self.size
+
+        def from_middle(point):
+            return point[0] - width / 2, point[1] - height / 2
+        m = self.player.mpv
+        picture = zoom.fitted(self.player.aspect, (m.dwidth or 0, m.dheight or 0), self.size)
+        self.player.set_zoom(*zoom.pinched(area, scale, from_middle(start), from_middle(gesture.get_bounding_box_center()[1:]), picture, self.size))
         level = self.player.zoom[0]
         self.zoom_text.set_label(f"Reset Zoom ({round(2 ** level * 100)}%)")
         self.zoom_button.set_visible(level > 0.01)

@@ -21,6 +21,10 @@ interface FolderSettingsDao {
         return updated
     }
 
+    /** "http:/me:secret@host": the tracks of a server, from before passwords were left out. */
+    @Query("DELETE FROM folder_settings WHERE folderPath LIKE '%:/%:%@%' AND folderPath NOT LIKE '/%'")
+    suspend fun deleteWithSignIn()
+
     @Query("DELETE FROM folder_settings WHERE folderPath = :folderPath")
     suspend fun delete(folderPath: String)
 }

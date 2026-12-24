@@ -3,6 +3,7 @@ import re
 import socket
 import urllib.request
 import xml.etree.ElementTree as ET
+from base64 import b64encode
 from dataclasses import dataclass
 from html import unescape
 from os.path import splitext
@@ -58,7 +59,10 @@ class Entry:
 
 
 def is_link(text):
-    return "://" in text and text.split("://")[0].lower() in SCHEMES
+    try:
+        return "://" in text and urlsplit(text).scheme in SCHEMES
+    except ValueError:  # "http://[x"
+        return False
 
 
 class _Redirect(urllib.request.HTTPRedirectHandler):
@@ -83,7 +87,13 @@ def open_url(url, data=None, headers=None, method=None):
     """The reply to a web request, still to be read."""
     if urlsplit(url).scheme not in ("http", "https"):
         raise ValueError("only http and https addresses work here")
-    return _opener.open(urllib.request.Request(url, data=data, headers={"User-Agent": "VibePlayer", **(headers or {})}, method=method), timeout=15)
+    headers = {"User-Agent": "VibePlayer", **(headers or {})}
+    sign_in, at, server = urlsplit(url).netloc.rpartition("@")
+    if at:  # "http://me:secret@host/"
+        user, _, password = sign_in.partition(":")
+        headers["Authorization"] = "Basic " + b64encode(f"{unquote(user)}:{unquote(password)}".encode()).decode()
+        url = urlsplit(url)._replace(netloc=server).geturl()
+    return _opener.open(urllib.request.Request(url, data=data, headers=headers, method=method), timeout=15)
 
 
 def fetch(url, data=None, headers=None, method=None):
@@ -118,9 +128,12 @@ def parse_m3u(text, base=""):
             agent = value if key.strip().lower() == "http-user-agent" else agent
             referrer = value if key.strip().lower() in ("http-referrer", "http-referer") else referrer
         elif line and not line.startswith("#"):
-            url = urljoin(base, line) if base else line
-            if is_link(url):
+            try:
+                url = urljoin(base, line) if base else line
                 path = urlsplit(url).path
+            except ValueError:  # one bad address does not hide the other channels
+                url = path = ""
+            if is_link(url):
                 live = splitext(path)[1].lower() not in VIDEO - {".ts"}
                 out.append(Entry(name or unquote(path.rsplit("/", 1)[-1]) or url, url, play=url, group=group or running, live=live, agent=agent, referrer=referrer))
             name = group = agent = referrer = ""
@@ -138,11 +151,16 @@ def parse_index(html, folder):
     folder = folder.rstrip("/") + "/"
     base = urlsplit(folder)
     out = {}
-    for href in re.findall(r"""<a\s[^>]*href\s*=\s*["']([^"'#?]+)["']""", html, re.I):
-        url = urljoin(folder, unescape(href.strip()))
-        parts = urlsplit(url)
+    for quoted in re.findall(r"""<a\s[^>]*?href\s*=\s*("[^"]*"|'[^']*')""", html, re.I):
+        href = unescape(quoted[1:-1].strip())  # Apache leaves the ' of "It's" as it is and writes & as &amp;
+        try:
+            url = urljoin(folder, href)
+            parts = urlsplit(url)
+            here = parts.scheme in ("http", "https") and _origin(parts) == _origin(base) and parts.path.startswith(base.path)
+        except ValueError:  # "http://[x": one bad link does not hide the others
+            continue
         rest = parts.path[len(base.path):]
-        if parts.scheme not in ("http", "https") or _origin(parts) != _origin(base) or not parts.path.startswith(base.path) or "/" in rest.rstrip("/"):
+        if not href or "?" in href or "#" in href or not here or "/" in rest.rstrip("/"):
             continue
         name, sub = unquote(rest.rstrip("/")), rest.endswith("/")
         if name and not name.startswith(".") and (sub or splitext(name)[1].lower() in VIDEO | SUBTITLE | {".m3u", ".m3u8"}):
@@ -240,7 +258,7 @@ def browse_dlna(location, folder, limit=5000):
                                                                                "SOAPACTION": f'"{CONTENT_DIRECTORY}1#Browse"'}))
         out += entries
         start += returned
-        if not returned or start >= total:
+        if not returned or 0 < total <= start:  # a total of 0 is "not known"
             break
     return out
 

@@ -1,7 +1,7 @@
 package com.vibeplayer.playback
 
 import android.os.SystemClock
-import android.util.Log
+import com.vibeplayer.player.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

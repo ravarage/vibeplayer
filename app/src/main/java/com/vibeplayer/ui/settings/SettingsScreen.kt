@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
-import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,6 +63,7 @@ import com.vibeplayer.data.subs.SubtitleCharset
 import com.vibeplayer.diagnostics.ExitDiagnostics
 import com.vibeplayer.player.DecoderChoice
 import com.vibeplayer.player.DevicePolicy
+import com.vibeplayer.player.Log
 import com.vibeplayer.ui.player.DecoderControls
 import com.vibeplayer.player.PlaybackTuning
 import com.vibeplayer.player.PlayerEngine
@@ -72,6 +72,7 @@ import com.vibeplayer.playback.DeviceProfiler
 import com.vibeplayer.playback.SocNames
 import androidx.compose.runtime.produceState
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
@@ -650,7 +651,13 @@ private fun LibraryPage(hiddenFolders: List<HiddenFolder>, onUnhideFolder: (Hidd
             confirmButton = {
                 TextButton(onClick = {
                     candidate = null
-                    scope.launch(Dispatchers.IO) { Backup.restoreAndRestart(context, checked) }
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            Backup.restoreAndRestart(context, checked)
+                        } catch (e: IOException) { // a full disk
+                            message = "Cannot restore: ${e.message}"
+                        }
+                    }
                 }) { Text("Restore") }
             },
             dismissButton = { TextButton(onClick = { candidate = null }) { Text("Cancel") } }

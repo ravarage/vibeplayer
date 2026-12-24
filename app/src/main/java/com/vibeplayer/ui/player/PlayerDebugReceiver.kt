@@ -3,7 +3,7 @@ package com.vibeplayer.ui.player
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
+import com.vibeplayer.player.Log
 
 /** Debug builds only: the commands of tools/devcheck.py. */
 internal class PlayerDebugReceiver(private val viewModel: PlayerViewModel) : BroadcastReceiver() {

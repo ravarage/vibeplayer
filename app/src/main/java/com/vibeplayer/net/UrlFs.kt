@@ -62,7 +62,8 @@ class DlnaFs(private val location: String) : RemoteFs {
             val page = Dlna.parseBrowse(reply.text)
             out += page.entries
             start += page.returned
-            if (page.returned == 0 || start >= page.total || start >= MAX_ITEMS) break
+            // A total of 0 is "not known": the next page tells.
+            if (page.returned == 0 || page.total in 1..start || start >= MAX_ITEMS) break
         }
         // A server's own order is meaningful (seasons, episodes): kept, folders first.
         return out.filter { it.isDir } + out.filter { !it.isDir }
@@ -78,13 +79,16 @@ class DlnaFs(private val location: String) : RemoteFs {
  * P13: an M3U / M3U8 playlist (IPTV channels, a list of files) from a URL or a content:// file. With several
  * groups, the root lists the groups as folders (and "All channels"); an HLS media playlist is one stream.
  */
-class M3uFs(private val source: String, private val readText: (String) -> String) : RemoteFs {
+class M3uFs(private val source: String, private val auth: List<String> = emptyList(), private val readText: (String) -> String) : RemoteFs {
     override val root: String = ""
     private val entries: List<RemoteEntry> by lazy {
         val text = readText(source)
         if (M3u.isHlsMedia(text)) listOf(RemoteEntry(name = source.substringAfterLast('/').substringBefore('?'), path = source,
-            isDir = false, playUrl = source, live = true))
-        else M3u.parse(text, source.takeIf { it.startsWith("http") })
+            isDir = false, playUrl = source, headers = auth, live = true))
+        else M3u.parse(text, source.takeIf { it.startsWith("http") }).map { e ->
+            // Channels of the same server need the same sign-in; no other server may see it.
+            if (auth.isNotEmpty() && e.playUrl?.let { NetRepository.sameOrigin(source, it) } == true) e.copy(headers = e.headers + auth) else e
+        }
     }
 
     override fun list(path: String): List<RemoteEntry> {

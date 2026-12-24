@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../tools"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fake_jellyfin import FakeJellyfin  # noqa: E402
 from fake_tv import FakeTv  # noqa: E402
-from vibeplayer import downloads, hardware as hw, jellyfin, library, net, policy, sound, theme, tracks, tv  # noqa: E402
+from vibeplayer import downloads, hardware as hw, jellyfin, library, net, passwords, policy, sound, theme, thumbs, tracks, tv, zoom  # noqa: E402
 from vibeplayer.crashguard import CrashGuard  # noqa: E402
 from vibeplayer.policy import Sample  # noqa: E402
 from vibeplayer.store import DEFAULTS, Store  # noqa: E402
@@ -179,12 +179,29 @@ class Files(unittest.TestCase):
         self.assertEqual(again.show("/show/b.mkv").get("speed"), 1.5)
         again.renamed("/v.mkv", "/w.mkv")
         self.assertEqual((again.resume_at("/w.mkv"), again.file("/w.mkv")["sid"], again.bookmarks["/w.mkv"]), (600, 2, [30]))
+        again.mark("/w.mkv", True)
+        self.assertTrue(again.watched("/w.mkv"))
+        again.mark("/w.mkv", False)
+        self.assertEqual((again.resume_at("/w.mkv"), again.watched("/w.mkv"), again.file("/w.mkv")["sid"], again.marks("/w.mkv")), (0, False, 2, [30]))
         again.forget("/w.mkv")
         self.assertEqual((again.resume_at("/w.mkv"), again.bookmarks.get("/w.mkv")), (0, None))
         with open(path, "w") as f:
             f.write("{broken")
         self.assertEqual(Store(path).files, {})
         self.assertTrue(os.path.exists(path + ".bad"))
+
+    def test_a_full_disk_keeps_the_last_state_and_leaves_nothing_behind(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "state.json")
+            store = Store(path)
+            store.save()
+            before = read(path)
+            store["skip_seconds"] = 30
+            with unittest.mock.patch("json.dump", side_effect=OSError(errno.ENOSPC, "No space left on device")):
+                store.save()
+            self.assertEqual((["state.json"], before, 30), (os.listdir(folder), read(path), store["skip_seconds"]))
+            store.save()
+            self.assertEqual(30, Store(path)["skip_seconds"])
 
     def test_a_broken_backup_changes_nothing(self):
         s = Store(os.path.join(self.tmp.name, "state.json"))
@@ -196,6 +213,8 @@ class Files(unittest.TestCase):
         self.assertEqual(s.dump(), before)
         s.restore({**before, "settings": {"skip_seconds": "many", "unknown": 1, "hold_speed": 3.0}})
         self.assertEqual((s["skip_seconds"], s["hold_speed"], "unknown" in s.settings), (10, 3.0, False))
+        s.restore({**before, "links": [5, "http://host/a.mkv"], "sources": [None, {"type": "HTTP"}, {"type": "HTTP", "name": "x", "host": "http://host/"}]})
+        self.assertEqual((s.links, [x["name"] for x in s.sources]), (["http://host/a.mkv"], ["x"]))
 
 
 class Library(unittest.TestCase):
@@ -230,6 +249,8 @@ class Tracks(unittest.TestCase):
         self.assertEqual(self.pick(subtitle_mode="OFF"), (1, "no"))
         self.assertEqual(self.pick(audio_languages=["ja"], subtitle_languages=["de"]), (2, "no"))
         self.assertEqual(self.pick(audio_languages=["fr"], subtitle_languages=["de"]), (1, 3))
+        self.assertEqual(self.pick(audio_languages=["fr"], subtitle_languages=["de", "en"]), (1, 3))   # the user's order, not the file's
+        self.assertEqual(self.pick(audio_languages=["fr"], subtitle_languages=["ku", "en", "de"]), (1, 2))
 
     def test_choices_win(self):
         self.assertEqual(self.pick({"aid": 2, "sid": 3}), (2, 3))
@@ -256,6 +277,97 @@ class Tracks(unittest.TestCase):
                                  "Part A": None, "Edward": None, None: None})
 
 
+class SignIns(unittest.TestCase):
+    ADDRESS = "https://me:p%40ss@host:81/a@b:c.mkv"
+    SHOWN = "https://me@host:81/a@b:c.mkv"
+
+    def setUp(self):
+        for patch in (unittest.mock.patch.object(passwords, "Secret", None), unittest.mock.patch.dict(passwords._known, clear=True)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_an_address_and_its_password(self):
+        self.assertEqual(passwords.without(self.ADDRESS), self.SHOWN)
+        for other in ("https://host/a@b:c.mkv", "/films/me:x@y.mkv", self.SHOWN, "https://host/?mail=a:b@c"):
+            self.assertEqual(passwords.without(other), other)
+        self.assertEqual([passwords.lacks(a) for a in (self.SHOWN, self.ADDRESS, "https://host/a@b")], [True, False, False])
+        self.assertEqual(passwords.given(self.SHOWN, "p@ss"), self.ADDRESS)
+        self.assertEqual(passwords.filled(self.SHOWN), self.SHOWN)
+        self.assertEqual(passwords.filled(self.ADDRESS), self.ADDRESS)
+        self.assertEqual(passwords.filled(self.SHOWN), self.ADDRESS)
+        self.assertEqual(passwords.filled("https://me@other/a.mkv"), "https://me@other/a.mkv")
+        passwords.forget(self.SHOWN)
+        self.assertEqual(passwords.filled(self.SHOWN), self.SHOWN)
+
+    def test_no_password_is_written_to_the_disk(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "s.json")
+            s = Store(path)
+            s.set_position(self.ADDRESS, 60, 600)
+            s.choose(self.ADDRESS, sid=2)
+            s.toggle_bookmark(self.ADDRESS, 30)
+            s.links.append(self.ADDRESS)
+            s.sources.append({"type": "HTTP", "name": "x", "host": self.ADDRESS})
+            s.save()
+            with open(path) as f:
+                self.assertNotIn("p%40ss", f.read())
+            again = Store(path)
+            self.assertEqual((again.resume_at(self.ADDRESS), again.marks(self.ADDRESS), again.links, again.continue_watching()), (60, [30], [self.SHOWN], [self.SHOWN]))
+
+    def test_the_sign_in_of_an_address_is_sent(self):
+        seen = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append((self.path, self.headers["Host"], self.headers["Authorization"]))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'<a href="b.mkv">b</a>')
+
+            def log_message(self, *_):
+                pass
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        host = f"127.0.0.1:{server.server_port}"
+        found = net.browse({"type": "HTTP", "host": f"http://me:p%40ss@{host}/films/"}, None)
+        self.assertEqual(seen, [("/films/", host, "Basic bWU6cEBzcw==")])
+        self.assertEqual([e.play for e in found], [f"http://me:p%40ss@{host}/films/b.mkv"])
+
+
+class ThumbDetail(unittest.TestCase):
+    def test_a_dark_picture_has_little_to_see(self):
+        def picture(width, height, light_rows):
+            """Lines are padded to 64 bytes, as mpv does it."""
+            stride = (width * 4 + 63) // 64 * 64
+            line = lambda value: (bytes([value, value, value, 0]) * width).ljust(stride, b"\xff")  # noqa: E731
+            return width, height, stride, b"".join(line(200 if y < light_rows else 5) for y in range(height))
+        self.assertEqual(thumbs.detail(*picture(90, 90, 0)), 0)
+        self.assertEqual(thumbs.detail(*picture(90, 90, 90)), 144)
+        self.assertEqual(thumbs.detail(*picture(90, 90, 10)), 16)
+        self.assertEqual(thumbs.detail(*picture(1, 1, 1)), 144)
+
+
+class Zoom(unittest.TestCase):
+    def test_what_is_between_the_fingers_stays_there(self):
+        screen = (1920, 1080)
+        at = lambda area, spot: (spot + area[1]) * 1920 * 2 ** area[0]  # noqa: E731
+        twice = zoom.pinched((0, 0, 0), 2, (480, 0), (480, 0), screen, screen)
+        self.assertAlmostEqual(at(twice, 0.25), 480)
+        self.assertAlmostEqual(at(zoom.pinched(twice, 1, (0, 0), (100, 0), screen, screen), 0.25), 580)
+        self.assertAlmostEqual(zoom.pinched(twice, 1, (0, 0), (5000, 0), screen, screen)[1], 0.25)
+        self.assertEqual(zoom.pinched(twice, 1, (0, 0), (0, 90), (1080, 608), (1080, 2400))[2], 0)
+        self.assertEqual(zoom.pinched(twice, 0.1, (300, 20), (100, 50), screen, screen), (0, 0, 0))
+
+    def test_the_picture_on_the_screen(self):
+        self.assertEqual(zoom.fitted("fit", (1920, 1080), (1080, 2400)), (1080, 607.5))
+        self.assertEqual(zoom.fitted("crop", (1920, 1080), (1080, 2160)), (3840, 2160))
+        self.assertEqual(zoom.fitted("4:3", (1920, 1080), (2400, 1080)), (1440, 1080))
+        self.assertEqual(zoom.fitted("stretch", (1920, 1080), (1080, 2400)), (1080, 2400))
+        self.assertEqual(zoom.fitted("fit", (0, 0), (1080, 2400)), (1080, 2400))
+
+
 class Network(unittest.TestCase):
     def test_playlist(self):
         found = net.parse_m3u("""#EXTM3U
@@ -265,6 +377,7 @@ http://a.example/live
 #EXTINF:0,Film
 films/a.mp4
 file:///etc/passwd
+http://[x/live
 """, "http://b.example/list.m3u")
         self.assertEqual([(e.name, e.play, e.group, e.live, e.agent) for e in found],
                          [("Channel, one", "http://a.example/live", "News, world", True, "Test"), ("Film", "http://b.example/films/a.mp4", "", False, "")])
@@ -301,13 +414,20 @@ file:///etc/passwd
 
     def test_only_network_links_open(self):
         self.assertTrue(net.is_link("https://a.example/x.mkv"))
-        for bad in ("file:///etc/passwd", "lavfi://testsrc", "/etc/passwd", "av://x11grab:0", "fd://0"):
+        self.assertTrue(net.is_link("RTSP://a.example/x"))
+        for bad in ("file:///etc/passwd", "lavfi://testsrc", "/etc/passwd", "av://x11grab:0", "fd://0", "http://[x/a.mkv"):
             self.assertFalse(net.is_link(bad), bad)
 
     def test_web_folder(self):
         page = """<a href="../">up</a><a href="?C=N">Name</a><a href="Ep%2010.mkv">x</a><a href="Ep%202.mkv">x</a><a href="S2/">x</a><a href=".hidden.mkv">x</a>
                   <a href="http://other.example/v/x.mkv">x</a><a href="/v/readme.txt">x</a>"""
         self.assertEqual([(e.name, e.folder) for e in net.parse_index(page, "http://h.example/v/")], [("S2", True), ("Ep 2.mkv", False), ("Ep 10.mkv", False)])
+
+    def test_web_folder_names(self):
+        page = """<a href="It's%20A.mkv">x</a><a href='Tom%20&amp;%20Jerry.mkv'>x</a><a href="http://[x/b.mkv">x</a><a class="n" href="C&#39;s.mkv">x</a><a href="d.mkv?x=1">x</a>"""
+        self.assertEqual([(e.name, e.play) for e in net.parse_index(page, "http://h.example/v/")],
+                         [("C's.mkv", "http://h.example/v/C's.mkv"), ("It's A.mkv", "http://h.example/v/It's%20A.mkv"),
+                          ("Tom & Jerry.mkv", "http://h.example/v/Tom%20&%20Jerry.mkv")])
 
     def test_dlna(self):
         device = """<root xmlns="urn:schemas-upnp-org:device-1-0"><device><friendlyName>TV</friendlyName><serviceList><service>
@@ -649,7 +769,7 @@ class JellyfinTest(unittest.TestCase):
     def setUp(self):
         self.server = FakeJellyfin()
         self.source = {"type": "JELLYFIN", "name": "Home", "host": self.server.address + "/web/", "user": "me", "device": "d"}
-        jellyfin._passwords[self.server.address, "me"] = "right"
+        passwords._known[self.server.address, "me"] = "right"
 
     def tearDown(self):
         self.server.close()
@@ -687,9 +807,9 @@ class JellyfinTest(unittest.TestCase):
         self.assertEqual((path, body["ItemId"], body["PositionTicks"], self.server.sign_ins), ("/Sessions/Playing/Stopped", "e1", 620_000_000, 2))
 
     def test_wrong_password_is_asked_for(self):
-        jellyfin._passwords[self.server.address, "me"] = "wrong"
+        passwords._known[self.server.address, "me"] = "wrong"
         self.assertRaises(jellyfin.NeedsPassword, jellyfin.session, self.source)
-        with unittest.mock.patch.object(jellyfin, "Secret", None):
+        with unittest.mock.patch.object(passwords, "Secret", None):
             jellyfin.keep_password(self.source, "right")
         self.assertEqual(jellyfin.session(self.source).token, "t1")
 

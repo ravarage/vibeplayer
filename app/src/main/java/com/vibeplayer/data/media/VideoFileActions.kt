@@ -5,9 +5,10 @@ import android.content.ContentValues
 import android.content.IntentSender
 import android.net.Uri
 import android.provider.MediaStore
-import android.util.Log
 import androidx.annotation.RequiresApi
 import com.vibeplayer.data.db.AppDatabase
+import com.vibeplayer.net.MediaNames
+import com.vibeplayer.player.Log
 import com.vibeplayer.ui.normalizeMediaPath
 import java.io.File
 
@@ -72,13 +73,15 @@ object VideoFileActions {
 
     /**
      * The file name to use for [input], or null when it cannot be a name or does not change anything. The
-     * extension is kept when the input leaves it out ("Episode 1" for "ep01.mkv" -> "Episode 1.mkv").
+     * extension is kept when the input leaves it out ("Episode 1" for "ep01.mkv" -> "Episode 1.mkv"), also after a
+     * name with a dot in it ("Dr. Who" -> "Dr. Who.mkv"): without one no app sees a video.
      */
     fun renamedName(current: String, input: String): String? {
         val name = input.trim()
         if (name.isEmpty() || name == current || name.contains('/') || name == "." || name == "..") return null
         val ext = current.substringAfterLast('.', "")
-        val result = if (ext.isNotEmpty() && !name.contains('.')) "$name.$ext" else name
+        val complete = ext.isEmpty() || name.endsWith(".$ext", ignoreCase = true) || MediaNames.isVideo(name)
+        val result = if (complete) name else "$name.$ext"
         return result.takeIf { it != current }
     }
 

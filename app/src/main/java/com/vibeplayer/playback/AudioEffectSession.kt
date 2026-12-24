@@ -3,7 +3,7 @@ package com.vibeplayer.playback
 import android.content.Context
 import android.content.Intent
 import android.media.audiofx.AudioEffect
-import android.util.Log
+import com.vibeplayer.player.Log
 
 /**
  * Tells equalizer and effect apps (ViPER4Android, Wavelet, the system equalizer) which audio session

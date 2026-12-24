@@ -1,15 +1,16 @@
 """Network: open a link, saved sources, DLNA servers on this Wi-Fi, and browsing them (NetworkScreen.kt, RemoteBrowserScreen.kt)."""
 import os
 import uuid
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
 from gi.repository import Gio, GLib, GObject, Gtk
 
-from . import downloads, jellyfin, library, net
+from . import downloads, jellyfin, library, net, passwords
 from .net import Entry
 from .page import Page
 from .thumb import Thumb, watched_of
-from .widgets import CENTER, H, V, Wrap, box, button, chip, clear, empty_state, icon, icon_button, icon_tile, in_thread, label, on_hold, pill, scroller, text_button
+from .widgets import CENTER, H, V, Wrap, box, button, chip, clear, empty_state, icon, icon_button, icon_tile, in_thread, label, on_hold, password_field, pill, scroller, text_button
 
 
 def _heading(text, *actions):
@@ -97,10 +98,10 @@ class NetworkPage(Page):
         if not net.is_link(url):
             self.window.toast("This is not a video link")
             return
-        links = self.window.store.links
-        if url in links:
-            links.remove(url)
-        links.insert(0, url)
+        links, shown = self.window.store.links, passwords.without(url)
+        if shown in links:
+            links.remove(shown)
+        links.insert(0, shown)
         del links[10:]
         self.window.store.save()
         self.refresh()
@@ -108,11 +109,12 @@ class NetworkPage(Page):
         if last.lower().endswith(".m3u"):
             self._browse({"type": "M3U", "name": last, "host": url})
         elif url.endswith("/") and url.startswith("http"):
-            self._browse({"type": "HTTP", "name": url, "host": url})
+            self._browse({"type": "HTTP", "name": shown, "host": url})
         else:
             self.window.play(url)
 
     def _forget(self, link):
+        in_thread(lambda: passwords.forget(link), lambda *_: None)
         self.window.store.links.remove(link)
         self.window.store.save()
         self.refresh()
@@ -136,10 +138,6 @@ class NetworkPage(Page):
         SourceDialog(self.window, source, self.refresh)
 
 
-def _password_field(hint):
-    return Gtk.Entry(placeholder_text=hint, visibility=False, input_purpose=Gtk.InputPurpose.PASSWORD)
-
-
 class SourceDialog:
     HINTS = {"WEBDAV": "https://cloud.example/remote.php/dav/files/me/", "HTTP": "http://192.168.1.10:8000/movies/", "DLNA": "Device description URL (Search finds it)",
              "M3U": "Playlist URL (or pick a file)", "JELLYFIN": "Server address, e.g. http://192.168.1.10:8096"}
@@ -149,7 +147,7 @@ class SourceDialog:
         self.kind = source["type"] if source else "SFTP"
         old = source or {}
         self.fields = {key: Gtk.Entry(text=str(old.get(key) or "")) for key in ("name", "host", "port", "path", "user")}
-        self.password = _password_field("Password (empty = keep)" if source in window.store.sources else "Password")
+        self.password = password_field("Password (empty = keep)" if source in window.store.sources else "Password")
         self.body = box(V, spacing=8)
         self._fill()
         stored = source in window.store.sources
@@ -170,7 +168,7 @@ class SourceDialog:
             self.body.append(pill("Pick an .m3u file", self._pick, "tonal"))
         if self.kind == "JELLYFIN":
             self.body.append(self.password)
-            self.body.append(label("The password is kept in the phone's keyring." if jellyfin.Secret else
+            self.body.append(label("The password is kept in the phone's keyring." if passwords.Secret else
                                    "This phone has no keyring support (libsecret): the password is asked for again each time the app starts.", "t11", "muted", wrap=True))
         elif "user" in used:
             self.body.append(label("The password is asked for when it opens, and can be kept in the phone's keyring.", "t11", "muted", wrap=True))
@@ -193,7 +191,7 @@ class SourceDialog:
         if not host or self.kind in ("HTTP", "WEBDAV", "DLNA", "JELLYFIN") and not host.startswith(("http://", "https://")) or self.kind == "SMB" and not values["path"].strip("/") or self.kind == "JELLYFIN" and not values["user"]:
             self.window.toast("The address is not complete")
             return
-        new = {**values, "type": self.kind, "name": values["name"] or host.split("://")[-1].split("/")[0], "port": int(values["port"]) if values["port"].isdecimal() else 0}
+        new = {**values, "type": self.kind, "name": values["name"] or host.split("://")[-1].split("/")[0].rpartition("@")[2], "port": int(values["port"]) if values["port"].isdecimal() else 0}
         if self.kind == "JELLYFIN":
             new["device"] = (self.source or {}).get("device") or f"vibeplayer-{uuid.uuid4().hex}"
             if password := self.password.get_text():
@@ -248,7 +246,8 @@ class RemotePage(Page):
     def load(self):
         self.show(Gtk.Spinner(spinning=True, halign=CENTER, valign=CENTER, vexpand=True, width_request=48, height_request=48))
         if self.source["type"] in ("HTTP", "DLNA", "M3U"):
-            in_thread(lambda: net.browse(self.source, self.path), self._loaded)
+            self.window.signed_in(self.source["host"], lambda host: in_thread(lambda: self._browse(host), self._loaded),
+                                  lambda: self._loaded(None, "Not signed in"))
             return
         if self.source["type"] == "JELLYFIN":
             in_thread(self._list_jellyfin, lambda found, error: self._loaded(found, error) if error is not None or found is not None else self._ask_password())
@@ -268,6 +267,14 @@ class RemotePage(Page):
         else:
             folder.mount_enclosing_volume(Gio.MountMountFlags.NONE, Gtk.MountOperation(parent=self.window), None, mounted)
 
+    def _browse(self, host):
+        try:
+            return net.browse({**self.source, "host": host}, self.path)
+        except HTTPError as e:
+            if e.code == 401:
+                passwords.forget(host)
+            raise
+
     def _list_jellyfin(self):
         """None when the password is missing or wrong."""
         try:
@@ -276,14 +283,9 @@ class RemotePage(Page):
             return None
 
     def _ask_password(self):
-        field = _password_field("Password")
-
-        def sign_in():
-            password = field.get_text()
-            in_thread(lambda: jellyfin.keep_password(self.source, password), lambda *_: self.load())
         self._loaded(None, "Not signed in")
-        self.window.dialog("Sign in", box(V, label(f"The password of {self.source.get('user')} on {self.source['name']}", "body-m", "muted", wrap=True), field, spacing=12),
-                           [("Cancel", None), ("Sign in", sign_in)])
+        self.window.ask_password(self.source.get("user"), self.source["name"],
+                                 lambda password: in_thread(lambda: jellyfin.keep_password(self.source, password), lambda *_: self.load()))
 
     @staticmethod
     def _list(folder):
@@ -350,10 +352,8 @@ class RemotePage(Page):
                 if error:
                     self.window.toast(error)
                     return
-                store = self.window.store
-                length = store.file(e.play).get("duration") or e.watch.duration
-                store.set_position(e.play, 0 if done else length, length)
-                store.save()
+                self.window.store.mark(e.play, not done, e.watch.duration)
+                self.window.store.save()
                 self.refresh()
             in_thread(lambda: jellyfin.set_watched(e.play, self.window.store.sources, not done), marked)
         self.window.layers.sheet(e.name, library.file_size(e.size) if e.size > 0 else "", [

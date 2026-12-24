@@ -9,6 +9,8 @@ class VideoFileActionsTest {
     fun keepsTheExtensionWhenLeftOut() {
         assertEquals("Episode 1.mkv", VideoFileActions.renamedName("ep01.mkv", "Episode 1"))
         assertEquals("Episode 1.mp4", VideoFileActions.renamedName("ep01.mkv", " Episode 1.mp4 "))
+        assertEquals("Dr. Who.mkv", VideoFileActions.renamedName("ep01.mkv", "Dr. Who"))
+        assertEquals("Vol. 2.MKV", VideoFileActions.renamedName("ep01.mkv", "Vol. 2.MKV"))
         assertEquals("notes", VideoFileActions.renamedName("clip", "notes"))
     }
 

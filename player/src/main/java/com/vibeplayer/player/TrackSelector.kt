@@ -97,6 +97,13 @@ object TrackSelector {
     /** A subtitle file next to the video was put there to be used, whatever its language is. */
     private fun isUnnamedFile(track: Track) = track.external && track.lang.isNullOrBlank()
 
+    /** The first track of the first of [languages] that has one; the order of the tracks in the file does not matter. */
+    private fun inOrder(subs: List<Track>, languages: List<String>, kind: SubtitleKind? = null): Track? =
+        languages.firstNotNullOfOrNull { lang -> subs.firstOrNull { (kind == null || getSubtitleKind(it) == kind) && langMatches(it.lang, lang) } }
+
+    private fun fullSubtitle(subs: List<Track>, languages: List<String>): Track? =
+        inOrder(subs, languages, SubtitleKind.FULL) ?: inOrder(subs, languages) ?: subs.firstOrNull(::isUnnamedFile)
+
     /**
      * P14: the track to show as the second subtitle: the first of [languages] that has one besides the first
      * subtitle [firstSid], full subtitles before signs and songs. Null without a first subtitle.
@@ -269,10 +276,7 @@ object TrackSelector {
                         subResolved = true
                     }
                     SubtitleMode.FORCED_ONLY -> {
-                        val match = subTracks.firstOrNull {
-                            getSubtitleKind(it) == SubtitleKind.SIGNS_OR_FORCED &&
-                            preferences.preferredSubtitleLanguages.any { pref -> langMatches(it.lang, pref) }
-                        } ?: subTracks.firstOrNull {
+                        val match = inOrder(subTracks, preferences.preferredSubtitleLanguages, SubtitleKind.SIGNS_OR_FORCED) ?: subTracks.firstOrNull {
                             getSubtitleKind(it) == SubtitleKind.SIGNS_OR_FORCED &&
                             langMatches(it.lang, activeAudio.lang)
                         }
@@ -286,12 +290,7 @@ object TrackSelector {
                         subResolved = true
                     }
                     SubtitleMode.FULL -> {
-                        val match = subTracks.firstOrNull {
-                            getSubtitleKind(it) == SubtitleKind.FULL &&
-                            preferences.preferredSubtitleLanguages.any { pref -> langMatches(it.lang, pref) }
-                        } ?: subTracks.firstOrNull {
-                            preferences.preferredSubtitleLanguages.any { pref -> langMatches(it.lang, pref) }
-                        } ?: subTracks.firstOrNull(::isUnnamedFile)
+                        val match = fullSubtitle(subTracks, preferences.preferredSubtitleLanguages)
                         if (match != null) {
                             selectedSubId = match.id
                             subEnabled = true
@@ -304,12 +303,7 @@ object TrackSelector {
                 }
             } else {
                 // Audio is NOT in a preferred language: full subtitles in preferred subtitle language
-                val match = subTracks.firstOrNull {
-                    getSubtitleKind(it) == SubtitleKind.FULL &&
-                    preferences.preferredSubtitleLanguages.any { pref -> langMatches(it.lang, pref) }
-                } ?: subTracks.firstOrNull {
-                    preferences.preferredSubtitleLanguages.any { pref -> langMatches(it.lang, pref) }
-                } ?: subTracks.firstOrNull(::isUnnamedFile)
+                val match = fullSubtitle(subTracks, preferences.preferredSubtitleLanguages)
                 if (match != null) {
                     selectedSubId = match.id
                     subEnabled = true

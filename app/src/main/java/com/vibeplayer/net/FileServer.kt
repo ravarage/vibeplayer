@@ -1,6 +1,6 @@
 package com.vibeplayer.net
 
-import android.util.Log
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.quietly
 import java.io.Closeable
 import java.io.IOException

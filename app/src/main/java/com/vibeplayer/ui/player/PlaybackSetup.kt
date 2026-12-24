@@ -2,7 +2,6 @@ package com.vibeplayer.ui.player
 
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import com.vibeplayer.BuildConfig
 import com.vibeplayer.data.prefs.AppSettings
 import com.vibeplayer.data.prefs.PlaybackModeOption
@@ -12,6 +11,7 @@ import com.vibeplayer.player.ClipInfo
 import com.vibeplayer.player.DebugMpvOptions
 import com.vibeplayer.player.DecoderChoice
 import com.vibeplayer.player.FormatProfileTable
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.MemoryBudget
 import com.vibeplayer.player.PlaybackConfig
 import com.vibeplayer.player.PlaybackMode

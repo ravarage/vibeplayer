@@ -18,8 +18,10 @@ object NetOptions {
 
     fun isUrl(path: String): Boolean = path.substringBefore("://", "").lowercase() in URL_SCHEMES
 
-    /** [path] for the log: a user:password@ in a URL is replaced. */
-    fun redact(path: String): String = path.replace(Regex("^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@]*@"), "$1***@")
+    /** [text] for the log ([Log]): a user:password@ in an address is replaced. */
+    fun redact(text: String): String = if ('@' in text) SIGN_IN.replace(text, "$1***@") else text
+
+    private val SIGN_IN = Regex("""([a-zA-Z][a-zA-Z0-9+.-]*://)[^/?#\s'"]*@""")
 
     /**
      * An encrypted address that gets a password or a token: only a server with a valid certificate may have it. Channels and

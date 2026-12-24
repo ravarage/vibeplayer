@@ -1107,3 +1107,26 @@ player it stands paused. With the player open, open another video from a file ma
 **P44-09 Focus lost during a call** — *Accept*: a call pauses the video, start music in another app after it, press Play in Vibe Player: the music stops.
 
 **P44-10 Live streams on the lock screen** — *Accept*: a live channel with Background audio on: the lock screen and the notification show Pause, and it works; no seek bar. Home while it plays starts the mini player.
+
+**P45-01 A paused picture fits** — *Accept*: pause, turn the phone both ways, open and close the mini player: the whole picture each time, within a moment.
+
+**P45-02 Restore keeps what is there** — *Accept*: back up, change something, restore: the old state is back after the restart.
+
+**P45-03 Network folders after a break** — *Accept*: open an SFTP, SMB or FTP folder, leave the phone for 20 minutes, open a folder in it: no error.
+
+**P45-04 Wi-Fi away while an SFTP video plays** — *Accept*: Wi-Fi off for a minute, on again, seek: it plays on.
+
+**P45-05 Rename with a dot** — *Accept*: rename a copy of a video to "Dr. Who": it is "Dr. Who.mkv" and still in the library.
+
+**P45-07 Network lists of real servers** — *Accept*: a web folder on Apache with "It's A.mkv" and "Tom & Jerry.mkv": both are listed and play.
+
+**P46-01 Pinch around the fingers** — *Accept*: pinch on a face near the edge: it stays between the fingers, also while both move; no black gap at an
+edge of an enlarged picture. The same with "Straight to the screen".
+
+**P46-03 Swipe to seek** — *Accept*: swipe slowly while it plays: it goes on from the time shown. A sideways swipe on a live channel changes nothing.
+
+**P46-02 No password in the history** — *Accept*: open `http://me:secret@server/film.mkv`, leave, open it from Continue Watching and from the recent
+links: it plays, and neither shows the password. A backup made then does not contain it.
+
+**P45-06 Linux: hidden window, Up next, slow Jellyfin** — *Accept*: the smoke test's checks for these pass; on a phone, minimize during "Up next": the next
+video waits, with its picture when you come back.

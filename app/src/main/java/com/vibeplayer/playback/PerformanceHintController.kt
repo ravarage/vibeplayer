@@ -3,9 +3,9 @@ package com.vibeplayer.playback
 import android.content.Context
 import android.os.Build
 import android.os.PerformanceHintManager
-import android.util.Log
 import androidx.annotation.RequiresApi
 import com.vibeplayer.player.AdpfHintPolicy
+import com.vibeplayer.player.Log
 import com.vibeplayer.player.PlayerEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

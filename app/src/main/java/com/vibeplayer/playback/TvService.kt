@@ -12,7 +12,6 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -20,6 +19,7 @@ import com.vibeplayer.data.subs.SubtitleCharset
 import com.vibeplayer.R
 import com.vibeplayer.net.Dlna
 import com.vibeplayer.net.TvCast
+import com.vibeplayer.player.Log
 import com.vibeplayer.ui.player.PlayerActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
