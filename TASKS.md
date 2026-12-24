@@ -1099,3 +1099,5 @@ player it stands paused. With the player open, open another video from a file ma
 **P44-05 Zoom ends with the video** — *Accept*: zoom in and move the picture, go to the next video: whole picture; the first pinch starts in the middle.
 
 **P44-06 The network source form keeps its text** — *Accept*: Network > Add, type a name and an address, change the phone's font size in the quick settings: the form is still open with the text; the password field is empty.
+
+**P44-07 The newest open wins** — *Accept*: in a folder on a slow network source press Next and open a local video at once: the local one plays on.

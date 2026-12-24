@@ -2079,7 +2079,7 @@ class PlayerEngine(
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
-                sendAll(PlayCommands.play(MpvNative.getPropertyBoolean(handle, "eof-reached")))
+                sendAll(PlayCommands.play(atEnd()))
                 Log.i("VP", "play")
             }
         }
@@ -2212,11 +2212,14 @@ class PlayerEngine(
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
-                sendAll(PlayCommands.toggle(MpvNative.getPropertyBoolean(handle, "pause"), MpvNative.getPropertyBoolean(handle, "eof-reached")))
+                sendAll(PlayCommands.toggle(MpvNative.getPropertyBoolean(handle, "pause"), atEnd()))
                 Log.i("VP", "togglePause")
             }
         }
     }
+
+    /** While the next video opens, mpv may still speak of the one that ended: starting over would lose the new one's position. */
+    private fun atEnd(): Boolean = fileLoaded && MpvNative.getPropertyBoolean(handle, "eof-reached") == true
 
     private fun sendAll(commands: List<List<String>>) = commands.forEach { MpvNative.command(handle, it.toTypedArray()) }
 

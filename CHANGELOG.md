@@ -84,6 +84,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **The network browser keeps its folder (P44)** when Android makes the screen anew, for instance after a long film.
 - **Leaving while a video opens (P44)**: it no longer starts playing in the background with Background audio off. And a video opened from
   another app while the player was open could be paused right after its start.
+- **A slow server no longer takes over (P44)**: a network video asked for with Next started after all when another one had been opened meanwhile.
 - **The form for a network source keeps what you typed (P44)** when Android makes the screen anew, for example after picking a playlist file. Not the password.
 - **Zoom ends with the video (P44)**: the next one stayed enlarged, without the button that resets it.
 - **The name on top changes with the video (P44)** for the next one of a network folder or channel list. Names with a slash ("News 24/7") are shown whole.

@@ -212,6 +212,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P44-07 | The newest open wins | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: `LateOpen` with a test. Next: on the phone with a slow source. |
 | P44-06 | The network source form keeps its text | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: saveable fields and source (its password only as the encrypted text), test `SourceFormRestoreTest`. Next: on the phone. |
 | P44-05 | Zoom ends with the video | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: `video-zoom` is global in mpv; every load resets it now, as on Linux. Next: on the phone. |
 | P44-04 | Leaving while a video opens | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: seen in the emulator log: the pause of onStop came before the load. Next: on the phone. |

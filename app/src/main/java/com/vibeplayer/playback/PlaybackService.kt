@@ -974,9 +974,13 @@ class PlaybackService : Service() {
         leavingPositionSaved: Boolean = false,
         paused: Boolean = false
     ) {
+        val asked = loadGeneration
         serviceScope.launch {
             val path = if (item.identity.startsWith("content://")) {
-                withContext(Dispatchers.IO) { reopenContentUri(item.identity) }
+                val fresh = withContext(Dispatchers.IO) { reopenContentUri(item.identity) }
+                // A slow server: something else was opened while it answered.
+                if (LateOpen.dropped(asked, loadGeneration, fresh, PlayerEngine::closeFdPath)) return@launch
+                fresh
             } else item.entry.playUrl
             if (path == null) {
                 playerEngine.showOnScreenMessage("Cannot open ${item.title}")
