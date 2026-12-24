@@ -53,7 +53,7 @@
             android:launchMode="singleTop"
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|navigation"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|navigation|touchscreen|density|fontScale|locale|layoutDirection|colorMode"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

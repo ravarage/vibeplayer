@@ -74,6 +74,13 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **The right video opens (P44)**: opening a video while another one played in the background could open that other one again.
+- **The player goes on with the episode you are at (P44)** when Android makes its screen anew, instead of opening the first one again;
+  and changing the text size, the display size or the language, or unfolding a phone, no longer interrupts the video.
+- **Mini player (P44)**: after the screen was off it keeps its simple look, and the video no longer jumps into it when the player itself asks
+  for a permission or lets you choose a subtitle file.
+- **Play at the end starts the video over (P44)**: on Android the button did nothing once the last video had ended.
+- **The name on top changes with the video (P44)** for the next one of a network folder or channel list.
 - **Background audio**: the next episode now follows also after leaving the player. The countdown used to end with the player closing itself.
 - A video that cannot be opened in the background no longer leaves its notification behind and blocks the sound of other apps.
 - The screen may go off when a video has been paused for five minutes; it used to stay on as long as the player was open. Also in the Linux app.

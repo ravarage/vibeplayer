@@ -2116,7 +2116,7 @@ class PlayerEngine(
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
-                MpvNative.setPropertyBoolean(handle, "pause", false)
+                sendAll(PlayCommands.play(MpvNative.getPropertyBoolean(handle, "eof-reached")))
                 Log.i("VP", "play")
             }
         }
@@ -2249,11 +2249,13 @@ class PlayerEngine(
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
-                MpvNative.command(handle, arrayOf("cycle", "pause"))
+                sendAll(PlayCommands.toggle(MpvNative.getPropertyBoolean(handle, "pause"), MpvNative.getPropertyBoolean(handle, "eof-reached")))
                 Log.i("VP", "togglePause")
             }
         }
     }
+
+    private fun sendAll(commands: List<List<String>>) = commands.forEach { MpvNative.command(handle, it.toTypedArray()) }
 
     fun setPendingTrackSelection(fileChoice: FileTrackChoice?, folderChoice: FolderTrackChoice?, preferences: LanguagePreferences) =
         tracks.selectWhenLoaded(fileChoice, folderChoice, preferences)

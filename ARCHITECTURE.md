@@ -130,6 +130,8 @@ re-evaluates to off (renderer GLES). Overlay row `HDR`; logcat tag `VP-HDR`.
   - If background audio is disabled, or if playback is paused / reached EOF, the service saves position snapshot, dismisses the notification, and stops itself to avoid zombie processes.
   - Two cases with background audio on (P43): while Up next counts down the service stays, in the foreground, or Android would not let it
     start the next episode; a video that failed (`PlayerState.error`) counts as ended, because mpv still says "not paused" then.
+  - The service may still play the last video while the player opens another: `ShownVideo` keeps the one asked for until it is handed over (P44).
+    A player that Android makes anew attaches to the running service, or opens the file saved in its state, never the first intent's video.
   - `FLAG_KEEP_SCREEN_ON` is held while playing and for five minutes of pause, on Linux the idle inhibitor likewise.
 
 ## Playback modes

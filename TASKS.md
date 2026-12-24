@@ -1084,3 +1084,11 @@ next episode follows after the countdown. When it cannot be opened, the notifica
 
 **P43-02 Screen off on a long pause** — *Accept*: paused for more than five minutes the screen goes off by the phone's own time; while
 playing it stays on.
+
+**P44-01 The right video after the background** — *Accept*: with Background audio on, leave video A with Back and open video B from the library, ten
+times: B plays each time. Go to the next episode, change the text size in Android's settings and come back: the same episode, at its place.
+
+**P44-02 Mini player details** — *Accept*: mini player, screen off and on: no buttons of the big player in it. On Android 8 to 11 choosing a subtitle
+file or answering the notification question does not shrink the video.
+
+**P44-03 Play at the end** — *Accept*: let the last video of a folder end and press Play, in the player, in the notification and on a headset: it starts over.

@@ -124,9 +124,10 @@ class PlayerActivity : ComponentActivity() {
     val playerEngine: PlayerEngine get() = viewModel.playerEngine
     private val setup by lazy { PlaybackSetup(applicationContext) { playerEngine } }
     private var playbackStarted = false
-    @Volatile private var currentVideoPath: String = ""
-    // State: a content:// title is resolved off the main thread after the first composition.
-    private var currentVideoTitle: String by mutableStateOf("")
+    private val shown = ShownVideo()
+
+    /** A screen of our own opens on top: the video must not go to the mini player for that. */
+    private var ownScreenOpens = false
 
     private var controlsVisible by mutableStateOf(true)
     private var isLocked by mutableStateOf(false)
@@ -257,17 +258,21 @@ class PlayerActivity : ComponentActivity() {
         aspectIndicatorTrigger = System.currentTimeMillis()
     }
 
-    private val requestStorageForFrame = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) saveFrame() }
+    private val requestStorageForFrame = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        ownScreenOpens = false
+        if (it) saveFrame()
+    }
 
     private fun saveFrame() {
         // Before Android 10 an app needs a permission to add a picture.
         val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
         if (Build.VERSION.SDK_INT < 29 && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            ownScreenOpens = true
             requestStorageForFrame.launch(permission)
             return
         }
         lifecycleScope.launch {
-            val name = FrameSaver.fileName(currentVideoTitle, playerEngine.currentPositionMs())
+            val name = FrameSaver.fileName(shown.title, playerEngine.currentPositionMs())
             val frame = playerEngine.copyFrame()
             val saved = frame != null && withContext(Dispatchers.IO) {
                 try {
@@ -297,6 +302,7 @@ class PlayerActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         Log.i("VP", "PlayerActivity POST_NOTIFICATIONS result: $isGranted")
+        ownScreenOpens = false
         if (!isGranted) {
             lifecycleScope.launch(Dispatchers.IO) {
                 appSettingsRepository.setNotificationPermissionDenied(true)
@@ -332,6 +338,7 @@ class PlayerActivity : ComponentActivity() {
                         appSettingsRepository.notificationPermissionDeniedFlow.first()
                     }
                     if (!denied) {
+                        ownScreenOpens = true
                         requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
                         Log.i("VP", "POST_NOTIFICATIONS previously denied; not asking again")
@@ -341,12 +348,21 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        shown.save(outState)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!NativeLibs.canRun) {
             Toast.makeText(this, "This build of Vibe Player does not run on this processor", Toast.LENGTH_LONG).show()
             finish()
             return
+        }
+        if (savedInstanceState != null) {
+            val servicePlays = PlaybackService.currentInstance?.currentPath?.value != null
+            ShownVideo.intentAfterRestart(this, savedInstanceState, servicePlays)?.let { intent = it }
         }
         if (!hasTarget(intent) && PlaybackService.currentInstance?.currentPath?.value == null) {
             // An old notification, or the app was closed by Android: there is nothing to come back to.
@@ -371,7 +387,7 @@ class PlayerActivity : ComponentActivity() {
             // The notification-permission dialog and its DataStore read are not needed for the first frame.
             if (!PlaybackService.benchmarkRun) checkNotificationPermission()
         }
-        resolveVideoPath(deferContent = true)
+        resolveVideoPath()
         startStartupWork(engine)
 
         volumeControlStream = AudioManager.STREAM_MUSIC
@@ -434,27 +450,17 @@ class PlayerActivity : ComponentActivity() {
 
         // Auto-advance and the skip buttons change the ViewModel path without a new Intent.
         // Keep Activity bookkeeping aligned so a later onNewIntent compares against the file
-        // that is actually playing, and retain provider display names for content URIs.
+        // that is actually playing.
         lifecycleScope.launch {
-            viewModel.currentPath.collect { path ->
-                if (path != null) {
-                    currentVideoPath = path
-                    if (path.startsWith("/")) currentVideoTitle = File(path).name
-                }
-            }
+            viewModel.nowPlaying.collect { shown.follow(it) }
         }
 
         checkPermissionAndProceed()
 
         setContent {
             val playerState by playerEngine.state.collectAsState()
-            val autoPath by viewModel.currentPath.collectAsState()
-            val activePath = autoPath
-            val shownTitle = when {
-                activePath == null -> currentVideoTitle
-                activePath.startsWith("/") -> File(activePath).name
-                else -> currentVideoTitle
-            }
+            val nowPlaying by viewModel.nowPlaying.collectAsState()
+            val activePath = nowPlaying?.path
             val neighbours by viewModel.neighbours.collectAsState()
             val gesturesEnabled by viewModel.gesturesEnabled.collectAsState()
             val skipSeconds by viewModel.skipSeconds.collectAsState()
@@ -568,7 +574,7 @@ class PlayerActivity : ComponentActivity() {
                             PlayerControls(
                                 playerEngine = playerEngine,
                                 playerState = playerState,
-                                videoPath = shownTitle,
+                                videoPath = shown.title,
                                 controlsVisible = controlsVisible,
                                 isLocked = isLocked,
                                 onToggleLock = {
@@ -630,8 +636,10 @@ class PlayerActivity : ComponentActivity() {
                                 onCycleAspect = { cycleAspect() },
                                 onLoadSubtitle = {
                                     try {
+                                        ownScreenOpens = true
                                         openSubtitleLauncher.launch(SubtitleCommands.OPEN_DOCUMENT_MIME_TYPES)
                                     } catch (e: Exception) {
+                                        ownScreenOpens = false
                                         Log.e("VP", "Failed to launch OPEN_DOCUMENT: ${e.message}")
                                     }
                                 },
@@ -714,7 +722,7 @@ class PlayerActivity : ComponentActivity() {
             val rendererHint = startupHints.getString("renderer", null)?.let {
                 runCatching { RendererOption.valueOf(it) }.getOrNull()
             }
-            val videoPath = currentVideoPath
+            val videoPath = shown.path
             val targetKey = currentIdentityKey
             val detectedClip = if (videoPath.isNotEmpty()) {
                 VideoFormatDetector.detectClip(applicationContext, videoPath, targetKey)
@@ -773,21 +781,22 @@ class PlayerActivity : ComponentActivity() {
         // singleTop: a benchmark launch can arrive here, and a normal open (notification, browser) after
         // a benchmark must not keep the benchmark flag (no history writes, no notification).
         PlaybackService.benchmarkRun = intent.getBooleanExtra("benchmark", false)
-        val oldPath = viewModel.currentPath.value ?: currentVideoPath
+        val oldPath = viewModel.nowPlaying.value?.path ?: shown.path
         // A content:// target is resolved on IO in openResolvedVideo: a network file (P13 provider) connects
         // to its server while opening, which must not happen on the main thread.
-        resolveVideoPath(deferContent = true)
+        resolveVideoPath()
         val forceHwdec = intent.getStringExtra("force_hwdec") ?: intent.getStringExtra("hwdec")
         if (!forceHwdec.isNullOrEmpty()) {
             playerEngine.setHwdec(forceHwdec)
         }
-        if (currentVideoPath != oldPath) {
+        if (shown.path != oldPath) {
             // openVideo resolves the per-format configuration and reconfigures at most once.
             // playbackStarted: a cold-start open still waiting for a permission result must not
             // run afterwards and replace this one.
             playbackStarted = true
             openResolvedVideo()
         } else {
+            shown.waiting = false
             // Same file (notification tap, re-launch): setup.resolve() without settings and format
             // never equals the engine's per-format config, so reconfigure only on explicit extras.
             if (hasConfigExtras(intent)) {
@@ -805,52 +814,45 @@ class PlayerActivity : ComponentActivity() {
         "fast_profile", "profile_fast", "profile", "probe_vo", "probe_renderer", "mpv_msg_level"
     ).any { intent.hasExtra(it) }
 
-    /**
-     * @param deferContent onCreate: do not query the content resolver here (main thread); keep the URI
-     * in [pendingContentUri] and let [resolveContentOnIo] fill in title and fd path.
-     */
-    private fun resolveVideoPath(deferContent: Boolean = false) {
+    /** Main thread: a content URI is only kept in [pendingContentUri]; [resolveContentOnIo] fills in its title and fd path. */
+    private fun resolveVideoPath() {
+        shown.waiting = hasTarget(intent)
         currentIdentityKey = null
         currentFolderKey = null
         pendingContentUri = null
         val extraPath = intent.getStringExtra("path")
         val dataUri = intent.data
         if (!extraPath.isNullOrEmpty()) {
-            currentVideoPath = extraPath
-            currentVideoTitle = File(extraPath).name
+            shown.path = extraPath
+            shown.title = File(extraPath).name
         } else if (dataUri != null) {
             val scheme = dataUri.scheme
             if (scheme == "file") {
                 val path = dataUri.path ?: dataUri.toString()
-                currentVideoPath = path
-                currentVideoTitle = File(path).name
+                shown.path = path
+                shown.title = File(path).name
             } else if (scheme == "content") {
-                if (deferContent) {
-                    currentVideoTitle = dataUri.lastPathSegment ?: "Video"
-                    currentVideoPath = dataUri.toString()
-                    pendingContentUri = dataUri
-                } else {
-                    currentVideoTitle = queryDisplayName(dataUri)
-                    currentVideoPath = resolveContentUri(dataUri)
-                }
+                shown.title = dataUri.lastPathSegment ?: "Video"
+                shown.path = dataUri.toString()
+                pendingContentUri = dataUri
                 currentIdentityKey = dataUri.toString()
                 currentFolderKey = dataUri.toString().substringBeforeLast('/', "")
             } else {
-                currentVideoPath = dataUri.toString()
-                currentVideoTitle = dataUri.lastPathSegment ?: "Video"
+                shown.path = dataUri.toString()
+                shown.title = dataUri.lastPathSegment ?: "Video"
                 currentIdentityKey = dataUri.toString()
             }
             // P13: the network browser passes the name it showed (a channel, a DLNA title).
-            intent.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() }?.let { currentVideoTitle = it }
+            intent.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() }?.let { shown.title = it }
         } else {
             // Launched without a target (notification tap after the player was closed with background
             // audio on): show the file the service is playing.
             PlaybackService.currentInstance?.let { s ->
-                s.currentPath.value?.let { currentVideoPath = it }
-                currentVideoTitle = s.currentVideoTitle.value
+                s.currentPath.value?.let { shown.path = it }
+                shown.title = s.currentVideoTitle.value
             }
         }
-        Log.i("VP", "Resolved video path: $currentVideoPath (title: $currentVideoTitle)")
+        Log.i("VP", "Resolved video path: ${shown.path} (title: ${shown.title})")
     }
 
     /** IO: display name and file descriptor of a content:// target (see resolveVideoPath). */
@@ -861,16 +863,16 @@ class PlayerActivity : ComponentActivity() {
             val path = resolveContentUri(uri)
             // A new intent (onNewIntent -> resolveVideoPath) may have replaced the target meanwhile.
             if (pendingContentUri == uri) {
-                currentVideoTitle = title
-                currentVideoPath = path
+                shown.title = title
+                shown.path = path
                 pendingContentUri = null
             } else {
                 path.removePrefix("fdclose://").takeIf { path.startsWith("fdclose://") }?.toIntOrNull()
                     ?.let { quietly { ParcelFileDescriptor.adoptFd(it).close() } }
             }
-        } else if (!currentVideoPath.startsWith("fdclose://")) {
-            val file = File(currentVideoPath)
-            Log.i("VP", "File access: path=$currentVideoPath exists=${file.exists()} canRead=${file.canRead()} size=${file.length()}")
+        } else if (!shown.path.startsWith("fdclose://")) {
+            val file = File(shown.path)
+            Log.i("VP", "File access: path=${shown.path} exists=${file.exists()} canRead=${file.canRead()} size=${file.length()}")
         }
     }
 
@@ -891,11 +893,12 @@ class PlayerActivity : ComponentActivity() {
                     ?: intent.getIntExtra("start_ms", -1).toLong().takeIf { it >= 0 }
                     ?: intent.getStringExtra("start_ms")?.toLongOrNull()?.takeIf { it >= 0 }
             } else null
+            shown.waiting = false
             viewModel.openVideo(
-                path = currentVideoPath,
+                path = shown.path,
                 identityKey = currentIdentityKey,
                 folderKey = currentFolderKey,
-                title = currentVideoTitle,
+                title = shown.title,
                 playbackConfig = startup.config,
                 shaderPreset = startup.preset,
                 startPositionOverride = debugStartMs,
@@ -1000,8 +1003,8 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         playbackStarted = true
-        if (!hasTarget(intent) && PlaybackService.currentInstance?.currentPath?.value == currentVideoPath) {
-            Log.i("VP", "PlayerActivity re-attached to the running session of $currentVideoPath; not reloading")
+        if (!hasTarget(intent) && PlaybackService.currentInstance?.currentPath?.value == shown.path) {
+            Log.i("VP", "PlayerActivity re-attached to the running session of ${shown.path}; not reloading")
             return
         }
         openResolvedVideo(useStartup = true)
@@ -1065,6 +1068,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        if (ownScreenOpens) return
         if (!playerEngine.state.value.paused && playerEngine.state.value.durationMs > 0L) {
             Log.i("VP", "onUserLeaveHint: entering PiP")
             enterPip()
@@ -1098,6 +1102,8 @@ class PlayerActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Log.i("VP", "PlayerActivity onStart")
+        // The screen came back on over the mini player: no callback says that it is still one.
+        _isInPipFlow.value = isInPictureInPictureMode
         volume.reconcile()
         try {
             val filter = IntentFilter(VolumeControl.CHANGED)
@@ -1131,6 +1137,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Log.i("VP", "PlayerActivity onResume")
+        ownScreenOpens = false
         hideSystemBars()
     }
 
@@ -1176,7 +1183,9 @@ class PlayerActivity : ComponentActivity() {
             }
             _isInPipFlow.value = false
         } else {
-            if (!viewModel.isBackgroundAudioEnabled()) {
+            if (isChangingConfigurations) {
+                Log.i("VP", "PlayerActivity onStop for a new configuration -> it goes on at once")
+            } else if (!viewModel.isBackgroundAudioEnabled()) {
                 Log.i("VP", "PlayerActivity onStop outside PiP -> pausing playback (background audio off)")
                 playerEngine.pause()
             } else {
