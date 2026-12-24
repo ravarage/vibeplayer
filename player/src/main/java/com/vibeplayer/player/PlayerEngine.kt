@@ -1396,10 +1396,8 @@ class PlayerEngine(
         fallbackCheckJob = null
         videoZoom.forget()
         val clipFps = clip?.fps?.takeIf { SurfaceFrameRateHelper.isValidFps(it) }
-        // The surface gets the shape of the video before the decoder draws on it; mpv tells the exact size later.
-        val w = clip?.width ?: 0
-        val h = clip?.height ?: 0
-        if (playbackConfig.isDirect && w > 0 && h > 0) _state.update { it.copy(videoWidth = w, videoHeight = h) }
+        // The player turns, and a direct surface gets its shape, before the first picture; mpv tells the exact size later.
+        clip?.shownSize?.let { (w, h) -> _state.update { it.copy(videoWidth = w, videoHeight = h) } }
         _state.update {
             it.copy(
                 videoCodec = null,
@@ -2492,7 +2490,7 @@ class PlayerEngine(
                 return read
             }
         }
-        return lastKnownPositionMs().also { Log.w("VP", "currentPositionMs: mpv did not answer within $timeoutMs ms, using $it ms") }
+        return lastKnownPositionMs().also { Log.w("VP", "currentPositionMs: no position from mpv (nothing loaded, or no answer within $timeoutMs ms), using $it ms") }
     }
 
     /**

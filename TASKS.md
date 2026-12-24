@@ -1075,3 +1075,6 @@ also on a TV.
 **P40-03 Opened paused stays paused** — *Accept*: the next episode on a TV never starts on the phone, also when the old player core hangs.
 
 **P41-01 Debug build opens videos again** — *Accept*: `tools/shower_check.sh` gets past its first check.
+
+**P42-01 Upright clips no longer turn to landscape first** — *Accept*: a clip filmed upright opens in portrait without a
+landscape moment, an ordinary film turns to landscape as early as before (`p12_rotated_clip` passes).
