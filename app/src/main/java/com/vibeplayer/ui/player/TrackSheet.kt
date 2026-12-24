@@ -209,7 +209,7 @@ fun SubtitleTrackSheet(
                     PanelChip(text = "Off", selected = secondTrackId == null, onClick = { onSelectSecond(null) }, tag = "second_sub_off")
                     others.forEach { t ->
                         PanelChip(
-                            text = secondSubtitleLabel(t),
+                            text = trackLabel(t),
                             selected = t.id == secondTrackId,
                             onClick = { onSelectSecond(t) },
                             tag = "second_sub_${t.id}"
@@ -221,8 +221,12 @@ fun SubtitleTrackSheet(
     }
 }
 
+/** The track that the V and B keys go to; null is "off", which only subtitles have, after the last one. */
+internal fun trackAfter(tracks: List<Track>, current: Int?, off: Boolean): Track? =
+    tracks.getOrNull(tracks.indexOfFirst { it.id == current } + 1) ?: if (off) null else tracks.firstOrNull()
+
 /** Short enough for a chip: "EN Signs & Songs", "JA", "#3". */
-internal fun secondSubtitleLabel(t: Track): String {
+internal fun trackLabel(t: Track): String {
     val name = listOfNotNull(t.lang?.uppercase(), t.title).filter { it.isNotBlank() }.joinToString(" ").ifEmpty { "#${t.id}" }
     return if (name.length > 26) name.take(25).trimEnd() + "\u2026" else name
 }

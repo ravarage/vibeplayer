@@ -5,7 +5,7 @@ import android.view.KeyEvent
 /** What a keyboard, gamepad or remote does in the player. The Linux app has the same keys (playerview.py). */
 enum class PlayerKey {
     PLAY_PAUSE, BACK_STEP, FORWARD_STEP, NEXT, PREVIOUS, CHAPTER_BACK, CHAPTER_FORWARD, FRAME_BACK, FRAME_FORWARD,
-    VOLUME_UP, VOLUME_DOWN, SLOWER, FASTER, ASPECT, SAVE_FRAME, CONTROLS;
+    VOLUME_UP, VOLUME_DOWN, SLOWER, FASTER, NEXT_SUBTITLE, NEXT_AUDIO, ASPECT, SAVE_FRAME, CONTROLS;
 
     /** Holding the key repeats these; the others act once. */
     val repeats: Boolean get() = this in REPEATING
@@ -29,6 +29,8 @@ enum class PlayerKey {
             KeyEvent.KEYCODE_PERIOD -> FRAME_FORWARD
             KeyEvent.KEYCODE_LEFT_BRACKET -> SLOWER
             KeyEvent.KEYCODE_RIGHT_BRACKET -> FASTER
+            KeyEvent.KEYCODE_V, KeyEvent.KEYCODE_CAPTIONS -> NEXT_SUBTITLE
+            KeyEvent.KEYCODE_B, KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK -> NEXT_AUDIO
             KeyEvent.KEYCODE_A -> ASPECT
             KeyEvent.KEYCODE_C -> SAVE_FRAME
             else -> if (!letters && controlsVisible) null else when (keyCode) {

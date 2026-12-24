@@ -367,6 +367,17 @@ if half != "library":
     view.key(Gdk.KEY_Down)
     view.key(Gdk.KEY_bracketright)
     wait("keys change volume and speed", lambda: player.mpv.volume == before - 5 and player.mpv.speed == 1.25)
+    chosen = player.selected("sub"), player.selected("audio")
+    round_trip = []
+    for _ in range(sum(t["type"] == "sub" for t in player.tracks) + 1):
+        view.key(Gdk.KEY_v)
+        pause_for(0.2)
+        round_trip.append(player.selected("sub"))
+    print("subtitles with v:", chosen[0], round_trip)
+    wait("v goes through the subtitles and off", lambda: player.selected("sub") == chosen[0] and "no" in round_trip and len(set(round_trip)) == len(round_trip))
+    view.key(Gdk.KEY_b)
+    wait("b goes to an audio track", lambda: player.selected("audio") != "no")
+    view.choose_audio(chosen[1])
     view.key(Gdk.KEY_bracketleft)
     player.seek_to(0)
     wait("at the start", lambda: player.chapter == 0)

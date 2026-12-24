@@ -1,6 +1,7 @@
 package com.vibeplayer.ui.player
 
 import android.view.KeyEvent
+import com.vibeplayer.player.Track
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -28,6 +29,15 @@ class PlayerKeysTest {
         for (k in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK)) {
             assertNull(PlayerKey.of(k, letters = true, controlsVisible = false))
         }
+    }
+
+    @Test
+    fun `the track keys go round, subtitles by way of off`() {
+        val tracks = listOf(Track(2, "sub", "Signs", "en"), Track(5, "sub", lang = "ja"))
+        assertEquals(listOf(2, 5, null), listOf(null, 2, 5).map { trackAfter(tracks, it, off = true)?.id })
+        assertEquals(listOf(2, 5, 2), listOf(null, 2, 5).map { trackAfter(tracks, it, off = false)?.id })
+        assertNull(trackAfter(emptyList(), null, off = false))
+        assertEquals(listOf("EN Signs", "JA", "#7"), (tracks + Track(7, "sub")).map(::trackLabel))
     }
 
     @Test
