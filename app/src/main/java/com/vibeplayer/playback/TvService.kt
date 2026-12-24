@@ -16,6 +16,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.vibeplayer.data.subs.SubtitleCharset
 import com.vibeplayer.R
 import com.vibeplayer.net.Dlna
 import com.vibeplayer.net.TvCast
@@ -82,7 +83,7 @@ class TvService : Service() {
             var video = first
             while (true) {
                 cast.prepare(tv, video)
-                cast.run({ TvCast.subtitle(applicationContext, it) }) { TvCast.reader(applicationContext, it) }
+                cast.run({ TvCast.subtitle(applicationContext, it, PlaybackService.currentInstance?.subtitleEncoding ?: SubtitleCharset.DEFAULT) }) { TvCast.reader(applicationContext, it) }
                 val ended = last?.takeIf { cast.error.value == null && it.atEnd } ?: break
                 video = PlaybackService.currentInstance?.nextForTv(ended) ?: break
                 last = null

@@ -147,7 +147,7 @@ class TvCastTest {
         val tv = FakeTv().closing()
         val cast = TvCast(pollMs = 20)
         cast.prepare(tv.device, TvCast.Video("/films/a.mkv", "a", subtitle = file.path))
-        val run = launch(Dispatchers.Default) { cast.run({ TvCast.subtitle(app, it) }) { bytes() } }
+        val run = launch(Dispatchers.Default) { cast.run({ TvCast.subtitle(app, it, "windows-1251") }) { bytes() } }
         withTimeout(10_000) { cast.status.first { it?.started == true } }
         val address = tv.uri.substringBeforeLast('/') + "/video.srt"
         val item = Xml.parse(tv.metadata)!!
@@ -157,9 +157,14 @@ class TvCastTest {
         assertEquals(address, (URL(tv.uri).openConnection() as HttpURLConnection).getHeaderField("CaptionInfo.sec"))
         run.cancelAndJoin()
         file.writeText("[Script Info]\n") // styled subtitles are of no use to a TV
-        assertNull(TvCast.subtitle(app, TvCast.Video("/a", "a", subtitle = file.path)))
-        assertNull(TvCast.subtitle(app, TvCast.Video("/a", "a", subtitle = "/nowhere.srt")))
-        assertNull(TvCast.subtitle(app, TvCast.Video("/a", "a")))
+        assertNull(TvCast.subtitle(app, TvCast.Video("/a", "a", subtitle = file.path), "windows-1251"))
+        assertNull(TvCast.subtitle(app, TvCast.Video("/a", "a", subtitle = "/nowhere.srt"), "windows-1251"))
+        assertNull(TvCast.subtitle(app, TvCast.Video("/a", "a"), "windows-1251"))
+        val text = "1\n00:00:01,000 --> 00:00:02,000\nПривет\n"
+        for (stored in listOf("UTF-8", "UTF-16", "windows-1251")) {
+            file.writeBytes(text.toByteArray(charset(stored)))
+            assertEquals(text, TvCast.subtitle(app, TvCast.Video("/a", "a", subtitle = file.path), "windows-1251")?.decodeToString())
+        }
     }
 
     @Test

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import com.vibeplayer.data.subs.SubtitleCharset
 import com.vibeplayer.player.quietly
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -166,11 +167,11 @@ class TvCast(private val pollMs: Long = 1_000L) {
 
         private fun isPublic(v: Video) = v.headers.isEmpty() && v.identity.startsWith("http", ignoreCase = true) && runCatching { URI(v.identity).rawUserInfo }.getOrNull() == null
 
-        /** The subtitle file as text a TV may know (SRT); null for others, and when it cannot be read: the video matters more. */
-        fun subtitle(context: Context, video: Video): ByteArray? = try {
+        /** The subtitle file as text a TV may know (SRT, in UTF-8; [encoding] is for old files); null for others, and when it cannot be read: the video matters more. */
+        fun subtitle(context: Context, video: Video, encoding: String): ByteArray? = try {
             video.subtitle?.let { at ->
                 val stream = if (at.startsWith("content://")) context.contentResolver.openInputStream(Uri.parse(at)) else File(at.removePrefix("file://")).inputStream()
-                stream?.use { srt(it.readNBytesCompat(MAX_SUBTITLE + 1)) }
+                stream?.use { srt(it.readNBytesCompat(MAX_SUBTITLE + 1)) }?.let { text -> SubtitleCharset.toUtf8OrNull(text, encoding) ?: text }
             }
         } catch (e: IOException) {
             Log.i("VP-Net", "No subtitle for the TV: ${e.message}")

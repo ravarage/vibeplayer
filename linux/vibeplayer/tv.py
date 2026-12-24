@@ -244,6 +244,7 @@ class Video:
     referrer: str = ""
     signed: bool = False         # its server knows us: the address alone is of no use, or tells a secret
     subtitle: str = ""           # the subtitle file chosen here
+    encoding: str = ""           # of a subtitle file that is not Unicode, when the user named one
 
 
 @dataclass(frozen=True)
@@ -275,8 +276,19 @@ def source_of(video):
     raise OSError("This kind of address cannot be sent to a TV")
 
 
+def _utf8(text, encoding):
+    """As on Android (SubtitleCharset.kt): Unicode first, [encoding] only for what is clearly not."""
+    for mark, name in ((b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16"), (b"", "utf-8"), (b"", encoding)):
+        if name and text.startswith(mark):
+            try:
+                return text.decode(name).encode()
+            except (UnicodeDecodeError, LookupError):
+                pass
+    return text
+
+
 def subtitle_of(video):
-    """The subtitle file as text a TV may know (SRT); None for others, and when it cannot be read: the video matters more."""
+    """The subtitle file as text a TV may know (SRT, in UTF-8); None for others, and when it cannot be read: the video matters more."""
     if not video.subtitle or "://" in video.subtitle:
         return None
     try:
@@ -285,7 +297,7 @@ def subtitle_of(video):
     except OSError as e:
         print("no subtitle for the TV:", e)
         return None
-    return text if len(text) <= MAX_SUBTITLE and re.search(rb"\d+:\d\d:\d\d[,.]\d+\s*-->", text[:4096].replace(b"\0", b"")) else None
+    return _utf8(text, video.encoding) if len(text) <= MAX_SUBTITLE and re.search(rb"\d+:\d\d:\d\d[,.]\d+\s*-->", text[:4096].replace(b"\0", b"")) else None
 
 
 class Cast:
