@@ -301,6 +301,11 @@ class Tracks(unittest.TestCase):
     def test_choices_win(self):
         self.assertEqual(self.pick({"aid": 2, "sid": 3}), (2, 3))
         self.assertEqual(self.pick({"aid": 9}), (1, 1))                             # a track that is gone
+        # As in TrackSelectorTest.kt: ar.srt is new, and the chosen file has another number now.
+        now = [{"id": i + 1, "type": "sub", "lang": n, "title": n + ".srt", "external": True} for i, n in enumerate(("ar", "de", "en"))]
+        for number, name, found in ((2, "en", 3), (2, "de", 2), (2, "", 2)):
+            file = {"sid": number, "sid_is": [name, name and name + ".srt"]}
+            self.assertEqual(tracks.select(now, file, {}, DEFAULTS)[1], found)
         self.assertEqual(self.pick(show={"audio_lang": "ja", "sub_lang": "en", "sub_title": "full"}), (2, 2))
         self.assertEqual(self.pick(show={"sub_off": True})[1], "no")
 

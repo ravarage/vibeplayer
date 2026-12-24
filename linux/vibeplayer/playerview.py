@@ -592,8 +592,8 @@ class PlayerView(Gtk.Overlay):
     def choose_audio(self, aid):
         p = self.player
         p.mpv["aid"] = aid
-        self.store.choose(p.path, aid=aid)
         t = next((t for t in p.tracks if t.get("type") == "audio" and t["id"] == aid), None)
+        self.store.choose(p.path, aid=aid, aid_is=t and tracks.identity(t))
         if t and t.get("lang"):
             self.store.choose_show(p.path, audio_lang=t["lang"], audio_title=(t.get("title") or "").strip().lower())
         self.close_panel()
@@ -601,14 +601,22 @@ class PlayerView(Gtk.Overlay):
     def choose_subtitle(self, sid):
         p = self.player
         p.mpv["sid"] = sid
-        self.store.choose(p.path, sid=sid)
         t = next((t for t in p.tracks if t.get("type") == "sub" and t["id"] == sid), None)
+        self.store.choose(p.path, sid=sid, sid_is=t and tracks.identity(t))
         if sid == "no":
             p.mpv["secondary-sid"] = "no"
             self.store.choose_show(p.path, sub_off=True)
         elif t:
             self.store.choose_show(p.path, sub_off=None, sub_lang=t.get("lang"), sub_title=(t.get("title") or "").strip().lower(), sub_signs=tracks.is_signs(t))
         self.close_panel()
+
+    def load_subtitle(self, file):
+        """A file picked by hand: it comes back with this video, as on Android."""
+        if (sid := self.player.add_subtitle(file)) is None:
+            self.window.toast("This subtitle file cannot be read")
+            return
+        self.store.choose(self.player.path, sub_file=file)
+        self.choose_subtitle(sid)
 
     def _next_track(self, kind):
         p = self.player

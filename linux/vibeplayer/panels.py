@@ -70,7 +70,7 @@ def _load_subtitle(view):
         except GLib.Error:
             return
         if path and view.player.path:
-            view.player.mpv.command("sub-add", path, "select")
+            view.load_subtitle(path)
     dialog = Gtk.FileDialog(title="Load a subtitle file")
     if view.player.path and "://" not in view.player.path:
         dialog.set_initial_folder(Gio.File.new_for_path(os.path.dirname(view.player.path)))
