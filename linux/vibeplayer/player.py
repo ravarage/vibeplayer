@@ -74,6 +74,7 @@ class Player(Gtk.GLArea):
         self.beside = {}         # address of a network video -> its subtitle files there; mpv looks beside local ones itself
         self._context = None
         self._pending = None     # (path, start) until there is a GL context
+        self.ab = None, None     # the A-B repeat, in seconds
         self._mark = None        # (clock, position, drops) of the last look at the counters
         self._generation = 0
         self._change_queued = False
@@ -81,7 +82,7 @@ class Player(Gtk.GLArea):
             vo="libmpv", profile="fast", hwdec=self.hwdec, volume_max=200, keep_open="yes", keep_open_pause="no", osc=False, input_default_bindings=False,
             input_vo_keyboard=False, sub_auto="fuzzy", audio_client_name="Vibe Player", video_timing_offset=0,
             **without_scripts(mpv), log_handler=lambda level, prefix, text: print(f"mpv {prefix}: {net.hide_sign_in(text.strip())}"), loglevel="warn")
-        for name in ("pause", "duration", "track-list", "hwdec-current", "speed", "chapter", "chapter-list", "ab-loop-a", "ab-loop-b", "loop-file"):
+        for name in ("pause", "duration", "track-list", "hwdec-current", "speed", "chapter", "chapter-list", "loop-file"):
             self.mpv.observe_property(name, self._queue_change)
         if self.mpv.option_info("flatten-editions"):  # mpv 0.42: every quality and language of a stream in one list, as before
             self.mpv["flatten-editions"] = "yes"
@@ -132,7 +133,7 @@ class Player(Gtk.GLArea):
         self._apply_deinterlace()
         m.pause = self._suspended and not self.store["background_audio"]  # "Up next" ran out while nobody looked
         m.speed = mine.get("speed") or self.store.show(path).get("speed") or 1.0
-        m["ab-loop-a"] = m["ab-loop-b"] = m["loop-file"] = "no"
+        self.stop_loops()
         m["secondary-sid"] = "no"
         m["sub-delay"], m["audio-delay"] = mine.get("sub_delay", 0) / 1000, mine.get("audio_delay", 0) / 1000
         m["user-agent"], m["referrer"] = agent or "VibePlayer", referrer
@@ -239,18 +240,20 @@ class Player(Gtk.GLArea):
         self.mpv.command("frame-step" if forward else "frame-back-step")
 
     def cycle_ab(self):
-        m = self.mpv
-        a, b = self.ab
-        if a is None:
-            m["ab-loop-a"] = self.position
-        elif b is None and self.position > a + 0.5:
-            m["ab-loop-b"] = self.position
-        else:
-            m["ab-loop-a"] = m["ab-loop-b"] = "no"
+        self._set_ab(*policy.next_loop(*self.ab, self.position))
 
-    @property
-    def ab(self):
-        return tuple(v if isinstance(v, (int, float)) else None for v in (self.mpv["ab-loop-a"], self.mpv["ab-loop-b"]))
+    def _set_ab(self, a=None, b=None):
+        """mpv hears of A only with B: with A alone it would loop to the end of the file, and the video would never be over."""
+        self.ab = a, b
+        self.mpv["ab-loop-a"], self.mpv["ab-loop-b"] = (a, b) if b is not None else ("no", "no")
+        self._queue_change()
+
+    def loop(self, on):
+        self.mpv["loop-file"] = "inf" if on else "no"
+
+    def stop_loops(self):
+        self._set_ab()
+        self.loop(False)
 
     @property
     def looping(self):

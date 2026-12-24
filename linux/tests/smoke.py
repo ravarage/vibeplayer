@@ -362,6 +362,21 @@ if half != "library":
     wait("holding plays faster", lambda: player.speed == store["hold_speed"])
     view._released()
     wait("letting go plays at the old speed", lambda: player.speed == 1.0 and view._normal_speed is None)
+    player.mpv.pause = True
+    player.cycle_ab()
+    if player.ab[0] is None or player.mpv["ab-loop-a"] not in ("no", False):
+        raise SystemExit(f"FAILED: with A alone mpv repeats already: {player.ab}, {player.mpv['ab-loop-a']}")
+    at = player.ab[0]
+    player.seek_to(at - 5)
+    wait("before A", lambda: abs(player.position - at + 5) < 1)
+    player.cycle_ab()
+    wait("B before A changes places with it", lambda: 0 < player.mpv["ab-loop-a"] < player.mpv["ab-loop-b"] and player.ab[1] == at)
+    player.loop(True)
+    wait("the video repeats", lambda: player.looping)
+    view.set_sleep("end")
+    wait("the sleep timer at the end needs an end", lambda: not player.looping and player.ab == (None, None) and player.mpv["ab-loop-b"] in ("no", False))
+    view.set_sleep(None)
+    player.mpv.pause = False
     view.set_speed(1.5)
     view._held(type("G", (), {"set_state": lambda *_: None}), width - 20, 300)
     view._drag = {"x": width - 100, "y": 250, "kind": "seek", "target": 30}

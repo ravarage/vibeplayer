@@ -15,6 +15,15 @@ COPY_LIMIT = 2560 * 1440   # pixels; copying larger frames is too slow
 CHOICES = {HARDWARE: "Hardware", COPY: "Hardware, copied", SOFTWARE: "Software"}
 
 
+def next_loop(a, b, at):
+    """The points of the A-B repeat after a tap at [at]: A, then B, then none (AbLoop.kt). B before A swaps them; B at A is ignored."""
+    if a is None:
+        return at, None
+    if b is None:
+        return (a, None) if at == a else (min(a, at), max(a, at))
+    return None, None
+
+
 @dataclass(frozen=True)
 class Sample:
     frames: int = 0

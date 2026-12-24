@@ -37,7 +37,7 @@ import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.ShaderPreset
 import com.vibeplayer.player.PlayerState
 import com.vibeplayer.player.SyncDelay
-import com.vibeplayer.player.TrackSelector
+import com.vibeplayer.player.Track
 import com.vibeplayer.player.VulkanFailureScope
 import com.vibeplayer.ui.player.FolderPlaylist
 import com.vibeplayer.player.FormatProfileTable
@@ -1307,63 +1307,27 @@ class PlaybackService : Service() {
     }
 
     fun setAudioTrack(trackId: Int?) {
+        val track = playerEngine.track("audio", trackId)
         playerEngine.setAudioTrack(trackId)
-        if (benchmarkRun) return
-        val key = currentKey ?: return
-        val folderPathForKey = currentFolderPath
-        serviceScope.launch(Dispatchers.IO) {
-            val track = if (trackId != null) {
-                playerEngine.state.value.tracks.firstOrNull { it.id == trackId && it.type == "audio" }
-            } else null
-            val isEnabled = (trackId != null)
-            dao.edit(key) {
-                it.copy(
-                    audioTrackId = trackId,
-                    audioTrackTitle = track?.title,
-                    audioTrackLang = track?.lang,
-                    audioEnabled = isEnabled,
-                    lastPlayedAt = System.currentTimeMillis()
-                )
-            }
-            Log.i("VP", "Persisted file audioTrackId=$trackId, audioEnabled=$isEnabled (${track?.lang}, ${track?.title}) for key=$key")
-
-            val folderPath = folderPathForKey
-            if (!folderPath.isNullOrEmpty()) {
-                folderDao.edit(folderPath) { it.copy(audioLang = track?.lang, audioTitle = track?.title) }
-                Log.i("VP", "Persisted folder audio: lang=${track?.lang}, title=${track?.title} for folder=$folderPath")
-            }
-        }
+        rememberTrack { key, folder -> audio(key, folder, trackId, track) }
     }
 
     fun setSubtitleTrack(trackId: Int?) {
+        val track = playerEngine.track("sub", trackId)
         playerEngine.setSubtitleTrack(trackId)
+        rememberTrack { key, folder -> subtitle(key, folder, trackId, track) }
+    }
+
+    /** For the video that is open now, also when another one opens before it is written. */
+    private fun rememberTrack(write: suspend TrackMemory.(key: String, folder: String?) -> Unit) {
         if (benchmarkRun) return
         val key = currentKey ?: return
-        val folderPathForKey = currentFolderPath
-        serviceScope.launch(Dispatchers.IO) {
-            val track = if (trackId != null) {
-                playerEngine.state.value.tracks.firstOrNull { it.id == trackId && it.type == "sub" }
-            } else null
-            val isEnabled = (trackId != null)
-            dao.edit(key) {
-                it.copy(
-                    subTrackId = trackId,
-                    subTrackTitle = track?.title,
-                    subTrackLang = track?.lang,
-                    subEnabled = isEnabled,
-                    lastPlayedAt = System.currentTimeMillis()
-                )
-            }
-            Log.i("VP", "Persisted file subTrackId=$trackId, subEnabled=$isEnabled (${track?.lang}, ${track?.title}) for key=$key")
-
-            val folderPath = folderPathForKey
-            if (!folderPath.isNullOrEmpty()) {
-                val subKind = if (track != null) TrackSelector.getSubtitleKind(track).name else null
-                folderDao.edit(folderPath) { it.copy(subLang = track?.lang, subTitle = track?.title, subKind = subKind, subEnabled = isEnabled) }
-                Log.i("VP", "Persisted folder sub: lang=${track?.lang}, title=${track?.title}, kind=$subKind, enabled=$isEnabled for folder=$folderPath")
-            }
-        }
+        val folder = currentFolderPath
+        serviceScope.launch(Dispatchers.IO) { TrackMemory(dao, folderDao).write(key, folder) }
     }
+
+    /** The track as mpv numbers it now: the numbers of the next video mean other tracks. */
+    private fun PlayerEngine.track(type: String, id: Int?): Track? = id?.let { state.value.tracks.firstOrNull { t -> t.id == it && t.type == type } }
 
     /**
      * P4-14: Opens external subtitle [uri] on IO, hands it to mpv with `sub-add` (see

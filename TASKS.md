@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P63-01 Chosen tracks** — *Accept*: choose another audio track and subtitle in one episode: the next episode and the same one again use them; "Off" stays off
+(`TrackMemory` came out of `PlaybackService`). Linux phone: A-B repeat with B before A; "End of video" while the video repeats.
+
 **P62-01 Cut-off gestures** — *Accept*: swipe sideways, up and down on both halves, pinch, hold for fast playback: displays come and go as before. Linux phone: jump
 in a video with the bar and with a double tap: the lock screen shows the new place.
 

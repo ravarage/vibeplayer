@@ -111,6 +111,14 @@ class Policy(unittest.TestCase):
         for bad in ((10, 90, 5, 8, 24, 1.0), (10, 3, 5, 8, 24, 1.0), (10, 10, 8, 5, 24, 1.0), (10, 20, 5, 8, 24, 2.0), (10, 10, 5, 8, None, 1.0)):
             self.assertIsNone(policy.window(*bad))
 
+    def test_a_b_repeat(self):
+        """The same cases as AbLoopTest.kt."""
+        self.assertEqual(policy.next_loop(None, None, 1), (1, None))
+        self.assertEqual(policy.next_loop(1, None, 5), (1, 5))
+        self.assertEqual(policy.next_loop(1, 5, 9), (None, None))
+        self.assertEqual(policy.next_loop(8, None, 2), (2, 8))
+        self.assertEqual(policy.next_loop(3, None, 3), (3, None))
+
     def test_same_limits_as_android(self):
         path = os.path.join(os.path.dirname(__file__), "../../player/src/main/java/com/vibeplayer/player/PlaybackTuning.kt")
         with open(path) as f:

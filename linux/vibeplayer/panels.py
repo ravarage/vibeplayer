@@ -240,7 +240,7 @@ def more(view):
     text = "Tap to set A here" if a is None else f"A at {clock(a)}: tap to set B" if b is None else f"{clock(a)} to {clock(b)}: tap to stop"
     rows.append(track_row("A-B repeat", text, a is not None, lambda: (p.cycle_ab(), view.refresh_panel()), "timer"))
     loop = p.looping
-    rows.append(track_row("Loop this video", "On" if loop else "Off", loop, lambda: (p.mpv.__setitem__("loop-file", "no" if loop else "inf"), view.refresh_panel()), "replay"))
+    rows.append(track_row("Loop this video", "On" if loop else "Off", loop, lambda: (p.loop(not loop), view.refresh_panel()), "replay"))
     rows.append(track_row("Save this frame", "As a picture, with the subtitles on it", False, view.save_frame, "photo-camera"))
     playing = view.window.cast.status
     rows.append(track_row("Play on a TV", f"Playing on {playing.tv}" if playing else "On a TV in your Wi-Fi (DLNA)", bool(playing), lambda: view.open_panel("tv"), "cell-tower"))

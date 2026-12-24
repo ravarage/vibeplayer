@@ -650,6 +650,8 @@ class PlayerView(Gtk.Overlay):
 
     def set_sleep(self, minutes):
         self.sleep = time.monotonic() + minutes * 60.0 if isinstance(minutes, int) else minutes
+        if minutes == "end":  # a repeat would keep the video from ever ending
+            self.player.stop_loops()
         self.refresh_panel()
 
     def sleep_text(self):
