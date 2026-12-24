@@ -201,6 +201,7 @@ class PlayerView(Gtk.Overlay):
         self._cancel_next()
         self._skipped.clear()
         self._chapter = -1
+        self._skippable = None
         self.seek.ticks = []
         self.name = title or title_of(path)
         self.next_on = None
@@ -439,7 +440,9 @@ class PlayerView(Gtk.Overlay):
         self._inhibit = 0
 
     def _tick(self):
-        if self._next:
+        if self._next and not self.player.ended:  # went back, by whatever key or button: this video goes on
+            self._cancel_next()
+        elif self._next:
             self._count_down()
         if isinstance(self.sleep, float) and time.monotonic() >= self.sleep:
             self.sleep = None

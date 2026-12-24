@@ -354,9 +354,14 @@ if half != "library":
     wait("the sleep timer also stops the countdown", lambda: view.sleep is None and view._next is None and player.mpv.pause)
     player.seek_to(57)
     player.mpv.pause = False
+    wait("and once more", lambda: view.next_card.get_visible(), 20)
+    player.seek_by(-6)
+    wait("a key that goes back stops the countdown", lambda: view._next is None and not view.next_card.get_visible())
+    view._skippable = "ending"
     wait("the countdown comes again after going back", lambda: view.next_card.get_visible(), 20)
     player.suspend(True)
     wait("the next one waits while the window is hidden", lambda: player.path == second and player.duration and player.mpv.pause, 20)
+    assert view._skippable != "ending", "the last video's skip button"
     player.suspend(False)
     view.toggle_pause()
     wait("and plays when asked to", lambda: player.path == second and 0.3 < player.position < 20, 20)
