@@ -75,7 +75,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import java.io.File
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.semantics.contentDescription
@@ -87,7 +86,7 @@ import androidx.compose.ui.semantics.testTag
 fun PlayerControls(
     playerEngine: PlayerEngine,
     playerState: PlayerState,
-    videoPath: String,
+    title: String,
     controlsVisible: Boolean,
     onBack: () -> Unit,
     onToggleDebug: () -> Unit = {},
@@ -177,14 +176,6 @@ fun PlayerControls(
                     onHideControls()
                 }
             }
-        }
-    }
-
-    val title = remember(videoPath) {
-        if (videoPath.isNotEmpty()) {
-            File(videoPath).name
-        } else {
-            "Video Player"
         }
     }
 
@@ -290,7 +281,7 @@ fun PlayerControls(
                                 }
                         ) {
                             Text(
-                                text = title,
+                                text = title.ifEmpty { "Video Player" },
                                 color = Color.White,
                                 // Portrait has little width: two smaller lines still show the episode number.
                                 fontSize = if (compactBar) 14.sp else 18.sp,

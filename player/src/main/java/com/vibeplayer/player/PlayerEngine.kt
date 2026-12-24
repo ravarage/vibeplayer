@@ -385,7 +385,6 @@ class PlayerEngine(
         }
     }
 
-    @Volatile private var pendingPauseOnLoad: Boolean = false
     @Volatile var lastVulkanErrorText: String? = null
     @Volatile var availableGpuApis: List<String> = emptyList()
     @Volatile private var lastPlaybackRestartMs: Long = 0L
@@ -695,10 +694,11 @@ class PlayerEngine(
                     _threadChangeSerial.update { it + 1 }
                     PerfLog.mark("file-loaded")
                     Log.i("VP", "mpv event file-loaded")
-                    if (!pendingPauseOnLoad) {
-                        _state.update { it.copy(paused = false) }
+                    executeCommand {
+                        // Asked, not assumed: the user or a call may have paused it while a slow server was opening it.
+                        val paused = if (handle == 0L) null else MpvNative.getPropertyBoolean(handle, "pause")
+                        if (paused != null) _state.update { it.copy(paused = paused) }
                     }
-                    pendingPauseOnLoad = false
                     armStallWatchdog()
                     if (BuildConfig.DEBUG && debugSimulateStallOnce) {
                         debugSimulateStallOnce = false
@@ -1461,11 +1461,9 @@ class PlayerEngine(
 
             if (paused) {
                 options.add("pause=yes")
-                pendingPauseOnLoad = true
             } else {
-                pendingPauseOnLoad = false
                 // pause is global in mpv and survives loadfile: a session paused by the user (or by
-                // keep-open at the end) would open the next file paused while FILE_LOADED reports playing.
+                // keep-open at the end) would open the next file paused.
                 MpvNative.setPropertyBoolean(handle, "pause", false)
             }
 

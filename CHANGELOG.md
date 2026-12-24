@@ -80,7 +80,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Mini player (P44)**: after the screen was off it keeps its simple look, and the video no longer jumps into it when the player itself asks
   for a permission or lets you choose a subtitle file.
 - **Play at the end starts the video over (P44)**: on Android the button did nothing once the last video had ended.
-- **The name on top changes with the video (P44)** for the next one of a network folder or channel list.
+- A video paused while it was still opening (slow network, a call) showed as playing (P44).
+- **The name on top changes with the video (P44)** for the next one of a network folder or channel list. Names with a slash ("News 24/7") are shown whole.
 - **Background audio**: the next episode now follows also after leaving the player. The countdown used to end with the player closing itself.
 - A video that cannot be opened in the background no longer leaves its notification behind and blocks the sound of other apps.
 - The screen may go off when a video has been paused for five minutes; it used to stay on as long as the player was open. Also in the Linux app.

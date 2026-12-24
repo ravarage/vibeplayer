@@ -574,7 +574,7 @@ class PlayerActivity : ComponentActivity() {
                             PlayerControls(
                                 playerEngine = playerEngine,
                                 playerState = playerState,
-                                videoPath = shown.title,
+                                title = shown.title,
                                 controlsVisible = controlsVisible,
                                 isLocked = isLocked,
                                 onToggleLock = {
