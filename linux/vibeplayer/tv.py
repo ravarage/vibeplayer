@@ -21,6 +21,7 @@ FEATURES = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=017000000000000000000000
 MIMES = {"mkv": "video/x-matroska", "mp4": "video/mp4", "m4v": "video/mp4", "webm": "video/webm", "avi": "video/x-msvideo", "ts": "video/mp2t", "m2ts": "video/mp2t",
          "mov": "video/quicktime", "mpg": "video/mpeg", "mpeg": "video/mpeg", "wmv": "video/x-ms-wmv", "flv": "video/x-flv", "3gp": "video/3gpp"}
 CHUNK = 256 << 10
+MAX_SUBTITLE = 2 << 20
 
 
 def discover():
@@ -72,12 +73,15 @@ class Remote:
         except ET.ParseError as e:
             raise OSError("the TV sent something unreadable") from e
 
-    def open(self, url, title, kind):
+    def open(self, url, title, kind, subtitle=None):
+        """There is no common way to name a subtitle: Samsung's, Panasonic's (also LG and Philips) and a second resource (Kodi and others) are all in it."""
+        sub = escape(subtitle or "")
         self._call("SetAVTransportURI", CurrentURI=url, CurrentURIMetaData=(
             '<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" '
-            'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="0" parentID="-1" restricted="1">'
+            'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"' + (' xmlns:sec="http://www.sec.co.kr/" xmlns:pv="http://www.pv.com/pvns/"' if sub else "") + '><item id="0" parentID="-1" restricted="1">'
             f'<dc:title>{escape(title)}</dc:title><upnp:class>object.item.videoItem.movie</upnp:class>'
-            f'<res protocolInfo="http-get:*:{kind}:{FEATURES}">{escape(url)}</res></item></DIDL-Lite>'))
+            f'<res protocolInfo="http-get:*:{kind}:{FEATURES}"' + (f' pv:subtitleFileUri="{sub}" pv:subtitleFileType="SRT"' if sub else "") + f'>{escape(url)}</res>'
+            + (f'<res protocolInfo="http-get:*:text/srt:*">{sub}</res><sec:CaptionInfoEx sec:type="srt">{sub}</sec:CaptionInfoEx>' if sub else "") + '</item></DIDL-Lite>'))
         self.play()
 
     def play(self):
@@ -117,6 +121,12 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path if self.path.startswith("http://") else self.path
+        if self.server.subtitle and path == self.server.subtitle_path:
+            self._head(200, Content_Type="text/srt", Content_Length=len(self.server.subtitle))
+            self.end_headers()
+            if self.command == "GET":
+                self.wfile.write(self.server.subtitle)
+            return None
         if path != self.server.path:
             self._head(404, Content_Length=0)
             return self.end_headers()
@@ -130,6 +140,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self._head(206 if part else 200, Content_Type=self.server.kind, Accept_Ranges="bytes", Content_Length=last - first + 1)
             if part:
                 self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+            if self.server.subtitle:
+                self.send_header("CaptionInfo.sec", self.server.subtitle_url)  # Samsung looks for it here
             self.send_header("transferMode.dlna.org", "Streaming")
             self.send_header("contentFeatures.dlna.org", FEATURES)
             self.end_headers()
@@ -146,16 +158,18 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
 
 class FileServer(http.server.ThreadingHTTPServer):
-    """Hands one file to the TV, under an address with a random part, until it is closed. [source] is opened once per request."""
+    """Hands one file (and its subtitle) to the TV, under an address with a random part, until it is closed. [source] is opened once per request."""
     daemon_threads = True
 
-    def __init__(self, address, title, kind, source):
+    def __init__(self, address, title, kind, source, subtitle=None):
         self.address_family = socket.AF_INET6 if ":" in address else socket.AF_INET
         super().__init__((address, 0), _Handler)
         end = re.sub(r"[^a-z0-9]", "", os.path.splitext(title)[1].lower())[:5]
-        self.path = f"/{secrets.token_hex(16)}/video" + (f".{end}" if end else "")
+        folder = f"/{secrets.token_hex(16)}"
+        self.path, self.subtitle_path = f"{folder}/video" + (f".{end}" if end else ""), f"{folder}/video.srt"
         self.kind, self.source, self._clients = kind, source, set()
-        self.url = f"http://{f'[{address}]' if ':' in address else address}:{self.server_address[1]}{self.path}"
+        host = f"http://{f'[{address}]' if ':' in address else address}:{self.server_address[1]}"
+        self.url, self.subtitle, self.subtitle_url = host + self.path, subtitle, host + self.subtitle_path if subtitle else None
         threading.Thread(target=self.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True).start()
 
     def process_request(self, request, client_address):
@@ -229,6 +243,7 @@ class Video:
     agent: str = ""
     referrer: str = ""
     signed: bool = False         # its server knows us: the address alone is of no use, or tells a secret
+    subtitle: str = ""           # the subtitle file chosen here
 
 
 @dataclass(frozen=True)
@@ -252,6 +267,19 @@ def source_of(video):
     if video.path.split("://")[0].lower() in ("http", "https"):
         return WebFile(video)
     raise OSError("This kind of address cannot be sent to a TV")
+
+
+def subtitle_of(video):
+    """The subtitle file as text a TV may know (SRT); None for others, and when it cannot be read: the video matters more."""
+    if not video.subtitle or "://" in video.subtitle:
+        return None
+    try:
+        with open(video.subtitle, "rb") as f:
+            text = f.read(MAX_SUBTITLE + 1)
+    except OSError as e:
+        print("no subtitle for the TV:", e)
+        return None
+    return text if len(text) <= MAX_SUBTITLE and re.search(rb"\d+:\d\d:\d\d[,.]\d+\s*-->", text[:4096].replace(b"\0", b"")) else None
 
 
 class Cast:
@@ -306,13 +334,13 @@ class Cast:
             try:
                 with source_of(video):  # says what is wrong here instead of on the TV
                     pass
-                server = FileServer(_address_towards(urlsplit(control).hostname), video.title, kind, lambda: source_of(video))
+                server = FileServer(_address_towards(urlsplit(control).hostname), video.title, kind, lambda: source_of(video), subtitle_of(video))
                 url = server.url
             except ValueError:  # a stream has no size: the TV fetches it itself, unless that would give the TV a sign-in
                 if video.signed or "@" in urlsplit(video.path).netloc:
                     raise
                 url = video.path
-            remote.open(url, video.title, kind)
+            remote.open(url, video.title, kind, server.subtitle_url if server else None)
             self._follow(remote, video, stop, orders)
         except (OSError, ValueError) as e:
             why = str(getattr(e, "reason", None) or getattr(e, "strerror", None) or e)

@@ -29,6 +29,7 @@ private class FakeTv(private val plays: Boolean = true, private val seconds: Int
     val calls = CopyOnWriteArrayList<String>()
     @Volatile var fetched = ByteArray(0)
     @Volatile var uri = ""
+    @Volatile var metadata = ""
     @Volatile var at = 0
     @Volatile var state = "NO_MEDIA_PRESENT"
     private val threads = Executors.newCachedThreadPool()
@@ -57,6 +58,7 @@ private class FakeTv(private val plays: Boolean = true, private val seconds: Int
         when (name) {
             "SetAVTransportURI" -> {
                 uri = arg("CurrentURI")
+                metadata = arg("CurrentURIMetaData")
                 calls += "open " + Xml.all(Xml.parse(arg("CurrentURIMetaData"))!!, "title").first().textContent
                 state = "STOPPED"
             }
@@ -138,6 +140,29 @@ class TvCastTest {
     }
 
     @Test
+    fun `the chosen subtitle file goes along`() = runBlocking {
+        val srt = "\uFEFF1\r\n00:00:01,000 --> 00:00:02,000\r\nHello & bye\r\n".toByteArray()
+        val file = java.io.File.createTempFile("sub", ".srt").apply { writeBytes(srt); deleteOnExit() }
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val tv = FakeTv().closing()
+        val cast = TvCast(pollMs = 20)
+        cast.prepare(tv.device, TvCast.Video("/films/a.mkv", "a", subtitle = file.path))
+        val run = launch(Dispatchers.Default) { cast.run({ TvCast.subtitle(app, it) }) { bytes() } }
+        withTimeout(10_000) { cast.status.first { it?.started == true } }
+        val address = tv.uri.substringBeforeLast('/') + "/video.srt"
+        val item = Xml.parse(tv.metadata)!!
+        assertEquals(listOf(tv.uri, address), Xml.all(item, "res").map { it.textContent })
+        assertEquals(address, Xml.all(item, "CaptionInfoEx").single().textContent)
+        assertArrayEquals(srt, URL(address).openStream().use { it.readBytes() })
+        assertEquals(address, (URL(tv.uri).openConnection() as HttpURLConnection).getHeaderField("CaptionInfo.sec"))
+        run.cancelAndJoin()
+        file.writeText("[Script Info]\n") // styled subtitles are of no use to a TV
+        assertNull(TvCast.subtitle(app, TvCast.Video("/a", "a", subtitle = file.path)))
+        assertNull(TvCast.subtitle(app, TvCast.Video("/a", "a", subtitle = "/nowhere.srt")))
+        assertNull(TvCast.subtitle(app, TvCast.Video("/a", "a")))
+    }
+
+    @Test
     fun `the end and a refused video`() = runBlocking {
         val cast = TvCast(pollMs = 5)
         cast.prepare(FakeTv(seconds = 8).closing().device, TvCast.Video("/a.mp4", "a"))
@@ -161,12 +186,12 @@ class TvCastTest {
         val cast = TvCast(pollMs = 5)
         val read = { v: TvCast.Video -> TvCast.reader(org.robolectric.RuntimeEnvironment.getApplication(), v) }
         cast.prepare(tv.device, TvCast.Video(live, "News"))
-        withTimeout(10_000) { cast.run(read) }
+        withTimeout(10_000) { cast.run(read = read) }
         assertEquals(live, tv.uri)
         for (secret in listOf(TvCast.Video(live, "News", headers = listOf("Authorization: x")), TvCast.Video(live.replace("//", "//me:pw@"), "News"))) {
             tv.uri = ""
             cast.prepare(tv.device, secret)
-            withTimeout(10_000) { cast.run(read) }
+            withTimeout(10_000) { cast.run(read = read) }
             assertEquals("", tv.uri)
             assertTrue(cast.error.value != null)
         }

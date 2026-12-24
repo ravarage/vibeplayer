@@ -106,7 +106,8 @@ Hardware techniques looked at 2026-12-23 and left out:
 Network playback (links, SFTP, SMB, FTP, WebDAV, DLNA as a client, M3U / IPTV) is in scope since 2026-10-21 (P13).
 Playing on a DLNA TV is in since 2026-12-24 (P36, asked for by the owner). Chromecast stays out: the Google Cast library is closed
 source, which clashes with the GPL build. For styled subtitles and shaders on the TV, use Android's screen cast, which mirrors the player.
-Ideas for later: a separate subtitle file sent along (each TV brand has its own way), and asking the TV first which formats it knows.
+A chosen SRT file goes along since P38, named in the ways Samsung, Panasonic, LG and Kodi look for. Asking the TV first which formats it knows stays
+out: many TVs play more than they list, so a warning would often be wrong.
 
 - An LGPL build option without GPL-only FFmpeg components.
 - Testing on more devices (hardware AV1 and per-phone choices are in since P15, untested on other phones).

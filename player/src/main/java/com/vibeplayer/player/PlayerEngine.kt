@@ -2303,6 +2303,13 @@ class PlayerEngine(
         }
     }
 
+    /** Where the chosen subtitle comes from when it is a file of its own; null for one inside the video or none. */
+    fun chosenSubtitleFile(): String? {
+        val s = _state.value
+        val track = s.tracks.firstOrNull { it.type == "sub" && it.external && it.id == s.selectedSubTrackId } ?: return null
+        return externalSubSources.lastOrNull { it.fileIdentity == currentFileIdentity && it.title == track.title }?.uri
+    }
+
     /** Re-adds the external subtitles of the current file after a reload on a new handle ([subRestore]). */
     private fun restoreExternalSubtitles(restore: SubRestore) {
         val reopener = subtitleReopener ?: pathReopener ?: return

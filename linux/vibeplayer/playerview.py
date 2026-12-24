@@ -623,7 +623,8 @@ class PlayerView(Gtk.Overlay):
         if p.path:
             p.mpv.pause = True
             agent, referrer = p.source
-            self.window.cast.play(name, control, tv.Video(p.path, self.name, p.position if p.duration else 0.0, p.duration, agent, referrer, bool(jellyfin.headers_for(p.path))))
+            self.window.cast.play(name, control, tv.Video(p.path, self.name, p.position if p.duration else 0.0, p.duration, agent, referrer, bool(jellyfin.headers_for(p.path)),
+                                                         p.subtitle_file))
 
     def continue_from_tv(self, status):
         """The TV stopped: go on from there here, and remember it."""

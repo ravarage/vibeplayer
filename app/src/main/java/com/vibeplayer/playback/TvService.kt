@@ -80,7 +80,7 @@ class TvService : Service() {
         try {
             awake.acquire(LIMIT_MS)
             wifi.acquire()
-            cast.run { TvCast.reader(applicationContext, it) }
+            cast.run({ TvCast.subtitle(applicationContext, it) }) { TvCast.reader(applicationContext, it) }
         } finally {
             shown.cancel()
             if (awake.isHeld) awake.release()

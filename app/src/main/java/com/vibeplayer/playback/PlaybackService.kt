@@ -524,7 +524,7 @@ class PlaybackService : Service() {
         val hints = currentHints
         val headers = hints?.headers.orEmpty() + listOfNotNull(hints?.userAgent?.let { "User-Agent: $it" }, hints?.referrer?.let { "Referer: $it" })
         val state = playerEngine.state.value
-        TvCast.Video(id, currentVideoTitle.value, if (hints?.live == true) 0L else playerEngine.lastKnownPositionMs(), state.durationMs, headers)
+        TvCast.Video(id, currentVideoTitle.value, if (hints?.live == true) 0L else playerEngine.lastKnownPositionMs(), state.durationMs, headers, playerEngine.chosenSubtitleFile())
     }
 
     /** The TV stopped at [positionMs] of [identity]: go on from there here, and remember it. */

@@ -223,9 +223,13 @@ if half != "library":
         view.tvs = [("Living room TV", tv.control)]
         view.open_panel("tv")
         shot("panel_tv")
+        player.mpv.command("sub-add", home + "/ep.srt", "select")
+        wait("a subtitle file is on", lambda: player.subtitle_file == home + "/ep.srt")
         view.play_on_tv(*view.tvs[0])
         wait("the TV plays from the same place", lambda: win.cast.status and win.cast.status.started and win.cast.status.position > 22)
         wait("the TV got the whole file", lambda: len(tv.fetched) == os.path.getsize(first))
+        wait("the subtitle file went along", lambda: "/video.srt" in tv.metadata)
+        player.mpv.command("sub-remove")
         shot("panel_tv_playing")
         win.cast.seek_to(5)
         wait("the TV obeys", lambda: tv.calls[-1] == "seek 0:00:05" and player.paused)

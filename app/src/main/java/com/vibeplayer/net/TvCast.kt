@@ -5,9 +5,11 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import com.vibeplayer.player.quietly
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.InputStream
 import java.net.URI
 import java.nio.ByteBuffer
 import kotlinx.coroutines.Dispatchers
@@ -23,8 +25,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** P36: the video playing on a TV; one at a time. [com.vibeplayer.playback.TvService] keeps it going with the app closed. */
 class TvCast(private val pollMs: Long = 1_000L) {
-    /** [identity] is an address, a path or a content:// address, as in the watch history. [headers] are "Name: value" lines. */
-    data class Video(val identity: String, val title: String, val positionMs: Long = 0L, val durationMs: Long = 0L, val headers: List<String> = emptyList())
+    /**
+     * [identity] is an address, a path or a content:// address, as in the watch history. [headers] are "Name: value" lines.
+     * [subtitle] is the address of the subtitle file chosen here.
+     */
+    data class Video(
+        val identity: String, val title: String, val positionMs: Long = 0L, val durationMs: Long = 0L, val headers: List<String> = emptyList(), val subtitle: String? = null
+    )
 
     data class Status(
         val tv: Dlna.Server, val video: Video, val positionMs: Long = video.positionMs, val durationMs: Long = video.durationMs,
@@ -64,7 +71,7 @@ class TvCast(private val pollMs: Long = 1_000L) {
     }
 
     /** Plays the prepared video until it ends, the TV is lost or the caller is cancelled. */
-    suspend fun run(read: (Video) -> RandomReader) = withContext(Dispatchers.IO) {
+    suspend fun run(readSubtitle: (Video) -> ByteArray? = { null }, read: (Video) -> RandomReader) = withContext(Dispatchers.IO) {
         val (tv, video) = _status.value ?: return@withContext
         do { val old = commands.tryReceive() } while (old.isSuccess) // meant for the video before
         val remote = TvRemote(tv)
@@ -74,13 +81,13 @@ class TvCast(private val pollMs: Long = 1_000L) {
             val mime = TvRemote.mime(video.identity.takeIf { '.' in it.substringAfterLast('/') } ?: video.title)
             val url = try {
                 read(video).close() // says what is wrong here instead of on the TV
-                FileServer(FileServer.addressTowards(URI(tv.controlUrl).host), video.title, mime) { read(video) }.also { server = it }.url
+                FileServer(FileServer.addressTowards(URI(tv.controlUrl).host), video.title, mime, readSubtitle(video)) { read(video) }.also { server = it }.url
             } catch (e: IOException) {
                 // A stream has no size: the TV fetches it itself, unless that would give the TV a sign-in.
                 if (!isPublic(video)) throw e
                 video.identity
             }
-            remote.open(url, video.title, mime)
+            remote.open(url, video.title, mime, server?.subtitleUrl)
             Log.i("VP-Net", "Playing on a TV (${if (server != null) "sent from here" else "fetched by the TV"})")
             follow(remote, video)
         } catch (e: IOException) {
@@ -155,6 +162,38 @@ class TvCast(private val pollMs: Long = 1_000L) {
         private const val MAX_FAILURES = 8
 
         private fun isPublic(v: Video) = v.headers.isEmpty() && v.identity.startsWith("http", ignoreCase = true) && runCatching { URI(v.identity).rawUserInfo }.getOrNull() == null
+
+        /** The subtitle file as text a TV may know (SRT); null for others, and when it cannot be read: the video matters more. */
+        fun subtitle(context: Context, video: Video): ByteArray? = try {
+            video.subtitle?.let { at ->
+                val stream = if (at.startsWith("content://")) context.contentResolver.openInputStream(Uri.parse(at)) else File(at.removePrefix("file://")).inputStream()
+                stream?.use { srt(it.readNBytesCompat(MAX_SUBTITLE + 1)) }
+            }
+        } catch (e: IOException) {
+            Log.i("VP-Net", "No subtitle for the TV: ${e.message}")
+            null
+        } catch (e: SecurityException) {
+            Log.i("VP-Net", "No subtitle for the TV: ${e.message}")
+            null
+        }
+
+        private const val MAX_SUBTITLE = 2 * 1024 * 1024
+        private val SRT_TIME = Regex("""\d+:\d\d:\d\d[,.]\d+\s*-->""")
+
+        /** By what is inside: the name of a document does not always end in .srt. */
+        fun srt(file: ByteArray): ByteArray? = file.takeIf { it.size <= MAX_SUBTITLE && SRT_TIME.containsMatchIn(String(it, 0, minOf(it.size, 4096), Charsets.ISO_8859_1).replace("\u0000", "")) }
+
+        /** InputStream.readNBytes is there since Android 13 only. */
+        private fun InputStream.readNBytesCompat(limit: Int): ByteArray {
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(16 * 1024)
+            while (out.size() < limit) {
+                val n = read(buffer)
+                if (n < 0) break
+                out.write(buffer, 0, n)
+            }
+            return out.toByteArray()
+        }
 
         /** The bytes of a video wherever it is: a file, a content:// address (network sources too) or a web address. */
         fun reader(context: Context, video: Video): RandomReader {

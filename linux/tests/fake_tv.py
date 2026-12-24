@@ -11,7 +11,7 @@ from vibeplayer import net, tv
 class FakeTv:
     def __init__(self, plays=True, seconds=100):
         self.plays, self.seconds = plays, seconds
-        self.calls, self.fetched, self.uri, self.at, self.state = [], b"", "", 0, "NO_MEDIA_PRESENT"
+        self.calls, self.fetched, self.uri, self.metadata, self.at, self.state = [], b"", "", "", 0, "NO_MEDIA_PRESENT"
         fake = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -48,6 +48,7 @@ class FakeTv:
         out = ""
         if name == "SetAVTransportURI":
             self.uri, self.state = net.text_of(call, "CurrentURI"), "STOPPED"
+            self.metadata = net.text_of(call, "CurrentURIMetaData")
             self.calls.append("open " + net.text_of(ET.fromstring(net.text_of(call, "CurrentURIMetaData")), "title"))
         elif name == "Play":
             self.calls.append("play")

@@ -6,8 +6,8 @@ import java.io.IOException
 class TvRemote(private val tv: Dlna.Server) {
     enum class State { PLAYING, PAUSED, STOPPED, BUSY }
 
-    fun open(url: String, title: String, mime: String) {
-        call("SetAVTransportURI", "CurrentURI" to url, "CurrentURIMetaData" to metadata(url, title, mime))
+    fun open(url: String, title: String, mime: String, subtitle: String? = null) {
+        call("SetAVTransportURI", "CurrentURI" to url, "CurrentURIMetaData" to metadata(url, title, mime, subtitle))
         play()
     }
 
@@ -47,11 +47,15 @@ class TvRemote(private val tv: Dlna.Server) {
 
         fun mime(name: String): String = MIMES[name.substringBefore('?').substringAfterLast('.').lowercase()] ?: "video/mp4"
 
-        fun metadata(url: String, title: String, mime: String): String =
+        /** There is no common way to name a subtitle, so all three are in it: Samsung's, Panasonic's (also LG and Philips) and a second resource (Kodi and others). */
+        fun metadata(url: String, title: String, mime: String, subtitle: String? = null): String =
             "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
-                "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\"><item id=\"0\" parentID=\"-1\" restricted=\"1\">" +
+                "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\"" +
+                (if (subtitle == null) "" else " xmlns:sec=\"http://www.sec.co.kr/\" xmlns:pv=\"http://www.pv.com/pvns/\"") + "><item id=\"0\" parentID=\"-1\" restricted=\"1\">" +
                 "<dc:title>${Dlna.escape(title)}</dc:title><upnp:class>object.item.videoItem.movie</upnp:class>" +
-                "<res protocolInfo=\"http-get:*:$mime:$FEATURES\">${Dlna.escape(url)}</res></item></DIDL-Lite>"
+                "<res protocolInfo=\"http-get:*:$mime:$FEATURES\"" + (subtitle?.let { " pv:subtitleFileUri=\"${Dlna.escape(it)}\" pv:subtitleFileType=\"SRT\"" } ?: "") + ">${Dlna.escape(url)}</res>" +
+                (subtitle?.let { "<res protocolInfo=\"http-get:*:text/srt:*\">${Dlna.escape(it)}</res><sec:CaptionInfoEx sec:type=\"srt\">${Dlna.escape(it)}</sec:CaptionInfoEx>" } ?: "") +
+                "</item></DIDL-Lite>"
 
         fun clock(ms: Long): String = (ms / 1000).let { "%d:%02d:%02d".format(java.util.Locale.ROOT, it / 3600, it / 60 % 60, it % 60) }
 

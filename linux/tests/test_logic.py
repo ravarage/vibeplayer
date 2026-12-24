@@ -9,6 +9,8 @@ import threading
 import time
 import unittest
 import unittest.mock
+import urllib.request
+import xml.etree.ElementTree as ET
 from urllib.error import HTTPError
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -534,6 +536,29 @@ class TvTest(unittest.TestCase):
             self.assertGreater(self.ended[0].position, 30)
             with self.assertRaises(OSError):
                 net.fetch(fake.uri)
+
+    def test_the_chosen_subtitle_file_goes_along(self):
+        srt = "\ufeff1\r\n00:00:01,000 --> 00:00:02,000\r\nHello & bye\r\n".encode()
+        with tempfile.NamedTemporaryFile(suffix=".srt") as file, FakeTv() as fake:
+            file.write(srt)
+            file.flush()
+            video = tv.Video(self.path, "a", subtitle=file.name)
+            self.cast.play("a", fake.control, video)
+            self.until(lambda: self.cast.status.started)
+            address = fake.uri.rpartition("/")[0] + "/video.srt"
+            item = {e.tag.rpartition("}")[2]: e.text for e in ET.fromstring(fake.metadata).iter()}
+            self.assertEqual((item["res"], item["CaptionInfoEx"]), (address, address))
+            with urllib.request.urlopen(address) as reply:
+                self.assertEqual(reply.read(), srt)
+            with urllib.request.urlopen(fake.uri) as reply:
+                self.assertEqual(reply.headers["CaptionInfo.sec"], address)
+            self.cast.stop()
+            self.cast.thread.join(5)
+            file.seek(0)
+            file.write(b"[Script Info]" * 9)  # styled subtitles are of no use to a TV
+            file.flush()
+            self.assertIsNone(tv.subtitle_of(video))
+            self.assertIsNone(tv.subtitle_of(tv.Video("a", "a", subtitle="/nowhere.srt")))
 
     def test_the_end_a_refused_video_and_a_lost_file(self):
         with FakeTv(seconds=8) as fake, FakeTv(plays=False) as poor:
