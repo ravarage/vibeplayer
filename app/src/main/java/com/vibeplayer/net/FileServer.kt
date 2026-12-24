@@ -17,15 +17,21 @@ import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
 /**
- * P36: hands one file to a TV over HTTP, with byte ranges so that the TV can seek. Only this file is reachable, only under an
+ * P36: hands one file (and its subtitle) to a TV over HTTP, with byte ranges so that the TV can seek. Only these are reachable, only under an
  * address with a random part, and only while the server is open. [open] is called once per connection.
  */
-class FileServer(address: InetAddress, name: String, private val mime: String, private val open: () -> RandomReader) : Closeable {
+class FileServer(
+    address: InetAddress, name: String, private val mime: String, private val subtitle: ByteArray? = null, private val open: () -> RandomReader
+) : Closeable {
     private val socket = ServerSocket().apply { bind(InetSocketAddress(address, 0), 8) }
-    private val path = "/" + ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) } + "/video" + extension(name)
+    private val folder = "/" + ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+    private val path = "$folder/video" + extension(name)
+    private val subtitlePath = "$folder/video.srt"
     private val clients: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
     private val threads = Executors.newFixedThreadPool(MAX_CLIENTS + 1) { Thread(it, "tv-server").apply { isDaemon = true } }
-    val url = "http://${address.hostAddress?.let { if (':' in it) "[${it.substringBefore('%')}]" else it }}:${socket.localPort}$path"
+    private val host = "http://${address.hostAddress?.let { if (':' in it) "[${it.substringBefore('%')}]" else it }}:${socket.localPort}"
+    val url = host + path
+    val subtitleUrl: String? = if (subtitle == null) null else host + subtitlePath
 
     init {
         threads.execute(::accept)
@@ -71,6 +77,11 @@ class FileServer(address: InetAddress, name: String, private val mime: String, p
         if (method != "GET" && method != "HEAD") return head("405 Method Not Allowed", "Content-Length: 0")
         // Some TVs ask with the whole address.
         val asked = request.getOrElse(1) { "" }.let { if (it.startsWith("http://")) runCatching { URI(it).rawPath }.getOrNull() else it }
+        if (subtitle != null && asked == subtitlePath) {
+            head("200 OK", "Content-Type: text/srt", "Content-Length: ${subtitle.size}")
+            if (method == "GET") out.write(subtitle)
+            return
+        }
         if (asked != path) return head("404 Not Found", "Content-Length: 0")
         open().use { file ->
             val size = file.size
@@ -80,6 +91,8 @@ class FileServer(address: InetAddress, name: String, private val mime: String, p
             head(
                 if (part == null) "200 OK" else "206 Partial Content", "Content-Type: $mime", "Accept-Ranges: bytes",
                 "Content-Length: ${bytes.last - bytes.first + 1}", *listOfNotNull(part?.let { "Content-Range: bytes ${it.first}-${it.last}/$size" }).toTypedArray(),
+                // Samsung looks for the subtitle here.
+                *listOfNotNull(subtitleUrl?.let { "CaptionInfo.sec: $it" }).toTypedArray(),
                 "transferMode.dlna.org: Streaming", "contentFeatures.dlna.org: ${TvRemote.FEATURES}"
             )
             if (method == "HEAD") return

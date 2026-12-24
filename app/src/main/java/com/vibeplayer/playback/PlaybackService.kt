@@ -83,6 +83,8 @@ class PlaybackService : Service() {
     companion object {
         /** How long the "Resumed at ... Start over" chip stays (P12-01). */
         const val RESUME_CHIP_MS = 8_000L
+        private const val TV_NEXT_WAIT_MS = 30_000L
+        private const val TV_SUBTITLE_WAIT_MS = 1_500L
         /** P7-02: deferred start-up work (MediaSession, shader extraction) runs at the latest after this. */
         private const val DEFERRED_WORK_TIMEOUT_MS = 3000L
         /** How long auto-loaded subtitles wait for their file to load. */
@@ -497,19 +499,21 @@ class PlaybackService : Service() {
 
     fun playUpNext() = clocks.playNow()
 
-    private fun playNext(u: UpNext) {
+    private fun playNext(u: UpNext) = playNext(u, onTv = false)
+
+    private fun playNext(u: UpNext, onTv: Boolean) {
         if (currentVideoPath != u.endedPath) return // file changed meanwhile
         if (u.queueId != null) {
             PlayQueue.shared.remove(u.queueId)
             Log.i("VP", "Queue: playing ${u.path}")
             // Not from the beginning: a queued video can be one that was left half watched.
-            openVideo(u.path, playAfterLoad = true)
+            openVideo(u.path, playAfterLoad = !onTv, paused = onTv, leavingPositionSaved = onTv)
             return
         }
         Log.i("VP", "Auto-play: ${u.endedPath} ended -> ${com.vibeplayer.player.NetOptions.redact(u.path)}")
         val netItem = NetPlaylist.neighbour(currentIdentity, forward = true)?.takeIf { it.identity == u.path }
-        if (netItem != null) openNetItem(netItem, startFromBeginning = true)
-        else openVideo(u.path, startFromBeginning = true, playAfterLoad = true)
+        if (netItem != null) openNetItem(netItem, startFromBeginning = true, leavingPositionSaved = onTv, paused = onTv)
+        else openVideo(u.path, startFromBeginning = true, playAfterLoad = !onTv, paused = onTv, leavingPositionSaved = onTv)
     }
 
     /** Stops the countdown; the ended file stays on its last frame. */
@@ -524,7 +528,7 @@ class PlaybackService : Service() {
         val hints = currentHints
         val headers = hints?.headers.orEmpty() + listOfNotNull(hints?.userAgent?.let { "User-Agent: $it" }, hints?.referrer?.let { "Referer: $it" })
         val state = playerEngine.state.value
-        TvCast.Video(id, currentVideoTitle.value, if (hints?.live == true) 0L else playerEngine.lastKnownPositionMs(), state.durationMs, headers)
+        TvCast.Video(id, currentVideoTitle.value, if (hints?.live == true) 0L else playerEngine.lastKnownPositionMs(), state.durationMs, headers, playerEngine.chosenSubtitleFile())
     }
 
     /** The TV stopped at [positionMs] of [identity]: go on from there here, and remember it. */
@@ -557,6 +561,7 @@ class PlaybackService : Service() {
             audioFocus.abandon()
             scheduleStopCheck()
         }
+        TvCast.shared.setPlaying(false)
         playerEngine.showOnScreenMessage("Sleep timer: paused")
     }
 
@@ -806,7 +811,7 @@ class PlaybackService : Service() {
             pausedTimeoutExpired = isPausedTimeout
         )
         // A TV plays our video: the position it reaches still has to be saved (continueFromTv).
-        if (shouldStop && TvCast.shared.status.value == null) {
+        if (shouldStop && TvCast.shared.status.value == null && !movingOnTv) {
             Log.i("VP", "PlaybackService stopping itself: boundClients=$boundClients, bgAudio=$backgroundAudioEnabled, paused=${state.paused}, eof=${state.eof}, timeout=$isPausedTimeout")
             pausedTimeoutJob?.cancel()
             pausedTimeoutJob = null
@@ -850,31 +855,62 @@ class PlaybackService : Service() {
             checkShouldStop()
             return
         }
-        val appSettings = appSettingsRepository.appSettingsFlow.first()
-        val queued = withContext(Dispatchers.IO) { PlayQueue.shared.peekExisting { File(it).exists() } }
-        // Queued videos were asked for one by one: they play with auto-play off too.
-        if (queued == null && !appSettings.autoPlayNext) {
-            checkShouldStop()
-            return
-        }
-        val netNext = if (queued != null) null else NetPlaylist.neighbour(currentIdentity, forward = true)
-        val next = queued?.path ?: netNext?.identity ?: withContext(Dispatchers.IO) { FolderPlaylist.next(endedPath) }
+        val next = nextAfter(endedPath)
         if (next == null) {
-            Log.i("VP", "Auto-play: no next file after $endedPath")
             checkShouldStop()
             return
         }
         if (currentVideoPath != endedPath) return // file changed meanwhile
+        clocks.countDown(next)
+    }
+
+    /** What plays by itself after [endedPath], and when; null when nothing does. */
+    private suspend fun nextAfter(endedPath: String): UpNext? {
+        val appSettings = appSettingsRepository.appSettingsFlow.first()
+        val queued = withContext(Dispatchers.IO) { PlayQueue.shared.peekExisting { File(it).exists() } }
+        // Queued videos were asked for one by one: they play with auto-play off too.
+        if (queued == null && !appSettings.autoPlayNext) return null
+        val netNext = if (queued != null) null else NetPlaylist.neighbour(currentIdentity, forward = true)
+        val next = queued?.path ?: netNext?.identity ?: withContext(Dispatchers.IO) { FolderPlaylist.next(endedPath) }
+        if (next == null) {
+            Log.i("VP", "Auto-play: no next file after $endedPath")
+            return null
+        }
         val countdown = appSettings.nextCountdownSeconds
         if (countdown > 0) Log.i("VP", "Up next: $next in $countdown s")
-        clocks.countDown(UpNext(
+        return UpNext(
             endedPath = endedPath,
             path = next,
             title = queued?.title ?: netNext?.title ?: File(next).name,
             endsAtElapsedMs = SystemClock.elapsedRealtime() + countdown * 1000L,
             queueId = queued?.id
-        ))
+        )
     }
+
+    /** The TV played [ended] to its end: opens the next video here, paused, for the TV to go on with. Null when nothing follows. */
+    suspend fun nextForTv(ended: TvCast.Status): TvCast.Video? {
+        val path = currentVideoPath ?: return null
+        val key = currentKey ?: return null
+        if (ended.video.identity != currentIdentity || key in liveKeys || clocks.videoEnded()) return null
+        val next = nextAfter(path) ?: return null
+        movingOnTv = true
+        try {
+            savePositionSnapshot(key, ended.positionMs, playerEngine.state.value)
+            if (currentVideoPath != path) return null // something else was opened here
+            playNext(next, onTv = true)
+            return withTimeoutOrNull(TV_NEXT_WAIT_MS) {
+                _currentKeyFlow.first { it != null && it != key }
+                playerEngine.state.first { it.durationMs > 0L && it.tracks.isNotEmpty() }
+                delay(TV_SUBTITLE_WAIT_MS) // subtitle files beside the video are added after it
+                videoForTv()
+            }
+        } finally {
+            movingOnTv = false
+        }
+    }
+
+    /** Between two videos on the TV: this service has work although nothing plays anywhere. */
+    private var movingOnTv = false
 
     /** P14: plays an entry of the queue now, ahead of the ones before it. */
     fun playQueued(item: PlayQueue.Item) {
@@ -923,7 +959,8 @@ class PlaybackService : Service() {
     fun openNetItem(
         item: NetPlaylist.Item,
         startFromBeginning: Boolean = false,
-        leavingPositionSaved: Boolean = false
+        leavingPositionSaved: Boolean = false,
+        paused: Boolean = false
     ) {
         serviceScope.launch {
             val path = if (item.identity.startsWith("content://")) {
@@ -936,8 +973,8 @@ class PlaybackService : Service() {
             val e = item.entry
             openVideo(
                 path, identityKey = item.identity, folderKey = item.identity.substringBeforeLast('/', ""),
-                startFromBeginning = startFromBeginning, playAfterLoad = true, title = item.title,
-                leavingPositionSaved = leavingPositionSaved,
+                startFromBeginning = startFromBeginning, playAfterLoad = !paused, title = item.title,
+                leavingPositionSaved = leavingPositionSaved, paused = paused,
                 netHints = NetHints(e.headers, e.userAgent, e.referrer, e.live)
             )
         }
@@ -1002,7 +1039,9 @@ class PlaybackService : Service() {
         /** skipToNeighbour already saved the leaving file with a fresh (bounded) read. */
         leavingPositionSaved: Boolean = false,
         /** P13: sign-in / IPTV headers and live flag of a network file. */
-        netHints: NetHints? = null
+        netHints: NetHints? = null,
+        /** Open it without playing: a TV plays it. */
+        paused: Boolean = false
     ) {
         val leavingKey = currentKey
         val leavingPath = currentVideoPath
@@ -1284,6 +1323,7 @@ class PlaybackService : Service() {
                 path = path,
 
                 startPositionMs = startPositionMs,
+                paused = paused,
                 audioTrackId = if (audioEnabled) audioTrackId else null,
                 audioEnabled = audioEnabled,
                 subTrackId = if (subEnabled) subTrackId else null,

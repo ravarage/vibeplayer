@@ -190,6 +190,12 @@ class Player(Gtk.GLArea):
         return self.mpv.track_list or []
 
     @property
+    def subtitle_file(self):
+        """The chosen subtitle when it is a file of its own, else ""."""
+        return next((t.get("external-filename") or "" for t in self.tracks if t.get("type") == "sub" and t.get("selected") and t.get("external")
+                     and t.get("id") == self.mpv.sid), "")
+
+    @property
     def chapters(self):
         """Read from mpv each time: take it once and use that, the next read may be another video's."""
         return self.mpv.chapter_list or []

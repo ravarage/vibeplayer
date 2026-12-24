@@ -1302,7 +1302,8 @@ class PlayerEngine(
         /** P13: network options for this file (cache, reconnect, sign-in headers). */
         netOptions: List<String> = emptyList(),
         /** The remembered choice for this file. */
-        deinterlace: Boolean = false
+        deinterlace: Boolean = false,
+        paused: Boolean = false
     ) {
         val fileIdentity = identity ?: path
         val hadOverride = speedOverride != null
@@ -1333,7 +1334,7 @@ class PlayerEngine(
                 aspect = aspect,
                 subDelayMs = subDelayMs,
                 audioDelayMs = audioDelayMs,
-                paused = false,
+                paused = paused,
                 identity = fileIdentity,
                 clip = clip,
                 netOptions = netOptions
@@ -2301,6 +2302,13 @@ class PlayerEngine(
         } catch (_: RejectedExecutionException) {
             closeFdPath(fdPath)
         }
+    }
+
+    /** Where the chosen subtitle comes from when it is a file of its own; null for one inside the video or none. */
+    fun chosenSubtitleFile(): String? {
+        val s = _state.value
+        val track = s.tracks.firstOrNull { it.type == "sub" && it.external && it.id == s.selectedSubTrackId } ?: return null
+        return externalSubSources.lastOrNull { it.fileIdentity == currentFileIdentity && it.title == track.title }?.uri
     }
 
     /** Re-adds the external subtitles of the current file after a reload on a new handle ([subRestore]). */

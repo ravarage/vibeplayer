@@ -432,7 +432,7 @@ class Window(Adw.ApplicationWindow):
 
     @property
     def _busy(self):
-        return self.downloads.busy or self.cast.status is not None
+        return self.downloads.busy or self.cast.status is not None or self.view.next_on is not None
 
     def _keep_awake(self):
         if self._busy and not self._awake:

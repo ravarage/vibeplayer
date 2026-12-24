@@ -223,14 +223,35 @@ if half != "library":
         view.tvs = [("Living room TV", tv.control)]
         view.open_panel("tv")
         shot("panel_tv")
+        player.mpv.command("sub-add", home + "/ep.srt", "select")
+        wait("a subtitle file is on", lambda: player.subtitle_file == home + "/ep.srt")
         view.play_on_tv(*view.tvs[0])
         wait("the TV plays from the same place", lambda: win.cast.status and win.cast.status.started and win.cast.status.position > 22)
         wait("the TV got the whole file", lambda: len(tv.fetched) == os.path.getsize(first))
+        wait("the subtitle file went along", lambda: "/video.srt" in tv.metadata)
+        player.mpv.command("sub-remove")
         shot("panel_tv_playing")
         win.cast.seek_to(5)
         wait("the TV obeys", lambda: tv.calls[-1] == "seek 0:00:05" and player.paused)
         win.cast.stop()
         wait("it goes on here where the TV was", lambda: win.cast.status is None and 4 < player.position < 15)
+    # The next episode follows on the TV, not after a stop in the middle
+    with FakeTv(seconds=60) as tv:
+        here = player.path
+        view.play_on_tv("Living room TV", tv.control)
+        wait("the TV plays again", lambda: win.cast.status and win.cast.status.started)
+        tv.state = "STOPPED"
+        wait("stopped with the TV's remote: nothing follows", lambda: win.cast.status is None and view.next_on is None and player.path == here)
+        view.play_on_tv("Living room TV", tv.control)
+        wait("the TV plays once more", lambda: win.cast.status and win.cast.status.started)
+        win.cast.seek_to(57)
+        wait("the next episode follows on the TV", lambda: player.path != here and win.cast.status and win.cast.status.started and win.cast.status.video.path == player.path, 40)
+        wait("this app only shows it", lambda: player.mpv.pause)
+        wait("the episode before is watched", lambda: win.store.file(here)["position"] > 50)
+        win.cast.stop()
+        wait("the TV is done", lambda: win.cast.status is None)
+        win.play(here, playlist=view.playlist)
+        wait("back at the first episode", lambda: player.path == here and player.duration)
     view.close_panel()
     player.mpv.pause = False
     view.choose_subtitle(2)

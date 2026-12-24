@@ -417,7 +417,9 @@ both and follows the TV's position once a second; `TvService` (foreground, media
 listens only while a TV plays, only on the address towards the TV, and only answers for a path with 128 random bits. The file is read
 through `RandomReader`, so SFTP, SMB, FTP and signed-in web sources pass through the phone and no password leaves it. A stream without a size is
 fetched by the TV itself, and refused when its address or headers hold a sign-in. A TV can seek only once it plays, so the start position is sent
-then. `PlaybackService` does not stop itself meanwhile, so that it can save where the TV stopped. Linux: `tv.py`, the same rules; the window hides
+then. An SRT file chosen in the player is read at the start (2 MB at most) and served next to the video (P38). `PlaybackService` does not stop itself meanwhile, so that it can save where the TV stopped.
+When the TV stopped at the end (`Status.atEnd`, not somewhere in the middle by its own remote), `PlaybackService.nextForTv` opens the next video here,
+paused, and `TvService` sends that one: tracks, subtitle and history follow the same way as on the phone. Linux: `tv.py`, the same rules; the window hides
 instead of closing while a TV plays.
 
 ## Straight to the screen (P37)

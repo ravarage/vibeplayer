@@ -42,6 +42,7 @@ class PlayerView(Gtk.Overlay):
         self.tv_problem = None
         self._finding = False
         self.steering = False     # a finger is on the TV's seek bar
+        self.next_on = None       # the TV that goes on with the video that opens now
         self._next = None         # (path, at) while "Up next" counts down
         self._chapter = -1
         self._skipped = set()
@@ -199,6 +200,7 @@ class PlayerView(Gtk.Overlay):
         self._chapter = -1
         self.seek.ticks = []
         self.name = title or title_of(path)
+        self.next_on = None
         at = self.store.resume_at(path) if start is None else start
         for w in (self.resume_card, self.skip_button, self.hold):
             w.set_visible(False)
@@ -267,6 +269,9 @@ class PlayerView(Gtk.Overlay):
         duration = self.player.duration
         self.seek.ticks = [c["time"] / duration for c in self.player.chapters if c.get("time") and duration]
         self._changed()
+        if self.next_on:
+            self.resume_card.set_visible(False)
+            self.play_on_tv(*self.next_on)
 
     def _start_over(self):
         self.resume_card.set_visible(False)
@@ -312,16 +317,24 @@ class PlayerView(Gtk.Overlay):
         elif other := self._in_folder(step):
             self.play(other, playlist=self.playlist)
 
+    def _play_follower(self, path):
+        self.play_queued(0) if self.queue and self.queue[0] == path else self.play(path, playlist=self.playlist)
+
     def play_queued(self, i):
         self.play(self.queue.pop(i))
+
+    def _follower(self):
+        """What plays by itself after this video, or None."""
+        if self.sleep == "end":
+            self.sleep = None
+            return None
+        return self.queued() or (self._in_folder(1) if self.store["auto_next"] else None)
 
     def _ended(self):
         if self.player.looping:
             return
         self.save_position()
-        if self.sleep == "end":
-            self.sleep = None
-        elif (path := self.queued() or (self._in_folder(1) if self.store["auto_next"] else None)):
+        if path := self._follower():
             self._next = (path, time.monotonic() + self.store["countdown"])
             self.next_title.set_label(title_of(path))
             self.next_card.set_visible(not self.mini)
@@ -341,7 +354,7 @@ class PlayerView(Gtk.Overlay):
         mini = self.mini
         self._cancel_next()
         if path:
-            self.play_queued(0) if self.queue and self.queue[0] == path else self.play(path, playlist=self.playlist)
+            self._play_follower(path)
             if mini:
                 self.shrink()
 
@@ -418,6 +431,7 @@ class PlayerView(Gtk.Overlay):
             self.sleep = None
             self._cancel_next()
             self.player.mpv.pause = True
+            self.window.cast.set_playing(False)
         if self.controls and not self.seek.dragging:
             self._show_time()
         self._show_waiting()
@@ -432,6 +446,7 @@ class PlayerView(Gtk.Overlay):
             self.ring.set_visible(ring)
             self.ring.set_spinning(ring)
         if p.failure:
+            self.next_on = None
             self.failure.set_label(net.failure_text(p.failure, p.path or ""))
         self.failure.set_visible(bool(p.failure) and not self.mini)
 
@@ -620,17 +635,28 @@ class PlayerView(Gtk.Overlay):
 
     def play_on_tv(self, name, control):
         p = self.player
+        self.next_on = None
         if p.path:
             p.mpv.pause = True
             agent, referrer = p.source
-            self.window.cast.play(name, control, tv.Video(p.path, self.name, p.position if p.duration else 0.0, p.duration, agent, referrer, bool(jellyfin.headers_for(p.path))))
+            self.window.cast.play(name, control, tv.Video(p.path, self.name, p.position if p.duration else 0.0, p.duration, agent, referrer, bool(jellyfin.headers_for(p.path)),
+                                                         p.subtitle_file))
 
     def continue_from_tv(self, status):
-        """The TV stopped: go on from there here, and remember it."""
-        if status.started and self.player.path == status.video.path:
+        """The TV stopped: go on from there here, and remember it. After the end the next video follows on the TV."""
+        here = self.player.path == status.video.path
+        if status.started and here:
             self.player.seek_to(status.position)
         if status.started and status.duration:
             self.store.set_position(status.video.path, status.position, status.duration)
+        if status.finished and here and (path := self._follower()):
+            mini = self.mini
+            self._play_follower(path)
+            self.player.mpv.pause = True
+            self.next_on = status.tv, status.control
+            self.store.set_position(status.video.path, status.position, status.duration)  # play() saved where this app had paused
+            if mini:
+                self.shrink()
 
     def save_frame(self):
         p = self.player

@@ -1055,3 +1055,9 @@ the TV's position. Also from an SFTP or Jellyfin source.
 **P37-01 Straight to the screen** — *Accept*: with HEVC set to "Straight to the screen" a 1080p film plays with the right shape in portrait, landscape and
 mini player, zoom and subtitles work, a PGS subtitle or a changed picture setting goes back to the graphics chip at the same place, and an HDR film shows
 as HDR. The battery use against Hardware over 20 minutes each is in docs/BENCHMARK.md.
+
+**P38-01 Subtitle file on the TV** — *Accept*: with an SRT file chosen in the player, a real TV (note brand and year) or Kodi shows it, or offers it in its
+subtitle menu.
+
+**P38-02 Next episode on the TV** — *Accept*: with the app closed and the screen off, the next episode of a folder starts on the TV within 20 seconds of the end,
+the first one is marked as watched, the phone stays silent, and stopping with the TV's own remote starts nothing.
