@@ -74,6 +74,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **A-B repeat and sleep timer (P63, Linux app)**: after setting only point A the video already repeated from there to its end; B set before A cleared both. The
+  sleep timer "End of video" never came when the video was repeated. Now as on Android.
+- **A track chosen just before the next video opens (P63)** could be remembered with the name of a track of the next video (Android).
 - **Gestures that are cut off (P62)**: the seek, brightness or volume display stayed on the screen when the lock or something else ended the swipe. Linux
   app: a video that began while a finger held for fast playback got the speed of the one before.
 - **Lock screen after a jump (P62, Linux app)**: it showed the place from before the jump, and heard nothing of jumps by key, chapter or bookmark.
