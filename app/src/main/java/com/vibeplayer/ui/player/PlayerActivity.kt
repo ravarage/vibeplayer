@@ -1154,7 +1154,9 @@ class PlayerActivity : ComponentActivity() {
             // screen off and background audio on, keep playing (the foreground service keeps the
             // audio alive); a mini player closed by the user pauses as before.
             val screenOff = !getSystemService(PowerManager::class.java).isInteractive
-            if (screenOff && viewModel.playsUnseen()) {
+            if (MainActivity.coversMiniPlayer) {
+                Log.i("VP", "PiP covered by the library for a moment -> continuing playback")
+            } else if (screenOff && viewModel.playsUnseen()) {
                 Log.i("VP", "PiP stopped by screen-off -> background audio is on, continuing playback")
             } else {
                 Log.i("VP", "PiP dismissed/closed onStop -> stopping playback")

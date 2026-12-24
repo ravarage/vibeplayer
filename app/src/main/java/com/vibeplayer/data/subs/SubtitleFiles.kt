@@ -7,6 +7,7 @@ import android.provider.OpenableColumns
 import com.vibeplayer.player.Log
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 
 /**
  * External subtitle files: opening one for mpv (UTF-8 as a descriptor, anything else converted to a
@@ -92,6 +93,16 @@ class SubtitleFiles(private val context: Context) {
             DocumentsContract.getDocumentId(uri)
         } catch (_: Exception) {
             null
+        }
+
+        /**
+         * mpv itself found the subtitle [name] next to [videoPath] and can read it ([trackFiles]: the files of its tracks). Android shows
+         * it only what this app saved, before Android 11 everything; of a file that is not UTF-8 the converted copy is the readable one.
+         */
+        fun mpvHas(name: String, videoPath: String, trackFiles: List<String>): Boolean {
+            val file = File(File(videoPath).parentFile ?: return false, name)
+            if (file.path !in trackFiles || file.length() > MAX_BYTES) return false
+            return try { SubtitleCharset.toUtf8OrNull(file.readBytes(), SubtitleCharset.DEFAULT) == null } catch (_: IOException) { false }
         }
 
         /** Bigger files are handed to mpv unread (no text subtitle is this large). */

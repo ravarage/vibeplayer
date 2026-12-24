@@ -144,8 +144,6 @@ class PlayerEngine(
     @Volatile var subtitleReopener: ((uri: String) -> String?)? = null
     private val ioScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     @Volatile private var attachedSurface: Surface? = null
-    @Volatile private var shaderDirectory: String = ""
-    @Volatile var currentShaderPreset: ShaderPreset = ShaderPreset.NONE
         private set
     @Volatile private var savedVid: String? = null
 
@@ -289,45 +287,20 @@ class PlayerEngine(
         }
     }
 
-    // P10-09: HDR output. The setting comes from the service; the content transfer from the format
-    // detection (before the open) and from mpv's video-params/gamma (authoritative once known).
-    @Volatile private var hdrSettingEnabled = false
-    @Volatile private var hdrClipTransfer: HdrTransfer? = null
-    @Volatile private var hdrMpvGamma: String? = null
-    private var hdrHintApplied = false // command thread; reset with every new handle
-    private val _hdrDecision = MutableStateFlow(HdrDecision.OFF)
+    private val hdr = HdrControl()
     /** What HDR output is doing now; the activity maps it to the window colour mode and HDR headroom. */
-    val hdrDecision: StateFlow<HdrDecision> = _hdrDecision.asStateFlow()
+    val hdrDecision: StateFlow<HdrDecision> get() = hdr.decision
 
     /** P10-09: the "HDR output (experimental)" setting changed (or was first read). */
     fun setHdrOutputEnabled(enabled: Boolean) {
-        if (hdrSettingEnabled == enabled) return
-        hdrSettingEnabled = enabled
+        if (hdr.enabled == enabled) return
+        hdr.enabled = enabled
         executeCommand { evaluateHdr() }
     }
 
-    /**
-     * Command thread. Decides HDR output from the setting, the content transfer and the effective config
-     * and sets mpv's `target-colorspace-hint` (yes when active, back to its default auto otherwise).
-     * Conditions not met: nothing is changed, mpv tone-maps to SDR as before. A failing option set
-     * only logs: the Vulkan -> GLES -> software fallback chain is not involved.
-     */
     private fun evaluateHdr() {
         assertCommandThread()
-        val gamma = hdrMpvGamma
-        val transfer = if (!gamma.isNullOrBlank()) HdrOutputPolicy.transferFromMpvGamma(gamma) else hdrClipTransfer
-        val d = HdrOutputPolicy.decide(hdrSettingEnabled, transfer, playbackConfig.renderer, playbackConfig.vo)
-        if (handle != 0L && d.active != hdrHintApplied) {
-            try {
-                val res = MpvNative.setPropertyString(handle, "target-colorspace-hint", if (d.active) "yes" else "auto")
-                if (res >= 0) hdrHintApplied = d.active
-                else Log.w("VP-HDR", "target-colorspace-hint=${if (d.active) "yes" else "auto"} rejected by mpv ($res)")
-            } catch (e: Throwable) {
-                Log.w("VP-HDR", "target-colorspace-hint not set: ${e.message}")
-            }
-        }
-        if (_hdrDecision.value != d) Log.i("VP-HDR", "HDR output ${d.overlayText} (gamma=$gamma clip=$hdrClipTransfer)")
-        _hdrDecision.value = d
+        val d = hdr.evaluate(if (handle != 0L) NativeMpv(handle) else null, playbackConfig)
         _stats.update { it.copy(hdrStatus = d.overlayText) }
     }
 
@@ -616,7 +589,7 @@ class PlayerEngine(
                     checkDirect()
                 }
                 "video-params/gamma" -> {
-                    hdrMpvGamma = value as? String
+                    hdr.mpvGamma = value as? String
                     executeCommand { evaluateHdr() }
                 }
                 "chapter" -> {
@@ -997,7 +970,7 @@ class PlayerEngine(
                 val gamma = MpvNative.getPropertyString(handle, "video-params/gamma")
                 val avsync = MpvNative.getPropertyDouble(handle, "avsync")
                 val cache = MpvNative.getPropertyDouble(handle, "demuxer-cache-duration")
-                val shaderFiles = if (shaderCompare) 0 else currentShaderPreset.getShaderFiles(playbackConfig.mode, playbackConfig.renderer).size
+                val shaderFiles = shaders.activeCount()
                 _stats.value = PlayerStats(
                     vo = vo,
                     hwdecCurrent = hwdec,
@@ -1017,11 +990,11 @@ class PlayerEngine(
                     containerFps = _state.value.containerFps,
                     thermalStatus = _thermalStatus.value,
                     adpfStatus = adpfStatus,
-                    hdrStatus = _hdrDecision.value.overlayText,
+                    hdrStatus = hdr.decision.value.overlayText,
                     videoCodec = _state.value.videoCodec,
                     pixelFormat = listOfNotNull(pixfmt, sw?.takeIf { it != pixfmt }).joinToString(" / ").ifEmpty { null },
                     colors = listOfNotNull(primaries, gamma).joinToString(" / ").ifEmpty { null },
-                    shaders = StatsText.shaders(currentShaderPreset, shaderFiles, shaderCompare),
+                    shaders = StatsText.shaders(shaders.preset, shaderFiles, shaders.comparing),
                     avsyncSec = avsync,
                     cacheSec = cache
                 )
@@ -1069,7 +1042,7 @@ class PlayerEngine(
         }
         handleCreatedAtMs = System.currentTimeMillis()
         hwdecForcedSoftware = false
-        hdrHintApplied = false
+        hdr.onNewHandle()
         if (handle == 0L) {
             Log.e("VP", "Failed to create mpv handle")
             return true
@@ -1153,7 +1126,7 @@ class PlayerEngine(
 
         MpvNative.setPropertyString(handle, "video-aspect-override", "no")
         MpvNative.setPropertyDouble(handle, "panscan", 0.0)
-        applyShaderPresetInternal()
+        shaders.applyTo(NativeMpv(handle))
         return true
     }
 
@@ -1384,11 +1357,7 @@ class PlayerEngine(
         currentFilePath = path
         if (identity != currentFileIdentity) {
             chapterControl.onNewFile()
-            if (shaderCompare) {
-                // A new file starts with its shaders on (the compare is for the file it was turned on in).
-                shaderCompare = false
-                _shaderUi.value = ShaderUi(currentShaderPreset, false)
-            }
+            shaders.onNewFile()
             tracks.onNewFile()
             _state.update { it.copy(abLoopAMs = null, abLoopBMs = null, loopFile = false, deinterlace = rememberedDeinterlace) }
         }
@@ -1484,7 +1453,7 @@ class PlayerEngine(
                 options.add("$k=$v")
             }
 
-            applyShaderPresetInternal()
+            shaders.applyTo(NativeMpv(handle))
 
             if (movedToZeroCopy || directBeforeDeinterlace != null) {
                 movedToZeroCopy = false
@@ -1543,8 +1512,7 @@ class PlayerEngine(
             }
 
             // P10-09: HDR output for this file (the previous file's mpv gamma no longer applies).
-            hdrClipTransfer = clip?.hdrTransfer
-            hdrMpvGamma = null
+            hdr.onNewFile(clip?.hdrTransfer)
             evaluateHdr()
 
             // P13: network files (cache, reconnect, sign-in and IPTV headers); per-file, so the next file starts clean.
@@ -1661,37 +1629,19 @@ class PlayerEngine(
         }
     }
 
+    private val shaders = ShaderControl(::onMpv, { playbackConfig }, { currentFileIdentity }, { _onScreenMessage.tryEmit(it) })
+    val shaderUi: StateFlow<ShaderUi> get() = shaders.ui
+    val currentShaderPreset: ShaderPreset get() = shaders.preset
+
     fun setShaderDirectory(dir: String) {
-        shaderDirectory = dir
+        shaders.directory = dir
     }
 
-    /** P12-08: the preset in use and whether the shaders are bypassed to compare with the original. */
-    private val _shaderUi = MutableStateFlow(ShaderUi())
-    val shaderUi: StateFlow<ShaderUi> = _shaderUi.asStateFlow()
-    @Volatile private var shaderCompare = false
-
-    /** Shows the picture without the shaders (true) or with them again; reset by a new file or preset. */
-    fun setShaderCompare(original: Boolean) {
-        shaderCompare = original
-        _shaderUi.value = ShaderUi(currentShaderPreset, original)
-        executeCommand {
-            assertCommandThread()
-            applyShaderPresetInternal()
-            Log.i("VP", "Shader compare: original=$original")
-        }
-    }
+    fun setShaderCompare(original: Boolean) = shaders.compare(original)
 
     fun setShaderPreset(preset: ShaderPreset, dir: String? = null) {
-        if (dir != null) {
-            shaderDirectory = dir
-        }
-        currentShaderPreset = preset
-        shaderCompare = false
-        _shaderUi.value = ShaderUi(preset, false)
-        executeCommand {
-            assertCommandThread()
-            applyShaderPresetInternal()
-        }
+        if (dir != null) shaders.directory = dir
+        shaders.choose(preset)
         checkDirect()
     }
 
@@ -1725,28 +1675,6 @@ class PlayerEngine(
             handleHwdec = DecodeMode.MEDIACODEC_ZERO_COPY.hwdec
             movedToZeroCopy = true
         }
-    }
-
-    /** Last file/renderer/preset the "Anime4K needs Vulkan" notice was shown for. */
-    private var shaderNoticeKey: String? = null
-
-    private fun applyShaderPresetInternal() {
-        assertCommandThread()
-        if (handle == 0L) return
-        // The renderer of the current handle: a Vulkan -> GLES fallback creates a new handle and applies
-        // the preset again, so the GLES chain (without Clamp_Highlights, P8-02) is picked up there.
-        val renderer = playbackConfig.renderer
-        val glslShadersValue = if (shaderCompare) "" else currentShaderPreset.toGlslShadersProperty(playbackConfig.mode, shaderDirectory, renderer)
-        // Anime4K, FSRCNNX and RAVU are Vulkan-only: say so once per file and renderer instead of silently showing nothing.
-        if (currentShaderPreset.unavailableOn(playbackConfig.mode, renderer)) {
-            val key = "$currentFileIdentity|$renderer|$currentShaderPreset"
-            if (key != shaderNoticeKey) {
-                shaderNoticeKey = key
-                _onScreenMessage.tryEmit("${if (currentShaderPreset.isAnime4K) "Anime4K" else currentShaderPreset.displayName} needs the Vulkan renderer")
-            }
-        }
-        MpvNative.setPropertyString(handle, "glsl-shaders", glslShadersValue)
-        Log.i("VP", "Applied shader preset $currentShaderPreset (mode=${playbackConfig.mode}, renderer=$renderer): $glslShadersValue")
     }
 
     fun setHwdec(hwdec: String) {
@@ -2075,7 +2003,7 @@ class PlayerEngine(
                 subtitleCodecs = s.tracks.filter { it.type == "sub" && (it.id == s.selectedSubTrackId || it.id == s.secondSubTrackId) }.map { it.codec },
                 deinterlace = s.deinterlace,
                 pictureAdjusted = !picture.adjust.isDefault,
-                shaders = currentShaderPreset.toGlslShadersProperty(playbackConfig.mode, shaderDirectory, playbackConfig.renderer).isNotEmpty(),
+                shaders = shaders.paths().isNotEmpty(),
                 hwdec = if (playing && s.tracks.any { it.type == "video" }) MpvNative.getPropertyString(handle, "hwdec-current") ?: "no" else null
             ) ?: return@executeCommand
             leavingDirect = true

@@ -54,6 +54,51 @@ class EnginePartsTest {
         assertEquals(ZoomArea(), twice.pinched(0.1, 300.0, 20.0, 100.0, 50.0, 1920, 1080, 1920, 1080))
     }
 
+    @Test
+    fun `shaders are left out to compare, and come back with the next file`() {
+        var config = PlaybackConfig(mode = PlaybackMode.QUALITY, renderer = Renderer.VULKAN)
+        val notes = mutableListOf<String>()
+        val shaders = ShaderControl({ it(mpv) }, { config }, { "a.mkv" }, { notes += it })
+        shaders.directory = "/s"
+        shaders.choose(ShaderPreset.SNAPDRAGON_GSR)
+        assertEquals("/s/SGSR.glsl", mpv.properties["glsl-shaders"])
+        shaders.compare(true)
+        assertEquals("", mpv.properties["glsl-shaders"])
+        assertEquals(0 to "/s/SGSR.glsl", shaders.activeCount() to shaders.paths())
+        shaders.onNewFile()
+        shaders.applyTo(mpv)
+        assertEquals(1 to "/s/SGSR.glsl", shaders.activeCount() to mpv.properties["glsl-shaders"])
+        // OpenGL ES cannot run Anime4K: said once, not with every new handle.
+        config = config.copy(renderer = Renderer.GLES)
+        shaders.choose(ShaderPreset.ANIME4K_A)
+        shaders.applyTo(mpv)
+        assertEquals("", mpv.properties["glsl-shaders"])
+        assertEquals(listOf("Anime4K needs the Vulkan renderer"), notes)
+    }
+
+    @Test
+    fun `the HDR hint follows the setting, the video and the handle`() {
+        val hdr = HdrControl()
+        val vulkan = PlaybackConfig(mode = PlaybackMode.QUALITY, renderer = Renderer.VULKAN)
+        hdr.onNewFile(HdrTransfer.PQ)
+        assertEquals(false, hdr.evaluate(mpv, vulkan).active)
+        assertNull("nothing to change", mpv.properties["target-colorspace-hint"])
+        hdr.enabled = true
+        assertEquals(true, hdr.evaluate(null, vulkan).active)
+        assertNull(mpv.properties["target-colorspace-hint"])
+        hdr.evaluate(mpv, vulkan)
+        assertEquals("yes", mpv.properties.remove("target-colorspace-hint"))
+        hdr.evaluate(mpv, vulkan)
+        assertNull("not set twice", mpv.properties["target-colorspace-hint"])
+        hdr.onNewHandle()
+        hdr.evaluate(mpv, vulkan)
+        assertEquals("yes", mpv.properties["target-colorspace-hint"])
+        hdr.mpvGamma = "bt.1886" // what mpv says counts more than the file's header
+        hdr.evaluate(mpv, vulkan)
+        assertEquals("auto", mpv.properties["target-colorspace-hint"])
+        assertEquals(false, hdr.decision.value.active)
+    }
+
     private val state = MutableStateFlow(PlayerState())
     private val said = mutableListOf<String>()
     private var stale = false
