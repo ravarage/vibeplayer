@@ -408,6 +408,8 @@ class PlayerEngine(
         private const val DETACH_TIMEOUT_MS = 1500L
         private const val INITIAL_CONFIG_WAIT_MS = 600L
         private const val CHECK_LOG_PERIOD_MS = 2_000L
+        /** Long enough for mpv to have drawn into the old buffer, short enough not to be seen. */
+        private const val DRAW_AGAIN_MS = 150L
         /** Position reads for skip/save: a stalled core never answers. */
         const val POSITION_READ_TIMEOUT_MS = 1_000L
         /** hwdec-current must read "no" this long, and playback must have restarted this long ago, to count. */
@@ -1249,7 +1251,20 @@ class PlayerEngine(
             if (handle != 0L) {
                 MpvNative.setSurfaceSize(handle, width, height)
                 Log.i("VP", "Surface size updated to ${width}x$height")
+                drawStillPictureAgain()
             }
+        }
+    }
+
+    /**
+     * Android had already handed out the next buffer in the old size, and mpv draws a paused video only once after
+     * the change: into that one, cut off or too small. The buffer after it has the new size.
+     */
+    private fun drawStillPictureAgain() {
+        try {
+            watchdog.schedule({ if (_state.value.paused || _state.value.buffering) picture.drawAgain() }, DRAW_AGAIN_MS, TimeUnit.MILLISECONDS)
+        } catch (_: RejectedExecutionException) {
+            // released
         }
     }
 

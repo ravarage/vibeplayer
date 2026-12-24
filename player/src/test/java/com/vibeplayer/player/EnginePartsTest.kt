@@ -127,6 +127,13 @@ class EnginePartsTest {
         for ((name, value) in picture.subtitles.mpvOptions()) assertEquals(value, mpv.properties[name])
     }
 
+    @Test
+    fun `a still picture is drawn again by an option that changes every time`() {
+        val picture = PictureControl { it(mpv) }
+        val values = List(3) { picture.drawAgain(); mpv.properties["term-title"] }
+        assertTrue(values.zipWithNext().all { (a, b) -> a != null && a != b })
+    }
+
     /** Sound 1 (ja), subtitles 1 (en), 2 (ja), 3 (de), as mpv lists them. */
     private fun FakeMpv.withTracks() = apply {
         properties["track-list/count"] = 4L

@@ -38,6 +38,14 @@ internal class PictureControl(private val onMpv: ((Mpv) -> Unit) -> Unit) {
         onMpv { Log.i("VP", "setDeband $on res=${it.set("deband", if (on) "yes" else "no")}") }
     }
 
+    private var drawn = false
+
+    /** Draws a still picture again: the title of a terminal nobody sees is one of the options mpv does that for, if it changes. */
+    fun drawAgain() = onMpv { mpv ->
+        drawn = !drawn
+        mpv.set("term-title", if (drawn) "1" else "2")
+    }
+
     fun setSubtitles(style: SubtitleStyle) {
         val s = style.normalized()
         if (s == subtitles) return
