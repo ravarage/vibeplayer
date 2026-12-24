@@ -74,6 +74,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **The moment after another video was asked for (P69)**: mpv still tells about the old one then. Its position could be saved for the new video, and its tracks could be
+  taken for the new one's when subtitle files are added.
 - **Scrolling over a slider (P68, Linux app)**: a scroll of the settings or of a panel that began on a slider changed its value, for instance the subtitle size.
 - **Resume video while the phone turns (P68)**: the shortcut and the tile could say "Nothing to resume" and open the library on top of the video.
 - **A swipe while the next video opens (P67)**: lifting the finger moved the new video to the place meant for the one before. The swipe ends with its video now, as in

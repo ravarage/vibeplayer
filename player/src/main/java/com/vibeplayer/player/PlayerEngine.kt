@@ -1004,14 +1004,17 @@ class PlayerEngine(
         }
     }
 
+    /** Command thread: what mpv said is of no use. For a moment after another file was asked for it still tells about the one before. */
+    private fun answersAreOld() = isStaleCommandThread() || !fileLoaded
+
     private val chapterControl = ChapterControl(
-        state = _state, onMpv = ::onMpv, isStale = ::isStaleCommandThread,
+        state = _state, onMpv = ::onMpv, isStale = ::answersAreOld,
         onSeek = { lastPlaybackRestartMs = System.currentTimeMillis() }, say = { _onScreenMessage.tryEmit(it) }
     )
     private val subtitleFiles = ExternalSubtitles(
         _state, ::onMpvWithFd, { currentFileIdentity }, { fileLoaded }, { released }, onAdded = { tracks.onSubtitleAdded() }, close = ::closeFdPath
     )
-    private val tracks = TrackControl(::onMpv, _state, { fileLoaded }, ::isStaleCommandThread)
+    private val tracks = TrackControl(::onMpv, _state, { fileLoaded }, ::answersAreOld)
     private val videoZoom = VideoZoom(::onMpv, SystemClock::uptimeMillis)
 
     fun assertCommandThread() {
@@ -1359,7 +1362,13 @@ class PlayerEngine(
             chapterControl.onNewFile()
             shaders.onNewFile()
             tracks.onNewFile()
-            _state.update { it.copy(abLoopAMs = null, abLoopBMs = null, loopFile = false, deinterlace = rememberedDeinterlace) }
+            // The tracks and chapters again: an update that was waiting when [load] emptied them has filled them once more.
+            _state.update {
+                it.copy(
+                    abLoopAMs = null, abLoopBMs = null, loopFile = false, deinterlace = rememberedDeinterlace,
+                    tracks = emptyList(), selectedAudioTrackId = null, selectedSubTrackId = null, chapters = emptyList(), currentChapter = -1
+                )
+            }
         }
         currentFileIdentity = identity
         subtitleFiles.onLoad(identity)
@@ -2369,7 +2378,7 @@ class PlayerEngine(
     suspend fun currentPositionMs(timeoutMs: Long = POSITION_READ_TIMEOUT_MS): Long {
         if (!released) {
             val read = BoundedCall.onExecutor(commandExecutor, timeoutMs) {
-                if (released || handle == 0L) return@onExecutor null
+                if (released || handle == 0L || answersAreOld()) return@onExecutor null
                 val posSec = MpvNative.getPropertyDouble(handle, "time-pos")
                 if (posSec != null && !posSec.isNaN()) (posSec * 1000.0).toLong() else null
             }

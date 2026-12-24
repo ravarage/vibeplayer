@@ -1,6 +1,8 @@
 package com.vibeplayer
 
 import android.os.Looper
+import com.vibeplayer.data.db.AppDatabase
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -13,6 +15,9 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(RobolectricTestRunner::class)
 class ResumeActivityTest {
     private val app = shadowOf(RuntimeEnvironment.getApplication())
+
+    @After
+    fun close() = AppDatabase.closeForRestore()
 
     private fun idleUntil(ms: Long, done: () -> Boolean) {
         val end = System.currentTimeMillis() + ms
