@@ -74,6 +74,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Rename (P58)**: when Android kept a video's old name, its place, tracks and bookmarks were lost; they stay, and the app says that it could not rename.
 - **Backup while a video plays (P57)**: the history could be copied in the middle of a write, which makes a broken backup. It is copied in one piece now.
 - **The chosen subtitle (P56)**: a new subtitle file next to a video could take the number of the one chosen before, and was shown in its place.
 - **Loaded subtitle files (P56)**: the Linux app forgot a subtitle file loaded by hand; it comes back with its video now, as on Android.

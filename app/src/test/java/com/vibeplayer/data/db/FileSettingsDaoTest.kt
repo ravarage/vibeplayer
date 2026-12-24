@@ -48,6 +48,8 @@ class FileSettingsDaoTest {
         VideoFileActions.moveHistory(db, "/v/Old.mkv", "New.mkv", 9)
         assertEquals(5_000L, dao.getByKey("/v/New.mkv:9")!!.positionMs)
         assertEquals(null, dao.getByKey("/v/Old.mkv:9"))
+        VideoFileActions.moveHistory(db, "/v/New.mkv", "New.mkv", 9)
+        assertEquals("the name stayed: nothing is lost", 5_000L, dao.getByKey("/v/New.mkv:9")!!.positionMs)
     }
 
     @Test
