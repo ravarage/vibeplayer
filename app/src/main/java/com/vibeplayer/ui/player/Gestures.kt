@@ -103,9 +103,17 @@ fun GestureLayer(
     val latestOnHoldEnd by rememberUpdatedState(onHoldEnd)
     var heldSpeed by remember { mutableStateOf<Double?>(null) }
     val currentLocalZoom = remember(zoomState) { AtomicReference(zoomState.value) }
-    LaunchedEffect(zoomState) { zoomState.collect { currentLocalZoom.set(it) } }
     val currentLocalPanX = remember { AtomicReference(0.0) }
     val currentLocalPanY = remember { AtomicReference(0.0) }
+    LaunchedEffect(zoomState) {
+        zoomState.collect {
+            currentLocalZoom.set(it)
+            if (it == 0.0) { // a new file: its first pinch starts in the middle
+                currentLocalPanX.set(0.0)
+                currentLocalPanY.set(0.0)
+            }
+        }
+    }
     var initialPinchDistance by remember { mutableFloatStateOf(0f) }
     var initialPinchCenter by remember { mutableStateOf(Offset.Zero) }
     var baseZoom by remember { mutableFloatStateOf(0f) }

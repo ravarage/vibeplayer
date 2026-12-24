@@ -1394,7 +1394,7 @@ class PlayerEngine(
         hwdecNoSinceMs = 0L
         fallbackCheckJob?.cancel()
         fallbackCheckJob = null
-        videoZoom.forget()
+        videoZoom.reset() // mpv keeps it from file to file
         val clipFps = clip?.fps?.takeIf { SurfaceFrameRateHelper.isValidFps(it) }
         // The player turns, and a direct surface gets its shape, before the first picture; mpv tells the exact size later.
         clip?.shownSize?.let { (w, h) -> _state.update { it.copy(videoWidth = w, videoHeight = h) } }

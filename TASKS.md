@@ -1095,3 +1095,5 @@ file or answering the notification question does not shrink the video.
 
 **P44-04 Leaving while it opens** — *Accept*: with Background audio off, tap a video on a network source and press Home at once: no sound; back in the
 player it stands paused. With the player open, open another video from a file manager: it plays and is not paused after a second.
+
+**P44-05 Zoom ends with the video** — *Accept*: zoom in and move the picture, go to the next video: whole picture; the first pinch starts in the middle.
