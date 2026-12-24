@@ -84,6 +84,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **The network browser keeps its folder (P44)** when Android makes the screen anew, for instance after a long film.
 - **Leaving while a video opens (P44)**: it no longer starts playing in the background with Background audio off. And a video opened from
   another app while the player was open could be paused right after its start.
+- **Saving a video with a very long name (P44)**, for example a Japanese title, no longer fails; also in the Linux app.
+- **Live streams on the lock screen (P44)**: Android was told that nothing plays, so there was no pause button there or in the notification.
+- **Play after a call and another app's music (P44)**: the video played over the music, and the next call did not pause it.
 - **Calls and unplugged headphones pause the first video too (P44)**: the first one after the app started could play without asking Android for the speaker.
 - **A slow server no longer takes over (P44)**: a network video asked for with Next started after all when another one had been opened meanwhile.
 - **The form for a network source keeps what you typed (P44)** when Android makes the screen anew, for example after picking a playlist file. Not the password.

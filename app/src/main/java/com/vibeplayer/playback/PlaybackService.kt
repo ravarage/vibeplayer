@@ -467,7 +467,7 @@ class PlaybackService : Service() {
         // paused -> playing edge above: mpv reports pause=false right at initialisation, so when that happens
         // before this service collects, no edge is ever seen (device run 2026-10-20).
         serviceScope.launch {
-            playerEngine.state.map { !it.paused && it.durationMs > 0L }.distinctUntilChanged().collect { playing ->
+            playerEngine.state.map { !it.paused && it.tracks.isNotEmpty() }.distinctUntilChanged().collect { playing ->
                 if (playing) audioEffectSession.open()
             }
         }

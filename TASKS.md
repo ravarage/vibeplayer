@@ -1103,3 +1103,7 @@ player it stands paused. With the player open, open another video from a file ma
 **P44-07 The newest open wins** — *Accept*: in a folder on a slow network source press Next and open a local video at once: the local one plays on.
 
 **P44-08 Audio focus from the first video on** — *Accept*: swipe the app away, open a video from another app: `requestAudioFocus: granted=true` in the log; unplugging headphones pauses it, and so does music started in another app.
+
+**P44-09 Focus lost during a call** — *Accept*: a call pauses the video, start music in another app after it, press Play in Vibe Player: the music stops.
+
+**P44-10 Live streams on the lock screen** — *Accept*: a live channel with Background audio on: the lock screen and the notification show Pause, and it works; no seek bar.

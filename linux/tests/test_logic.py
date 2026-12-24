@@ -504,6 +504,7 @@ class DownloadsTest(unittest.TestCase):
         self.assertEqual(downloads.file_name(net.Entry("a/b.mkv", "")), "a_b.mkv")
         self.assertEqual(downloads.file_name(net.Entry("S1.E2 Name", "", play="http://x/22.webm?a=1")), "S1.E2 Name.webm")
         self.assertEqual(downloads.file_name(net.Entry(".Name", "")), "Name.mp4")
+        self.assertEqual(downloads.file_name(net.Entry("\u6620" * 100 + ".mkv", "")), "\u6620" * 66 + ".mkv")
 
 
 

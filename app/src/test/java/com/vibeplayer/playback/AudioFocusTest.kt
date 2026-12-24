@@ -7,6 +7,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +69,20 @@ class AudioFocusTest {
         focus.abandon()
         assertEquals(listOf("duck", "unduck"), done)
         assertEquals(asked.audioFocusRequest, system.lastAbandonedAudioFocusRequest)
+    }
+
+    @Test
+    fun `music started during a call takes the focus for good, and the next play asks for it again`() {
+        val system = shadowOf(context.getSystemService(AudioManager::class.java))
+        system.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+        assertTrue(focus.request())
+        val first = system.lastAudioFocusRequest
+        focus.onChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        focus.onChange(AudioManager.AUDIOFOCUS_LOSS)
+        assertFalse(focus.resumesOnGain)
+        assertTrue(focus.request())
+        assertNotSame(first, system.lastAudioFocusRequest)
+        assertEquals(listOf("pause"), done)
     }
 
     @Test
