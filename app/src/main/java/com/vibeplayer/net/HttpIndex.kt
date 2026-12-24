@@ -13,7 +13,7 @@ object HttpIndex {
     fun sameOrigin(a: URI, b: URI): Boolean =
         a.scheme.equals(b.scheme, ignoreCase = true) && a.host.equals(b.host, ignoreCase = true) && port(a) == port(b)
 
-    private val HREF = Regex("""<a\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOption.IGNORE_CASE)
+    private val HREF = Regex("""<a\s[^<>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOption.IGNORE_CASE)
     private val ENTITY = Regex("&(?:#(\\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|(amp|lt|gt|quot|apos));")
     private val NAMED = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'")
 
@@ -30,7 +30,14 @@ object HttpIndex {
 
     /** What some servers leave as it is and java.net.URI refuses, like the brackets of "[Group] Ep 1.mkv". */
     fun encode(path: String): String =
-        if ("://" in path) path else buildString { for (c in path) if (c in " []{}|\\^`<>\"") append("%%%02X".format(c.code)) else append(c) }
+        if ("://" in path) path else buildString {
+            for ((i, c) in path.withIndex()) {
+                val bare = c == '%' && !(i + 2 < path.length && path[i + 1].isHex() && path[i + 2].isHex()) // "100% done.mp4"
+                if (bare || c in " []{}|\\^`<>\"") append("%%%02X".format(c.code)) else append(c)
+            }
+        }
+
+    private fun Char.isHex() = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
 
     /** Entries under [folderUrl] (ending in /): sub-folders, videos, playlists and subtitles; parent and sort links dropped. */
     fun parse(html: String, folderUrl: String): List<RemoteEntry> {

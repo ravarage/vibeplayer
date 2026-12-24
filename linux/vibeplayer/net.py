@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 from base64 import b64encode
 from dataclasses import dataclass
 from html import unescape
+from http.client import HTTPException
 from os.path import splitext
 from urllib.parse import quote, unquote, urljoin, urlsplit
 
@@ -93,15 +94,24 @@ def open_url(url, data=None, headers=None, method=None):
         user, _, password = sign_in.partition(":")
         headers["Authorization"] = "Basic " + b64encode(f"{unquote(user)}:{unquote(password)}".encode()).decode()
         url = urlsplit(url)._replace(netloc=server).geturl()
-    return _opener.open(urllib.request.Request(url, data=data, headers=headers, method=method), timeout=15)
+    try:
+        return _opener.open(urllib.request.Request(url, data=data, headers=headers, method=method), timeout=15)
+    except HTTPException as e:  # no OSError by itself
+        raise OSError(f"the server sent something unreadable: {e!r}") from e
 
 
 def fetch(url, data=None, headers=None, method=None):
     with open_url(url, data, headers, method) as reply:
-        body = reply.read(LIMIT + 1)
+        try:
+            body = reply.read(LIMIT + 1)
+        except HTTPException as e:
+            raise OSError("the server broke off in the middle") from e
         if len(body) > LIMIT:
             raise ValueError("the answer is too large")
-        return body.decode(reply.headers.get_content_charset() or "utf-8", "replace")
+        try:
+            return body.decode(reply.headers.get_content_charset() or "utf-8", "replace")
+        except LookupError:  # a character set nobody knows
+            return body.decode("utf-8", "replace")
 
 
 # Channel lists
@@ -117,7 +127,7 @@ def parse_m3u(text, base=""):
         line = line.strip()
         upper = line.upper()
         if upper.startswith("#EXTINF"):
-            attrs = {k.lower(): v for k, v in re.findall(r'([\w-]+)="([^"]*)"', line)}
+            attrs = {k.lower(): v for k, v in re.findall(r'(?<![\w-])([\w-]{1,64})="([^"]*)"', line)}
             # The name is after the last comma outside quotes.
             name = re.sub(r'"[^"]*"', "", line).partition(",")[2].strip() or attrs.get("tvg-name", "")
             group, agent, referrer = attrs.get("group-title", ""), attrs.get("http-user-agent", agent), attrs.get("http-referrer", referrer)
@@ -151,7 +161,7 @@ def parse_index(html, folder):
     folder = folder.rstrip("/") + "/"
     base = urlsplit(folder)
     out = {}
-    for quoted in re.findall(r"""<a\s[^>]*?href\s*=\s*("[^"]*"|'[^']*')""", html, re.I):
+    for quoted in re.findall(r"""<a\s[^<>]*?href\s*=\s*("[^"]*"|'[^']*')""", html, re.I):
         href = unescape(quoted[1:-1].strip())  # Apache leaves the ' of "It's" as it is and writes & as &amp;
         try:
             url = urljoin(folder, href)
@@ -173,6 +183,15 @@ def in_order(entries):
 
 
 # DLNA
+
+def parse_xml(text):
+    """Titles with a bare "&" or a control character are common in the lists of small servers: those are put right."""
+    try:
+        return ET.fromstring(text)
+    except ET.ParseError:
+        repaired = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", re.sub(r"&(?!(?:amp|lt|gt|quot|apos|#\d{1,7}|#x[0-9a-fA-F]{1,6});)", "&amp;", text))
+        return ET.fromstring(repaired)
+
 
 def _tag(element):
     return element.tag.rsplit("}", 1)[-1]
@@ -219,7 +238,7 @@ def search(device, service, seconds=3):
 
 def describe(xml, location, kind=CONTENT_DIRECTORY):
     """(name, control address) from a device description. [kind] may end with its version, which is not compared."""
-    root = ET.fromstring(xml)
+    root = parse_xml(xml)
     for service in root.iter():
         if _tag(service) == "service" and text_of(service, "serviceType").startswith(kind.rstrip("0123456789")):
             return text_of(root, "friendlyName"), urljoin(text_of(root, "URLBase") or location, text_of(service, "controlURL"))
@@ -228,10 +247,10 @@ def describe(xml, location, kind=CONTENT_DIRECTORY):
 
 def parse_browse(soap):
     """(entries, returned, total) of a Browse reply, whose Result is a DIDL-Lite document as text."""
-    reply = ET.fromstring(soap)
+    reply = parse_xml(soap)
     out = []
     didl = text_of(reply, "Result")
-    for e in ET.fromstring(didl) if didl else ():
+    for e in parse_xml(didl) if didl else ():
         if _tag(e) == "container":
             out.append(Entry(text_of(e, "title") or e.get("id", ""), e.get("id", ""), folder=True))
         elif _tag(e) == "item":

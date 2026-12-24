@@ -78,6 +78,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Swipes from the edge of the screen (P48)**, for the notifications or Back, no longer change the brightness, the volume or the place in the video (both apps).
 - **Videos without sound (P49)**: locking the screen or leaving the app counted as the end of such a video, so the next one was offered or it
   started over. Now it pauses and goes on from the same place, and one that opens before its screen is ready plays. Also in the Linux app.
+- **Network lists with mistakes in them (P50)**, both apps: a bare "&" or a control character in one title no longer empties a DLNA or WebDAV folder, one
+  strange item no longer hides a Jellyfin library, "100% done.mp4" shows up in web folders, and a missing name is not shown as "null". A
+  list nobody can read says so instead of "Nothing to play here". A very long line no longer keeps the app busy for minutes.
 - **Faster start (P49)**: mpv no longer starts its own menu and console scripts, six threads fewer for the player and for every thumbnail.
 - **Linux app (P49)**: a phone that dies while the app saves no longer loses the settings and the history: a copy of the day before takes over.
 - **Library (P49)**: the list is there a quarter of a second earlier, and it fills while Android is still scanning a full card.

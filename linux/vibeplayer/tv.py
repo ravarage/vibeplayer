@@ -40,13 +40,13 @@ def clock(seconds):
 
 def seconds(text):
     """"1:02:03.5" as a number; None for NOT_IMPLEMENTED and the like."""
-    found = re.fullmatch(r"(\d+):(\d+):(\d+(?:\.\d+)?)", text.strip())
+    found = re.fullmatch(r"(\d{1,6}):(\d{1,2}):(\d{1,2}(?:\.\d+)?)", text.strip())
     return int(found[1]) * 3600 + int(found[2]) * 60 + float(found[3]) if found else None
 
 
 def byte_range(header, size):
     """(first, last) of a Range header; None for the whole file, False when it asks for bytes that do not exist."""
-    found = re.fullmatch(r"bytes=(\d*)-(\d*)", (header or "").replace(" ", ""))
+    found = re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})", (header or "").replace(" ", ""))
     if not found or found[0] == "bytes=-":
         return None
     if not found[1]:

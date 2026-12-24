@@ -1,4 +1,7 @@
 import errno
+import contextlib
+import random
+import socket
 import http.server
 import io
 import os
@@ -13,6 +16,7 @@ import unittest.mock
 import urllib.request
 import xml.etree.ElementTree as ET
 from urllib.error import HTTPError
+from xml.sax.saxutils import escape
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../tools"))
@@ -371,6 +375,85 @@ class SignIns(unittest.TestCase):
         found = net.browse({"type": "HTTP", "host": f"http://me:p%40ss@{host}/films/"}, None)
         self.assertEqual(seen, [("/films/", host, "Basic bWU6cEBzcw==")])
         self.assertEqual([e.play for e in found], [f"http://me:p%40ss@{host}/films/b.mkv"])
+
+
+DIDL = ('<DIDL-Lite xmlns:dc="d" xmlns:upnp="u"><container id="1"><dc:title>F</dc:title></container><item id="2"><dc:title>V</dc:title>'
+        '<upnp:class>object.item.videoItem</upnp:class><res size="12" protocolInfo="http-get:*:video/mp4:*">http://h/v.mp4</res></item></DIDL-Lite>')
+
+
+class Rubbish(unittest.TestCase):
+    """Servers send all kinds of things: a list with one bad entry still shows the others, and nothing takes for ever."""
+    BITS = ['"', "<", ">", "&", "\0", "[", "]", "://", "%", "%zz", "\ud800", "\u0663", "9" * 5000, "\n", "#", "@", ":", "/", "../", "?", "=", "&#0;"]
+
+    def damaged(self, text):
+        r, s = self.random, list(text)
+        for _ in range(r.randint(1, 6)):
+            i, kind = r.randrange(len(s) + 1), r.random()
+            if kind < 0.45:
+                s.insert(i, r.choice(self.BITS))
+            elif kind < 0.75:
+                del s[i:i + r.randint(1, 12)]
+            else:
+                s[i:] = s[i:] + s[:30] if kind < 0.9 else []
+        return "".join(s)
+
+    def test_damaged_text(self):
+        self.random = random.Random(5)
+        item = {"Type": "Episode", "Id": "x", "MediaType": "Video", "Name": "N", "IndexNumber": 2, "ParentIndexNumber": 1, "SeriesName": "S", "RunTimeTicks": 100,
+                "UserData": {"PlaybackPositionTicks": 5, "LastPlayedDate": "2026-01-01T00:00:00"}, "ImageTags": {"Primary": "t"}}
+        server = jellyfin.Session({"host": "http://h", "name": "x"}, "")
+        lists = {
+            self.dlna: DIDL, net.parse_m3u: '#EXTM3U\n#EXTINF:-1 tvg-name="A" group-title="G, x",Name, one\n#EXTVLCOPT:http-user-agent=X\nhttp://h/a.ts\nhttp://[::1]/x\n',
+            lambda t: net.parse_index(t, "http://h/f/"): '<a href="Ep%2001.mkv">x</a><A class=x href=\'It%27s &amp; b.mp4\'>y</a><a href="http://h/f/sub/">s</a>',
+            library.title_of: "http://me@h:80/a%20b.mkv?x=1", library.natural: "Ep 10", tv.seconds: "1:02:03.5", lambda t: tv.byte_range(t, 100): "bytes=5-10",
+            lambda t: downloads.file_name(net.Entry(t, "p", play="http://h/x")): "Ep 1.mkv"}
+        for parse, text in lists.items():
+            for _ in range(400):
+                broken = self.damaged(text)
+                with self.subTest(broken[:200]):
+                    parse(broken)
+        with contextlib.redirect_stdout(io.StringIO()):
+            for key in item:
+                for value in (None, 1, "x", [], {}, True):
+                    self.assertIn("Good", [e.name for e in server._entries({"Items": [{**item, key: value}, {"Id": "g", "MediaType": "Video", "Name": "Good"}]})])
+        self.assertEqual(server._entries({"Items": [{**item, "ParentIndexNumber": None}]})[0].label, "S01E02 N")
+
+    @staticmethod
+    def dlna(didl):
+        try:
+            return net.parse_browse(f"<E><Result>{escape(didl)}</Result></E>")[0]
+        except (ET.ParseError, ValueError):  # shown as a message
+            return None
+
+    def test_a_small_slip_hides_nothing(self):
+        self.assertEqual([e.name for e in self.dlna(DIDL.replace(">V<", ">Tom & Jerry\x01<"))], ["F", "Tom & Jerry"])
+        self.assertEqual([e.name for e in net.parse_index('<a href="100% done.mp4"><a href="b.mkv">', "http://h/")], ["100% done.mp4", "b.mkv"])
+
+    def test_long_lines_take_no_time(self):
+        start = time.monotonic()
+        net.parse_m3u("#EXTINF" + "a" * 200000)
+        net.parse_index("<a " * 70000, "http://h/")
+        self.assertLess(time.monotonic() - start, 2)
+
+    def test_broken_answers(self):
+        with socket.create_server(("127.0.0.1", 0)) as s:
+            answers = [b"rubbish\r\n\r\n", b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\n",
+                       b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=nobody-knows\r\nContent-Length: 2\r\n\r\nhi"]
+
+            def serve():
+                for answer in answers:
+                    c, _ = s.accept()
+                    with c:
+                        c.recv(4096)
+                        c.sendall(answer)
+            thread = threading.Thread(target=serve)
+            thread.start()
+            address = f"http://127.0.0.1:{s.getsockname()[1]}/"
+            for _ in answers[:2]:
+                with self.assertRaises(OSError):
+                    net.fetch(address)
+            self.assertEqual(net.fetch(address), "hi")
+            thread.join()
 
 
 class ThumbDetail(unittest.TestCase):

@@ -32,7 +32,10 @@ class Video:
 
 def title_of(path):
     if "://" in path:
-        parts = urlsplit(path)
+        try:
+            parts = urlsplit(path)
+        except ValueError:
+            return path
         if parts.path.endswith("/stream") and (named := parse_qs(parts.query).get("name")):
             return named[0]      # Jellyfin
         return unquote(os.path.basename(parts.path.rstrip("/"))) or parts.netloc or path
@@ -41,7 +44,7 @@ def title_of(path):
 
 def natural(name):
     """Ep 2 before Ep 10."""
-    return [(0, int(p), "") if p.isdecimal() else (1, 0, p) for p in re.split(r"(\d+)", name.casefold()) if p]
+    return [(0, int(p[:4000]), "") if p.isdecimal() else (1, 0, p) for p in re.split(r"(\d+)", name.casefold()) if p]
 
 
 def _videos_in(folder):

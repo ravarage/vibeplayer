@@ -31,7 +31,7 @@ def can_save(entry):
 
 def _shortened(name):
     """File names end at 255 bytes, and a Japanese letter takes three. Leaves room for what is added to it."""
-    return name.encode()[:200].decode(errors="ignore")
+    return name.encode(errors="ignore")[:200].decode(errors="ignore")
 
 
 def file_name(entry):

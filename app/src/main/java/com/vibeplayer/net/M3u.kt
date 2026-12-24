@@ -7,7 +7,7 @@ package com.vibeplayer.net
  * [isHlsMedia] tells them apart so it is played as one stream instead.
  */
 object M3u {
-    private val ATTR = Regex("""([A-Za-z0-9_-]+)="([^"]*)"""")
+    private val ATTR = Regex("""(?<![A-Za-z0-9_-])([A-Za-z0-9_-]{1,64})="([^"]*)"""") // looks at each word once, however long it is
 
     fun isHlsMedia(text: String): Boolean =
         text.lineSequence().any { it.startsWith("#EXT-X-TARGETDURATION") || it.startsWith("#EXT-X-STREAM-INF") || it.startsWith("#EXT-X-MEDIA-SEQUENCE") }

@@ -1,5 +1,7 @@
 package com.vibeplayer.net
 
+import java.io.IOException
+
 /**
  * P13: UPnP / DLNA media servers (Jellyfin, Plex, Emby, MiniDLNA, Windows media sharing, Kodi, routers).
  * Discovery is an SSDP M-SEARCH; browsing is the ContentDirectory Browse action, whose reply holds a DIDL-Lite
@@ -50,7 +52,7 @@ object Dlna {
 
     /** One Browse reply: the SOAP envelope with the DIDL-Lite result as escaped text. */
     fun parseBrowse(soap: String): Page {
-        val env = Xml.parse(soap) ?: return Page(emptyList(), 0, 0)
+        val env = Xml.parse(soap) ?: throw IOException("The media server sent something unreadable")
         val result = Xml.all(env, "Result").firstOrNull()?.textContent ?: return Page(emptyList(), 0, 0)
         val returned = Xml.all(env, "NumberReturned").firstOrNull()?.textContent?.trim()?.toIntOrNull() ?: 0
         val total = Xml.all(env, "TotalMatches").firstOrNull()?.textContent?.trim()?.toIntOrNull() ?: 0
@@ -58,7 +60,8 @@ object Dlna {
     }
 
     fun parseDidl(didl: String): List<RemoteEntry> {
-        val root = Xml.parse(didl) ?: return emptyList()
+        if (didl.isBlank()) return emptyList()
+        val root = Xml.parse(didl) ?: throw IOException("The media server sent something unreadable")
         val out = ArrayList<RemoteEntry>()
         for (c in Xml.children(root, "container")) {
             val id = c.getAttribute("id")
