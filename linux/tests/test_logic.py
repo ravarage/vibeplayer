@@ -186,6 +186,19 @@ class Files(unittest.TestCase):
         self.assertEqual(Store(path).files, {})
         self.assertTrue(os.path.exists(path + ".bad"))
 
+    def test_a_full_disk_keeps_the_last_state_and_leaves_nothing_behind(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "state.json")
+            store = Store(path)
+            store.save()
+            before = read(path)
+            store["skip_seconds"] = 30
+            with unittest.mock.patch("json.dump", side_effect=OSError(errno.ENOSPC, "No space left on device")):
+                store.save()
+            self.assertEqual((["state.json"], before, 30), (os.listdir(folder), read(path), store["skip_seconds"]))
+            store.save()
+            self.assertEqual(30, Store(path)["skip_seconds"])
+
     def test_a_broken_backup_changes_nothing(self):
         s = Store(os.path.join(self.tmp.name, "state.json"))
         s.set_position("/v.mkv", 600, 1400)

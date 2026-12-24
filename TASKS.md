@@ -1107,3 +1107,11 @@ player it stands paused. With the player open, open another video from a file ma
 **P44-09 Focus lost during a call** — *Accept*: a call pauses the video, start music in another app after it, press Play in Vibe Player: the music stops.
 
 **P44-10 Live streams on the lock screen** — *Accept*: a live channel with Background audio on: the lock screen and the notification show Pause, and it works; no seek bar. Home while it plays starts the mini player.
+
+**P45-01 A paused picture fits** — *Accept*: pause, turn the phone both ways, open and close the mini player: the whole picture each time, within a moment.
+
+**P45-02 Restore keeps what is there** — *Accept*: back up, change something, restore: the old state is back after the restart.
+
+**P45-03 Network folders after a break** — *Accept*: open an SFTP, SMB or FTP folder, leave the phone for 20 minutes, open a folder in it: no error.
+
+**P45-04 Wi-Fi away while an SFTP video plays** — *Accept*: Wi-Fi off for a minute, on again, seek: it plays on.

@@ -159,6 +159,7 @@ object Http {
             while (true) {
                 val size = line().substringBefore(';').trim().toIntOrNull(16) ?: break
                 if (size == 0) break
+                if (size < 0 || size > MAX_TEXT_BYTES) throw IOException("reply too large")
                 val chunk = ByteArray(size)
                 var read = 0
                 while (read < size) {

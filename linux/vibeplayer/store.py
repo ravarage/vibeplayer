@@ -81,12 +81,18 @@ class Store:
             (codecs.add if choice == way else codecs.discard)(codec)
 
     def save(self):
-        folder = os.path.dirname(self.path)
-        os.makedirs(folder, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=folder)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(self.dump(), f, ensure_ascii=False)
-        os.replace(tmp, self.path)
+        """A full disk must not stop the player: the app goes on with what it has in memory, and tries again at the next change."""
+        folder, tmp = os.path.dirname(self.path), None
+        try:
+            os.makedirs(folder, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=folder)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(self.dump(), f, ensure_ascii=False)
+            os.replace(tmp, self.path)
+        except OSError as e:
+            print(f"store: not saved: {e}")
+            if tmp:
+                os.unlink(tmp)
 
     def restore(self, data):
         """Takes over a backup; ValueError when it is something else."""

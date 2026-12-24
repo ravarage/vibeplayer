@@ -72,6 +72,7 @@ import com.vibeplayer.playback.DeviceProfiler
 import com.vibeplayer.playback.SocNames
 import androidx.compose.runtime.produceState
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
@@ -650,7 +651,13 @@ private fun LibraryPage(hiddenFolders: List<HiddenFolder>, onUnhideFolder: (Hidd
             confirmButton = {
                 TextButton(onClick = {
                     candidate = null
-                    scope.launch(Dispatchers.IO) { Backup.restoreAndRestart(context, checked) }
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            Backup.restoreAndRestart(context, checked)
+                        } catch (e: IOException) { // a full disk
+                            message = "Cannot restore: ${e.message}"
+                        }
+                    }
                 }) { Text("Restore") }
             },
             dismissButton = { TextButton(onClick = { candidate = null }) { Text("Cancel") } }

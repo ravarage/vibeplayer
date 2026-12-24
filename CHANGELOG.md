@@ -74,6 +74,13 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **A paused video fits after turning the phone (P45)**: the still picture could stay enlarged and cut off until you pressed Play, also when
+  the paused video went into the mini player.
+- **SFTP and FTP videos go on when the Wi-Fi is back (P45)**: after a longer break a seek did nothing until the video was opened again.
+- **Network folders after a film (P45)**: SFTP, SMB and FTP servers close a connection that is idle for some minutes; the next folder showed an
+  error until you pressed Retry. The app connects again by itself.
+- **Restore from a backup (P45)**: with a full disk the history was gone and the app closed. Now everything stays as it was, and the app says why.
+  On Linux a full disk no longer leaves a file behind for every change.
 - **The right video opens (P44)**: opening a video while another one played in the background could open that other one again.
 - **The player goes on with the episode you are at (P44)** when Android makes its screen anew, instead of opening the first one again;
   and changing the text size, the display size or the language, or unfolding a phone, no longer interrupts the video.

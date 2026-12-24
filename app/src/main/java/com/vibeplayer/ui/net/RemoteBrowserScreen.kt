@@ -68,7 +68,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Unit) {
     val context = LocalContext.current
-    val session = remember(source) { RemoteSession(repo, source) }
+    val session = remember(source) { RemoteSession { repo.connect(source) } }
     // (path, title). Saved: Android may make the screen anew while a video plays, and that should not lead back to the top.
     val stack = rememberSaveable(source.id, saver = FolderStackSaver) { mutableStateListOf() }
     var entries by remember { mutableStateOf<List<RemoteEntry>?>(null) }

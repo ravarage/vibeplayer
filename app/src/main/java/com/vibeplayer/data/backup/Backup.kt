@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import com.vibeplayer.data.db.AppDatabase
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.text.SimpleDateFormat
@@ -100,15 +101,25 @@ object Backup {
         return Checked(dir, found) to null
     }
 
+    /** Copies everything next to its place first: with a full disk this throws, and what was there is still there. */
+    internal fun replace(files: Map<File, File>, beforeSwap: () -> Unit) {
+        val copies = files.map { (from, to) -> File(to.path + ".new") to (from to to) }
+        try {
+            for ((copy, pair) in copies) pair.first.copyTo(copy, overwrite = true)
+            beforeSwap()
+            for ((copy, pair) in copies) if (!copy.renameTo(pair.second)) throw IOException("cannot replace ${pair.second.name}")
+        } finally {
+            copies.forEach { it.first.delete() }
+        }
+    }
+
     /** Replaces the database and settings with an unpacked backup, then restarts the app. */
     fun restoreAndRestart(context: Context, checked: Checked) {
-        AppDatabase.closeForRestore()
         val dbFile = context.getDatabasePath(DB_NAME)
-        listOf("", "-wal", "-shm", "-journal").forEach { File(dbFile.path + it).delete() }
-        File(checked.dir, DB_ENTRY).copyTo(dbFile, overwrite = true)
-        for (name in DATASTORE_FILES) {
-            val src = File(checked.dir, name)
-            if (src.isFile) src.copyTo(File(context.filesDir, "datastore/$name"), overwrite = true)
+        val targets = mapOf(DB_ENTRY to dbFile) + DATASTORE_FILES.map { it to File(context.filesDir, "datastore/$it") }
+        replace(targets.mapKeys { File(checked.dir, it.key) }.filterKeys { it.isFile }) {
+            AppDatabase.closeForRestore()
+            listOf("-wal", "-shm", "-journal").forEach { File(dbFile.path + it).delete() }
         }
         checked.dir.deleteRecursively()
         Log.i("VP", "Backup restored (${checked.files.sorted().joinToString()}); restarting")
