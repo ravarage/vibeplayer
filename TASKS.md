@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P69-01 The moment after a change of video** — *Accept*: next, next, back within a second or two, then Home: every video resumes where it was (or at its start), its own tracks and
+chapters show, subtitle files beside it load once.
+
 **P68-01 Sliders and Resume** — *Accept*: Linux app: scrolling the subtitle settings with the finger on a slider changes nothing, a tap and a drag on it do. Android: the
 "Resume video" tile, with the phone turned while it opens, plays the last video.
 

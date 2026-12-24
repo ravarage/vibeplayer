@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.update
 internal class ChapterControl(
     private val state: MutableStateFlow<PlayerState>,
     private val onMpv: ((Mpv) -> Unit) -> Unit,
-    /** The command thread was given up while mpv answered: what it read is of no use. */
+    /** What mpv answered is about the file before, or came after the engine gave up on the command thread. */
     private val isStale: () -> Boolean,
     private val onSeek: () -> Unit,
     private val say: (String) -> Unit

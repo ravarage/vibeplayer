@@ -8,7 +8,7 @@ internal class TrackControl(
     private val onMpv: ((Mpv) -> Unit) -> Unit,
     private val state: MutableStateFlow<PlayerState>,
     private val fileLoaded: () -> Boolean,
-    /** The engine gave up on the thread this runs on: its results are of no use any more. */
+    /** What mpv answered is about the file before, or came after the engine gave up on the thread this runs on. */
     private val abandoned: () -> Boolean
 ) {
     private class Selection(val file: FileTrackChoice?, val folder: FolderTrackChoice?, val preferences: LanguagePreferences)

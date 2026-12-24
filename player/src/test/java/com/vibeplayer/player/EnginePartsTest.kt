@@ -151,6 +151,18 @@ class EnginePartsTest {
     }
 
     @Test
+    fun `tracks of the video before are not taken for those of the next one`() {
+        mpv.properties += mapOf("track-list/count" to 1L, "track-list/0/id" to 1L, "track-list/0/type" to "audio", "aid" to "1")
+        var loaded = false
+        val tracks = TrackControl({ it(mpv) }, state, { loaded }, { !loaded })
+        tracks.update()
+        assertTrue(state.value.tracks.isEmpty())
+        loaded = true
+        tracks.update(select = true)
+        assertEquals(listOf(1) to 1, state.value.tracks.map { it.id } to state.value.selectedAudioTrackId)
+    }
+
+    @Test
     fun `a new engine starts as loud and filtered as the one before, also while another app speaks`() {
         val sound = SoundControl { it(mpv) }
         sound.setBoost(150.0)
