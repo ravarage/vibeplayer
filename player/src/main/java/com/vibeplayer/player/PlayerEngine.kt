@@ -682,6 +682,7 @@ class PlayerEngine(
                     _firstFrameReady.value = true
                     // An error of the video before may have arrived after this one was asked for.
                     _state.update { if (it.opening || it.error != null) it.copy(opening = false, error = null) else it }
+                    publishVideoSize()
                     scheduleFallbackCheck()
                     checkDirect(playing = true)
                 }
@@ -1700,6 +1701,9 @@ class PlayerEngine(
     @Volatile private var videoRotate = 0
 
     private fun publishVideoSize() {
+        // Without a file mpv reports its empty window, 960x540: the player turned to landscape for it before an
+        // upright clip was there. A video of just that size changes nothing, so the first frame publishes too.
+        if (!fileLoaded) return
         val (w, h) = VideoRotation.displaySize(rawVideoWidth, rawVideoHeight, videoRotate)
         _state.update { if (it.videoWidth == w && it.videoHeight == h) it else it.copy(videoWidth = w, videoHeight = h) }
         if (FormatProfileTable.isAboveCopyBackLimit(ClipInfo(VideoFormat.OTHER, width = w, height = h))) leaveCopyBackForLargeVideo()
