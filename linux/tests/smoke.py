@@ -183,14 +183,17 @@ if half != "player":
     remote._actions(remote.entries[1])
     shot("remote_actions")
     win.layers.close_top()
-    win.downloads.add(remote.entries[1])
+    assert [s.name for s in remote._subtitles_of(remote.entries[1])] == ["Ep 2.en.srt"]
+    win.downloads.add(remote.entries[1], remote._subtitles_of(remote.entries[1]))
     copy = home + "/Videos/Vibe Player/Ep 2.mkv"
     wait("a network video is saved to the phone", lambda: not win.downloads.busy and os.path.getsize(copy) == os.path.getsize(videos + "/Ep 2.mkv"))
     win.nav.pop()
     pause_for(0.5)
     win.nav.get_visible_page().show_downloads()
     shot("network_saved")
+    assert os.path.getsize(copy[:-4] + ".en.srt") == os.path.getsize(home + "/ep.srt")
     os.remove(copy)
+    os.remove(copy[:-4] + ".en.srt")
     win.nav.push(remote)
     remote._enter(remote.entries[1])
     wait("a network video plays", lambda: player.path and player.path.startswith("http") and player.position > 0.5)

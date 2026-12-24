@@ -13,6 +13,7 @@ from .library import SUBTITLE, VIDEO
 FOLDER = "Vibe Player"
 WAITING, RUNNING, DONE, FAILED = "waiting", "running", "done", "failed"
 RETRY_S = (2, 5, 15, 30, 60)
+SUBTITLE_LIMIT = 16 << 20
 RESERVE = 300 << 20
 _STREAMS = {".m3u8", ".m3u", ".mpd"}
 
@@ -43,6 +44,11 @@ def file_name(entry):
     return _shortened(name) + (end if end in VIDEO else ".mp4")
 
 
+def subtitle_name(saved, video, subtitle):
+    """What [subtitle] is called next to [saved]: what it has more than [video]'s name (".en.srt") stays."""
+    return splitext(saved)[0] + re.sub(r'[\\/:*?"<>|\x00-\x1f\x7f]', "_", subtitle[len(splitext(video)[0]):])
+
+
 def free_name(folder, name):
     stem, end = splitext(name)
     n, path = 0, os.path.join(folder, name)
@@ -52,7 +58,7 @@ def free_name(folder, name):
     return path
 
 
-def open_web(entry, offset):
+def open_web(entry, offset, text=False):
     """(stream, size of the whole file)"""
     headers = {"User-Agent": entry.agent or "VibePlayer", "Range": f"bytes={offset}-", "Accept-Encoding": "identity"}
     headers.update(jellyfin.headers_for(entry.play))
@@ -62,7 +68,7 @@ def open_web(entry, offset):
     kind = reply.headers.get_content_type()
     given = reply.headers.get("Content-Range") or ""
     error = None
-    if reply.headers.get("Content-Type") and (kind.startswith("text/") or "mpegurl" in kind or "dash+xml" in kind):
+    if reply.headers.get("Content-Type") and (kind.startswith("text/") and not (text and kind != "text/html") or "mpegurl" in kind or "dash+xml" in kind):
         error = "this is a stream or a web page, not a file"
     elif offset and not given.startswith(f"bytes {offset}-"):
         error = "the server cannot continue a broken download"
@@ -93,7 +99,8 @@ def open_mounted(entry, offset):
 
 
 class Item:
-    def __init__(self, entry):
+    def __init__(self, entry, subtitles=()):
+        self.subtitles = subtitles
         self.entry, self.state, self.done, self.size, self.error, self.gone = entry, WAITING, 0, max(entry.size, 0), "", False
 
     @property
@@ -114,13 +121,13 @@ class Downloads:
     def busy(self):
         return any(i.state in (WAITING, RUNNING) for i in self.items)
 
-    def add(self, entry):
-        """False when it is already waiting or running."""
+    def add(self, entry, subtitles=()):
+        """[subtitles] are its files on the server, saved next to it. False when it is already waiting or running."""
         with self._lock:
             same = [i for i in self.items if (i.entry.path, i.entry.play) == (entry.path, entry.play)]
             if any(i.state in (WAITING, RUNNING) for i in same):
                 return False
-            self.items = [i for i in self.items if i not in same] + [Item(entry)]
+            self.items = [i for i in self.items if i not in same] + [Item(entry, subtitles)]
         self._start()
         return True
 
@@ -198,13 +205,37 @@ class Downloads:
                         shown = time.monotonic()
                         self.changed()
             if not item.gone:
-                os.rename(part, free_name(self.folder, name))
+                saved = free_name(self.folder, name)
+                os.rename(part, saved)
+                self._save_subtitles(item, saved)
             return not item.gone
         finally:
             if stream is not None:
                 self._close(stream)
             if os.path.exists(part):
                 os.remove(part)
+
+    def _save_subtitles(self, item, video):
+        """A video without its subtitles is still worth having: a failure is only said."""
+        for s in item.subtitles:
+            target = subtitle_name(video, item.entry.name, s.name)
+            try:
+                if os.path.exists(target):
+                    continue
+                stream, size = open_web(s, 0, text=True) if _is_web(s.play) else open_mounted(s, 0)
+                data = bytearray()
+                try:
+                    while len(data) < min(size, SUBTITLE_LIMIT) and (more := stream.read(256 << 10)):
+                        data += more
+                finally:
+                    self._close(stream)
+                if len(data) != size:
+                    raise ValueError("it is too large or ended early")
+                with open(target, "wb") as out:
+                    out.write(data)
+            except Exception as e:
+                print("download: a subtitle file:", e)
+                item.error = "without all subtitles"
 
     @staticmethod
     def _close(stream):

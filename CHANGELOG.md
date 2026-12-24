@@ -39,7 +39,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Jellyfin** as a saved source: libraries with posters, Continue watching and Next up, and the watched state both ways (what you watch
   here shows on the server, and a video started elsewhere goes on where it stopped). Long-press to mark watched or not watched.
 - **Pictures in network folders**: the picture button at the top loads a frame of each video, on Wi-Fi only.
-- **Save network videos to the phone**: long-press a video in a network folder > Save to this phone. It goes on with the app closed,
+- **Save network videos to the phone**: long-press a video in a network folder > Save to this phone. Its subtitle files come along (P51; on Android they are all called .srt). It goes on with the app closed,
   continues after a dropped connection, and lands in Movies/Vibe Player. Progress and cancel are in the notification and on the
   Network screen.
 - **Headset buttons skip** (Settings > Controls): next and previous on earbuds jump in the video instead of changing it. The skip
@@ -74,6 +74,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Linux app (P51)**: subtitle files show up and load on SFTP, SMB, FTP and WebDAV folders too.
 - **Back while a server is still opening a video (P48)**: the connection stayed open until the app was closed.
 - **Swipes from the edge of the screen (P48)**, for the notifications or Back, no longer change the brightness, the volume or the place in the video (both apps).
 - **Videos without sound (P49)**: locking the screen or leaving the app counted as the end of such a video, so the next one was offered or it

@@ -103,6 +103,15 @@ class DownloadsTest {
     }
 
     @Test
+    fun `subtitles are called like the saved video`() {
+        assertEquals("Film (1).en.srt", Downloads.subtitleName("Film (1).mkv", "film.mkv", "Film.en.srt"))
+        assertEquals("a_b.ass", Downloads.subtitleName("a_b.mp4", "a?b.mkv", "a?b.ass"))
+        val d = Downloads()
+        d.add(1, entry("a.mkv"), listOf(entry("a.srt")))
+        assertEquals(listOf("a.srt"), d.next()!!.subtitles.map { it.name })
+    }
+
+    @Test
     fun `the list`() {
         val d = Downloads()
         assertTrue(d.add(1, entry("a.mkv")))

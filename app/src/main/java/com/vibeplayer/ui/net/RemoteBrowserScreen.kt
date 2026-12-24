@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vibeplayer.R
 import com.vibeplayer.data.db.AppDatabase
+import com.vibeplayer.data.subs.SubtitleMatcher
 import com.vibeplayer.net.Downloads
 import com.vibeplayer.net.MediaNames
 import com.vibeplayer.net.NetRepository
@@ -79,7 +80,10 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
     var nav by remember { mutableIntStateOf(0) }
     var filter by remember { mutableStateOf("") }
     var actionsFor by remember { mutableStateOf<RemoteEntry?>(null) }
-    val save = rememberSaveToPhone(source.id)
+    val save = rememberSaveToPhone(source.id) { video ->
+        val files = entries.orEmpty().filter { !it.isDir }
+        SubtitleMatcher.select(video.name, files.map { it.name }).mapNotNull { name -> files.firstOrNull { it.name == name } }
+    }
     val scope = rememberCoroutineScope()
     val pictures = rememberNetPictures()
     // P24: frames read out of the videos, only when asked for: each one downloads a piece of its file.

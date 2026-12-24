@@ -79,7 +79,7 @@ class NetworkPage(Page):
 
     def _download_row(self, item):
         d, running, failed = self.window.downloads, item.state == downloads.RUNNING, item.state == downloads.FAILED
-        text = {downloads.WAITING: "Waiting", downloads.DONE: "Saved in Videos/Vibe Player", downloads.FAILED: f"{item.error}. Tap to try again",
+        text = {downloads.WAITING: "Waiting", downloads.DONE: "Saved in Videos/Vibe Player" + (f", {item.error}" if item.error else ""), downloads.FAILED: f"{item.error}. Tap to try again",
                 downloads.RUNNING: f"{int(item.fraction * 100)} % of {library.file_size(item.size)}" if item.size else "Connecting"}[item.state]
         texts = box(V, label(item.entry.name, "body-l", lines=2), Gtk.ProgressBar(fraction=item.fraction) if running else None,
                     label(text, "body-s", "error" if failed else "muted", wrap=failed), spacing=4, hexpand=True, valign=CENTER)
@@ -301,7 +301,7 @@ class RemotePage(Page):
         for info in folder.enumerate_children("standard::name,standard::display-name,standard::type,standard::size,standard::is-hidden", Gio.FileQueryInfoFlags.NONE, None):
             name, child = info.get_display_name(), folder.get_child(info.get_name())
             directory = info.get_file_type() in (Gio.FileType.DIRECTORY, Gio.FileType.SHORTCUT, Gio.FileType.MOUNTABLE)
-            if name.startswith(".") or not directory and os.path.splitext(name)[1].lower() not in library.VIDEO:
+            if name.startswith(".") or not directory and os.path.splitext(name)[1].lower() not in library.VIDEO | library.SUBTITLE:
                 continue
             # The FUSE path plays with everything mpv can do; FTP also works as an address.
             out.append(Entry(name, child.get_uri(), directory, "" if directory else child.get_path() or (child.get_uri() if child.get_uri_scheme() == "ftp" else ""), info.get_attribute_uint64("standard::size")))
@@ -349,9 +349,13 @@ class RemotePage(Page):
             picture.show_entry(e, "movie" if e.poster else symbol, e.picture or (e.play if frame else ""))
         return source_row(symbol, e.label or e.name, details, (lambda: self._enter(e)) if e.folder or playable else None, hold, picture)
 
+    def _subtitles_of(self, video):
+        beside = library.subtitles_beside([(e.name, i) for i, e in enumerate(self.entries) if not e.folder and e.play])
+        return [self.entries[i] for i in beside.get(self.entries.index(video), ())]
+
     def _actions(self, e):
         def save():
-            self.window.toast("Saving to Videos/Vibe Player" if self.window.downloads.add(e) else "Already being saved")
+            self.window.toast("Saving to Videos/Vibe Player" if self.window.downloads.add(e, self._subtitles_of(e)) else "Already being saved")
 
         done = watched_of(e, self.window.store)[1]
 
@@ -376,5 +380,5 @@ class RemotePage(Page):
             w.nav.push(RemotePage(w, {"type": "M3U", "name": e.name, "host": e.play}))
         else:
             files = [x for x in self.entries if x.play and not x.folder]
-            w.player.beside.update({passwords.without(a): s for a, s in library.subtitles_beside([(x.name, x.play) for x in files]).items()})
+            w.player.beside.update({passwords.without(a): s for a, s in library.subtitles_beside([(x.name, x.play) for x in files]).items() if "://" in a})  # mpv looks beside a mounted file itself
             w.play(e.play, title=e.name, entry=e, playlist=[x.play for x in files if os.path.splitext(x.name)[1].lower() not in library.SUBTITLE])

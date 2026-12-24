@@ -20,6 +20,8 @@ class Downloads {
         val id: Long,
         val sourceId: Long,
         val entry: RemoteEntry,
+        /** Its files on the server, saved next to it. */
+        val subtitles: List<RemoteEntry> = emptyList(),
         val state: State = State.WAITING,
         val done: Long = 0L,
         val size: Long = entry.size,
@@ -34,10 +36,10 @@ class Downloads {
 
     /** False when it is already waiting or running. */
     @Synchronized
-    fun add(sourceId: Long, entry: RemoteEntry): Boolean {
+    fun add(sourceId: Long, entry: RemoteEntry, subtitles: List<RemoteEntry> = emptyList()): Boolean {
         fun same(i: Item) = i.sourceId == sourceId && i.entry.path == entry.path && i.entry.playUrl == entry.playUrl
         if (_items.value.any { same(it) && (it.state == State.WAITING || it.state == State.RUNNING) }) return false
-        val item = Item(++lastId, sourceId, entry)
+        val item = Item(++lastId, sourceId, entry, subtitles)
         _items.update { list -> list.filterNot(::same) + item }
         return true
     }
@@ -64,6 +66,7 @@ class Downloads {
         val shared = Downloads()
 
         private val RETRY_MS = longArrayOf(2_000, 5_000, 15_000, 30_000, 60_000)
+        private val FORBIDDEN = Regex("""[\\/:*?"<>|\p{Cntrl}]""")
         private const val NAME_BYTES = 200
         private val STREAMS = setOf("m3u8", "m3u", "mpd")
 
@@ -81,11 +84,15 @@ class Downloads {
 
         /** A usable file name with a video extension: from the name, else the address, else [fallback]. */
         fun fileName(e: RemoteEntry, fallback: String?): String {
-            val name = e.name.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").trim().trimStart('.').ifEmpty { "Video" }
+            val name = e.name.replace(FORBIDDEN, "_").trim().trimStart('.').ifEmpty { "Video" }
             if (MediaNames.isVideo(name)) return shortened(name.substringBeforeLast('.')) + "." + name.substringAfterLast('.')
             val end = extension(e.playUrl.orEmpty()).takeIf { MediaNames.isVideo("x.$it") } ?: fallback ?: "mp4"
             return shortened(name) + "." + end
         }
+
+        /** What [subtitle] is called next to [saved]: what it has more than [video]'s name (".en.srt") stays. */
+        fun subtitleName(saved: String, video: String, subtitle: String): String =
+            saved.substringBeforeLast('.') + subtitle.drop(video.substringBeforeLast('.').length).replace(FORBIDDEN, "_")
 
         /**
          * Copies the whole file. A dropped connection is tried again where it stopped, after longer and longer waits;

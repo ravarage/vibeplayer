@@ -15,10 +15,11 @@ import java.io.IOException
 import java.io.OutputStream
 
 /** A new video in Movies/Vibe Player: write to [out], then [commit] or [discard]. Until then no app shows it. */
-class VideoTarget private constructor(val out: OutputStream, private val onCommit: () -> Unit, private val onDiscard: () -> Unit) {
-    fun commit() {
+class VideoTarget private constructor(val out: OutputStream, private val onCommit: () -> String, private val onDiscard: () -> Unit) {
+    /** The name it got: "Movie (1).mkv" when there was a "Movie.mkv". */
+    fun commit(): String {
         out.close()
-        onCommit()
+        return onCommit()
     }
 
     fun discard() {
@@ -61,14 +62,38 @@ class VideoTarget private constructor(val out: OutputStream, private val onCommi
             }
             return VideoTarget(
                 out,
-                onCommit = { resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null) },
+                onCommit = {
+                    resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+                    resolver.query(uri, arrayOf(MediaStore.Video.Media.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: name
+                },
                 onDiscard = { resolver.delete(uri, null, null) }
             )
         }
 
+        @Suppress("DEPRECATION")
+        private fun folder() = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), FOLDER)
+
+        /**
+         * A subtitle file next to a saved video, as a plain file: a player that is given the video by its path finds it.
+         * Android has only .srt in Movies and refuses .ass, .ssa and .vtt (Android 10 refuses all); those are called .srt then:
+         * players look at what is in the file.
+         */
+        @Throws(IOException::class)
+        fun saveSubtitle(name: String, bytes: ByteArray) = placeSubtitle(folder(), name) { it.writeBytes(bytes) }
+
+        internal fun placeSubtitle(dir: File, name: String, write: (File) -> Unit) {
+            val own = File(dir, name)
+            if (own.exists()) return
+            try {
+                write(own)
+            } catch (e: IOException) {
+                val other = listOf("${name.substringBeforeLast('.')}.srt", "$name.srt").map { File(dir, it) }.firstOrNull { !it.exists() } ?: throw e
+                write(other)
+            }
+        }
+
         private fun asFile(context: Context, name: String): VideoTarget {
-            @Suppress("DEPRECATION")
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), FOLDER)
+            val dir = folder()
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException("cannot create $dir")
             val part = File(dir, ".$name.part")
             return VideoTarget(
@@ -77,6 +102,7 @@ class VideoTarget private constructor(val out: OutputStream, private val onCommi
                     val target = freeName(dir, name)
                     if (!part.renameTo(target)) throw IOException("cannot rename to $target")
                     MediaScannerConnection.scanFile(context, arrayOf(target.path), null, null)
+                    target.name
                 },
                 onDiscard = { part.delete() }
             )
