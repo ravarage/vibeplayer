@@ -811,7 +811,7 @@ class PlayerActivity : ComponentActivity() {
                             )
 
                             if (!isInPip) {
-                                PlayerNotice(waiting = playerState.opening || playerState.buffering, error = playerState.error)
+                                PlayerNotice(waiting = playerState.opening || playerState.buffering, error = playerState.error?.let { playErrorText(it, activePath) })
                             }
                             if (!isLocked && !isInPip) {
                                 ResumeChip(

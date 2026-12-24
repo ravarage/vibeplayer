@@ -1,17 +1,10 @@
 package com.vibeplayer.playback
 
 import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Binder
@@ -20,11 +13,7 @@ import android.os.IBinder
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.util.Log
-import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.session.MediaStyleNotificationHelper
-import com.vibeplayer.R
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.db.FolderSettings
@@ -97,11 +86,6 @@ class PlaybackService : Service() {
         private const val DEFERRED_WORK_TIMEOUT_MS = 3000L
         /** How long auto-loaded subtitles wait for their file to load. */
         private const val AUTO_SUB_WAIT_MS = 15_000L
-        const val CHANNEL_ID = "vibeplayer_playback"
-        /** Benchmark runs: silent channel for the notification Android requires after startForegroundService. */
-        const val BENCHMARK_CHANNEL_ID = "vibeplayer_benchmark"
-        const val NOTIFICATION_ID = 1001
-
         const val ACTION_PLAY_PAUSE = "com.vibeplayer.playback.ACTION_PLAY_PAUSE"
         const val ACTION_REWIND = "com.vibeplayer.playback.ACTION_REWIND"
         const val ACTION_FORWARD = "com.vibeplayer.playback.ACTION_FORWARD"
@@ -143,138 +127,24 @@ class PlaybackService : Service() {
     private var playerAdapter: VibePlayerAdapter? = null
     private var mediaSession: androidx.media3.session.MediaSession? = null
 
-    private lateinit var audioManager: AudioManager
     private lateinit var audioEffectSession: AudioEffectSession
-    private var audioFocusRequest: AudioFocusRequest? = null
-    private var resumeOnFocusGain = false
-    private var hasAudioFocus = false
-    private var isDucked = false
-    private var isNoisyReceiverRegistered = false
+    private val notification by lazy { PlaybackNotification(this) }
+    private val audioFocus by lazy {
+        AudioFocus(this, object : FocusedPlayer {
+            override val isPlaying get() = !playerEngine.state.value.paused
+            override fun pause() = playerEngine.pause()
+            override fun resume() {
+                ensureForegroundForResume("focus gain")
+                playerEngine.play()
+            }
+            override fun duck(on: Boolean) = playerEngine.setDuck(on)
+        })
+    }
     private val thermalManager by lazy { ThermalManager(this, playerEngine) }
     private val subtitleFiles by lazy { SubtitleFiles(this) }
 
-    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
-
-        Log.i("VP", "onAudioFocusChange: focusChange=$focusChange")
-        val isPlaying = !playerEngine.state.value.paused
-        when (AudioFocusPolicy.handleFocusChange(focusChange, isPlaying, resumeOnFocusGain, isDucked)) {
-            FocusAction.PAUSE_PERMANENT -> {
-                if (isDucked) {
-                    isDucked = false
-                    playerEngine.setDuck(false)
-                }
-                resumeOnFocusGain = false
-                playerEngine.pause()
-            }
-            FocusAction.PAUSE_TRANSIENT -> {
-                if (isDucked) {
-                    isDucked = false
-                    playerEngine.setDuck(false)
-                }
-                resumeOnFocusGain = true
-                playerEngine.pause()
-            }
-            FocusAction.DUCK -> {
-                isDucked = true
-                playerEngine.setDuck(true)
-            }
-            FocusAction.RESUME -> {
-                resumeOnFocusGain = false
-                ensureForegroundForResume("focus gain")
-                playerEngine.play()
-            }
-            FocusAction.UNDUCK -> {
-                isDucked = false
-                playerEngine.setDuck(false)
-            }
-            FocusAction.UNDUCK_AND_RESUME -> {
-                isDucked = false
-                playerEngine.setDuck(false)
-                resumeOnFocusGain = false
-                ensureForegroundForResume("focus gain")
-                playerEngine.play()
-            }
-            FocusAction.NONE -> {}
-        }
-    }
-
-    /**
-     * P10-10 debug-only: drive the audio-focus listener directly so the transient-loss resume path
-     * (path 8) can be exercised on a device without a second player or a real call. Never called in
-     * release builds (the debug receiver that reaches it is debug-only).
-     */
-    fun debugSimulateFocusChange(focusChange: Int) {
-        Log.i("VP", "debugSimulateFocusChange: focusChange=$focusChange")
-        audioFocusListener.onAudioFocusChange(focusChange)
-    }
-
-    private val becomingNoisyReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
-                Log.i("VP", "ACTION_AUDIO_BECOMING_NOISY -> pausing playback")
-                if (isDucked) {
-                    isDucked = false
-                    playerEngine.setDuck(false)
-                }
-                resumeOnFocusGain = false
-                playerEngine.pause()
-            }
-        }
-    }
-
-    private fun requestAudioFocus(): Boolean {
-        if (hasAudioFocus) return true
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-            .build()
-        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-            .setAudioAttributes(attrs)
-            .setOnAudioFocusChangeListener(audioFocusListener)
-            .build()
-        audioFocusRequest = request
-        val result = audioManager.requestAudioFocus(request)
-        hasAudioFocus = (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
-        Log.i("VP", "requestAudioFocus: granted=$hasAudioFocus")
-        return hasAudioFocus
-    }
-
-    private fun abandonAudioFocus() {
-        if (!hasAudioFocus) return
-        if (isDucked) {
-            isDucked = false
-            playerEngine.setDuck(false)
-        }
-        val req = audioFocusRequest
-        if (req != null) {
-            audioManager.abandonAudioFocusRequest(req)
-        }
-        hasAudioFocus = false
-        resumeOnFocusGain = false
-        Log.i("VP", "abandonAudioFocus")
-    }
-
-    private fun updateNoisyReceiver(isPlaying: Boolean) {
-        if (isPlaying && !isNoisyReceiverRegistered) {
-            try {
-                val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
-                ContextCompat.registerReceiver(
-                    this,
-                    becomingNoisyReceiver,
-                    filter,
-                    ContextCompat.RECEIVER_NOT_EXPORTED
-                )
-                isNoisyReceiverRegistered = true
-            } catch (e: Exception) {
-                Log.w("VP", "Failed to register becomingNoisyReceiver: ${e.message}")
-            }
-        } else if (!isPlaying && isNoisyReceiverRegistered) {
-            try {
-                unregisterReceiver(becomingNoisyReceiver)
-            } catch (_: Exception) {}
-            isNoisyReceiverRegistered = false
-        }
-    }
+    /** P10-10, debug receiver only: a focus change without a second player or a real call. */
+    fun debugSimulateFocusChange(focusChange: Int) = audioFocus.onChange(focusChange)
 
     private lateinit var db: AppDatabase
     private val dao by lazy { db.fileSettingsDao() }
@@ -380,13 +250,12 @@ class PlaybackService : Service() {
         activeService = this
         db = AppDatabase.getInstance(this)
         appSettingsRepository = AppSettingsRepository(this)
-        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         // One audio session for the service's lifetime, so effect apps (ViPER4Android, equalizers) can
         // attach to mpv's AudioTrack; announced when playback starts.
-        audioEffectSession = AudioEffectSession(this, audioManager.generateAudioSessionId())
+        audioEffectSession = AudioEffectSession(this, getSystemService(AudioManager::class.java).generateAudioSessionId())
         playerEngine.setAudioSessionId(audioEffectSession.sessionId)
 
-        createNotificationChannel()
+        notification.createChannel()
         FormatTableLoader.loadAsync(this) // P6-06: per-format table for this Vulkan driver (background)
 
         // Ensure engine is instantiated
@@ -534,24 +403,20 @@ class PlaybackService : Service() {
                 playerAdapter?.notifyStateChanged()
                 if (state.paused && !wasPaused) {
                     saveCurrentPosition()
-                    updateNoisyReceiver(false)
+                    audioFocus.watchHeadphones(false)
                     thermalManager.onPlaybackStopped()
-                    if (!resumeOnFocusGain) {
-                        abandonAudioFocus()
-                    }
+                    if (!audioFocus.resumesOnGain) audioFocus.abandon()
                 } else if (!state.paused && wasPaused) {
-                    // Playing again (user, notification, auto-advance): a pending transient-loss resume
-                    // must not start playback later after the user paused again.
-                    resumeOnFocusGain = false
+                    audioFocus.onPlaying()
                     // P10-10: the foreground service must be up before the focus request (Android 17 returns
                     // AUDIOFOCUS_REQUEST_FAILED from a background app without one).
                     val fgOk = ensureForegroundForResume("resume")
-                    val granted = fgOk && requestAudioFocus()
+                    val granted = fgOk && audioFocus.request()
                     if (!granted) {
                         Log.w("VP", "Audio focus denied (foreground=$fgOk; AudioHardening?) -> pausing playback")
                         playerEngine.pause()
                     } else {
-                        updateNoisyReceiver(true)
+                        audioFocus.watchHeadphones(true)
                         thermalManager.onPlaybackStarted()
                     }
                 }
@@ -714,7 +579,7 @@ class PlaybackService : Service() {
         playerAdapter = adapter
         mediaSession = androidx.media3.session.MediaSession.Builder(this, adapter)
             .setId("vibeplayer_session")
-            .setSessionActivity(contentPendingIntent)
+            .setSessionActivity(notification.openPlayer)
             .setCallback(HeadsetButtons({ headsetSkips }, ::skip))
             .build()
         adapter.notifyStateChanged()
@@ -770,15 +635,15 @@ class PlaybackService : Service() {
         if (notice == ForegroundNotice.NONE) return true
         val notif = if (notice == ForegroundNotice.SILENT) {
             Log.i("VP", "PlaybackService: foreground start during a benchmark run -> silent notification")
-            buildBenchmarkNotification()
+            notification.buildSilent()
         } else {
-            buildNotification(currentVideoTitle.value, !playerEngine.state.value.paused)
+            mediaNotification()
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(NOTIFICATION_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                startForeground(PlaybackNotification.ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             } else {
-                startForeground(NOTIFICATION_ID, notif)
+                startForeground(PlaybackNotification.ID, notif)
             }
             isForegroundService = true
             return true
@@ -829,11 +694,7 @@ class PlaybackService : Service() {
         startForegroundCompat(ForegroundStartPolicy.onStartCommand(intent?.action, benchmarkRun, isForegroundService))
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> {
-                if (isDucked) {
-                    isDucked = false
-                    playerEngine.setDuck(false)
-                }
-                resumeOnFocusGain = false
+                audioFocus.forgetInterruption()
                 pausedTimeoutJob?.cancel()
                 pausedTimeoutJob = null
                 playerEngine.togglePause()
@@ -844,11 +705,7 @@ class PlaybackService : Service() {
             ACTION_NEXT -> skipToNeighbour(forward = true)
             ACTION_DISMISS -> {
                 Log.i("VP", "PlaybackService dismissed via notification deleteIntent -> stopping")
-                if (isDucked) {
-                    isDucked = false
-                    playerEngine.setDuck(false)
-                }
-                resumeOnFocusGain = false
+                audioFocus.forgetInterruption()
                 pausedTimeoutJob?.cancel()
                 pausedTimeoutJob = null
                 saveCurrentPosition()
@@ -863,11 +720,7 @@ class PlaybackService : Service() {
 
     /** The user ended playback (notification stop, mini player closed): pause, save, remove the notification. */
     fun stopFromUser() {
-        if (isDucked) {
-            isDucked = false
-            playerEngine.setDuck(false)
-        }
-        resumeOnFocusGain = false
+        audioFocus.forgetInterruption()
         pausedTimeoutJob?.cancel()
         pausedTimeoutJob = null
         playerEngine.pause()
@@ -954,7 +807,7 @@ class PlaybackService : Service() {
             isForegroundService = false
             stopSelf()
         } else {
-            val shouldBeInFg = PlaybackLifecyclePolicy.shouldBeInForeground(boundClients, state.paused, resumeOnFocusGain)
+            val shouldBeInFg = PlaybackLifecyclePolicy.shouldBeInForeground(boundClients, state.paused, audioFocus.resumesOnGain)
             if (!shouldBeInFg) {
                 detachFromForeground()
                 updateNotification()
@@ -1702,105 +1555,11 @@ class PlaybackService : Service() {
         saveScope.launch { NetRepository(applicationContext).reportWatched(key, positionMs, paused = true, stopped = true) }
     }
 
-    private fun buildBenchmarkNotification(): Notification {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (nm.getNotificationChannel(BENCHMARK_CHANNEL_ID) == null) {
-            nm.createNotificationChannel(
-                NotificationChannel(BENCHMARK_CHANNEL_ID, "Benchmark", NotificationManager.IMPORTANCE_MIN).apply {
-                    description = "Debug benchmark runs"
-                    setShowBadge(false)
-                    setSound(null, null)
-                    enableVibration(false)
-                }
-            )
-        }
-        return NotificationCompat.Builder(this, BENCHMARK_CHANNEL_ID)
-            .setContentTitle("Benchmark run")
-            .setSmallIcon(R.drawable.ic_pip_play)
-            .setSilent(true)
-            .setOngoing(true)
-            .setPriority(NotificationCompat.PRIORITY_MIN)
-            .build()
-    }
-
-    private fun createNotificationChannel() {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Playback",
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = "Vibe Player playback controls"
-            setShowBadge(false)
-        }
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(channel)
-    }
-
-    private val contentPendingIntent: PendingIntent by lazy {
-        PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, PlayerActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun servicePendingIntent(requestCode: Int, action: String): PendingIntent =
-        PendingIntent.getService(
-            this, requestCode,
-            Intent(this, PlaybackService::class.java).setAction(action),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-    // P7-02: these never change, so they are created once instead of on every notification update
-    // (each is a binder call to the system server, and several updates happen while a file opens).
-    private val prevIntent by lazy { servicePendingIntent(1, ACTION_PREVIOUS) }
-    private val rewIntent by lazy { servicePendingIntent(2, ACTION_REWIND) }
-    private val playPauseIntent by lazy { servicePendingIntent(3, ACTION_PLAY_PAUSE) }
-    private val fwdIntent by lazy { servicePendingIntent(4, ACTION_FORWARD) }
-    private val nextIntent by lazy { servicePendingIntent(5, ACTION_NEXT) }
-    private val dismissIntent by lazy { servicePendingIntent(6, ACTION_DISMISS) }
-
-    private fun buildNotification(title: String, isPlaying: Boolean): Notification {
-        val contentIntent = contentPendingIntent
-
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(title.ifEmpty { "Vibe Player" })
-            .setContentText(if (isPlaying) "Playing" else "Paused")
-            .setSmallIcon(R.drawable.ic_pip_play)
-            .setContentIntent(contentIntent)
-            .setDeleteIntent(dismissIntent)
-            .setOngoing(isPlaying)
-            .setOnlyAlertOnce(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .addAction(R.drawable.ic_skip_previous, "Previous", prevIntent)
-            .addAction(R.drawable.ic_pip_rewind, "Rewind", rewIntent)
-            .addAction(
-                if (isPlaying) R.drawable.ic_pip_pause else R.drawable.ic_pip_play,
-                if (isPlaying) "Pause" else "Play",
-                playPauseIntent
-            )
-            .addAction(R.drawable.ic_pip_forward, "Forward", fwdIntent)
-            .addAction(R.drawable.ic_skip_next, "Next", nextIntent)
-
-        val session = mediaSession
-        if (session != null) {
-            val mediaStyle = MediaStyleNotificationHelper.MediaStyle(session)
-                .setShowActionsInCompactView(1, 2, 3) // rewind, play or pause, forward
-            builder.setStyle(mediaStyle)
-        }
-
-        return builder.build()
-    }
+    private fun mediaNotification(): Notification =
+        notification.build(currentVideoTitle.value, !playerEngine.state.value.paused, mediaSession)
 
     fun updateNotification() {
-        if (benchmarkRun) return
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        val isPlaying = !playerEngine.state.value.paused
-        val notif = buildNotification(currentVideoTitle.value, isPlaying)
-        nm.notify(NOTIFICATION_ID, notif)
+        if (!benchmarkRun) notification.show(mediaNotification())
     }
 
     override fun onDestroy() {
@@ -1817,12 +1576,9 @@ class PlaybackService : Service() {
         activeService = null
 
         thermalManager.onPlaybackStopped()
-        updateNoisyReceiver(false)
-        abandonAudioFocus()
-
-
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        nm?.cancel(NOTIFICATION_ID)
+        audioFocus.watchHeadphones(false)
+        audioFocus.abandon()
+        notification.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
 
         mediaSession?.release()

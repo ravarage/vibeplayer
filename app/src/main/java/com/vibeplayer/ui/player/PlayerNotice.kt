@@ -40,7 +40,7 @@ fun PlayerNotice(waiting: Boolean, error: String?, modifier: Modifier = Modifier
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (error != null) {
             Text(
-                text = "Cannot play this: $error",
+                text = error,
                 color = Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 150.dp).widthIn(max = 320.dp)
                     .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(12.dp))

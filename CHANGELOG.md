@@ -63,6 +63,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Black picture with sound** when Vulkan does not start on a phone: the player now switches to OpenGL as intended.
 - **Linux: a hardware decoder that crashes the app** is remembered. Some FFmpeg versions do that on phones; the format then plays in
   software, and the app says so.
+- **Clearer reasons** when a video cannot be played: the file is gone, the server does not answer, it is not a video or is damaged.
 - **Weak hardware decoders**: when every hardware setup drops frames, software is tried for videos up to 1440p too. Not on the 778G.
 - **Phones with several hardware decoders for a format**: 10-bit videos use hardware when any of them can do it, not only the largest one.
 - **All chip makers**: a new graphics driver is noticed on Mali, Xclipse and PowerVR phones too, not only on Snapdragon. On Linux, chips with

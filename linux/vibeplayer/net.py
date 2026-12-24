@@ -21,6 +21,15 @@ SCHEMES = ("http", "https", "rtsp", "rtsps", "rtmp", "rtmps", "rtp", "udp", "srt
 CONTENT_DIRECTORY = "urn:schemas-upnp-org:service:ContentDirectory:"
 
 
+def failure_text(error, path):
+    """mpv's reason for not playing something, in words that help; the same as playErrorText of the Android app."""
+    if error == "loading failed":
+        online = "/gvfs/" in path or "://" in path and not path.startswith("file:")
+        return "The server does not answer, or the video is no longer there" if online else "The file is gone or cannot be read"
+    return {"unrecognized file format": "This is not a video, or the file is damaged",
+            "no audio or video data played": "There is no picture or sound in this file that can be played"}.get(error, f"Cannot play this: {error}")
+
+
 @dataclass(frozen=True)
 class Watch:
     """What a server knows about how far a video was watched, in seconds; [at] says whether that is newer than this phone's own note."""

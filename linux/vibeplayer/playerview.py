@@ -5,7 +5,7 @@ import time
 
 from gi.repository import Gdk, GLib, Gtk
 
-from . import jellyfin, library, policy, tracks
+from . import jellyfin, library, net, policy, tracks
 from .library import clock, frame_name, title_of
 from .panels import Panel, times
 from .player import ASPECTS, Player
@@ -427,7 +427,7 @@ class PlayerView(Gtk.Overlay):
             self.ring.set_visible(ring)
             self.ring.set_spinning(ring)
         if p.failure:
-            self.failure.set_label(f"Cannot play this: {p.failure}")
+            self.failure.set_label(net.failure_text(p.failure, p.path or ""))
         self.failure.set_visible(bool(p.failure) and not self.mini)
 
     def _show_time(self, at=None):
