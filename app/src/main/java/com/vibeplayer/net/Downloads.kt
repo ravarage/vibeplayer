@@ -64,6 +64,7 @@ class Downloads {
         val shared = Downloads()
 
         private val RETRY_MS = longArrayOf(2_000, 5_000, 15_000, 30_000, 60_000)
+        private const val NAME_BYTES = 200
         private val STREAMS = setOf("m3u8", "m3u", "mpd")
 
         private fun extension(name: String) = name.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "").lowercase()
@@ -72,12 +73,18 @@ class Downloads {
         fun canSave(e: RemoteEntry): Boolean = !e.isDir && !e.live && !MediaNames.isSubtitle(e.name) &&
             extension(e.name) !in STREAMS && (e.playUrl == null || e.playUrl.startsWith("http") && extension(e.playUrl) !in STREAMS)
 
+        /** File names end at 255 bytes, and a Japanese letter takes three. Leaves room for what is added to it. */
+        private fun shortened(name: String): String {
+            val bytes = name.toByteArray()
+            return if (bytes.size <= NAME_BYTES) name else String(bytes, 0, NAME_BYTES).trimEnd('\uFFFD') // half a letter
+        }
+
         /** A usable file name with a video extension: from the name, else the address, else [fallback]. */
         fun fileName(e: RemoteEntry, fallback: String?): String {
             val name = e.name.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").trim().trimStart('.').ifEmpty { "Video" }
-            if (MediaNames.isVideo(name)) return name.substringBeforeLast('.').take(120) + "." + name.substringAfterLast('.')
+            if (MediaNames.isVideo(name)) return shortened(name.substringBeforeLast('.')) + "." + name.substringAfterLast('.')
             val end = extension(e.playUrl.orEmpty()).takeIf { MediaNames.isVideo("x.$it") } ?: fallback ?: "mp4"
-            return name.take(120) + "." + end
+            return shortened(name) + "." + end
         }
 
         /**

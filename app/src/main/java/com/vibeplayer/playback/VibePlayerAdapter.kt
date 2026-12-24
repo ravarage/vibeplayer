@@ -2,6 +2,7 @@ package com.vibeplayer.playback
 
 import android.os.Looper
 import android.os.SystemClock
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
@@ -11,6 +12,7 @@ import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.vibeplayer.player.PlayerEngine
+import com.vibeplayer.player.PlayerState
 
 /**
  * Adapts [PlayerEngine] to AndroidX Media3 [Player] using [SimpleBasePlayer].
@@ -47,12 +49,7 @@ class VibePlayerAdapter(
         val path = service.currentPath.value
         val title = service.currentVideoTitle.value
 
-        val playbackState = when {
-            state.durationMs <= 0L -> Player.STATE_IDLE
-            state.eof -> Player.STATE_ENDED
-            state.buffering -> Player.STATE_BUFFERING
-            else -> Player.STATE_READY
-        }
+        val playbackState = playbackState(state, hasVideo = path != null)
 
         val commands = Player.Commands.Builder()
             .addAll(
@@ -80,12 +77,12 @@ class VibePlayerAdapter(
             .setMediaMetadata(mediaMetadata)
             .build()
 
-        val durationUs = (state.durationMs * 1000L).coerceAtLeast(0L)
+        val hasLength = state.durationMs > 0L
         val mediaItemData = MediaItemData.Builder(path ?: "vibeplayer")
             .setMediaItem(mediaItem)
             .setMediaMetadata(mediaMetadata)
-            .setIsSeekable(true)
-            .setDurationUs(durationUs)
+            .setIsSeekable(hasLength)
+            .setDurationUs(if (hasLength) state.durationMs * 1000L else C.TIME_UNSET)
             .build()
 
         // Media3 derives next/previous (headset buttons, system media controls) from the playlist, so
@@ -127,6 +124,14 @@ class VibePlayerAdapter(
         private const val PREVIOUS_UID = "vibeplayer_previous"
         private const val NEXT_UID = "vibeplayer_next"
         private const val JUMP_MS = 500L
+
+        /** Not by the length: a live stream has none, and "idle" shows no pause button on the lock screen. */
+        fun playbackState(state: PlayerState, hasVideo: Boolean): Int = when {
+            !hasVideo || state.error != null -> Player.STATE_IDLE
+            state.eof -> Player.STATE_ENDED
+            state.buffering || state.tracks.isEmpty() -> Player.STATE_BUFFERING
+            else -> Player.STATE_READY
+        }
 
         fun isPositionJump(positionMs: Long, publishedMs: Long, elapsedMs: Long, rate: Double): Boolean =
             kotlin.math.abs(positionMs - (publishedMs + elapsedMs * rate)) > JUMP_MS

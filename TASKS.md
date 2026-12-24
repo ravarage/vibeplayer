@@ -1084,3 +1084,26 @@ next episode follows after the countdown. When it cannot be opened, the notifica
 
 **P43-02 Screen off on a long pause** — *Accept*: paused for more than five minutes the screen goes off by the phone's own time; while
 playing it stays on.
+
+**P44-01 The right video after the background** — *Accept*: with Background audio on, leave video A with Back and open video B from the library, ten
+times: B plays each time. Go to the next episode, change the text size in Android's settings and come back: the same episode, at its place.
+
+**P44-02 Mini player details** — *Accept*: mini player, screen off and on: no buttons of the big player in it. On Android 8 to 11 choosing a subtitle
+file or answering the notification question does not shrink the video.
+
+**P44-03 Play at the end** — *Accept*: let the last video of a folder end and press Play, in the player, in the notification and on a headset: it starts over.
+
+**P44-04 Leaving while it opens** — *Accept*: with Background audio off, tap a video on a network source and press Home at once: no sound; back in the
+player it stands paused. With the player open, open another video from a file manager: it plays and is not paused after a second.
+
+**P44-05 Zoom ends with the video** — *Accept*: zoom in and move the picture, go to the next video: whole picture; the first pinch starts in the middle.
+
+**P44-06 The network source form keeps its text** — *Accept*: Network > Add, type a name and an address, change the phone's font size in the quick settings: the form is still open with the text; the password field is empty.
+
+**P44-07 The newest open wins** — *Accept*: in a folder on a slow network source press Next and open a local video at once: the local one plays on.
+
+**P44-08 Audio focus from the first video on** — *Accept*: swipe the app away, open a video from another app: `requestAudioFocus: granted=true` in the log; unplugging headphones pauses it, and so does music started in another app.
+
+**P44-09 Focus lost during a call** — *Accept*: a call pauses the video, start music in another app after it, press Play in Vibe Player: the music stops.
+
+**P44-10 Live streams on the lock screen** — *Accept*: a live channel with Background audio on: the lock screen and the notification show Pause, and it works; no seek bar. Home while it plays starts the mini player.

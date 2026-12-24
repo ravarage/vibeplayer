@@ -385,7 +385,6 @@ class PlayerEngine(
         }
     }
 
-    @Volatile private var pendingPauseOnLoad: Boolean = false
     @Volatile var lastVulkanErrorText: String? = null
     @Volatile var availableGpuApis: List<String> = emptyList()
     @Volatile private var lastPlaybackRestartMs: Long = 0L
@@ -408,8 +407,8 @@ class PlayerEngine(
     companion object {
         private const val DETACH_TIMEOUT_MS = 1500L
         private const val INITIAL_CONFIG_WAIT_MS = 600L
-        /** Position reads for skip/save: a stalled core never answers. */
         private const val CHECK_LOG_PERIOD_MS = 2_000L
+        /** Position reads for skip/save: a stalled core never answers. */
         const val POSITION_READ_TIMEOUT_MS = 1_000L
         /** hwdec-current must read "no" this long, and playback must have restarted this long ago, to count. */
         const val FALLBACK_GRACE_PERIOD_MS = 1500L
@@ -520,20 +519,10 @@ class PlayerEngine(
             }
             when (name) {
                 "pause" -> {
-                    val paused = when (value) {
-                        is Boolean -> value
-                        is Number -> value.toLong() != 0L
-                        is String -> value == "yes"
-                        else -> false
-                    }
-                    _state.update { it.copy(paused = paused) }
+                    _state.update { it.copy(paused = MpvValue.flag(value)) }
                 }
                 "duration" -> {
-                    val durationMs = when (value) {
-                        is Number -> (value.toDouble() * 1000).toLong()
-                        is String -> (value.toDoubleOrNull() ?: 0.0).times(1000).toLong()
-                        else -> 0L
-                    }
+                    val durationMs = MpvValue.millis(value)
                     _state.update { current ->
                         val fallback = computeFallback(
                             hwdec = current.hwdecCurrent,
@@ -547,12 +536,7 @@ class PlayerEngine(
                     }
                 }
                 "time-pos" -> {
-                    val posMs = when (value) {
-                        is Number -> (value.toDouble() * 1000).toLong()
-                        is String -> (value.toDoubleOrNull() ?: 0.0).times(1000).toLong()
-                        else -> 0L
-                    }
-                    _position.value = posMs
+                    _position.value = MpvValue.millis(value)
                 }
                 "hwdec-current" -> {
                     val hwdec = (value as? String) ?: "no"
@@ -590,20 +574,10 @@ class PlayerEngine(
                     }
                 }
                 "eof-reached" -> {
-                    val eof = when (value) {
-                        is Boolean -> value
-                        is String -> value == "yes"
-                        else -> false
-                    }
-                    _state.update { it.copy(eof = eof) }
+                    _state.update { it.copy(eof = MpvValue.flag(value)) }
                 }
                 "paused-for-cache" -> {
-                    val buffering = when (value) {
-                        is Boolean -> value
-                        is String -> value == "yes"
-                        else -> false
-                    }
-                    _state.update { it.copy(buffering = buffering) }
+                    _state.update { it.copy(buffering = MpvValue.flag(value)) }
                 }
                 "speed" -> {
                     // P3-09: while a hold override is active mpv reports the override; state.speed stays the file's own.
@@ -627,21 +601,11 @@ class PlayerEngine(
                     publishVideoSize()
                 }
                 "aid" -> {
-                    val aid = when (value) {
-                        is Number -> value.toInt()
-                        is String -> value.toIntOrNull()
-                        else -> null
-                    }
-                    _state.update { it.copy(selectedAudioTrackId = aid) }
+                    _state.update { it.copy(selectedAudioTrackId = MpvValue.trackId(value)) }
                     tracks.update()
                 }
                 "sid" -> {
-                    val sid = when (value) {
-                        is Number -> value.toInt()
-                        is String -> value.toIntOrNull()
-                        else -> null
-                    }
-                    _state.update { it.copy(selectedSubTrackId = sid) }
+                    _state.update { it.copy(selectedSubTrackId = MpvValue.trackId(value)) }
                     tracks.update()
                     checkDirect()
                 }
@@ -695,10 +659,11 @@ class PlayerEngine(
                     _threadChangeSerial.update { it + 1 }
                     PerfLog.mark("file-loaded")
                     Log.i("VP", "mpv event file-loaded")
-                    if (!pendingPauseOnLoad) {
-                        _state.update { it.copy(paused = false) }
+                    executeCommand {
+                        // Asked, not assumed: the user or a call may have paused it while a slow server was opening it.
+                        val paused = if (handle == 0L) null else MpvNative.getPropertyBoolean(handle, "pause")
+                        if (paused != null) _state.update { it.copy(paused = paused) }
                     }
-                    pendingPauseOnLoad = false
                     armStallWatchdog()
                     if (BuildConfig.DEBUG && debugSimulateStallOnce) {
                         debugSimulateStallOnce = false
@@ -1394,7 +1359,7 @@ class PlayerEngine(
         hwdecNoSinceMs = 0L
         fallbackCheckJob?.cancel()
         fallbackCheckJob = null
-        videoZoom.forget()
+        videoZoom.reset() // mpv keeps it from file to file
         val clipFps = clip?.fps?.takeIf { SurfaceFrameRateHelper.isValidFps(it) }
         // The player turns, and a direct surface gets its shape, before the first picture; mpv tells the exact size later.
         clip?.shownSize?.let { (w, h) -> _state.update { it.copy(videoWidth = w, videoHeight = h) } }
@@ -1461,11 +1426,9 @@ class PlayerEngine(
 
             if (paused) {
                 options.add("pause=yes")
-                pendingPauseOnLoad = true
             } else {
-                pendingPauseOnLoad = false
                 // pause is global in mpv and survives loadfile: a session paused by the user (or by
-                // keep-open at the end) would open the next file paused while FILE_LOADED reports playing.
+                // keep-open at the end) would open the next file paused.
                 MpvNative.setPropertyBoolean(handle, "pause", false)
             }
 
@@ -1757,11 +1720,6 @@ class PlayerEngine(
     }
 
     /**
-     * @param reloadCurrentFile false when the caller loads another file right after (openVideo): the
-     * old file is then not reloaded on the new handle (a wasted loadfile whose pause state would
-     * carry over to the next file).
-     */
-    /**
      * Before the next file is loaded: a new mpv handle only when its setup differs. Otherwise the engine still takes over what the
      * setup was picked for, or a later recovery, Vulkan failure or overheating would be judged by the previous file's format.
      */
@@ -1773,6 +1731,11 @@ class PlayerEngine(
         executeCommand { playbackConfig = playbackConfig.copy(formatProfile = next.formatProfile) }
     }
 
+    /**
+     * @param reloadCurrentFile false when the caller loads another file right after (openVideo): the
+     * old file is then not reloaded on the new handle (a wasted loadfile whose pause state would
+     * carry over to the next file).
+     */
     fun reconfigure(newConfig: PlaybackConfig, reloadCurrentFile: Boolean = true) {
         requestedConfig = newConfig
         executeCommand {
@@ -2116,7 +2079,7 @@ class PlayerEngine(
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
-                MpvNative.setPropertyBoolean(handle, "pause", false)
+                sendAll(PlayCommands.play(atEnd()))
                 Log.i("VP", "play")
             }
         }
@@ -2249,11 +2212,16 @@ class PlayerEngine(
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
-                MpvNative.command(handle, arrayOf("cycle", "pause"))
+                sendAll(PlayCommands.toggle(MpvNative.getPropertyBoolean(handle, "pause"), atEnd()))
                 Log.i("VP", "togglePause")
             }
         }
     }
+
+    /** While the next video opens, mpv may still speak of the one that ended: starting over would lose the new one's position. */
+    private fun atEnd(): Boolean = fileLoaded && MpvNative.getPropertyBoolean(handle, "eof-reached") == true
+
+    private fun sendAll(commands: List<List<String>>) = commands.forEach { MpvNative.command(handle, it.toTypedArray()) }
 
     fun setPendingTrackSelection(fileChoice: FileTrackChoice?, folderChoice: FolderTrackChoice?, preferences: LanguagePreferences) =
         tracks.selectWhenLoaded(fileChoice, folderChoice, preferences)

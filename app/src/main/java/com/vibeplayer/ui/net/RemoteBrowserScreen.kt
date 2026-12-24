@@ -29,7 +29,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -65,7 +69,8 @@ import kotlinx.coroutines.withContext
 fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Unit) {
     val context = LocalContext.current
     val session = remember(source) { RemoteSession(repo, source) }
-    val stack = remember { mutableStateListOf<Pair<String, String>>() } // (path, title)
+    // (path, title). Saved: Android may make the screen anew while a video plays, and that should not lead back to the top.
+    val stack = rememberSaveable(source.id, saver = FolderStackSaver) { mutableStateListOf() }
     var entries by remember { mutableStateOf<List<RemoteEntry>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -240,6 +245,11 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
         }
     }
 }
+
+private val FolderStackSaver = listSaver<SnapshotStateList<Pair<String, String>>, String>(
+    save = { stack -> stack.flatMap { it.toList() } },
+    restore = { saved -> saved.chunked(2) { (path, title) -> path to title }.toMutableStateList() }
+)
 
 /** A video whose own frame can stand for it: a file with no poster from its server. */
 internal fun canShowFrame(e: RemoteEntry): Boolean = e.picture == null && isPlayable(e.name, e.playUrl) && Downloads.canSave(e)

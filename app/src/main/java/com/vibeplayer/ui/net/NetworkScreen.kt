@@ -52,6 +52,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,8 +115,8 @@ fun NetworkScreen(
     val sources by repo.observe().collectAsState(initial = emptyList())
     val recent by preferences.recentLinksFlow.collectAsState(initial = emptyList())
     val downloads by Downloads.shared.items.collectAsState()
-    var link by remember { mutableStateOf("") }
-    var editing by remember { mutableStateOf<NetSource?>(null) }
+    var link by rememberSaveable { mutableStateOf("") }
+    var editing by rememberSaveable(stateSaver = SourceSaver) { mutableStateOf<NetSource?>(null) }
     var actionsFor by remember { mutableStateOf<NetSource?>(null) }
     var servers by remember { mutableStateOf<List<Dlna.Server>?>(null) }
     var searching by remember { mutableStateOf(false) }
@@ -366,17 +368,26 @@ internal fun SourceRow(
     }
 }
 
+/** The source whose form is open. The password in it is encrypted ([NetSource.secret]); without it, saving would drop it. */
+private val SourceSaver = listSaver<NetSource?, Any?>(
+    save = { s -> if (s == null) emptyList() else listOf(s.id, s.type, s.name, s.host, s.port, s.path, s.username, s.secret, s.createdAt) },
+    restore = {
+        NetSource(it[0] as Long, it[1] as String, it[2] as String, it[3] as String, it[4] as Int, it[5] as String, it[6] as String,
+            it[7] as String?, it[8] as Long)
+    }
+)
+
 /** Add or edit a source. The password field left empty keeps the saved one. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SourceDialog(initial: NetSource, onDismiss: () -> Unit, onSave: (NetSource, String?) -> Unit) {
     val context = LocalContext.current
-    var type by remember { mutableStateOf(initial.netType ?: NetType.SFTP) }
-    var name by remember { mutableStateOf(initial.name) }
-    var host by remember { mutableStateOf(initial.host) }
-    var port by remember { mutableStateOf(if (initial.port > 0) initial.port.toString() else "") }
-    var path by remember { mutableStateOf(initial.path) }
-    var user by remember { mutableStateOf(initial.username) }
+    var type by rememberSaveable { mutableStateOf(initial.netType ?: NetType.SFTP) }
+    var name by rememberSaveable { mutableStateOf(initial.name) }
+    var host by rememberSaveable { mutableStateOf(initial.host) }
+    var port by rememberSaveable { mutableStateOf(if (initial.port > 0) initial.port.toString() else "") }
+    var path by rememberSaveable { mutableStateOf(initial.path) }
+    var user by rememberSaveable { mutableStateOf(initial.username) }
     // Not rememberTextFieldState: that one writes the text into the saved state of the screen.
     val password = remember { TextFieldState() }
     val editingSaved = initial.id != 0L

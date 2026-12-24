@@ -45,11 +45,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import java.io.File
 
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -167,8 +169,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     )
     @Volatile private var pendingOpen: PendingOpen? = null
 
-    private val _currentPath = MutableStateFlow<String?>(null)
-    val currentPath: StateFlow<String?> = _currentPath.asStateFlow()
+    data class NowPlaying(val path: String, val title: String)
+
+    private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
+    val nowPlaying: StateFlow<NowPlaying?> = _nowPlaying.asStateFlow()
 
     private val _sleepTimer = MutableStateFlow<SleepTimer?>(null)
     val sleepTimer: StateFlow<SleepTimer?> = _sleepTimer.asStateFlow()
@@ -219,7 +223,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             serviceObservationJob?.cancel()
             serviceObservationJob = viewModelScope.launch {
                 launch {
-                    s.currentPath.collect { _currentPath.value = it }
+                    combine(s.currentPath, s.currentVideoTitle) { path, title -> path?.let { NowPlaying(it, title) } }
+                        .collect { _nowPlaying.value = it }
                 }
                 launch {
                     s.neighbours.collect { _neighbours.value = Neighbours(it.previous, it.next) }
@@ -309,7 +314,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         startPositionOverride: Long? = null,
         netHints: NetHints? = null
     ) {
-        _currentPath.value = path
+        _nowPlaying.value = NowPlaying(path, title ?: File(path).name)
         val active = service ?: PlaybackService.currentInstance
         if (active != null) {
             active.openVideo(path, sizeBytes, identityKey, folderKey, startFromBeginning, playAfterLoad, title, playbackConfig, shaderPreset, startPositionOverride, netHints = netHints)

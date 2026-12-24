@@ -47,7 +47,7 @@ class PlayerControlsScreenshotTest {
                             paused = true, durationMs = 1_420_000L, selectedSubTrackId = 1, currentChapter = 0,
                             chapters = listOf(Chapter(0, "Prologue", 0L), Chapter(1, "Opening", 90_000L))
                         ),
-                        videoPath = "[Group] Frieren - Beyond Journey's End - 01 [1080p].mkv",
+                        title = "[Group] Frieren - Beyond Journey's End - 01 [1080p].mkv",
                         controlsVisible = true, onBack = {}, canSkipNext = true, showRemainingTime = true
                     )
                 }

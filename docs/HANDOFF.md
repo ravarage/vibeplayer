@@ -5,7 +5,7 @@ Short summary for whoever goes on, person or agent. Details: PROGRESS.md (state 
 
 ## State
 - 0.10.0 (versionCode 8) is not released: a beta. It becomes a release candidate once `tools/shower_check.sh` passes on the POCO.
-- P15 to P43 are merged into `main`. The next round is P44.
+- P15 to P44 are merged into `main`. The next round is P45.
 - mpv 0.42.0, FFmpeg 9.1 and libplacebo 7.387.0 are new; 1f11a64 is the last commit with the old engine.
 - Built and tested without a phone: unit tests, lint, release APK, an Android 14 emulator, the Linux app under Xvfb.
 
@@ -14,8 +14,11 @@ Any real phone since P15, Mali / Xclipse / PowerVR chips, a real TV, Android 8, 
 Bluetooth buttons, phone calls. The emulator is too slow for the timed checks of `tools/devcheck`; its results there mean little.
 
 ## To do with the phone and PC
-1. `tools/shower_check.sh`, then by hand: a phone call, unplugging headphones, the notification buttons.
+1. `tools/shower_check.sh`, then by hand, with the first video after swiping the app away (P44-08): a phone call, music in another app after the call and then Play (P44-09), unplugging headphones, the notification buttons.
 2. Background audio: leave the player with Back, the next episode must follow (P43-01). Pause for over five minutes: the screen goes off (P43-02).
+   Open another video while one plays in the background (P44-01); mini player with the screen off and on (P44-02).
+   Zoom in, go to the next video (P44-05); let the last video end and press Play (P44-03); tap a network video and press Home at once (P44-04);
+   change the font size while the network source form is open (P44-06); Next on a slow source, then a local video at once (P44-07); pause a live channel from the lock screen, and Home while it plays: the mini player (P44-10).
 3. An upright clip opens in portrait at once, a film turns to landscape as early as before (P42-01).
 4. Play on a TV with a real TV or Kodi, with subtitles and the next episode (P36-01, P38-01, P38-02).
 5. "Straight to the screen" with battery use (P37-01, P39-01); 4K with the renderer Vulkan (P35-01).

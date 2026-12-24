@@ -108,4 +108,11 @@ class PlaybackLifecyclePolicyTest {
         assertFalse(stops(background = true))
         assertTrue(stops(background = false))
     }
+
+    @Test
+    fun aVideoLeftWhileItOpensDoesNotStartInTheBackground() {
+        assertTrue(PlaybackLifecyclePolicy.opensPaused(playersShown = 0, backgroundAudioEnabled = false))
+        assertFalse(PlaybackLifecyclePolicy.opensPaused(playersShown = 0, backgroundAudioEnabled = true))
+        assertFalse(PlaybackLifecyclePolicy.opensPaused(playersShown = 1, backgroundAudioEnabled = false))
+    }
 }

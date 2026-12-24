@@ -111,6 +111,9 @@ class PlaybackService : Service() {
         @Volatile
         var benchmarkRun: Boolean = false
 
+        /** Player screens between onStart and onStop: two while one from another app replaces ours. Main thread. */
+        var playersShown = 0
+
         fun getOrCreateEngine(): PlayerEngine {
             return activeEngine ?: synchronized(PlaybackService::class.java) {
                 activeEngine ?: PlayerEngine(waitForInitialConfig = true).also { activeEngine = it }
@@ -403,15 +406,16 @@ class PlaybackService : Service() {
 
         // Save when playback pauses, update notification, manage audio focus & noisy receiver, and check if service should stop
         serviceScope.launch {
-            var wasPaused = playerEngine.state.value.paused
+            val turns = PlayPauseTurns()
             playerEngine.state.collect { state ->
                 playerAdapter?.notifyStateChanged()
-                if (state.paused && !wasPaused) {
+                val turned = turns.turned(state.paused)
+                if (turned && state.paused) {
                     saveCurrentPosition()
                     audioFocus.watchHeadphones(false)
                     thermalManager.onPlaybackStopped()
                     if (!audioFocus.resumesOnGain) audioFocus.abandon()
-                } else if (!state.paused && wasPaused) {
+                } else if (turned) {
                     audioFocus.onPlaying()
                     // P10-10: the foreground service must be up before the focus request (Android 17 returns
                     // AUDIOFOCUS_REQUEST_FAILED from a background app without one).
@@ -426,7 +430,7 @@ class PlaybackService : Service() {
                     }
                 }
 
-                if (state.paused != wasPaused) {
+                if (turned) {
                     if (!state.paused) {
                         pausedTimeoutJob?.cancel()
                         pausedTimeoutJob = null
@@ -437,7 +441,6 @@ class PlaybackService : Service() {
                     // the same burst, and auto-advance (onPlaybackEnded) must get its chance first.
                     if (state.paused) scheduleStopCheck()
                 }
-                wasPaused = state.paused
             }
         }
 
@@ -464,7 +467,7 @@ class PlaybackService : Service() {
         // paused -> playing edge above: mpv reports pause=false right at initialisation, so when that happens
         // before this service collects, no edge is ever seen (device run 2026-10-20).
         serviceScope.launch {
-            playerEngine.state.map { !it.paused && it.durationMs > 0L }.distinctUntilChanged().collect { playing ->
+            playerEngine.state.map { !it.paused && it.tracks.isNotEmpty() }.distinctUntilChanged().collect { playing ->
                 if (playing) audioEffectSession.open()
             }
         }
@@ -971,9 +974,13 @@ class PlaybackService : Service() {
         leavingPositionSaved: Boolean = false,
         paused: Boolean = false
     ) {
+        val asked = loadGeneration
         serviceScope.launch {
             val path = if (item.identity.startsWith("content://")) {
-                withContext(Dispatchers.IO) { reopenContentUri(item.identity) }
+                val fresh = withContext(Dispatchers.IO) { reopenContentUri(item.identity) }
+                // A slow server: something else was opened while it answered.
+                if (LateOpen.dropped(asked, loadGeneration, fresh, PlayerEngine::closeFdPath)) return@launch
+                fresh
             } else item.entry.playUrl
             if (path == null) {
                 playerEngine.showOnScreenMessage("Cannot open ${item.title}")
@@ -1331,9 +1338,8 @@ class PlaybackService : Service() {
             thermalManager.onFileChanged(path)
             playerEngine.load(
                 path = path,
-
                 startPositionMs = startPositionMs,
-                paused = paused,
+                paused = paused || PlaybackLifecyclePolicy.opensPaused(playersShown, appSettings.backgroundAudio),
                 audioTrackId = if (audioEnabled) audioTrackId else null,
                 audioEnabled = audioEnabled,
                 subTrackId = if (subEnabled) subTrackId else null,

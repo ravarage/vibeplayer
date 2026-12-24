@@ -10,6 +10,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.util.Rational
 import com.vibeplayer.R
+import com.vibeplayer.player.PlayerState
 
 object PipHelper {
     const val ACTION_REWIND = "com.vibeplayer.PIP_REWIND"
@@ -18,6 +19,9 @@ object PipHelper {
 
     private const val MIN_ASPECT_RATIO = 1.0 / 2.39 // ~0.4184
     private const val MAX_ASPECT_RATIO = 2.39
+
+    /** Leaving the player keeps the video in the mini player. Not by its length: a live stream has none. */
+    fun startsByItself(state: PlayerState): Boolean = !state.paused && state.tracks.isNotEmpty()
 
     fun calculateAspectRatio(videoWidth: Int, videoHeight: Int): Rational {
         if (videoWidth <= 0 || videoHeight <= 0) {
@@ -70,7 +74,7 @@ object PipHelper {
         windowWidth: Int,
         windowHeight: Int,
         isPaused: Boolean,
-        hasDuration: Boolean
+        startsByItself: Boolean
     ): PictureInPictureParams {
         val aspect = calculateAspectRatio(videoWidth, videoHeight)
         val rectHint = calculateSourceRectHint(windowWidth, windowHeight, videoWidth, videoHeight)
@@ -130,7 +134,7 @@ object PipHelper {
 
         // Before Android 12 the activity enters the mini player itself (onUserLeaveHint).
         if (Build.VERSION.SDK_INT >= 31) {
-            builder.setSeamlessResizeEnabled(true).setAutoEnterEnabled(!isPaused && hasDuration)
+            builder.setSeamlessResizeEnabled(true).setAutoEnterEnabled(startsByItself)
         }
 
         if (rectHint != null) {

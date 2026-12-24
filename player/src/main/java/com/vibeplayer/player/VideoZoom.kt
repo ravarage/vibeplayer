@@ -45,20 +45,16 @@ internal class VideoZoom(private val onMpv: ((Mpv) -> Unit) -> Unit, private val
         }
     }
 
-    /** Another file is loaded, with its own options. */
-    fun forget() {
-        _zoom.value = 0.0
-        panX = 0.0
-        panY = 0.0
-        publish()
-    }
-
     private fun publish() {
         _area.value = ZoomArea(_zoom.value, panX, panY)
     }
 
+    /** The button, and every file that is loaded. */
     fun reset() {
-        forget()
+        _zoom.value = 0.0
+        panX = 0.0
+        panY = 0.0
+        publish()
         onMpv { mpv -> listOf("video-zoom", "video-pan-x", "video-pan-y").forEach { mpv.set(it, 0.0) } }
     }
 

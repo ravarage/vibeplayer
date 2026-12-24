@@ -41,6 +41,12 @@ object PlaybackLifecyclePolicy {
     }
 
     /**
+     * The user left the player while the video was still opening (a slow server): the pause that came with leaving was too early
+     * for it, so it opens paused unless background audio is on.
+     */
+    fun opensPaused(playersShown: Int, backgroundAudioEnabled: Boolean): Boolean = playersShown == 0 && !backgroundAudioEnabled
+
+    /**
      * Determines whether the service should remain in the foreground.
      *
      * When paused with no clients bound, the service leaves the foreground (detaching the notification

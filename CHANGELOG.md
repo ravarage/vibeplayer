@@ -74,6 +74,24 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **The right video opens (P44)**: opening a video while another one played in the background could open that other one again.
+- **The player goes on with the episode you are at (P44)** when Android makes its screen anew, instead of opening the first one again;
+  and changing the text size, the display size or the language, or unfolding a phone, no longer interrupts the video.
+- **Mini player (P44)**: after the screen was off it keeps its simple look, and the video no longer jumps into it when the player itself asks
+  for a permission or lets you choose a subtitle file.
+- **Play at the end starts the video over (P44)**: on Android the button did nothing once the last video had ended.
+- A video paused while it was still opening (slow network, a call) showed as playing (P44).
+- **The network browser keeps its folder (P44)** when Android makes the screen anew, for instance after a long film.
+- **Leaving while a video opens (P44)**: it no longer starts playing in the background with Background audio off. And a video opened from
+  another app while the player was open could be paused right after its start.
+- **Saving a video with a very long name (P44)**, for example a Japanese title, no longer fails; also in the Linux app.
+- **Live streams on the lock screen (P44)**: Android was told that nothing plays, so there was no pause button there or in the notification. The Linux app no longer offers a seek bar for them there. Leaving the player with a live stream now starts the mini player, as for any other video.
+- **Play after a call and another app's music (P44)**: the video played over the music, and the next call did not pause it.
+- **Calls and unplugged headphones pause the first video too (P44)**: the first one after the app started could play without asking Android for the speaker.
+- **A slow server no longer takes over (P44)**: a network video asked for with Next started after all when another one had been opened meanwhile.
+- **The form for a network source keeps what you typed (P44)** when Android makes the screen anew, for example after picking a playlist file. Not the password.
+- **Zoom ends with the video (P44)**: the next one stayed enlarged, without the button that resets it.
+- **The name on top changes with the video (P44)** for the next one of a network folder or channel list. Names with a slash ("News 24/7") are shown whole.
 - **Background audio**: the next episode now follows also after leaving the player. The countdown used to end with the player closing itself.
 - A video that cannot be opened in the background no longer leaves its notification behind and blocks the sound of other apps.
 - The screen may go off when a video has been paused for five minutes; it used to stay on as long as the player was open. Also in the Linux app.

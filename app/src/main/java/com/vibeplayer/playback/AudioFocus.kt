@@ -60,6 +60,11 @@ class AudioFocus(private val context: Context, private val player: FocusedPlayer
             }
             FocusAction.NONE -> {}
         }
+        if (change == AudioManager.AUDIOFOCUS_LOSS) {
+            // Also while a call has it paused: no gain follows any more, and the next Play has to ask again.
+            forgetInterruption()
+            abandon()
+        }
     }
 
     private fun unduck() {

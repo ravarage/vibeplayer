@@ -94,7 +94,7 @@ class LockScreen:
 
     def changed(self):
         if self._ids:
-            changes = {k: self._value(k) for k in ("PlaybackStatus", "Metadata", "Rate", "CanGoNext", "CanGoPrevious")}
+            changes = {k: self._value(k) for k in ("PlaybackStatus", "Metadata", "Rate", "CanSeek", "CanGoNext", "CanGoPrevious")}
             self._bus.emit_signal(None, _PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged", GLib.Variant("(sa{sv}as)", (_PLAYER, changes, [])))
 
     def seeked(self):
@@ -107,15 +107,17 @@ class LockScreen:
     def _value(self, key):
         v, p = self.view, self.view.player
         if key == "Metadata":
-            return GLib.Variant("a{sv}", {"mpris:trackid": GLib.Variant("o", "/org/vibeplayer/video"), "xesam:title": GLib.Variant("s", v.name),
-                                          "mpris:length": GLib.Variant("x", int(p.duration * 1e6))})
+            data = {"mpris:trackid": GLib.Variant("o", "/org/vibeplayer/video"), "xesam:title": GLib.Variant("s", v.name)}
+            if p.duration > 0:  # a live stream has none
+                data["mpris:length"] = GLib.Variant("x", int(p.duration * 1e6))
+            return GLib.Variant("a{sv}", data)
         kind, value = {
             "PlaybackStatus": ("s", "Stopped" if not p.path else "Paused" if p.paused else "Playing"), "Rate": ("d", p.speed),
             "Position": ("x", int(p.position * 1e6)), "Volume": ("d", 1.0), "MinimumRate": ("d", 0.25), "MaximumRate": ("d", 4.0),
             "CanGoNext": ("b", v.store["headset_skips"] or bool(v.next_path())),
             "CanGoPrevious": ("b", v.store["headset_skips"] or bool(v.previous_path())), "Identity": ("s", "Vibe Player"),
             "DesktopEntry": ("s", APP_ID), "SupportedUriSchemes": ("as", []), "SupportedMimeTypes": ("as", []),
-            "CanQuit": ("b", False), "HasTrackList": ("b", False)}.get(key, ("b", True))
+            "CanSeek": ("b", p.duration > 0), "CanQuit": ("b", False), "HasTrackList": ("b", False)}.get(key, ("b", True))
         return GLib.Variant(kind, value)
 
     def _step(self, direction):

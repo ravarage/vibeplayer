@@ -99,6 +99,7 @@ class DownloadsTest {
         assertEquals("S1.E2 Name.mkv", Downloads.fileName(entry("S1.E2 Name", "http://x/22.mkv?a=1"), "mp4"))
         assertEquals("Name.webm", Downloads.fileName(entry("Name", "http://x/22"), "webm"))
         assertEquals("Name.mp4", Downloads.fileName(entry(".Name", "http://x/22"), null))
+        assertEquals("\u6620".repeat(66) + ".mkv", Downloads.fileName(entry("\u6620".repeat(100) + ".mkv"), null))
     }
 
     @Test

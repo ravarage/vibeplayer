@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: b70cecb
+Last reviewed commit: db73959
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -212,6 +212,16 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P44-10 | Live streams on the lock screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: the session state and the start of the mini player no longer depend on the length; tests `SessionStateTest`, `PipStartTest`. Next: on the phone with a live channel. |
+| P44-09 | Focus lost during a call | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: a permanent loss while paused by a call left the old request held. Test in `AudioFocusTest`. Next: on the phone. |
+| P44-08 | Audio focus from the first video on | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: emulator log of the old build has a cold start that plays with no focus request (mpv says "playing" before the service collects). `PlayPauseTurns` with a test. Next: on the phone with headphones and a call. |
+| P44-07 | The newest open wins | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: `LateOpen` with a test. Next: on the phone with a slow source. |
+| P44-06 | The network source form keeps its text | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: saveable fields and source (its password only as the encrypted text), test `SourceFormRestoreTest`. Next: on the phone. |
+| P44-05 | Zoom ends with the video | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: `video-zoom` is global in mpv; every load resets it now, as on Linux. Next: on the phone. |
+| P44-04 | Leaving while a video opens | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: seen in the emulator log: the pause of onStop came before the load. Next: on the phone. |
+| P44-03 | Play at the end starts over | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: with keep-open mpv pauses again at once (0.37 and 0.42); the Linux app already did this. Next: on the phone. |
+| P44-02 | Mini player after screen off, own dialogs | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: see TASKS.md. Next: on the phone. |
+| P44-01 | The right video after the background; restart of the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: `ShownVideo` keeps the video asked for apart from the one still playing. Next: on the phone. |
 | P43-02 | The screen may go off after five minutes of pause | IN PROGRESS | CLAUDE-CLOUD | see git log (P43) | 2026-12-24, cloud: it was kept on as long as the player was open. Both apps; also for a video that failed. |
 | P43-01 | Next episode in the background; failed videos end the service | IN PROGRESS | CLAUDE-CLOUD | see git log (P43) | 2026-12-24, cloud: one second after the end the service stopped itself during the Up next countdown; after a failed video it stayed for good, with the notification and the audio focus. |
 | P42-01 | Upright clips no longer turn to landscape first | IN PROGRESS | CLAUDE-CLOUD | see git log (P42) | 2026-12-24, cloud: mpv reported its empty 960x540 window before the file was open and the player turned for it. The size now comes from the file itself (with its rotation) at load, mpv corrects it later. Emulator: upright clip straight to portrait, 960x540 clip to landscape. |

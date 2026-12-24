@@ -29,13 +29,18 @@ def can_save(entry):
     return not entry.folder and not entry.live and bool(entry.play) and not ends & (_STREAMS | SUBTITLE) and urlsplit(address).scheme in schemes
 
 
+def _shortened(name):
+    """File names end at 255 bytes, and a Japanese letter takes three. Leaves room for what is added to it."""
+    return name.encode()[:200].decode(errors="ignore")
+
+
 def file_name(entry):
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f\x7f]', "_", entry.name).strip().lstrip(".") or "Video"
     stem, end = splitext(name)
     if end.lower() in VIDEO:
-        return stem[:120] + end
+        return _shortened(stem) + end
     end = splitext(urlsplit(entry.play).path)[1].lower()
-    return name[:120] + (end if end in VIDEO else ".mp4")
+    return _shortened(name) + (end if end in VIDEO else ".mp4")
 
 
 def free_name(folder, name):
