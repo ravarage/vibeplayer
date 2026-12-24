@@ -4,11 +4,17 @@ import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.db.FolderSettings
 import com.vibeplayer.data.db.WatchProgress
 import com.vibeplayer.data.prefs.AppSettings
+import com.vibeplayer.data.prefs.PlaybackModeOption
+import com.vibeplayer.data.prefs.RendererOption
 import com.vibeplayer.data.prefs.SubtitlePreferenceMode
 import com.vibeplayer.net.WatchState
 import com.vibeplayer.player.FileTrackChoice
 import com.vibeplayer.player.FolderTrackChoice
 import com.vibeplayer.player.LanguagePreferences
+import com.vibeplayer.player.PlaybackConfig
+import com.vibeplayer.player.PlaybackMode
+import com.vibeplayer.player.RendererSetting
+import com.vibeplayer.player.ResolvedConfiguration
 import com.vibeplayer.player.SubtitleMode
 
 /** What [PlaybackService.openVideo] reads out of the stored rows before it hands a file to the engine. */
@@ -35,6 +41,28 @@ object OpenPlan {
     /** The speed of the folder (show) for a file left at 1x (P12-04); null: the file has its own, or the folder has none. */
     fun folderSpeed(file: FileSettings?, show: FolderSettings?): Double? =
         show?.speed?.toDouble()?.takeIf { file == null || file.speed == 1f }
+
+    fun mode(settings: AppSettings): PlaybackMode =
+        if (settings.playbackMode == PlaybackModeOption.QUALITY) PlaybackMode.QUALITY else PlaybackMode.EFFICIENT
+
+    fun renderer(settings: AppSettings): RendererSetting = when (settings.renderer) {
+        RendererOption.AUTO -> RendererSetting.AUTO
+        RendererOption.VULKAN -> RendererSetting.VULKAN
+        RendererOption.OPENGL -> RendererSetting.GLES
+    }
+
+    /** [given] comes with the intent, made from a first look at the file; what was [found] now wins over it when they differ. [running]: what the engine has. */
+    fun config(given: PlaybackConfig?, running: PlaybackConfig, mode: PlaybackMode, found: ResolvedConfiguration): PlaybackConfig {
+        val outdated = given?.isOutdatedBy(found) == true
+        if (given?.voOverride != null && !outdated) return given
+        return (given ?: running).copy(
+            mode = mode,
+            renderer = found.renderer,
+            voOverride = found.vo,
+            hwdecOverride = given?.hwdecOverride?.takeUnless { outdated } ?: found.decodeMode.hwdec,
+            formatProfile = found
+        )
+    }
 
     fun tracks(file: FileSettings) = FileTrackChoice(
         audioTrackId = file.audioTrackId,

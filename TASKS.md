@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P61-01 A whole address as the server name** — *Accept*: add an SFTP source and type "sftp://user:password@server:port/folder" as the server name: it opens, and
+Edit shows server, port, folder and user in their fields. Open a video with a subtitle file loaded by hand twice: the subtitle is there again (`openVideo` changed).
+
 **P60-01 The TV and other videos** — *Accept*: with a real TV: play a video there, open another one on the phone, tap Stop in the TV notification: Continue
 Watching has the first one where the TV was. Send a second video while the first plays there: the TV changes to it and keeps playing. Rename a copy while the TV
 plays it, then seek: it plays on. Delete that copy: the TV stops.

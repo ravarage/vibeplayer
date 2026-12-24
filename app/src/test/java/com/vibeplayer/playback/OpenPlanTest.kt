@@ -3,6 +3,11 @@ package com.vibeplayer.playback
 import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.db.FolderSettings
 import com.vibeplayer.net.WatchState
+import com.vibeplayer.player.FormatProfileTable
+import com.vibeplayer.player.PlaybackConfig
+import com.vibeplayer.player.PlaybackMode
+import com.vibeplayer.player.RendererSetting
+import com.vibeplayer.player.VideoFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -40,6 +45,21 @@ class OpenPlanTest {
         assertEquals(60_000L, start(file = null, server = server).positionMs)
         assertEquals(40_000L, start(server = server.copy(at = 50L)).positionMs)
         assertEquals("watched there", 0L, start(server = server.copy(positionMs = 99_000L)).positionMs)
+    }
+
+    @Test
+    fun whatWasFoundInTheFileMakesTheConfiguration() {
+        val found = FormatProfileTable.resolve(VideoFormat.HEVC, PlaybackMode.EFFICIENT, RendererSetting.GLES, false)
+        val running = PlaybackConfig(debugMsgLevel = "all=v", hwdecOverride = "no")
+        val picked = OpenPlan.config(null, running, PlaybackMode.EFFICIENT, found)
+        assertEquals(listOf(found.vo, found.decodeMode.hwdec, found, "all=v"), listOf(picked.voOverride, picked.hwdecOverride, picked.formatProfile, picked.debugMsgLevel))
+        assertEquals("asked for with the intent", "no", OpenPlan.config(PlaybackConfig(hwdecOverride = "no"), running, PlaybackMode.EFFICIENT, found).hwdecOverride)
+        assertEquals("nothing new", picked, OpenPlan.config(picked, running, PlaybackMode.EFFICIENT, found))
+
+        val guess = FormatProfileTable.resolve(VideoFormat.OTHER, PlaybackMode.EFFICIENT, RendererSetting.GLES, false)
+        val early = PlaybackConfig(voOverride = guess.vo, hwdecOverride = guess.decodeMode.hwdec, formatProfile = guess)
+        val later = OpenPlan.config(early, running, PlaybackMode.EFFICIENT, found)
+        assertEquals("the first look was wrong", listOf(found, found.decodeMode.hwdec), listOf(later.formatProfile, later.hwdecOverride))
     }
 
     @Test

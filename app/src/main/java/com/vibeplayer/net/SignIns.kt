@@ -28,7 +28,7 @@ object SignIns {
         return m?.let { Found(it.groupValues[4], it.groupValues[2], it.groups[3]?.value, it.groupValues[1], address.substring(it.range.last + 1)) }
     }
 
-    private fun decode(part: String): String = try {
+    internal fun decode(part: String): String = try {
         URLDecoder.decode(part.replace("+", "%2B"), "UTF-8")
     } catch (e: IllegalArgumentException) {
         part // a bare % in it
@@ -88,6 +88,7 @@ object SignIns {
             files.deleteByKey(key)
         }
         db.folderSettingsDao().deleteWithSignIn()
+        db.netSourceDao().all().filter { '@' in it.host && it.netType?.usesUrl == false }.forEach { NetRepository(context).save(it, null) }
         preferences.changeRecentLinks { links -> links.onEach { keep(context, it) }.map(::without).distinct() }
     }
 }
