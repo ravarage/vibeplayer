@@ -172,6 +172,7 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, hi
                 if (!VideoFileActions.rename(context.contentResolver, uri, newName)) return@withContext null
                 // MediaStore may adjust the name (a clash adds " (1)"): move the history to the name it kept.
                 val kept = VideoFileActions.displayName(context.contentResolver, uri) ?: newName
+                if (kept == java.io.File(action.path).name) return@withContext null
                 VideoFileActions.moveHistory(db, action.path, kept, action.sizeBytes)
                 kept
             }

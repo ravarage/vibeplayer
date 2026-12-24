@@ -132,6 +132,7 @@ object VideoFileActions {
     /** Moves position, tracks, bookmarks and the place in the queue to the renamed file. */
     suspend fun moveHistory(db: AppDatabase, oldPath: String, newName: String, sizeBytes: Long) {
         val newPath = File(File(oldPath).parentFile, newName).path
+        if (newPath == oldPath) return // Android kept the name: moving would write the row and then delete it
         val newKey = historyKeys(newPath, sizeBytes).first()
         val files = db.fileSettingsDao()
         val oldKeys = historyKeys(oldPath, sizeBytes)
