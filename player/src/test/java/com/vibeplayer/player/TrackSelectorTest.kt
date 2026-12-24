@@ -198,6 +198,26 @@ class TrackSelectorTest {
     }
 
     @Test
+    fun `a subtitle file without a language is used, and follows to the next episode`() {
+        val japanese = Track(1, "audio", lang = "jpn")
+        val english = Track(1, "audio", lang = "eng")
+        val file = Track(2, "sub", title = "srt", external = true)
+        val inside = Track(1, "sub", lang = "ger")
+        fun sub(tracks: List<Track>, folder: FolderTrackChoice? = null, mode: SubtitleMode = SubtitleMode.FORCED_ONLY) =
+            TrackSelector.selectTracks(tracks, folderChoice = folder, preferences = LanguagePreferences(listOf("en"), listOf("en"), mode)).selectedSubTrackId
+        assertEquals(2, sub(listOf(japanese, inside, file)))
+        assertEquals(null, sub(listOf(english, inside, file)))
+        assertEquals(2, sub(listOf(english, inside, file), mode = SubtitleMode.FULL))
+        assertEquals(null, sub(listOf(english, inside, file), mode = SubtitleMode.OFF))
+        val chosen = FolderTrackChoice(subTitle = "srt", subKind = "FULL", subEnabled = true)
+        assertEquals(2, sub(listOf(english, inside, file), chosen))
+        assertEquals(2, sub(listOf(english, inside, file.copy(title = "x.srt")), chosen))
+        assertEquals(3, sub(listOf(english, inside, file.copy(title = "ass"), Track(3, "sub", title = "SRT")), chosen))
+        assertEquals(null, sub(listOf(english, inside), chosen))
+        assertEquals(null, sub(listOf(english, inside, file), FolderTrackChoice(audioLang = "en")))
+    }
+
+    @Test
     fun secondSubtitleIsAnotherTrackOfTheAskedLanguage() {
         val tracks = listOf(
             Track(1, "sub", title = "Signs", lang = "eng", forced = true),

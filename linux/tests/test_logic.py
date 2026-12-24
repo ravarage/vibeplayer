@@ -237,6 +237,15 @@ class Tracks(unittest.TestCase):
         self.assertEqual(self.pick(show={"audio_lang": "ja", "sub_lang": "en", "sub_title": "full"}), (2, 2))
         self.assertEqual(self.pick(show={"sub_off": True})[1], "no")
 
+    def test_file_without_language(self):
+        audio, inside, outside = {"id": 1, "type": "audio", "lang": "eng"}, {"id": 1, "type": "sub", "lang": "ger"}, {"id": 2, "type": "sub", "title": "srt", "external": True}
+        chosen = {"sub_title": "srt", "sub_signs": False}
+        self.assertEqual(tracks.select([audio, inside, outside], {}, {}, DEFAULTS)[1], "no")
+        self.assertEqual(tracks.select([{**audio, "lang": "jpn"}, inside, outside], {}, {}, DEFAULTS)[1], 2)
+        self.assertEqual(tracks.select([audio, inside, outside], {}, chosen, DEFAULTS)[1], 2)
+        self.assertEqual(tracks.select([audio, inside, {**outside, "title": "x.srt"}], {}, chosen, DEFAULTS)[1], 2)
+        self.assertEqual(tracks.select([audio, inside], {}, chosen, DEFAULTS)[1], "no")
+
     def test_second_subtitle(self):
         self.assertEqual(tracks.second_subtitle(self.tracks, 2, "de"), 3)
         self.assertEqual(tracks.second_subtitle(self.tracks, "no", "de"), "no")

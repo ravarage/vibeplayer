@@ -75,7 +75,8 @@ internal class TrackControl(
             channels = mpv.long("$at/audio-channels")?.toInt(),
             external = mpv.flag("$at/external") ?: false,
             selected = mpv.flag("$at/selected") ?: false,
-            forced = mpv.flag("$at/forced") ?: false
+            forced = mpv.flag("$at/forced") ?: false,
+            file = mpv.string("$at/external-filename")
         )
     }
 

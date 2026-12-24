@@ -11,7 +11,9 @@ data class Track(
     val channels: Int? = null,
     val external: Boolean = false,
     val selected: Boolean = false,
-    val forced: Boolean = false
+    val forced: Boolean = false,
+    /** Where an [external] track was read from, as mpv got it (an fdclose:// path for documents). */
+    val file: String? = null
 )
 
 data class PlayerStats(

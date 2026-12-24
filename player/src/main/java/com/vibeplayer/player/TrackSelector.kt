@@ -94,6 +94,9 @@ object TrackSelector {
         return SubtitleKind.FULL
     }
 
+    /** A subtitle file next to the video was put there to be used, whatever its language is. */
+    private fun isUnnamedFile(track: Track) = track.external && track.lang.isNullOrBlank()
+
     /**
      * P14: the track to show as the second subtitle: the first of [languages] that has one besides the first
      * subtitle [firstSid], full subtitles before signs and songs. Null without a first subtitle.
@@ -238,6 +241,16 @@ object TrackSelector {
                     subEnabled = true
                     subResolved = true
                 }
+            } else if (folderChoice.subKind != null) {
+                // One without a language was chosen, as "Episode 1.srt" is.
+                val match = subTracks.firstOrNull {
+                    it.lang.isNullOrBlank() && !it.title.isNullOrBlank() && titleMatches(it.title, folderChoice.subTitle)
+                } ?: subTracks.firstOrNull(::isUnnamedFile)
+                if (match != null) {
+                    selectedSubId = match.id
+                    subEnabled = true
+                    subResolved = true
+                }
             }
         }
 
@@ -278,7 +291,7 @@ object TrackSelector {
                             preferences.preferredSubtitleLanguages.any { pref -> langMatches(it.lang, pref) }
                         } ?: subTracks.firstOrNull {
                             preferences.preferredSubtitleLanguages.any { pref -> langMatches(it.lang, pref) }
-                        }
+                        } ?: subTracks.firstOrNull(::isUnnamedFile)
                         if (match != null) {
                             selectedSubId = match.id
                             subEnabled = true
@@ -296,7 +309,7 @@ object TrackSelector {
                     preferences.preferredSubtitleLanguages.any { pref -> langMatches(it.lang, pref) }
                 } ?: subTracks.firstOrNull {
                     preferences.preferredSubtitleLanguages.any { pref -> langMatches(it.lang, pref) }
-                }
+                } ?: subTracks.firstOrNull(::isUnnamedFile)
                 if (match != null) {
                     selectedSubId = match.id
                     subEnabled = true

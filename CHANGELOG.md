@@ -46,6 +46,8 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
   buttons of the notification and the mini player now jump as far as a double tap does, no longer always 10 seconds.
 - **Save this frame**: More > Save this frame puts the picture, subtitles included, into Pictures/Vibe Player, as a
   small AVIF file (PNG before Android 14, or by choice in Settings > Picture).
+- **Subtitle files without a language in their name** ("Episode 2.srt"): chosen once, they stay on for the next episodes, and they
+  come up by themselves when the audio is in a foreign language or full subtitles are the default.
 - **Keyboard, gamepad and remote** in the player: space, arrows, j k l, n, p, page up and down
   (chapters), comma, period, [ ], a, c, v (next subtitle) and b (next audio track); also the subtitle and audio buttons of a remote.
   Meta + / lists them (? in the Linux app). Connecting one no longer
