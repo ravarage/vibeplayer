@@ -234,9 +234,9 @@ class WebFile:
         self._stream.close()
 
 
-@dataclass(frozen=True)
+@dataclass(eq=False)
 class Video:
-    path: str
+    path: str                    # changes when the file is renamed: the TV may ask for more of it at any time
     title: str
     position: float = 0.0
     duration: float = 0.0
@@ -309,35 +309,40 @@ class Cast:
         self._changed, self._ended, self._poll = changed, ended, poll
         self.status = None
         self.error = None
+        self.thread = None
         self._run = None         # the stop event and the orders of the video that plays
         self._lock = threading.Lock()
 
     def play(self, tv, control, video):
         self.stop()
+        before = self.thread
         with self._lock:
-            self.error = None
+            left, self.error = self.status, None
             self.status = Status(tv, video, video.position, video.duration, control=control)
             self._run = mine = (threading.Event(), queue.Queue())
-        self.thread = threading.Thread(target=self._work, args=(control, video, *mine), daemon=True)
+        self.thread = threading.Thread(target=self._work, args=(before, control, video, *mine), daemon=True)
         self.thread.start()
+        if left:
+            self._ended(left)
         self._changed()
 
     def stop(self):
         """The TV hears of it a little later."""
-        if self._run:
-            self._run[0].set()
-            self._run[1].put(None)
+        if run := self._run:
+            run[0].set()
+            run[1].put(None)
 
     def set_playing(self, on):
-        if self.status:
-            self._show(self._run[0], playing=on)
-            self._run[1].put(lambda r: r.play() if on else r.pause())
+        if run := self._run:
+            self._show(run[0], playing=on)
+            run[1].put(lambda r: r.play() if on else r.pause())
 
     def seek_to(self, to):
-        if self.status:
-            to = max(0.0, min(to, self.status.duration or to))
-            self._show(self._run[0], position=to)
-            self._run[1].put(lambda r: r.seek(to))
+        run, status = self._run, self.status
+        if run and status:
+            to = max(0.0, min(to, status.duration or to))
+            self._show(run[0], position=to)
+            run[1].put(lambda r: r.seek(to))
 
     def _show(self, stop, **values):
         """Only the video that plays now may say something."""
@@ -346,7 +351,17 @@ class Cast:
                 self.status = replace(self.status, **values)
         self._changed()
 
-    def _work(self, control, video, stop, orders):
+    def renamed(self, old, new):
+        if self.status and self.status.video.path == old:
+            self.status.video.path = new
+
+    def deleted(self, path):
+        if self.status and self.status.video.path == path:
+            self.stop()
+
+    def _work(self, before, control, video, stop, orders):
+        if before:  # its last word to the TV is "stop", which must not reach the new video
+            before.join()
         remote, server, why, last = Remote(control), None, None, None
         try:
             kind = mime(video.path if "." in video.path.rpartition("/")[2] else video.title)

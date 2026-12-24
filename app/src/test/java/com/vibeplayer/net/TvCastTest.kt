@@ -181,6 +181,39 @@ class TvCastTest {
     }
 
     @Test
+    fun `a video that is chosen meanwhile keeps its own place`() = runBlocking {
+        val tv = FakeTv().closing()
+        val cast = TvCast(pollMs = 5)
+        cast.prepare(tv.device, TvCast.Video("/a.mkv", "a", positionMs = 30_000))
+        val run = launch(Dispatchers.Default) { cast.run { bytes() } }
+        withTimeout(10_000) { cast.status.first { it?.started == true && it.positionMs > 30_000 } }
+        val next = TvCast.Video("/b.mkv", "b", positionMs = 7_000)
+        cast.prepare(tv.device, next)
+        val asked = tv.at
+        withTimeout(10_000) { while (tv.at < asked + 3) kotlinx.coroutines.delay(5) } // the first one is still being followed
+        assertEquals(TvCast.Status(tv.device, next), cast.status.value)
+        run.cancelAndJoin()
+        assertEquals(TvCast.Status(tv.device, next), cast.status.value)
+    }
+
+    @Test
+    fun `a file renamed while it is on the TV is read under its new name`() = runBlocking {
+        val tv = FakeTv().closing()
+        val cast = TvCast(pollMs = 20)
+        val video = TvCast.Video("/a.mkv", "a")
+        val read = CopyOnWriteArrayList<String>()
+        cast.prepare(tv.device, video)
+        val run = launch(Dispatchers.Default) { cast.run { read += it.identity; bytes() } }
+        withTimeout(10_000) { cast.status.first { it?.started == true } }
+        video.identity = "/b.mkv"
+        assertArrayEquals(film, URL(tv.uri).openStream().use { it.readBytes() })
+        assertEquals("/b.mkv", read.last())
+        assertEquals("/b.mkv", cast.status.value!!.video.identity)
+        run.cancelAndJoin()
+        assertNull(cast.status.value)
+    }
+
+    @Test
     fun `the end and a refused video`() = runBlocking {
         val cast = TvCast(pollMs = 5)
         cast.prepare(FakeTv(seconds = 8).closing().device, TvCast.Video("/a.mp4", "a"))

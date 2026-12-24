@@ -212,6 +212,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P60-01 | The TV and other videos | IN PROGRESS | CLAUDE-CLOUD | see git log (P60) | 2026-12-24, cloud: `TvCast`, `TvService`, `continueFromTv`, Linux `tv.Cast`; tested against a fake TV only. Next: with a real TV. |
 | P59-01 | Delete the playing video | IN PROGRESS | CLAUDE-CLOUD | see git log (P59) | 2026-12-24, cloud: `PlaybackService.deleted`, the same in the Linux app; seen on the emulator (Android 14). Next: on the phone. |
 | P58-01 | Settings pages in their own files | IN PROGRESS | CLAUDE-CLOUD | see git log (P58) | 2026-12-24, cloud: `PlaybackPage`, `SubtitlesPage`, `LibraryPage`; rename guard. Next: on the phone. |
 | P57-01 | Backup while playing | IN PROGRESS | CLAUDE-CLOUD | see git log (P57) | 2026-12-24, cloud: `Backup.copyDatabase`, `OpenPlan`. Next: on the phone. |

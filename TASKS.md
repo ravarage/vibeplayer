@@ -1131,6 +1131,10 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P60-01 The TV and other videos** — *Accept*: with a real TV: play a video there, open another one on the phone, tap Stop in the TV notification: Continue
+Watching has the first one where the TV was. Send a second video while the first plays there: the TV changes to it and keeps playing. Rename a copy while the TV
+plays it, then seek: it plays on. Delete that copy: the TV stops.
+
 **P59-01 Delete the playing video** — *Accept*: play a copy of a video, make it small, delete it in its folder: the mini player and the notification go, and it
 is not in Continue Watching.
 

@@ -74,6 +74,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **Play on a TV with another video or a changed file (P60)**: opening another video on the phone lost the place the TV had reached (Android); a second
+  video sent to the TV could be stopped by the end of the first one (Linux) or start with the first one's position (Android); a file renamed
+  meanwhile could not be read by the TV any more, and a deleted one played on. A video renamed while it plays can be sent to a TV now.
 - **Deleting the playing video (P59)**: it played on in the mini player, and its history came back with the next save. The player closes now, in both apps.
 - **Rename (P58)**: when Android kept a video's old name, its place, tracks and bookmarks were lost; they stay, and the app says that it could not rename.
 - **Backup while a video plays (P57)**: the history could be copied in the middle of a write, which makes a broken backup. It is copied in one piece now.
