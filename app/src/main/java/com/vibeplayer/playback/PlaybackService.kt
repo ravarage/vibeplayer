@@ -406,15 +406,16 @@ class PlaybackService : Service() {
 
         // Save when playback pauses, update notification, manage audio focus & noisy receiver, and check if service should stop
         serviceScope.launch {
-            var wasPaused = playerEngine.state.value.paused
+            val turns = PlayPauseTurns()
             playerEngine.state.collect { state ->
                 playerAdapter?.notifyStateChanged()
-                if (state.paused && !wasPaused) {
+                val turned = turns.turned(state.paused)
+                if (turned && state.paused) {
                     saveCurrentPosition()
                     audioFocus.watchHeadphones(false)
                     thermalManager.onPlaybackStopped()
                     if (!audioFocus.resumesOnGain) audioFocus.abandon()
-                } else if (!state.paused && wasPaused) {
+                } else if (turned) {
                     audioFocus.onPlaying()
                     // P10-10: the foreground service must be up before the focus request (Android 17 returns
                     // AUDIOFOCUS_REQUEST_FAILED from a background app without one).
@@ -429,7 +430,7 @@ class PlaybackService : Service() {
                     }
                 }
 
-                if (state.paused != wasPaused) {
+                if (turned) {
                     if (!state.paused) {
                         pausedTimeoutJob?.cancel()
                         pausedTimeoutJob = null
@@ -440,7 +441,6 @@ class PlaybackService : Service() {
                     // the same burst, and auto-advance (onPlaybackEnded) must get its chance first.
                     if (state.paused) scheduleStopCheck()
                 }
-                wasPaused = state.paused
             }
         }
 

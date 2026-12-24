@@ -1101,3 +1101,5 @@ player it stands paused. With the player open, open another video from a file ma
 **P44-06 The network source form keeps its text** — *Accept*: Network > Add, type a name and an address, change the phone's font size in the quick settings: the form is still open with the text; the password field is empty.
 
 **P44-07 The newest open wins** — *Accept*: in a folder on a slow network source press Next and open a local video at once: the local one plays on.
+
+**P44-08 Audio focus from the first video on** — *Accept*: swipe the app away, open a video from another app: `requestAudioFocus: granted=true` in the log; unplugging headphones pauses it, and so does music started in another app.
