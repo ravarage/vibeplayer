@@ -47,7 +47,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Save this frame**: More > Save this frame puts the picture, subtitles included, into Pictures/Vibe Player, as a
   small AVIF file (PNG before Android 14, or by choice in Settings > Picture).
 - **Keyboard, gamepad and remote** in the player: space, arrows, j k l, n, p, page up and down
-  (chapters), comma, period, [ ], a and c. Connecting one no longer
+  (chapters), comma, period, [ ], a, c, v (next subtitle) and b (next audio track); also the subtitle and audio buttons of a remote. Connecting one no longer
   restarts the video.
 - **Lighter software decoding** as the last resort on phones that drop frames with every other setup.
 - **Play queue (P14-04)**: long-press a video > Play next or Add to queue; queued videos play before the next file

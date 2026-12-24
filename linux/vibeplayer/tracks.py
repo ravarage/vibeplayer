@@ -18,6 +18,18 @@ def same_language(a, b):
     return bool(language(a)) and language(a) == language(b)
 
 
+def after(tracks, current, off):
+    """The id of the track that the v and b keys go to; "no" is off, which only subtitles have, after the last one."""
+    ids = [t["id"] for t in tracks]
+    i = ids.index(current) + 1 if current in ids else 0
+    return ids[i] if i < len(ids) else "no" if off or not ids else ids[0]
+
+
+def label(track):
+    name = " ".join(filter(None, ((track.get("lang") or "").upper(), track.get("title")))) or f"#{track['id']}"
+    return name[:25].rstrip() + "\u2026" if len(name) > 26 else name
+
+
 def is_signs(track):
     title = (track.get("title") or "").lower()
     return bool(track.get("forced")) or any(w in title for w in ("sign", "song", "forced", "s&s"))

@@ -1061,3 +1061,8 @@ subtitle menu.
 
 **P38-02 Next episode on the TV** — *Accept*: with the app closed and the screen off, the next episode of a folder starts on the TV within 20 seconds of the end,
 the first one is marked as watched, the phone stays silent, and stopping with the TV's own remote starts nothing.
+
+**P39-01 "Straight to the screen" keeps the shape** — *Accept*: with the decoder on "Straight to the screen", go through all aspects, turn the phone, zoom
+and enter picture-in-picture: the whole picture is there in the right shape each time, and subtitles stay sharp.
+
+**P39-02 Keys for tracks** — *Accept*: on a keyboard V goes through the subtitles and off, B through the audio tracks, each with a message.

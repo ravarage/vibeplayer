@@ -221,6 +221,18 @@ class PlayerActivity : ComponentActivity() {
                 viewModel.persistSpeed(speed)
                 playerEngine.showOnScreenMessage("Speed ${HoldGesture.label(speed)}")
             }
+            PlayerKey.NEXT_SUBTITLE -> {
+                val state = playerEngine.state.value
+                val next = trackAfter(state.tracks.filter { it.type == "sub" }, state.selectedSubTrackId, off = true)
+                viewModel.setSubtitleTrack(next?.id)
+                playerEngine.showOnScreenMessage("Subtitle: ${next?.let(::trackLabel) ?: "off"}")
+            }
+            PlayerKey.NEXT_AUDIO -> {
+                val state = playerEngine.state.value
+                val next = trackAfter(state.tracks.filter { it.type == "audio" }, state.selectedAudioTrackId, off = false) ?: return
+                viewModel.setAudioTrack(next.id)
+                playerEngine.showOnScreenMessage("Audio: ${trackLabel(next)}")
+            }
             PlayerKey.ASPECT -> cycleAspect()
             PlayerKey.SAVE_FRAME -> saveFrame()
             PlayerKey.CONTROLS -> controlsVisible = !controlsVisible

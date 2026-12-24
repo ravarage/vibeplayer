@@ -5,7 +5,7 @@ import com.vibeplayer.player.Track
 import com.vibeplayer.ui.browser.resolutionLabel
 import com.vibeplayer.ui.browser.timeLeft
 import com.vibeplayer.ui.player.endTimeLabel
-import com.vibeplayer.ui.player.secondSubtitleLabel
+import com.vibeplayer.ui.player.trackLabel
 import com.vibeplayer.ui.settings.parseLanguages
 import com.vibeplayer.ui.settings.settingMatches
 import org.junit.Assert.assertEquals
@@ -36,8 +36,8 @@ class LabelsTest {
 
     @Test
     fun secondSubtitleNames() {
-        assertEquals("ENG Signs & Songs", secondSubtitleLabel(Track(1, "sub", title = "Signs & Songs", lang = "eng")))
-        assertEquals("#3", secondSubtitleLabel(Track(3, "sub")))
+        assertEquals("ENG Signs & Songs", trackLabel(Track(1, "sub", title = "Signs & Songs", lang = "eng")))
+        assertEquals("#3", trackLabel(Track(3, "sub")))
     }
 
     @Test

@@ -138,6 +138,10 @@ class VideoSurfaceFrameRateController {
     }
 }
 
+/** Any size does: the frames keep their own, this is only what they are scaled through. */
+private const val DIRECT_WIDTH = 1920
+private const val DIRECT_HEIGHT = 1080
+
 @Composable
 fun VideoSurface(
     playerEngine: PlayerEngine,
@@ -213,7 +217,10 @@ fun VideoSurface(
                     })
                 }
             },
-            update = {
+            update = { view ->
+                // The decoder's own surface keeps one size and Android scales it to the view: after a change of size while it
+                // draws, the picture stayed as wide as before (Android 14 emulator).
+                if (playerState.direct) view.holder.setFixedSize(DIRECT_WIDTH, DIRECT_HEIGHT) else view.holder.setSizeFromLayout()
                 controller.applyDecision("stateUpdate")
             },
             // The graphics chip places the picture on a surface as large as the screen; the decoder alone fills whatever it gets.

@@ -585,6 +585,15 @@ class PlayerView(Gtk.Overlay):
             self.store.choose_show(p.path, sub_off=None, sub_lang=t.get("lang"), sub_title=(t.get("title") or "").strip().lower(), sub_signs=tracks.is_signs(t))
         self.close_panel()
 
+    def _next_track(self, kind):
+        p = self.player
+        there = [t for t in p.tracks if t.get("type") == kind]
+        if kind == "audio" and not there:
+            return
+        i = tracks.after(there, p.selected(kind), off=kind == "sub")
+        (self.choose_subtitle if kind == "sub" else self.choose_audio)(i)
+        self.window.toast(f"{'Subtitle' if kind == 'sub' else 'Audio'}: {next((tracks.label(t) for t in there if t['id'] == i), 'off')}")
+
     def choose_second(self, sid):
         self.player.mpv["secondary-sid"] = sid
         self.store["sub_second"] = next((t.get("lang") or "" for t in self.player.tracks if t.get("type") == "sub" and t["id"] == sid), "")
@@ -851,6 +860,7 @@ class PlayerView(Gtk.Overlay):
                    Gdk.KEY_Page_Up: lambda: self.player.step_chapter(-1), Gdk.KEY_Page_Down: lambda: self.player.step_chapter(1),
                    Gdk.KEY_comma: lambda: self._frame(False), Gdk.KEY_period: lambda: self._frame(True),
                    Gdk.KEY_bracketleft: lambda: self._change_speed(-0.25), Gdk.KEY_bracketright: lambda: self._change_speed(0.25),
+                   Gdk.KEY_v: lambda: self._next_track("sub"), Gdk.KEY_b: lambda: self._next_track("audio"),
                    Gdk.KEY_a: self.cycle_aspect, Gdk.KEY_c: self.save_frame, Gdk.KEY_Return: lambda: self.show_controls(not self.controls)}
         if key in actions and not self.locked and not self.panel:
             actions[key]()
