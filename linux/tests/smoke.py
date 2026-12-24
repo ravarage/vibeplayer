@@ -329,6 +329,12 @@ if half != "library":
         wait("back at the first episode", lambda: player.path == here and player.duration)
     view.close_panel()
     player.mpv.pause = False
+    view.load_subtitle(home + "/ep.srt")
+    wait("a subtitle file picked by hand is on", lambda: player.subtitle_file == home + "/ep.srt")
+    for path in (second, first):
+        win.play(path, playlist=view.playlist)
+        wait(f"open: {os.path.basename(path)}", lambda: player.path == path and player.duration and player.selected("video"))
+    wait("the subtitle file came back with its video", lambda: player.subtitle_file == home + "/ep.srt")
     view.choose_subtitle(2)
     wait("the other subtitle is on", lambda: player.selected("sub") == 2)
     player.seek_to(30)

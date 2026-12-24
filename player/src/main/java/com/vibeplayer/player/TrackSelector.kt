@@ -122,6 +122,19 @@ object TrackSelector {
     fun secondSubtitle(tracks: List<Track>, firstSid: Int?, chosen: Int?): Int? =
         chosen.takeIf { firstSid != null && it != firstSid && tracks.any { t -> t.type == "sub" && t.id == it } }
 
+    /**
+     * The track that was chosen for this file. Its number alone does not tell: those of subtitle files change when another
+     * file comes next to the video. So one that has the same language and title wins, then the number, then what is like it.
+     */
+    private fun remembered(tracks: List<Track>, id: Int?, lang: String?, title: String?): Track? {
+        val numbered = tracks.firstOrNull { it.id == id }
+        if (lang.isNullOrBlank() && title.isNullOrBlank()) return numbered
+        fun same(t: Track) = titleMatches(t.title, title) && (langMatches(t.lang, lang) || t.lang.isNullOrBlank() && lang.isNullOrBlank())
+        return numbered?.takeIf(::same) ?: tracks.firstOrNull(::same) ?: numbered
+            ?: tracks.firstOrNull { langMatches(it.lang, lang) }
+            ?: tracks.firstOrNull { !title.isNullOrBlank() && titleMatches(it.title, title) }
+    }
+
     fun selectTracks(
         tracks: List<Track>,
         fileChoice: FileTrackChoice? = null,
@@ -142,18 +155,8 @@ object TrackSelector {
                 selectedAudioId = null
                 audioEnabled = false
                 audioResolved = true
-            } else if (fileChoice.audioTrackId != null && audioTracks.any { it.id == fileChoice.audioTrackId }) {
-                selectedAudioId = fileChoice.audioTrackId
-                audioEnabled = true
-                audioResolved = true
-            } else if (!fileChoice.audioTrackLang.isNullOrBlank() || !fileChoice.audioTrackTitle.isNullOrBlank()) {
-                val match = audioTracks.firstOrNull {
-                    langMatches(it.lang, fileChoice.audioTrackLang) && titleMatches(it.title, fileChoice.audioTrackTitle)
-                } ?: audioTracks.firstOrNull {
-                    langMatches(it.lang, fileChoice.audioTrackLang)
-                } ?: audioTracks.firstOrNull {
-                    titleMatches(it.title, fileChoice.audioTrackTitle)
-                }
+            } else {
+                val match = remembered(audioTracks, fileChoice.audioTrackId, fileChoice.audioTrackLang, fileChoice.audioTrackTitle)
                 if (match != null) {
                     selectedAudioId = match.id
                     audioEnabled = true
@@ -209,18 +212,8 @@ object TrackSelector {
                 selectedSubId = null
                 subEnabled = false
                 subResolved = true
-            } else if (fileChoice.subTrackId != null && subTracks.any { it.id == fileChoice.subTrackId }) {
-                selectedSubId = fileChoice.subTrackId
-                subEnabled = true
-                subResolved = true
-            } else if (!fileChoice.subTrackLang.isNullOrBlank() || !fileChoice.subTrackTitle.isNullOrBlank()) {
-                val match = subTracks.firstOrNull {
-                    langMatches(it.lang, fileChoice.subTrackLang) && titleMatches(it.title, fileChoice.subTrackTitle)
-                } ?: subTracks.firstOrNull {
-                    langMatches(it.lang, fileChoice.subTrackLang)
-                } ?: subTracks.firstOrNull {
-                    titleMatches(it.title, fileChoice.subTrackTitle)
-                }
+            } else {
+                val match = remembered(subTracks, fileChoice.subTrackId, fileChoice.subTrackLang, fileChoice.subTrackTitle)
                 if (match != null) {
                     selectedSubId = match.id
                     subEnabled = true

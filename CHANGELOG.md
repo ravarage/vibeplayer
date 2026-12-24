@@ -74,6 +74,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - Searching and sorting a folder run off the main thread.
 
 ### Fixed
+- **The chosen subtitle (P56)**: a new subtitle file next to a video could take the number of the one chosen before, and was shown in its place.
+- **Loaded subtitle files (P56)**: the Linux app forgot a subtitle file loaded by hand; it comes back with its video now, as on Android.
+- **Linux, locked screen (P56)**: a video that started out of sight after one without sound decoded its picture for nobody.
 - **Library inside the mini player (P55)**: with a video opened from a file manager in the mini player, the app's icon opened the library inside that
   small window and stopped the video. It opens in full now, and the video plays on.
 - **Subtitles listed twice (P55)**: files next to a video that mpv finds by itself were added again when their folder is also a subtitle folder.

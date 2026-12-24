@@ -83,4 +83,17 @@ class PlayQueueTest {
         assertEquals(200, s.subDelayMs)
         assertEquals(900L, s.durationMs)
     }
+
+    @Test
+    fun aLaterSaveDoesNotMixTwoTracks() {
+        val sub = Track(id = 4, type = "sub", title = "Clip.srt", lang = "en")
+        val shown = playing.copy(tracks = playing.tracks + sub, selectedSubTrackId = 4)
+        fun saved(id: Int?, title: String?) =
+            SavedPosition.merge(FileSettings(key = "k", subEnabled = true, subTrackId = id, subTrackTitle = title), "k", 1L, shown, 1L)
+                .let { Triple(it.subTrackId, it.subTrackTitle, it.subTrackLang) }
+        assertEquals("a file picked by hand, now shown", Triple(4, "Clip.srt", "en"), saved(null, "Clip.srt"))
+        assertEquals("another track shows", Triple(2, null, null), saved(2, null))
+        assertEquals("another file shows", Triple(null, "Other.srt", null), saved(null, "Other.srt"))
+        assertEquals("known by its number only", Triple(4, "Clip.srt", "en"), saved(4, null))
+    }
 }

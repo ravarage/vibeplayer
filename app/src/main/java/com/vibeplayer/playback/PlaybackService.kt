@@ -1453,6 +1453,8 @@ class PlaybackService : Service() {
                 it.copy(
                     externalSubUri = uri.toString(),
                     subEnabled = true,
+                    subTrackId = null, // those of the track chosen before
+                    subTrackLang = null,
                     subTrackTitle = displayName,
                     lastPlayedAt = System.currentTimeMillis()
                 )

@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P56-01 The chosen subtitle stays** — *Accept*: choose the second of two saved subtitles, put another file before them (its name sorts first), open the video
+again: the chosen one shows.
+
 **P55-02 Library beside the mini player** — *Accept*: open a video from a file manager, press Home (mini player), tap the app's icon: the library fills the
 screen and the video plays on in the small window. The notification still opens the same player.
 

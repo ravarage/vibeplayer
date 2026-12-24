@@ -144,6 +144,9 @@ class Player(Gtk.GLArea):
         self._apply_picture()
         # Not loadfile(path, start=...): mpv 0.38 moved the options of that command, older python-mpv sends them in the old place.
         m["start"] = str(start)
+        if self._suspended and self.store["background_audio"] and m["vid"]:  # the one before was silent, so it only paused
+            m.command("stop")  # first: without its picture mpv would call that one failed
+            m["vid"] = "no"
         m.command("loadfile", path)
 
     def stop(self):
@@ -406,9 +409,23 @@ class Player(Gtk.GLArea):
     def _video_track(self):
         return next((t for t in self.mpv.track_list or [] if t.get("type") == "video" and t.get("selected") and not t.get("albumart")), None)
 
+    def add_subtitle(self, file):
+        """The number of the subtitle track of [file], added if it is not there yet; None if it cannot be read."""
+        def there():
+            return next((t["id"] for t in self.tracks if t.get("type") == "sub" and t.get("external-filename") == file), None)
+        if there() is None:
+            try:
+                self.mpv.command("sub-add", file, "auto")
+            except (SystemError, OSError, ValueError):
+                return None
+        return there()
+
     def _on_loaded(self, generation):
         if generation != self._generation or not self.path:
             return
+        loaded = self.store.file(self.path).get("sub_file")
+        if loaded and os.path.isfile(loaded):
+            self.add_subtitle(loaded)
         aid, sid = tracks.select(self.tracks, self.store.file(self.path), self.store.show(self.path), self.store.settings)
         self.mpv["aid"], self.mpv["sid"] = aid, sid
         self.mpv["secondary-sid"] = tracks.second_subtitle(self.tracks, sid, self.store["sub_second"])

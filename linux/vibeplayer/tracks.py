@@ -43,9 +43,22 @@ def _title(track):
     return (track.get("title") or "").strip().lower()
 
 
+def identity(track):
+    """What a chosen track is found by again: its number changes when another subtitle file comes next to the video."""
+    return [language(track.get("lang")), _title(track)]
+
+
+def _remembered(tracks, file, key):
+    numbered, known = [t for t in tracks if t["id"] == file.get(key)], file.get(key + "_is")
+    t = _first(numbered + tracks, lambda t: identity(t) == known) if known and any(known) else None
+    return t or (numbered[0] if numbered else None)
+
+
 def _audio(tracks, file, show, settings):
-    if file.get("aid") == "no" or any(t["id"] == file.get("aid") for t in tracks):
-        return file["aid"]
+    if file.get("aid") == "no":
+        return "no"
+    if t := _remembered(tracks, file, "aid"):
+        return t["id"]
     lang, title = show.get("audio_lang"), show.get("audio_title") or ""
     if lang and (t := _first(tracks, lambda t: same_language(t.get("lang"), lang) and _title(t) == title, lambda t: same_language(t.get("lang"), lang))):
         return t["id"]
@@ -57,8 +70,10 @@ def _audio(tracks, file, show, settings):
 
 
 def _subtitle(tracks, audio, file, show, settings):
-    if file.get("sid") == "no" or any(t["id"] == file.get("sid") for t in tracks):
-        return file["sid"]
+    if file.get("sid") == "no":
+        return "no"
+    if t := _remembered(tracks, file, "sid"):
+        return t["id"]
     if show.get("sub_off"):
         return "no"
     lang = show.get("sub_lang")

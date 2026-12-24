@@ -252,4 +252,17 @@ class TrackSelectorTest {
         org.junit.Assert.assertNull(TrackSelector.secondSubtitle(tracks, null, listOf("ja")))
         org.junit.Assert.assertNull(TrackSelector.secondSubtitle(tracks, 2, emptyList()))
     }
+
+    @Test
+    fun aNewSubtitleFileDoesNotTakeTheChosenOnesNumber() {
+        fun sub(id: Int, lang: String?, title: String) = Track(id = id, type = "sub", lang = lang, title = title, external = true)
+        fun chosen(tracks: List<Track>, id: Int, lang: String?, title: String?) =
+            TrackSelector.selectTracks(tracks, FileTrackChoice(subTrackId = id, subTrackLang = lang, subTrackTitle = title)).selectedSubTrackId
+        val now = listOf(sub(1, "ar", "ar.srt"), sub(2, "de", "de.srt"), sub(3, "en", "en.srt")) // ar.srt is new
+        assertEquals(3, chosen(now, 2, "en", "en.srt"))
+        assertEquals(2, chosen(now, 2, "de", "de.srt"))
+        assertEquals("nothing but the number is known", 2, chosen(now, 2, null, null))
+        assertEquals("its title changed, the number still fits", 2, chosen(now, 2, "de", "German"))
+        assertEquals("two alike: the number decides", 3, chosen(listOf(sub(2, "en", "a"), sub(3, "en", "a")), 3, "en", "a"))
+    }
 }
