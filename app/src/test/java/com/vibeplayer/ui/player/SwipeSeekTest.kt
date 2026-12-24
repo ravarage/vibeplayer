@@ -1,12 +1,16 @@
 package com.vibeplayer.ui.player
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.delay
 import org.junit.Assert.assertEquals
@@ -23,8 +27,11 @@ class SwipeSeekTest {
     private var position = 60_000L
     private val seeks = ArrayList<Long>()
 
+    private var locked by mutableStateOf(false)
+
     private fun show(durationMs: Long) = compose.setContent {
         GestureLayer(
+            isLocked = locked,
             modifier = Modifier.fillMaxSize().testTag("layer"), durationMs = durationMs,
             getCurrentPositionMs = { position.also { delay(200) } }, // a busy engine
             onSeekTo = { seeks += it }, onSeekRelative = { delta, _ -> error("relative seek by $delta") }
@@ -56,6 +63,23 @@ class SwipeSeekTest {
         show(durationMs = 600_000)
         swipe(100f) { Offset(3f, centerY) }
         swipe(-100f) { Offset(right - 3f, centerY) }
+        assertEquals(emptyList<Long>(), seeks)
+    }
+
+    @Test
+    fun `a swipe that the lock cuts off leaves nothing on the screen`() {
+        show(durationMs = 600_000)
+        compose.onNodeWithTag("layer").performTouchInput {
+            down(center)
+            repeat(4) { moveBy(Offset(25f, 0f)) }
+        }
+        compose.mainClock.advanceTimeBy(300)
+        compose.onNodeWithText("01:04", substring = true).assertExists()
+        locked = true
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        compose.onNodeWithText("01:04", substring = true).assertDoesNotExist()
         assertEquals(emptyList<Long>(), seeks)
     }
 

@@ -98,6 +98,7 @@ class LockScreen:
             self._bus.emit_signal(None, _PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged", GLib.Variant("(sa{sv}as)", (_PLAYER, changes, [])))
 
     def seeked(self):
+        """The player is at another place, by whatever way."""
         if self._ids:
             self._bus.emit_signal(None, _PATH, _PLAYER, "Seeked", GLib.Variant("(x)", (int(self.view.player.position * 1e6),)))
 
@@ -124,7 +125,6 @@ class LockScreen:
         """The desktop hands over earbuds and its own buttons alike."""
         if self.view.store["headset_skips"]:
             self.view.player.seek_by(direction * self.view.store["skip_seconds"])
-            self.seeked()
         else:
             self.view.go(direction)
 

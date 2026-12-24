@@ -48,6 +48,7 @@ class Player(Gtk.GLArea):
         "notice": (GObject.SignalFlags.RUN_LAST, None, (str,)),
         "changed": (GObject.SignalFlags.RUN_LAST, None, ()),   # pause, tracks, decoder, duration
         "loaded": (GObject.SignalFlags.RUN_LAST, None, ()),
+        "moved": (GObject.SignalFlags.RUN_LAST, None, ()),     # a jump is done: the position is the new one
         "ended": (GObject.SignalFlags.RUN_LAST, None, ()),
         "failed": (GObject.SignalFlags.RUN_LAST, None, (str,)),
     }
@@ -89,6 +90,7 @@ class Player(Gtk.GLArea):
             self.mpv.observe_property("video-frame-info/interlaced", self._interlaced)
         self.mpv.observe_property("eof-reached", lambda _, v: v and GLib.idle_add(self._emit_once, "ended", self._generation))
         self.mpv.event_callback("file-loaded")(lambda _: GLib.idle_add(self._on_loaded, self._generation))
+        self.mpv.event_callback("playback-restart")(lambda _: GLib.idle_add(self._emit_once, "moved", self._generation))
         self.mpv.event_callback("end-file")(self._on_end_file)
         self.connect("realize", self._on_realize)
         self.connect("unrealize", self._on_unrealize)

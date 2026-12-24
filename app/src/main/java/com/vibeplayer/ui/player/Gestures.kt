@@ -179,6 +179,7 @@ fun GestureLayer(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = true)
                 var holding = false
+                var lockedGesture = GestureType.NONE
                 try {
                 val startPos = down.position
                 val width = size.width.toFloat()
@@ -187,7 +188,6 @@ fun GestureLayer(
                 // Android's own swipes begin there (notifications, Back, Home), and the hidden bars let the app see them too.
                 val fromEdge = minOf(startPos.x, startPos.y, width - startPos.x, height - startPos.y) < edge
 
-                var lockedGesture = GestureType.NONE
                 var directionLocked = false
                 var pinchFingers: Pair<PointerId, PointerId>? = null
                 var pinchBase = ZoomArea()
@@ -429,25 +429,6 @@ fun GestureLayer(
                                 onSeekTo(swipe.targetMs)
                             }
                         }
-                        hideSwipeSeekJob?.cancel()
-                        hideSwipeSeekJob = coroutineScope.launch {
-                            delay(800L)
-                            showSwipeSeekIndicator = false
-                        }
-                    }
-                    if (lockedGesture == GestureType.LEFT_VERTICAL) {
-                        hideIndicatorJob?.cancel()
-                        hideIndicatorJob = coroutineScope.launch {
-                            delay(1000L)
-                            showBrightnessIndicator = false
-                        }
-                    }
-                    if (lockedGesture == GestureType.RIGHT_VERTICAL) {
-                        hideVolumeJob?.cancel()
-                        hideVolumeJob = coroutineScope.launch {
-                            delay(1000L)
-                            showVolumeIndicator = false
-                        }
                     }
                     if (lockedGesture == GestureType.PINCH) {
                         if (zoomArea.get().zoom < 0.05) {
@@ -463,6 +444,31 @@ fun GestureLayer(
                     if (holding) {
                         heldSpeed = null
                         latestOnHoldEnd()
+                    }
+                    // Nor may it leave an indicator on the screen.
+                    when (lockedGesture) {
+                        GestureType.HORIZONTAL -> {
+                            hideSwipeSeekJob?.cancel()
+                            hideSwipeSeekJob = coroutineScope.launch {
+                                delay(800L)
+                                showSwipeSeekIndicator = false
+                            }
+                        }
+                        GestureType.LEFT_VERTICAL -> {
+                            hideIndicatorJob?.cancel()
+                            hideIndicatorJob = coroutineScope.launch {
+                                delay(1000L)
+                                showBrightnessIndicator = false
+                            }
+                        }
+                        GestureType.RIGHT_VERTICAL -> {
+                            hideVolumeJob?.cancel()
+                            hideVolumeJob = coroutineScope.launch {
+                                delay(1000L)
+                                showVolumeIndicator = false
+                            }
+                        }
+                        else -> {}
                     }
                 }
             }

@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P62-01 Cut-off gestures** — *Accept*: swipe sideways, up and down on both halves, pinch, hold for fast playback: displays come and go as before. Linux phone: jump
+in a video with the bar and with a double tap: the lock screen shows the new place.
+
 **P61-01 A whole address as the server name** — *Accept*: add an SFTP source and type "sftp://user:password@server:port/folder" as the server name: it opens, and
 Edit shows server, port, folder and user in their fields. Open a video with a subtitle file loaded by hand twice: the subtitle is there again (`openVideo` changed).
 

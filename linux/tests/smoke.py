@@ -351,12 +351,30 @@ if half != "library":
     view.lock_screen._step(1)
     wait("earbuds skip in the video when asked to", lambda: player.path == first and 29 < player.position < 33)
     store["headset_skips"] = False
+    told, tell = [], view.lock_screen.seeked
+    view.lock_screen.seeked = lambda: (told.append(player.position), tell())
+    view.key(Gdk.KEY_Right)
+    wait("the lock screen hears where a jump went", lambda: told and abs(told[-1] - 40) < 3)
+    view.lock_screen.seeked = tell
     player.seek_to(20)
     wait("and back", lambda: 19 < player.position < 23)
     view._held(type("G", (), {"set_state": lambda *_: None}), width - 20, 300)
     wait("holding plays faster", lambda: player.speed == store["hold_speed"])
     view._released()
     wait("letting go plays at the old speed", lambda: player.speed == 1.0 and view._normal_speed is None)
+    view.set_speed(1.5)
+    view._held(type("G", (), {"set_state": lambda *_: None}), width - 20, 300)
+    view._drag = {"x": width - 100, "y": 250, "kind": "seek", "target": 30}
+    view.osd.set_visible(True)
+    held = player.path
+    win.play(held)
+    wait("another video starts under the finger", lambda: player.path == held and player.duration and view._normal_speed is None and not view.osd.get_visible())
+    player.mpv.speed = 1.25
+    view._released()
+    pause_for(0.1)
+    if player.speed != 1.25:
+        raise SystemExit(f"FAILED: letting go set the speed of the new video to {player.speed}")
+    view.set_speed(1.0)
     fingers = type("G", (), {"set_state": lambda *_: None, "get_bounding_box_center": lambda *_: (True, view.size[0] * 0.75, view.size[1] / 2)})()
     before = player.mpv.volume
     for x, y, moved in ((width - 100, 5, False), (width - 100, 250, True)):  # from the edge: the system's own swipe

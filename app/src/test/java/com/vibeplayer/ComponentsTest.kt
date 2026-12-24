@@ -3,6 +3,7 @@ package com.vibeplayer
 import android.app.Activity
 import android.app.Service
 import android.content.pm.PackageManager
+import com.vibeplayer.playback.PlaybackService
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,7 +21,7 @@ class ComponentsTest {
         val made = (found.activities.orEmpty().toList() + found.services.orEmpty()).map { it.name }.filter { it.startsWith("com.vibeplayer.") }.onEach {
             val type = Class.forName(it)
             if (Activity::class.java.isAssignableFrom(type)) Robolectric.buildActivity(type.asSubclass(Activity::class.java))
-            else Robolectric.buildService(type.asSubclass(Service::class.java))
+            else (Robolectric.buildService(type.asSubclass(Service::class.java)).get() as? PlaybackService)?.playerEngine?.release() // there is no mpv here
         }.map { it.substringAfterLast('.') }
         assertEquals(setOf("MainActivity", "PlayerActivity", "ResumeActivity"), made.filter { it.endsWith("Activity") }.toSet())
         assertEquals(true, "PlaybackService" in made && "TvService" in made)

@@ -60,7 +60,7 @@ class RubbishTest {
         feed("http://me:secret@host:80/a.mkv") {
             SignIns.without(it); SignIns.split(it); SignIns.header(it); SignIns.userWithoutPassword(it); SignIns.given(it, "x"); Jellyfin.title(it)
         }
-        feed("Film.en.srt") { SubtitleMatcher.select("Film.mkv", listOf(it)); SubtitleMatcher.videoNames(it).toList() }
+        feed("Film.en.srt") { SubtitleMatcher.select("Film.mkv", listOf(it)); SubtitleMatcher.videoNames(it).forEach { _ -> } }
         feed("1\n00:00:01,000 --> 00:00:02,000\nx\n") { SubtitleCharset.toUtf8OrNull(it.toByteArray(Charsets.ISO_8859_1), "windows-1256") }
     }
 
