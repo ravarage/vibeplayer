@@ -13,7 +13,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Play on a TV (P36)**: More > Play on a TV finds the DLNA TVs and boxes in the Wi-Fi and plays the video there from the same place, with
   pause, seeking and a notification. Continue here goes on from where the TV was. Works for files on the phone and for network sources;
   the phone passes the file on, so no password reaches the TV. The TV must know the format. A subtitle file (SRT)
-  chosen in the player goes along, where the TV supports it. At the end the next episode follows on the TV, by the same rules as on the
+  chosen in the player goes along, where the TV supports it (old encodings are converted). At the end the next episode follows on the TV, by the same rules as on the
   phone (Auto-play next, the queue, the sleep timer). Also in the Linux app.
 - **Best settings for each phone (P15)**: the app reads the phone's video decoders and graphics chip, starts with what
   suits them, counts dropped frames and changes the setup for the next video when it stutters.
@@ -46,8 +46,11 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
   buttons of the notification and the mini player now jump as far as a double tap does, no longer always 10 seconds.
 - **Save this frame**: More > Save this frame puts the picture, subtitles included, into Pictures/Vibe Player, as a
   small AVIF file (PNG before Android 14, or by choice in Settings > Picture).
+- **Subtitle files without a language in their name** ("Episode 2.srt"): chosen once, they stay on for the next episodes, and they
+  come up by themselves when the audio is in a foreign language or full subtitles are the default.
 - **Keyboard, gamepad and remote** in the player: space, arrows, j k l, n, p, page up and down
-  (chapters), comma, period, [ ], a, c, v (next subtitle) and b (next audio track); also the subtitle and audio buttons of a remote. Connecting one no longer
+  (chapters), comma, period, [ ], a, c, v (next subtitle) and b (next audio track); also the subtitle and audio buttons of a remote.
+  Meta + / lists them (? in the Linux app). Connecting one no longer
   restarts the video.
 - **Lighter software decoding** as the last resort on phones that drop frames with every other setup.
 - **Play queue (P14-04)**: long-press a video > Play next or Add to queue; queued videos play before the next file

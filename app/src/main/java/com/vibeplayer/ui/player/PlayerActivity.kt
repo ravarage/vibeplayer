@@ -13,6 +13,9 @@ import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.util.Log
 import android.view.InputDevice
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
+import android.view.Menu
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -195,6 +198,11 @@ class PlayerActivity : ComponentActivity() {
         if (key == null) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN && (event.repeatCount == 0 || key.repeats)) onPlayerKey(key)
         return true
+    }
+
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data.add(KeyboardShortcutGroup("Player", PlayerKey.SHORTCUTS.map { (label, key) -> KeyboardShortcutInfo(label, key, 0) }))
     }
 
     private fun onPlayerKey(key: PlayerKey) {

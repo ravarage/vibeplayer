@@ -159,7 +159,9 @@ class PlayerEngine(
         /** Format detection result (frame rate, size) for the MediaCodec operating-rate hint (P6-08 fix). */
         val clip: ClipInfo? = null,
         /** P13: per-file network options (NetOptions.build); kept for reloads on a new handle. */
-        val netOptions: List<String> = emptyList()
+        val netOptions: List<String> = emptyList(),
+        /** Opened without playing. */
+        val paused: Boolean = false
     )
     @Volatile private var lastLoad: LoadRequest? = null
     private data class PendingSubtitle(
@@ -825,7 +827,7 @@ class PlayerEngine(
             Log.w("VP", "B-08 recovery: ${request.identity} is decoded in software from now on")
             // An fdclose:// file gets a fresh descriptor: the stuck handle keeps the old one (and a
             // simulated stall closes it when its handle is destroyed).
-            reloadOnNewHandle(request, loadSerial.incrementAndGet(), paused = false, why = "B-08 recovery", reuseOpenFd = true)
+            reloadOnNewHandle(request, loadSerial.incrementAndGet(), paused = request.paused && _state.value.paused, why = "B-08 recovery", reuseOpenFd = true)
         }
     }
 
@@ -918,7 +920,7 @@ class PlayerEngine(
             val latest = lastLoad ?: request
             tracks.selectAgain()
             lastLoad = latest
-            loadRequest(latest, paused = false)
+            loadRequest(latest, latest.paused)
             markIssued(latestSerial)
         }
     }
@@ -1310,7 +1312,7 @@ class PlayerEngine(
         speedOverride = null // P3-09: a new file never inherits a hold
         _position.value = 0L
         _state.update { it.copy(durationMs = 0L, tracks = emptyList(), selectedAudioTrackId = null, selectedSubTrackId = null, chapters = emptyList(), currentChapter = -1, subDelayMs = SyncDelay.clamp(subDelayMs), audioDelayMs = SyncDelay.clamp(audioDelayMs)) }
-        val request = LoadRequest(path, startPositionMs, audioTrackId, audioEnabled, subTrackId, subEnabled, speed, aspect, subDelayMs, audioDelayMs, fileIdentity, clip, netOptions)
+        val request = LoadRequest(path, startPositionMs, audioTrackId, audioEnabled, subTrackId, subEnabled, speed, aspect, subDelayMs, audioDelayMs, fileIdentity, clip, netOptions, paused)
         lastLoad = request
         val serial = loadSerial.incrementAndGet()
         latestOpenSerial = serial
@@ -2313,6 +2315,7 @@ class PlayerEngine(
         val s = _state.value
         val track = s.tracks.firstOrNull { it.type == "sub" && it.external && it.id == s.selectedSubTrackId } ?: return null
         return externalSubSources.lastOrNull { it.fileIdentity == currentFileIdentity && it.title == track.title }?.uri
+            ?: track.file?.takeIf { it.startsWith("/") } // mpv found it next to the video
     }
 
     /** Re-adds the external subtitles of the current file after a reload on a new handle ([subRestore]). */

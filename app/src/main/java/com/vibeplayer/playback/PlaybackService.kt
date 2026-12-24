@@ -145,6 +145,7 @@ class PlaybackService : Service() {
     }
     private val thermalManager by lazy { ThermalManager(this, playerEngine) }
     private val subtitleFiles by lazy { SubtitleFiles(this) }
+    val subtitleEncoding: String get() = subtitleFiles.encoding
 
     /** P10-10, debug receiver only: a focus change without a second player or a real call. */
     fun debugSimulateFocusChange(focusChange: Int) = audioFocus.onChange(focusChange)

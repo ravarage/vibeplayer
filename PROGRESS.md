@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: b654ba7
+Last reviewed commit: 9f54cbb
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -212,9 +212,12 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P40-01 | List of keys | IN PROGRESS | CLAUDE-CLOUD | see git log (P40) | 2026-12-24, cloud: runs in the Linux app test; Android: unit test. |
+| P40-02 | Subtitle files without a language | IN PROGRESS | CLAUDE-CLOUD | see git log (P40) | 2026-12-24, cloud: unit tests in both apps; two episodes on an Android 14 emulator. |
+| P40-03 | Opened paused stays paused | IN PROGRESS | CLAUDE-CLOUD | see git log (P40) | 2026-12-24, cloud: found on an Android 14 emulator. |
 | P39-01 | Straight to the screen keeps the shape | IN PROGRESS | CLAUDE-CLOUD | see git log (P39) | 2026-12-24, cloud: found and fixed on an Android 14 emulator (fit, crop, stretch, 16:9, 4:3, subtitle on top). Not run on a phone. |
 | P39-02 | Keys for tracks | IN PROGRESS | CLAUDE-CLOUD | see git log (P39) | 2026-12-24, cloud: runs in the Linux app test; Android: unit tests only. |
-| P38-02 | Next episode on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: runs in the Linux app test with a fake TV; Android: compiled, unit test of the end rule only. Not run on a phone. |
+| P38-02 | Next episode on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: runs in the Linux app test with a fake TV; Android 14 emulator with the same fake TV: in the background, with each episode's subtitle. No real TV yet. |
 | STAB-01 | Stability audit | DONE | CLAUDE-STAB | pending | Audit of lifecycle, threading, JNI, Room, DataStore, MediaStore, and lint. Hardened mpv_jni.c NULL/exception checks; verified Room migrations 1..5 in DatabaseMigrationTest; added DataStore corruption handler and catch for IOExceptions; added MediaStore SecurityException & missing column guards; moved container-fps read off mpv event thread; gated callbacks on !released; cancelled vulkan/gles checks and scope in PlayerEngine.release(); managed service observation coroutines in PlayerViewModel; resolved 42 lint errors (:app:lintDebug clean); noted ThumbnailEngine native extractor hr-seek=no keyframe limitation for reviewer. |
 
 

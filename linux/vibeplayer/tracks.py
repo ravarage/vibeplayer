@@ -66,12 +66,15 @@ def _subtitle(tracks, audio, file, show, settings):
                              lambda t: same_language(t.get("lang"), lang) and is_signs(t) == bool(show.get("sub_signs")),
                              lambda t: same_language(t.get("lang"), lang))):
         return t["id"]
+    # A subtitle file next to the video was put there to be used.
+    outside = lambda t: t.get("external") and not t.get("lang")  # noqa: E731
+    title = show.get("sub_title")
+    if not lang and title is not None and (t := _first(tracks, lambda t: title and not t.get("lang") and _title(t) == title, outside)):
+        return t["id"]
 
     def wanted(t):
         return any(same_language(t.get("lang"), w) for w in settings["subtitle_languages"])
     full = (lambda t: not is_signs(t) and wanted(t), wanted)
-    # A subtitle file next to the video was put there to be used.
-    outside = lambda t: t.get("external") and not t.get("lang")  # noqa: E731
     if audio and any(same_language(audio.get("lang"), w) for w in settings["audio_languages"]):
         if settings["subtitle_mode"] == "OFF":
             return "no"

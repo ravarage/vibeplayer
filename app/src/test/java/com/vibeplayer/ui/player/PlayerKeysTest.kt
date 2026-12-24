@@ -32,6 +32,13 @@ class PlayerKeysTest {
     }
 
     @Test
+    fun `every action is in the list of shortcuts`() {
+        val listed = PlayerKey.SHORTCUTS.map { (_, key) -> PlayerKey.of(key, letters = true, controlsVisible = true) }
+        assertEquals(PlayerKey.entries.toSet(), listed.toSet())
+        assertEquals(PlayerKey.entries.size, listed.size)
+    }
+
+    @Test
     fun `the track keys go round, subtitles by way of off`() {
         val tracks = listOf(Track(2, "sub", "Signs", "en"), Track(5, "sub", lang = "ja"))
         assertEquals(listOf(2, 5, null), listOf(null, 2, 5).map { trackAfter(tracks, it, off = true)?.id })

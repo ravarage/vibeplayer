@@ -15,7 +15,7 @@ from .widgets import CENTER, END, FILL, H, START, V, Slider, box, button, clear,
 HIDE_MS = 3000
 RESUME_CHIP_MS = 8000
 WAIT_SHOWN_AFTER_S = 0.8
-SKIP_BUTTON_MS = 8000
+SKIP_BUTTON_MS = 10000
 STREAK_MS = 700
 SECONDS_PER_PIXEL = 0.1    # Android: 40 ms for each physical pixel of a 2.5x screen
 
@@ -649,7 +649,7 @@ class PlayerView(Gtk.Overlay):
             p.mpv.pause = True
             agent, referrer = p.source
             self.window.cast.play(name, control, tv.Video(p.path, self.name, p.position if p.duration else 0.0, p.duration, agent, referrer, bool(jellyfin.headers_for(p.path)),
-                                                         p.subtitle_file))
+                                                         p.subtitle_file, self.store["sub_encoding"]))
 
     def continue_from_tv(self, status):
         """The TV stopped: go on from there here, and remember it. After the end the next video follows on the TV."""
@@ -862,6 +862,9 @@ class PlayerView(Gtk.Overlay):
                    Gdk.KEY_bracketleft: lambda: self._change_speed(-0.25), Gdk.KEY_bracketright: lambda: self._change_speed(0.25),
                    Gdk.KEY_v: lambda: self._next_track("sub"), Gdk.KEY_b: lambda: self._next_track("audio"),
                    Gdk.KEY_a: self.cycle_aspect, Gdk.KEY_c: self.save_frame, Gdk.KEY_Return: lambda: self.show_controls(not self.controls)}
+        if key in (Gdk.KEY_question, Gdk.KEY_F1) and not self.locked:
+            self.close_panel() if self.panel and self.panel.kind == "keys" else self.open_panel("keys")
+            return True
         if key in actions and not self.locked and not self.panel:
             actions[key]()
             return True

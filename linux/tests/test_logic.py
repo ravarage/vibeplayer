@@ -237,6 +237,15 @@ class Tracks(unittest.TestCase):
         self.assertEqual(self.pick(show={"audio_lang": "ja", "sub_lang": "en", "sub_title": "full"}), (2, 2))
         self.assertEqual(self.pick(show={"sub_off": True})[1], "no")
 
+    def test_file_without_language(self):
+        audio, inside, outside = {"id": 1, "type": "audio", "lang": "eng"}, {"id": 1, "type": "sub", "lang": "ger"}, {"id": 2, "type": "sub", "title": "srt", "external": True}
+        chosen = {"sub_title": "srt", "sub_signs": False}
+        self.assertEqual(tracks.select([audio, inside, outside], {}, {}, DEFAULTS)[1], "no")
+        self.assertEqual(tracks.select([{**audio, "lang": "jpn"}, inside, outside], {}, {}, DEFAULTS)[1], 2)
+        self.assertEqual(tracks.select([audio, inside, outside], {}, chosen, DEFAULTS)[1], 2)
+        self.assertEqual(tracks.select([audio, inside, {**outside, "title": "x.srt"}], {}, chosen, DEFAULTS)[1], 2)
+        self.assertEqual(tracks.select([audio, inside], {}, chosen, DEFAULTS)[1], "no")
+
     def test_second_subtitle(self):
         self.assertEqual(tracks.second_subtitle(self.tracks, 2, "de"), 3)
         self.assertEqual(tracks.second_subtitle(self.tracks, "no", "de"), "no")
@@ -560,6 +569,13 @@ class TvTest(unittest.TestCase):
             file.flush()
             self.assertIsNone(tv.subtitle_of(video))
             self.assertIsNone(tv.subtitle_of(tv.Video("a", "a", subtitle="/nowhere.srt")))
+            text = "1\n00:00:01,000 --> 00:00:02,000\nПривет\n"
+            for stored, named in (("utf-8", "windows-1251"), ("utf-16", ""), ("windows-1251", "windows-1251")):
+                file.seek(0)
+                file.truncate()
+                file.write(text.encode(stored))
+                file.flush()
+                self.assertEqual(tv.subtitle_of(tv.Video("a", "a", subtitle=file.name, encoding=named)), text.encode())
 
     def test_the_end_a_refused_video_and_a_lost_file(self):
         with FakeTv(seconds=8) as fake, FakeTv(plays=False) as poor:
