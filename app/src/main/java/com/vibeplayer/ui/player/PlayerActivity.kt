@@ -1102,6 +1102,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Log.i("VP", "PlayerActivity onStart")
+        PlaybackService.playersShown++
         // The screen came back on over the mini player: no callback says that it is still one.
         _isInPipFlow.value = isInPictureInPictureMode
         volume.reconcile()
@@ -1168,6 +1169,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         Log.i("VP", "PlayerActivity onStop (isInPip=$isInPictureInPictureMode, wasInPip=${_isInPipFlow.value})")
+        PlaybackService.playersShown--
         val inPip = isInPictureInPictureMode || _isInPipFlow.value
         if (inPip) {
             // P10-10: screen-off also stops the PiP activity (isInPictureInPictureMode still true).
@@ -1183,8 +1185,8 @@ class PlayerActivity : ComponentActivity() {
             }
             _isInPipFlow.value = false
         } else {
-            if (isChangingConfigurations) {
-                Log.i("VP", "PlayerActivity onStop for a new configuration -> it goes on at once")
+            if (isChangingConfigurations || PlaybackService.playersShown > 0) {
+                Log.i("VP", "PlayerActivity onStop: another player screen takes over, playback goes on")
             } else if (!viewModel.isBackgroundAudioEnabled()) {
                 Log.i("VP", "PlayerActivity onStop outside PiP -> pausing playback (background audio off)")
                 playerEngine.pause()

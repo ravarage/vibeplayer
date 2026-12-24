@@ -81,6 +81,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
   for a permission or lets you choose a subtitle file.
 - **Play at the end starts the video over (P44)**: on Android the button did nothing once the last video had ended.
 - A video paused while it was still opening (slow network, a call) showed as playing (P44).
+- **The network browser keeps its folder (P44)** when Android makes the screen anew, for instance after a long film.
+- **Leaving while a video opens (P44)**: it no longer starts playing in the background with Background audio off. And a video opened from
+  another app while the player was open could be paused right after its start.
 - **The name on top changes with the video (P44)** for the next one of a network folder or channel list. Names with a slash ("News 24/7") are shown whole.
 - **Background audio**: the next episode now follows also after leaving the player. The countdown used to end with the player closing itself.
 - A video that cannot be opened in the background no longer leaves its notification behind and blocks the sound of other apps.

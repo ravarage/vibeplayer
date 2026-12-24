@@ -212,6 +212,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P36-01 | Play on a TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P36) | 2026-12-24, cloud: both apps against a fake TV (SOAP and HTTP ranges). Not run with a real TV. |
 | P37-01 | Straight to the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P37) | 2026-12-24, cloud: unit tests, screenshots; on the emulator (Android 14) an H.264 clip plays with vo=mediacodec_embed in the right shape. Not run on a phone. |
 | P38-01 | Subtitle file on the TV | IN PROGRESS | CLAUDE-CLOUD | see git log (P38) | 2026-12-24, cloud: both apps against a fake TV. Not run with a real TV. |
+| P44-04 | Leaving while a video opens | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: seen in the emulator log: the pause of onStop came before the load. Next: on the phone. |
 | P44-03 | Play at the end starts over | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: with keep-open mpv pauses again at once (0.37 and 0.42); the Linux app already did this. Next: on the phone. |
 | P44-02 | Mini player after screen off, own dialogs | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: see TASKS.md. Next: on the phone. |
 | P44-01 | The right video after the background; restart of the screen | IN PROGRESS | CLAUDE-CLOUD | see git log (P44) | 2026-12-24, cloud: `ShownVideo` keeps the video asked for apart from the one still playing. Next: on the phone. |

@@ -1092,3 +1092,6 @@ times: B plays each time. Go to the next episode, change the text size in Androi
 file or answering the notification question does not shrink the video.
 
 **P44-03 Play at the end** — *Accept*: let the last video of a folder end and press Play, in the player, in the notification and on a headset: it starts over.
+
+**P44-04 Leaving while it opens** — *Accept*: with Background audio off, tap a video on a network source and press Home at once: no sound; back in the
+player it stands paused. With the player open, open another video from a file manager: it plays and is not paused after a second.

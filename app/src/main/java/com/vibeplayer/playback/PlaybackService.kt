@@ -111,6 +111,9 @@ class PlaybackService : Service() {
         @Volatile
         var benchmarkRun: Boolean = false
 
+        /** Player screens between onStart and onStop: two while one from another app replaces ours. Main thread. */
+        var playersShown = 0
+
         fun getOrCreateEngine(): PlayerEngine {
             return activeEngine ?: synchronized(PlaybackService::class.java) {
                 activeEngine ?: PlayerEngine(waitForInitialConfig = true).also { activeEngine = it }
@@ -1331,9 +1334,8 @@ class PlaybackService : Service() {
             thermalManager.onFileChanged(path)
             playerEngine.load(
                 path = path,
-
                 startPositionMs = startPositionMs,
-                paused = paused,
+                paused = paused || PlaybackLifecyclePolicy.opensPaused(playersShown, appSettings.backgroundAudio),
                 audioTrackId = if (audioEnabled) audioTrackId else null,
                 audioEnabled = audioEnabled,
                 subTrackId = if (subEnabled) subTrackId else null,
