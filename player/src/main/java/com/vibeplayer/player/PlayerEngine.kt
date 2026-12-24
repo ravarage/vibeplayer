@@ -1393,6 +1393,10 @@ class PlayerEngine(
         fallbackCheckJob = null
         videoZoom.forget()
         val clipFps = clip?.fps?.takeIf { SurfaceFrameRateHelper.isValidFps(it) }
+        // The surface gets the shape of the video before the decoder draws on it; mpv tells the exact size later.
+        val w = clip?.width ?: 0
+        val h = clip?.height ?: 0
+        if (playbackConfig.isDirect && w > 0 && h > 0) _state.update { it.copy(videoWidth = w, videoHeight = h) }
         _state.update {
             it.copy(
                 videoCodec = null,
