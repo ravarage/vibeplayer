@@ -132,6 +132,18 @@ if half != "player":
     win.nav.get_visible_page()._switch()
     shot("videos_grid")
     win.nav.get_visible_page()._switch()
+    win.is_active = lambda: True
+    shown = win.nav.get_visible_page()._body.get_first_child()
+    win._back_in_front()
+    wait("looks for new files when it comes to the front, and keeps the list without any", lambda: win._scan is None and win.nav.get_visible_page()._body.get_first_child() is shown)
+    added = videos + "/New one.mkv"
+    os.link(second, added)
+    win._back_in_front()
+    wait("a file that came meanwhile is there", lambda: [v.name for v in win.nav.get_visible_page().videos()].count("New one.mkv") == 1 and win.nav.get_visible_page()._body.get_first_child() is not shown)
+    os.remove(added)
+    win._back_in_front()
+    wait("and gone when it is", lambda: len(dict(win.folders)[videos]) == 2)
+    del win.is_active
     win.video_actions(win.video(first))
     shot("actions")
     win.layers.close_top()

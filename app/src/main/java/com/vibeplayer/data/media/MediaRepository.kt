@@ -16,18 +16,26 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+
+/**
+ * What [read] finds: at once, and again after changes. The pause comes after a reading, not before it: while Android scans
+ * a full card the changes never stop, and the list still fills.
+ */
+internal fun <T> Flow<Unit>.readings(read: suspend () -> T): Flow<T> = conflate().transform {
+    emit(read())
+    delay(500L)
+}.distinctUntilChanged()
 
 class MediaRepository(private val context: Context) {
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -163,7 +171,6 @@ class MediaRepository(private val context: Context) {
 
     fun observeVideosInBucket(bucketId: String): Flow<List<VideoItem>> = observeQuery(bucketId)
 
-    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     private fun observeQuery(bucketId: String?): Flow<List<VideoItem>> = callbackFlow {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean, uri: Uri?) {
@@ -193,9 +200,7 @@ class MediaRepository(private val context: Context) {
                 Log.w("VP", "Failed to unregister MediaStore observer: ${e.message}")
             }
         }
-    }.conflate()
-        .debounce(250L)
-        .mapLatest { queryVideos(bucketId) }
+    }.readings { queryVideos(bucketId) }
         .flowOn(Dispatchers.IO)
 
     fun observeAllVideos(): Flow<List<VideoItem>> = allVideoSnapshots

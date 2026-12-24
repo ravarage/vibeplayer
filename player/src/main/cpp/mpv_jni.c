@@ -10,6 +10,7 @@
 #include <android/log.h>
 #include <mpv/client.h>
 #include <libavcodec/jni.h>
+#include "text.h"
 
 #define LOG_TAG "mpv"
 
@@ -104,20 +105,29 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     return JNI_VERSION_1_6;
 }
 
-/* mpv logs whole addresses: "https://user:password@host" becomes "https://***@host" in place. */
-static void hide_sign_in(char *text) {
-    char *at = text;
-    while ((at = strstr(at, "://"))) {
-        char *start = at + 3;
-        char *end = start + strcspn(start, "/?# \t\r\n'\"");
-        char *sign = NULL;
-        for (char *p = start; p < end; p++) if (*p == '@') sign = p;
-        if (sign && sign - start >= 3) {
-            memcpy(start, "***", 3);
-            memmove(start + 3, sign, strlen(sign) + 1);
-        }
-        at = start;
+static jstring new_string(JNIEnv *env, const char *text) {
+    if (is_ascii(text)) return (*env)->NewStringUTF(env, text);
+    jchar *wide = malloc((strlen(text) + 1) * sizeof(jchar));
+    if (!wide) return NULL;
+    jstring result = (*env)->NewString(env, wide, (jsize)utf8_to_utf16(text, wide));
+    free(wide);
+    return result;
+}
+
+/* For values: names of options and properties are ASCII. The caller frees it. */
+static char *copy_string(JNIEnv *env, jstring text) {
+    jsize length = (*env)->GetStringLength(env, text);
+    jchar *wide = malloc(((size_t)length + 1) * sizeof(jchar));
+    char *result = malloc((size_t)length * 3 + 1);
+    if (wide && result) {
+        (*env)->GetStringRegion(env, text, 0, length, wide);
+        utf16_to_utf8(wide, (size_t)length, result);
+    } else {
+        free(result);
+        result = NULL;
     }
+    free(wide);
+    return result;
 }
 
 static void *event_thread_func(void *arg) {
@@ -148,7 +158,7 @@ static void *event_thread_func(void *arg) {
             } else {
                 prio = ANDROID_LOG_DEBUG;
             }
-            char text_buf[512];
+            char text_buf[4096]; /* the sign-in must be hidden before Android cuts the line */
             size_t len = strlen(msg->text);
             if (len > 0 && msg->text[len - 1] == '\n') len--;
             if (len > sizeof(text_buf) - 1) len = sizeof(text_buf) - 1;
@@ -188,7 +198,7 @@ static void *event_thread_func(void *arg) {
                             case MPV_FORMAT_OSD_STRING: {
                                 const char *str = *(const char **)prop->data;
                                 if (str) {
-                                    jval = (*env)->NewStringUTF(env, str);
+                                    jval = new_string(env, str);
                                 }
                                 break;
                             }
@@ -277,6 +287,10 @@ Java_com_vibeplayer_player_MpvNative_create(JNIEnv *env, jobject thiz, jboolean 
     mpv_set_option_string(mpv, "msg-level", debug_logs ? "all=v" : "all=warn");
 
     mpv_holder_t *holder = (mpv_holder_t *)calloc(1, sizeof(mpv_holder_t));
+    if (!holder) {
+        mpv_terminate_destroy(mpv);
+        return 0;
+    }
     holder->mpv = mpv;
     holder->last_time_pos = -1000.0;
     strncpy(holder->vo_in_use, "gpu", sizeof(holder->vo_in_use) - 1);
@@ -314,14 +328,14 @@ Java_com_vibeplayer_player_MpvNative_setOptionString(JNIEnv *env, jobject thiz,
     if (!holder->mpv) return -1;
     const char *c_name = (*env)->GetStringUTFChars(env, name, NULL);
     if (!c_name) return -1;
-    const char *c_value = (*env)->GetStringUTFChars(env, value, NULL);
+    char *c_value = copy_string(env, value);
     if (!c_value) {
         (*env)->ReleaseStringUTFChars(env, name, c_name);
         return -1;
     }
     int res = mpv_set_option_string(holder->mpv, c_name, c_value);
     (*env)->ReleaseStringUTFChars(env, name, c_name);
-    (*env)->ReleaseStringUTFChars(env, value, c_value);
+    free(c_value);
     return res;
 }
 
@@ -350,30 +364,17 @@ Java_com_vibeplayer_player_MpvNative_command(JNIEnv *env, jobject thiz,
     mpv_holder_t *holder = (mpv_holder_t *)(intptr_t)handle;
     if (!holder->mpv) return -1;
     jsize len = (*env)->GetArrayLength(env, args);
-    const char **cmd_args = (const char **)calloc(len + 1, sizeof(const char *));
-    jstring *jstrs = (jstring *)calloc(len, sizeof(jstring));
-    if (!cmd_args || !jstrs) {
-        if (cmd_args) free(cmd_args);
-        if (jstrs) free(jstrs);
-        return -1;
-    }
+    char **cmd_args = (char **)calloc(len + 1, sizeof(char *));
+    if (!cmd_args) return -1;
     for (jsize i = 0; i < len; i++) {
-        jstrs[i] = (jstring)(*env)->GetObjectArrayElement(env, args, i);
-        if (jstrs[i]) {
-            cmd_args[i] = (*env)->GetStringUTFChars(env, jstrs[i], NULL);
+        jstring arg = (jstring)(*env)->GetObjectArrayElement(env, args, i);
+        if (arg) {
+            cmd_args[i] = copy_string(env, arg);
+            (*env)->DeleteLocalRef(env, arg);
         }
     }
-    cmd_args[len] = NULL;
-    int res = mpv_command(holder->mpv, cmd_args);
-    for (jsize i = 0; i < len; i++) {
-        if (jstrs[i]) {
-            if (cmd_args[i]) {
-                (*env)->ReleaseStringUTFChars(env, jstrs[i], cmd_args[i]);
-            }
-            (*env)->DeleteLocalRef(env, jstrs[i]);
-        }
-    }
-    free(jstrs);
+    int res = mpv_command(holder->mpv, (const char **)cmd_args);
+    for (jsize i = 0; i < len; i++) free(cmd_args[i]);
     free(cmd_args);
     return res;
 }
@@ -389,7 +390,7 @@ Java_com_vibeplayer_player_MpvNative_getPropertyString(JNIEnv *env, jobject thiz
     char *val = mpv_get_property_string(holder->mpv, c_name);
     (*env)->ReleaseStringUTFChars(env, name, c_name);
     if (!val) return NULL;
-    jstring res = (*env)->NewStringUTF(env, val);
+    jstring res = new_string(env, val);
     mpv_free(val);
     return res;
 }
@@ -402,7 +403,7 @@ Java_com_vibeplayer_player_MpvNative_setPropertyString(JNIEnv *env, jobject thiz
     if (!holder->mpv) return -1;
     const char *c_name = (*env)->GetStringUTFChars(env, name, NULL);
     if (!c_name) return -1;
-    const char *c_value = (*env)->GetStringUTFChars(env, value, NULL);
+    char *c_value = copy_string(env, value);
     if (!c_value) {
         (*env)->ReleaseStringUTFChars(env, name, c_name);
         return -1;
@@ -412,7 +413,7 @@ Java_com_vibeplayer_player_MpvNative_setPropertyString(JNIEnv *env, jobject thiz
         strncpy(holder->vo_in_use, c_value, sizeof(holder->vo_in_use) - 1);
     }
     (*env)->ReleaseStringUTFChars(env, name, c_name);
-    (*env)->ReleaseStringUTFChars(env, value, c_value);
+    free(c_value);
     return res;
 }
 
@@ -660,10 +661,10 @@ JNIEXPORT jobject JNICALL
 Java_com_vibeplayer_player_MpvNative_extractThumbnail(JNIEnv *env, jobject thiz,
         jstring jpath, jint width, jint height, jint timeout_ms, jint start_percent) {
     if (!jpath || width < 1 || height < 1) return NULL;
-    const char *path = (*env)->GetStringUTFChars(env, jpath, NULL);
+    char *path = copy_string(env, jpath);
     if (!path) return NULL;
     mpv_handle *mpv = mpv_create();
-    if (!mpv) { (*env)->ReleaseStringUTFChars(env, jpath, path); return NULL; }
+    if (!mpv) { free(path); return NULL; }
     char vf[96];
     char start[16];
     snprintf(vf, sizeof(vf), "scale=%d:%d:force_original_aspect_ratio=decrease", width, height);
@@ -725,7 +726,7 @@ Java_com_vibeplayer_player_MpvNative_extractThumbnail(JNIEnv *env, jobject thiz,
                         result = 0;
                         mpv_free_node_contents(&node);
                         mpv_terminate_destroy(mpv);
-                        (*env)->ReleaseStringUTFChars(env, jpath, path);
+                        free(path);
                         return frame;
                     }
                 } else {
@@ -741,7 +742,7 @@ Java_com_vibeplayer_player_MpvNative_extractThumbnail(JNIEnv *env, jobject thiz,
 cleanup:
     (void)result;
     mpv_terminate_destroy(mpv);
-    if (path) (*env)->ReleaseStringUTFChars(env, jpath, path);
+    free(path);
     if ((*env)->ExceptionCheck(env)) {
         (*env)->ExceptionClear(env);
     }
