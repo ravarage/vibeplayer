@@ -452,6 +452,11 @@ class PlayerActivity : ComponentActivity() {
             viewModel.nowPlaying.collect { shown.follow(it) }
         }
 
+        // Deleted in the library, with this as the mini player beside it.
+        lifecycleScope.launch {
+            PlaybackService.videoGone.collect { finish() }
+        }
+
         checkPermissionAndProceed()
 
         setContent {

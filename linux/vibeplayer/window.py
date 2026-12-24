@@ -379,6 +379,7 @@ class Window(Adw.ApplicationWindow):
             except OSError as e:
                 self.toast(f"Could not delete {video.name}: {e.strerror}")
                 return
+            self.view.deleted(video.path)
             library.subtitles_follow(video.path, None)
             self.store.forget(video.path)
             self.store.save()

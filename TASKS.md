@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P59-01 Delete the playing video** — *Accept*: play a copy of a video, make it small, delete it in its folder: the mini player and the notification go, and it
+is not in Continue Watching.
+
 **P58-01 Settings pages in their own files** — *Accept*: Settings > Playback, Subtitles, Library and backup look and work as before (no change is meant).
 
 **P57-01 Backup while playing** — *Accept*: with a video in the mini player, Settings > Library > Back up; restore that file: history, bookmarks and settings
