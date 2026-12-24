@@ -424,6 +424,8 @@ instead of closing while a TV plays.
 
 ## Straight to the screen (P37)
 `DecoderChoice.DIRECT` is path A of the table above, off by default and by the user's choice only, in Efficient mode and for videos the hardware decodes.
+The surface keeps a fixed size (`setFixedSize`) and Android scales it to the view: with a surface that changed size under the decoder, the
+picture kept its old width and was cut off (seen on Android 14).
 The surface then holds the bare video, so the app does what mpv's renderer did: `VideoSurface` gives the surface the shape, zoom and position of
 the picture (`DirectOutput.place`), and `PlainSubtitles` draws mpv's `sub-text` and `secondary-sub-text` without their styles. Whatever else needs the
 graphics chip (`DirectOutput.problem`) goes back to path B for this file through `PlayerEngine.checkDirect`, with a message.
