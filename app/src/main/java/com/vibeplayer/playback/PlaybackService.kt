@@ -1454,6 +1454,7 @@ class PlaybackService : Service() {
             val displayName = queryDisplayName(uri)
             // A UTF-8 file goes to mpv as fdclose://<fd>; any other encoding as a converted UTF-8 copy.
             val fdPath = subtitleFiles.openForMpv(uri, displayName) ?: return@launch
+            if (key != currentKey) return@launch PlayerEngine.closeFdPath(fdPath) // another video by now
 
             playerEngine.addSubtitleTrack(fdPath, displayName, select = true, sourceUri = uri.toString())
 

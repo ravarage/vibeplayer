@@ -128,6 +128,9 @@ re-evaluates to off (renderer GLES). Overlay row `HDR`; logcat tag `VP-HDR`.
   - Swiping the app away from recent tasks calls `Service.onTaskRemoved`.
   - If background audio is enabled and playback is actively playing, the foreground service and notification persist so the user can continue listening.
   - If background audio is disabled, or if playback is paused / reached EOF, the service saves position snapshot, dismisses the notification, and stops itself to avoid zombie processes.
+  - Two cases with background audio on (P43): while Up next counts down the service stays, in the foreground, or Android would not let it
+    start the next episode; a video that failed (`PlayerState.error`) counts as ended, because mpv still says "not paused" then.
+  - `FLAG_KEEP_SCREEN_ON` is held while playing and for five minutes of pause, on Linux the idle inhibitor likewise.
 
 ## Playback modes
 Common options: `ao=audiotrack`, `vd-lavc-threads=0` (auto; P1-07 confirms dav1d uses all 8 cores),

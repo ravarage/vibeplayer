@@ -1078,3 +1078,9 @@ also on a TV.
 
 **P42-01 Upright clips no longer turn to landscape first** — *Accept*: a clip filmed upright opens in portrait without a
 landscape moment, an ordinary film turns to landscape as early as before (`p12_rotated_clip` passes).
+
+**P43-01 Next episode in the background** — *Accept*: with Background audio and Auto-play next on, leave the player with Back: the
+next episode follows after the countdown. When it cannot be opened, the notification goes away within a few seconds and other apps get the sound back.
+
+**P43-02 Screen off on a long pause** — *Accept*: paused for more than five minutes the screen goes off by the phone's own time; while
+playing it stays on.
