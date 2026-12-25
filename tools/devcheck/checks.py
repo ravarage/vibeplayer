@@ -305,6 +305,26 @@ def orientation_home(ctx):
     return f"landscape {img.width}x{img.height}; Home {'entered PiP' if pinned else 'left the app'}; picture moving after return"
 
 
+@check("paused_return", "A paused video still shows its picture after Home and return")
+def paused_return(ctx):
+    ctx.play_clip(H264)
+    m = ctx.log.mark()
+    ctx.tap_center_button("pause")
+    need(ctx.log.wait(r"togglePause", 4, since=m, tag="VP"), "no togglePause after tapping the centre button")
+    ctx.sleep(1.0)
+    before = imgx.nonblack_ratio(ctx.shot("paused"))
+    for i in range(3):  # it was black about every second time
+        m = ctx.log.mark()
+        ctx.phone.key("KEYCODE_HOME")
+        need(ctx.log.wait(r"Surface detached", 8, since=m, tag="VP"), "the player kept its surface after Home")
+        ctx.phone.start_activity(PLAYER)
+        need(ctx.log.wait(r"Surface attached", 8, since=m, tag="VP"), "no surface after returning")
+        ctx.sleep(1.5)
+        after = imgx.nonblack_ratio(ctx.shot(f"returned{i + 1}"))
+        need(after > before / 2, f"return {i + 1}: picture gone (non_black {before:.0%} -> {after:.0%})")
+    return f"picture there after 3 returns (non_black {before:.0%} -> {after:.0%})"
+
+
 # ---- PiP helpers ----------------------------------------------------------------------------------
 def _pip_state(ctx):
     txt = ctx.phone.sh("dumpsys activity activities", 40)

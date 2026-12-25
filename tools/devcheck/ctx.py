@@ -129,8 +129,9 @@ class Ctx:
     def scan_crash(self):
         txt = self.phone.logcat_dump() + "\n" + self.phone.crash_buffer()
         for c in scan_crashes(txt):
-            if c not in self.crashes:
-                self.crashes.append(f"[{self.cur}] {c}")
+            line = f"[{self.cur}] {c}"
+            if line not in self.crashes:  # the log may still have it at the next look
+                self.crashes.append(line)
 
     def clear_log(self):
         self.log.refresh()

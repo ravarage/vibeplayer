@@ -1131,6 +1131,15 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P90-01 A paused picture that comes back** — *Accept*: pause a video, press Home, open the player again, three times: the picture is there each time,
+at the same place. `tools/devcheck` checks it (`paused_return`), as part of `tools/shower_check.sh`.
+
+**P90-02 Sign-in stays with its server** — *Accept*: a web folder with a user name still opens and plays. A folder that sends the app on to another
+server is not given the user name and password.
+
+**P90-03 One way to write times and sizes** — *Accept*: `tools/shower_check.sh` passes. By hand: lengths and sizes in the library, a folder, a network folder and
+the player read well; Settings > choices (languages, decoder, renderer) are as they were.
+
 **P89-01 Engine and service in smaller parts** — *Accept*: `tools/shower_check.sh` passes. By hand: hold for double speed and let go, swipe to seek, frame
 step, A-B repeat, deinterlacing on and off, a bookmark, speed for the whole folder, "Up next", a subtitle file beside the video, Home and back: all as before.
 

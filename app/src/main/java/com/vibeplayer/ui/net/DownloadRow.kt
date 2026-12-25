@@ -29,6 +29,7 @@ import com.vibeplayer.R
 import com.vibeplayer.net.Downloads
 import com.vibeplayer.net.RemoteEntry
 import com.vibeplayer.playback.DownloadService
+import com.vibeplayer.ui.browser.formatFileSize
 import com.vibeplayer.ui.common.IconAction
 import com.vibeplayer.ui.common.IconTile
 
@@ -57,7 +58,7 @@ internal fun rememberSaveToPhone(sourceId: Long, subtitlesOf: (RemoteEntry) -> L
 
 internal fun downloadText(d: Downloads.Item): String = when (d.state) {
     Downloads.State.WAITING -> "Waiting"
-    Downloads.State.RUNNING -> if (d.size > 0) "${d.percent} % of ${sizeText(d.size)}" else "Connecting"
+    Downloads.State.RUNNING -> if (d.size > 0) "${d.percent} % of ${formatFileSize(d.size)}" else "Connecting"
     Downloads.State.DONE -> "Saved in Movies/Vibe Player" + d.error?.let { ", $it" }.orEmpty()
     Downloads.State.FAILED -> "${d.error}. Tap to try again"
 }

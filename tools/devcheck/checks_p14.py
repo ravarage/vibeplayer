@@ -22,7 +22,7 @@ def _tap_in_more(ctx, tag):
     return mark
 
 
-@check("p14_library", "Home switches between grid and list; settings search finds a row (P14)")
+@check("p14_library", "Home switches between grid and list; settings search takes text (P14)")
 def p14_library(ctx):
     ctx.launch_main()
     ctx.sleep(4)
@@ -38,10 +38,10 @@ def p14_library(ctx):
     ctx.shot("settings_subtitles")
     _tap_need(ctx, "search", "settings search")
     _tap_need(ctx, "search_field", "the search field")
-    ctx.phone.text("hidden")
+    ctx.phone.text("http://none")  # links are all the safety filter lets a check type
     ctx.sleep(1.5)
     ctx.shot("settings_search")
-    need(uix.find(ctx.nodes(), text="Hidden folders"), "searching 'hidden' does not show Hidden folders")
+    need(uix.find(ctx.nodes(), contains="No setting matches"), "the search does not say that nothing matches")
     return "view button works both ways, settings pages and search open"
 
 

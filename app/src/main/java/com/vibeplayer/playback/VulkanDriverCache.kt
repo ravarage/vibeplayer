@@ -1,7 +1,9 @@
 package com.vibeplayer.playback
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
+import androidx.core.content.edit
 import com.vibeplayer.player.Log
 import com.vibeplayer.player.VideoFormat
 import java.io.File
@@ -121,29 +123,28 @@ object VulkanDriverCache {
             return false
         }
 
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val currentKey = computeDriverKey()
-        val cachedKey = prefs.getString(KEY_DRIVER_FINGERPRINT, null)
-
-        if (cachedKey != currentKey) {
-            // New driver build! Reset cache to probe fresh on this build
-            Log.i("VP", "VulkanDriverCache: new driver build detected ($cachedKey -> $currentKey), resetting cache")
-            prefs.edit()
-                .putString(KEY_DRIVER_FINGERPRINT, currentKey)
-                .putBoolean(KEY_DRIVER_FAILED, false)
-                .putStringSet(KEY_FORMAT_FAILURES, emptySet())
-                .apply()
-            return true
+        val prefs = prefs(context)
+        val stored = read(prefs)
+        val now = VulkanDriverPolicy.forDriver(stored, computeDriverKey())
+        if (now != stored) {
+            Log.i("VP", "VulkanDriverCache: new driver build detected (${stored.driverKey} -> ${now.driverKey}), resetting cache")
+            write(prefs, now)
         }
+        return VulkanDriverPolicy.shouldOfferVulkan(libMpvHasVulkan, now.driverFailed, format, now.formatFailures)
+    }
 
-        val driverFailed = prefs.getBoolean(KEY_DRIVER_FAILED, false)
-        val formatFailures = prefs.getStringSet(KEY_FORMAT_FAILURES, emptySet()) ?: emptySet()
-        return VulkanDriverPolicy.shouldOfferVulkan(
-            libMpvHasVulkan = libMpvHasVulkan,
-            driverFailed = driverFailed,
-            format = format,
-            formatFailures = formatFailures
-        )
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private fun read(prefs: SharedPreferences) = VulkanDriverPolicy.Stored(
+        driverKey = prefs.getString(KEY_DRIVER_FINGERPRINT, null),
+        driverFailed = prefs.getBoolean(KEY_DRIVER_FAILED, false),
+        formatFailures = prefs.getStringSet(KEY_FORMAT_FAILURES, null)?.toSet() ?: emptySet()
+    )
+
+    private fun write(prefs: SharedPreferences, state: VulkanDriverPolicy.Stored) = prefs.edit {
+        putString(KEY_DRIVER_FINGERPRINT, state.driverKey)
+        putBoolean(KEY_DRIVER_FAILED, state.driverFailed)
+        putStringSet(KEY_FORMAT_FAILURES, state.formatFailures)
     }
 
     /**
@@ -155,29 +156,17 @@ object VulkanDriverCache {
         format: VideoFormat?,
         isGlobalDriverFailure: Boolean = false
     ) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = prefs(context)
         val currentKey = computeDriverKey()
-        val stored = VulkanDriverPolicy.Stored(
-            driverKey = prefs.getString(KEY_DRIVER_FINGERPRINT, null),
-            driverFailed = prefs.getBoolean(KEY_DRIVER_FAILED, false),
-            formatFailures = prefs.getStringSet(KEY_FORMAT_FAILURES, emptySet())?.toSet() ?: emptySet()
-        )
-        val updated = VulkanDriverPolicy.afterFailure(stored, currentKey, format?.formatKey, isGlobalDriverFailure)
+        val updated = VulkanDriverPolicy.afterFailure(read(prefs), currentKey, format?.formatKey, isGlobalDriverFailure)
         if (isGlobalDriverFailure) {
             Log.e("VP", "VulkanDriverCache: recording global Vulkan driver failure on $currentKey (Vulkan off for every format until the driver changes)")
         }
         if (format != null) {
             Log.e("VP", "VulkanDriverCache: recording Vulkan failure for format ${format.label} on $currentKey")
         }
-        prefs.edit()
-            .putString(KEY_DRIVER_FINGERPRINT, currentKey)
-            .putBoolean(KEY_DRIVER_FAILED, updated.driverFailed)
-            .putStringSet(KEY_FORMAT_FAILURES, updated.formatFailures)
-            .apply()
+        write(prefs, updated)
     }
 
-    fun clearCache(context: Context) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().clear().apply()
-    }
+    fun clearCache(context: Context) = prefs(context).edit { clear() }
 }

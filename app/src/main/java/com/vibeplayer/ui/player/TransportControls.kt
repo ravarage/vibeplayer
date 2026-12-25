@@ -122,7 +122,7 @@ internal fun SeekControls(
         ) {
             val shownSeconds = if (userSeeking) (seekProgress * durationMs / 1000).toLong() else positionSeconds
             Text(
-                text = formatTimeSeconds(shownSeconds),
+                text = formatTime(shownSeconds * 1000),
                 color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium
@@ -194,10 +194,7 @@ internal fun endTimeLabel(positionSeconds: Long, durationMs: Long, remaining: Bo
     else "-" + formatTime((durationMs / 1000 - positionSeconds).coerceAtLeast(0L) * 1000)
 
 fun formatTime(millis: Long): String {
-    return formatTimeSeconds((millis / 1000).coerceAtLeast(0))
-}
-
-private fun formatTimeSeconds(totalSeconds: Long): String {
+    val totalSeconds = (millis / 1000).coerceAtLeast(0)
     val seconds = totalSeconds % 60
     val minutes = (totalSeconds / 60) % 60
     val hours = totalSeconds / 3600

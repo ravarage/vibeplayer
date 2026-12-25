@@ -3,6 +3,7 @@ package com.vibeplayer.ui.net
 import android.Manifest
 import android.content.Intent
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -78,7 +79,6 @@ import com.vibeplayer.player.NetOptions
 import com.vibeplayer.ui.common.openAppSettings
 import com.vibeplayer.ui.common.rememberGranted
 import com.vibeplayer.ui.common.tag
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -134,7 +134,7 @@ fun NetworkScreen(
         // A channel list opens as a list; anything else (a video, an HLS stream) plays.
         if (name.endsWith(".m3u", ignoreCase = true)) {
             onBrowse(NetSource(type = NetType.M3U.name, name = name, host = u))
-        } else if (u.endsWith("/")) {
+        } else if (u.endsWith("/") && u.startsWith("http", ignoreCase = true)) {
             onBrowse(NetSource(type = NetType.HTTP.name, name = SignIns.without(u), host = u))
         } else {
             NetLauncher.playLink(context, u)
@@ -143,8 +143,12 @@ fun NetworkScreen(
 
     fun openLink(url: String) {
         if (url.isBlank()) return
+        if (!NetOptions.isUrl(url)) {
+            Toast.makeText(context, "This is not a video link", Toast.LENGTH_SHORT).show()
+            return
+        }
         scope.launch {
-            val address = withContext(Dispatchers.IO) { SignIns.keep(context, url.trim()); SignIns.filled(context, url.trim()) }
+            val address = withContext(Dispatchers.IO) { SignIns.keep(context, url); SignIns.filled(context, url) }
             preferences.addRecentLink(SignIns.without(address))
             if (SignIns.userWithoutPassword(address) != null) passwordFor = address else open(address)
         }
@@ -208,7 +212,7 @@ fun NetworkScreen(
                         modifier = Modifier.weight(1f).semantics { tag("net_link") }
                     )
                     Spacer(Modifier.width(8.dp))
-                    Button(onClick = { openLink(link) }, modifier = Modifier.semantics { tag("net_link_open") }) { Text("Open") }
+                    Button(onClick = { openLink(link.trim()) }, modifier = Modifier.semantics { tag("net_link_open") }) { Text("Open") }
                 }
             }
             items(recent, key = { "r:$it" }) { r ->
@@ -493,13 +497,6 @@ internal fun SourceDialog(initial: NetSource, onDismiss: () -> Unit, onSave: (Ne
 
 /** For the M3U screen: whether a listing is long enough to want a search field. */
 internal fun wantsSearch(count: Int): Boolean = count > 30
-
-internal fun sizeText(size: Long): String = when {
-    size < 0 -> ""
-    size >= 1L shl 30 -> String.format(Locale.US, "%.1f GB", size / (1L shl 30).toDouble())
-    size >= 1L shl 20 -> String.format(Locale.US, "%.0f MB", size / (1L shl 20).toDouble())
-    else -> "${size / 1024} KB"
-}
 
 internal fun isPlayable(name: String, playUrl: String?): Boolean =
     !MediaNames.isSubtitle(name) && (playUrl != null || MediaNames.isVideo(name))

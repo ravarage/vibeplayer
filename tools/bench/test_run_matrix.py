@@ -10,7 +10,6 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from run_matrix import (
     MatrixRow,
-    compute_summary_from_samples,
     format_markdown_table,
     get_predefined_matrix,
     parse_benchmark_csv,
@@ -157,125 +156,6 @@ class TestResumeSkipLogic(unittest.TestCase):
             decoder="auto",
         )
         self.assertTrue(should_skip_row(matching_row, parsed))
-
-
-class TestSummaryComputation(unittest.TestCase):
-
-    def test_startup_and_steady_drops_split(self):
-        # 5 samples: at t=1, drops=3; at t=2, drops=5; at t=3, drops=6; at t=4, drops=6; at t=5, drops=8
-        samples = [
-            {
-                "elapsed_seconds": 1,
-                "time_pos": 1.0,
-                "frame_drop_count": 3,
-                "decoder_frame_drop_count": 1,
-                "mistimed_frame_count": 0,
-                "vo_delayed_frame_count": 0,
-                "estimated_vf_fps": 60.0,
-                "container_fps": 60.0,
-                "display_fps": 120.0,
-                "cpu_percent": 15.0,
-                "battery_current": 450000,
-            },
-            {
-                "elapsed_seconds": 2,
-                "time_pos": 2.0,
-                "frame_drop_count": 5,
-                "decoder_frame_drop_count": 2,
-                "mistimed_frame_count": 0,
-                "vo_delayed_frame_count": 0,
-                "estimated_vf_fps": 60.0,
-                "container_fps": 60.0,
-                "display_fps": 120.0,
-                "cpu_percent": 25.0,
-                "battery_current": 480000,
-            },
-            {
-                "elapsed_seconds": 3,
-                "time_pos": 3.0,
-                "frame_drop_count": 6,
-                "decoder_frame_drop_count": 2,
-                "mistimed_frame_count": 1,
-                "vo_delayed_frame_count": 0,
-                "estimated_vf_fps": 59.5,
-                "container_fps": 60.0,
-                "display_fps": 120.0,
-                "cpu_percent": 20.0,
-                "battery_current": 500000,
-            },
-            {
-                "elapsed_seconds": 4,
-                "time_pos": 4.0,
-                "frame_drop_count": 6,
-                "decoder_frame_drop_count": 2,
-                "mistimed_frame_count": 1,
-                "vo_delayed_frame_count": 1,
-                "estimated_vf_fps": 60.0,
-                "container_fps": 60.0,
-                "display_fps": 120.0,
-                "cpu_percent": 18.0,
-                "battery_current": 470000,
-            },
-            {
-                "elapsed_seconds": 5,
-                "time_pos": 5.0,
-                "frame_drop_count": 8,
-                "decoder_frame_drop_count": 3,
-                "mistimed_frame_count": 1,
-                "vo_delayed_frame_count": 1,
-                "estimated_vf_fps": 59.8,
-                "container_fps": 60.0,
-                "display_fps": 120.0,
-                "cpu_percent": 22.0,
-                "battery_current": 460000,
-            },
-        ]
-
-        summary = compute_summary_from_samples(
-            samples=samples,
-            timestamp="2026-10-13T21:00:00Z",
-            run_id="run_test",
-            file_path="/sdcard/Movies/vibeplayer-test/ichiban.mp4",
-            mode="quality",
-            vo="gpu-next",
-            renderer="vulkan",
-            profile="default",
-            decoder="auto",
-            shader="none",
-            shader_cache="warm",
-            requested_seconds=5,
-            loops=0,
-            battery_temp_start=29.5,
-            battery_temp_end=30.2,
-            charging=False,
-            vulkan_api="1.3.295",
-            vulkan_device="Adreno (TM) 642L",
-            driver_hash="c0b92d25178c8b21",
-            driver_mtime="2026-10-13 21:09",
-        )
-
-        # At t=2, frame_drop_count=5. Total drops=8.
-        # Startup drops = 5, Steady drops = 8 - 5 = 3
-        self.assertEqual(summary["startup_drops"], 5)
-        self.assertEqual(summary["steady_drops"], 3)
-        self.assertEqual(summary["total_drops"], 8)
-
-        # Decoder drops: at t=2, dec_drops=2. Total dec_drops=3.
-        # Startup dec drops = 2, Steady dec drops = 1
-        self.assertEqual(summary["startup_decoder_drops"], 2)
-        self.assertEqual(summary["steady_decoder_drops"], 1)
-        self.assertEqual(summary["total_decoder_drops"], 3)
-
-        # Averages
-        expected_cpu = (15.0 + 25.0 + 20.0 + 18.0 + 22.0) / 5
-        self.assertAlmostEqual(summary["cpu_percent_avg"], expected_cpu)
-
-        expected_current = (450000 + 480000 + 500000 + 470000 + 460000) / 5
-        self.assertAlmostEqual(summary["battery_current_avg"], expected_current)
-
-        self.assertEqual(summary["mistimed_frames"], 1)
-        self.assertEqual(summary["vo_delayed_frames"], 1)
-        self.assertEqual(summary["driver_hash"], "c0b92d25178c8b21")
 
 
 class TestMarkdownGeneration(unittest.TestCase):

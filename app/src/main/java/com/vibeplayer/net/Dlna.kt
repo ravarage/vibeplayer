@@ -1,5 +1,6 @@
 package com.vibeplayer.net
 
+import com.vibeplayer.player.NetOptions
 import java.io.IOException
 
 /**
@@ -77,7 +78,7 @@ object Dlna {
                 ?: res.firstOrNull()?.takeIf { upnpClass.startsWith("object.item.videoItem") }
                 ?: continue
             val url = chosen.textContent.trim()
-            if (url.isEmpty()) continue
+            if (!NetOptions.isUrl(url)) continue
             val size = chosen.getAttribute("size").toLongOrNull() ?: -1L
             out += RemoteEntry(name = title, path = item.getAttribute("id"), isDir = false, size = size, playUrl = url)
         }

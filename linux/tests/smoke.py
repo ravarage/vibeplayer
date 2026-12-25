@@ -42,12 +42,16 @@ subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=720x57
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from vibeplayer.__main__ import App, GLib  # noqa: E402
 from gi.repository import Gdk, Gtk  # noqa: E402
-from vibeplayer import library, network, playerview, policy  # noqa: E402
+from vibeplayer import library, network, playerview, policy, store  # noqa: E402
 from vibeplayer.network import NetworkPage, RemotePage, SourceDialog  # noqa: E402
-from vibeplayer.settings import PAGES, SettingsPage  # noqa: E402
+from vibeplayer import player as vp_player  # noqa: E402
+from vibeplayer.settings import PAGES, SUBTITLE_MODES, SettingsPage  # noqa: E402
 from vibeplayer.thumb import Thumb  # noqa: E402
 from vibeplayer.widgets import Slider  # noqa: E402
 from vibeplayer.window import FolderPage  # noqa: E402
+
+for key, known in (("shader", vp_player.SHADERS), ("sub_color", vp_player.SUB_COLORS), ("sub_outline", vp_player.SUB_OUTLINES), ("subtitle_mode", SUBTITLE_MODES)):
+    assert set(store.CHOICES[key]) == set(known), key
 
 app = App()
 app.register(None)

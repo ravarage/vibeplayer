@@ -157,8 +157,36 @@ class SignInsTest {
         } finally {
             server.stop(0)
         }
-        val list = "#EXTM3U\n#EXTINF:-1,One\n/one.ts\n#EXTINF:-1,Two\nhttp://elsewhere/two.ts\n"
+        val list = "#EXTM3U\n#EXTINF:-1,Local\nfile:///data/a.ts\n#EXTINF:-1,One\n/one.ts\n#EXTINF:-1,Two\nhttp://elsewhere/two.ts\n"
         val channels = M3uFs("http://host/list.m3u", listOf("Authorization: x")) { list }.list("")
         assertEquals(listOf(listOf("Authorization: x"), emptyList()), channels.map { it.headers })
+    }
+
+    @Test
+    fun `a web folder that leads to another server does not take the sign-in there`() {
+        val seen = ArrayList<String?>()
+        fun serve(answer: (com.sun.net.httpserver.HttpExchange) -> Unit) =
+            HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply { createContext("/") { x -> x.use(answer) }; start() }
+        val other = serve { x ->
+            seen += x.requestHeaders.getFirst("Authorization")
+            val body = "<a href=\"sub/\">sub</a><a href=\"b.mkv\">b</a>".toByteArray()
+            x.sendResponseHeaders(200, body.size.toLong())
+            x.responseBody.write(body)
+        }
+        val first = serve { x ->
+            x.responseHeaders.add("Location", "http://127.0.0.1:${other.address.port}${x.requestURI.path}")
+            x.sendResponseHeaders(302, -1)
+        }
+        try {
+            val fs = HttpIndexFs("http://127.0.0.1:${first.address.port}/films/", "me", "secret")
+            val (sub, video) = fs.list(fs.root)
+            assertEquals("b.mkv" to emptyList<String>(), video.name to video.headers)
+            seen.clear() // the JDK itself takes the header along to the first page, Android does not
+            fs.list(sub.path)
+            assertEquals(listOf<String?>(null), seen)
+        } finally {
+            first.stop(0)
+            other.stop(0)
+        }
     }
 }

@@ -51,6 +51,7 @@ import com.vibeplayer.data.media.VideoFolder
 import com.vibeplayer.data.media.VideoItem
 import com.vibeplayer.ui.common.finishedWork
 import com.vibeplayer.ui.common.tag
+import com.vibeplayer.ui.player.formatTime
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -63,7 +64,7 @@ private fun videoInfo(video: VideoItem): String = buildList {
     val facts = buildList {
         if (video.width > 0 && video.height > 0) add("${video.width}×${video.height}")
         if (video.sizeBytes > 0) add(formatFileSize(video.sizeBytes))
-        if (video.durationMs > 0) add(formatDuration(video.durationMs))
+        if (video.durationMs > 0) add(formatTime(video.durationMs))
         if (video.dateModified > 0) add(DateFormat.getDateInstance().format(Date(video.dateModified * 1000)))
     }
     if (facts.isNotEmpty()) add(facts.joinToString(" · "))
@@ -91,7 +92,7 @@ fun ContinueActionsSheet(item: ContinueWatchingItem, onPlay: () -> Unit, onRemov
     val s = item.settings
     ActionSheet(
         title = item.video.displayName,
-        subtitle = "${formatDuration(s.positionMs)} of ${formatDuration(s.durationMs)}",
+        subtitle = "${formatTime(s.positionMs)} of ${formatTime(s.durationMs)}",
         onDismiss = onDismiss
     ) {
         ActionRow(R.drawable.ic_play_arrow, "Continue", "continue_play") { onPlay(); onDismiss() }

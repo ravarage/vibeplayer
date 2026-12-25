@@ -344,25 +344,13 @@ fun VideoItemRow(
     }
 }
 
-fun formatDuration(durationMs: Long): String {
-    val totalSeconds = durationMs / 1000
-    val seconds = totalSeconds % 60
-    val minutes = (totalSeconds / 60) % 60
-    val hours = totalSeconds / 3600
-
-    return if (hours > 0) {
-        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
-    } else {
-        String.format(Locale.US, "%02d:%02d", minutes, seconds)
-    }
-}
-
 fun formatFileSize(bytes: Long): String {
     val kb = 1024.0
     val mb = kb * 1024.0
     val gb = mb * 1024.0
 
     return when {
+        bytes < 0 -> "" // not known
         bytes >= gb -> String.format(Locale.US, "%.1f GB", bytes / gb)
         bytes >= mb -> String.format(Locale.US, "%.1f MB", bytes / mb)
         bytes >= kb -> String.format(Locale.US, "%.1f KB", bytes / kb)

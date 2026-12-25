@@ -867,13 +867,12 @@ class PlayerEngine(
             if (waitingSurface === surface) waitingSurface = null
             attachedSurface = surface
             if (handle != 0L) {
-                // The picture starts again at the key frame before; sound would lead mpv back to the right place.
-                val silentAt = if (fileLoaded && _state.value.isSilent) MpvNative.getPropertyDouble(handle, "time-pos") else null
+                val place = if (fileLoaded) NativeMpv(handle).placeOfNewPicture(_state.value.isSilent) else null
                 MpvNative.attachSurface(handle, surface)
                 val restoreVid = savedVid ?: "auto"
                 MpvNative.setPropertyString(handle, "vid", restoreVid)
                 Log.i("VP", "Surface attached to mpv handle; restored vid=$restoreVid")
-                if (silentAt != null) NativeMpv(handle).seekExactly(silentAt)
+                if (place != null) NativeMpv(handle).seekExactly(place)
                 PerfLog.mark("surface-attached")
                 _threadChangeSerial.update { it + 1 }
                 savedVid = null

@@ -51,5 +51,12 @@ internal class SeekControl(private val onMpv: ((Mpv) -> Unit) -> Unit, private v
 /** Seconds the way mpv's seek takes them. */
 internal fun Mpv.seekExactly(seconds: Double) = command("seek", String.format(Locale.US, "%.3f", seconds), "absolute+exact")
 
+/**
+ * Where to seek to after the picture was switched on again, null when it finds its place by itself. [silent]: it would start at the
+ * key frame before, with no sound to lead it back. Paused: mpv keeps a first frame that lies after the sound until the sound gets
+ * there, and the picture would stay black.
+ */
+internal fun Mpv.placeOfNewPicture(silent: Boolean): Double? = if (silent || flag("pause") == true) double("time-pos") else null
+
 /** Null while nothing plays. */
 internal fun Mpv.positionMs(): Long? = double("time-pos")?.takeIf { !it.isNaN() }?.let { (it * 1000.0).toLong() }
