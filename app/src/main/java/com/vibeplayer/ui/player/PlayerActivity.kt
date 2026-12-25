@@ -54,6 +54,7 @@ import com.vibeplayer.player.PlaybackConfig
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.ShaderPreset
 import com.vibeplayer.player.SubtitleCommands
+import com.vibeplayer.ui.common.AskPermission
 import com.vibeplayer.ui.common.VIDEO_PERMISSION
 import java.io.File
 import kotlinx.coroutines.Deferred
@@ -252,19 +253,16 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private val requestPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
+    private val requestPermissionLauncher = registerForActivityResult(AskPermission()) { isGranted ->
         Log.i("VP", "PlayerActivity storage permission result: $isGranted")
-        tryStartPlayback()
+        // Made anew while the question was open, this screen got no answer and tried to open the video already.
+        if (isGranted == true && playbackStarted) openResolvedVideo() else tryStartPlayback()
     }
 
-    private val requestNotificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
+    private val requestNotificationPermissionLauncher = registerForActivityResult(AskPermission()) { isGranted ->
         Log.i("VP", "PlayerActivity POST_NOTIFICATIONS result: $isGranted")
         ownScreenOpens = false
-        if (!isGranted) {
+        if (isGranted == false) {
             lifecycleScope.launch(Dispatchers.IO) {
                 viewModel.appSettingsRepository.setNotificationPermissionDenied(true)
             }
