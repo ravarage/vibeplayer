@@ -270,7 +270,7 @@ object BenchmarkRunner {
             val (vulkanApiVersion, vulkanDeviceName) = readVulkanLogIdentity(actualRenderer)
 
             val resolvedVo = vo ?: if (mode.equals("quality", ignoreCase = true)) "gpu-next" else (activity?.playerEngine?.playbackConfig?.vo ?: "gpu")
-            val timestamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(Date())
+            val timestamp = isoTime()
             val fileName = File(path).name
 
             // 11. Compute Summary Row from Samples
@@ -422,7 +422,7 @@ object BenchmarkRunner {
                     }
                 }
                 val hashHex = digest.digest().joinToString("") { "%02x".format(it) }.take(16)
-                val mtime = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(Date(file.lastModified()))
+                val mtime = isoTime(file.lastModified())
                 Log.i("VP", "Benchmark: Driver file hashed directly: $hashHex mtime=$mtime")
                 return Pair(hashHex, mtime)
             }
@@ -475,3 +475,5 @@ object BenchmarkRunner {
         return Pair(apiVersion, deviceName)
     }
 }
+
+private fun isoTime(ms: Long = System.currentTimeMillis()): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(Date(ms))

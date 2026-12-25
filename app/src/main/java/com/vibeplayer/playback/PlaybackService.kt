@@ -1096,7 +1096,7 @@ class PlaybackService : Service() {
             if (!externalSubUri.isNullOrEmpty()) withContext(Dispatchers.IO) { externalSub = subtitleFiles.reopen(externalSubUri) }
             if (generation != loadGeneration || currentVideoPath != path) return@launch
 
-            thermalManager.onFileChanged(path)
+            thermalManager.onFileChanged()
             playerEngine.load(
                 OpenPlan.load(video, facts, start, folderSpeed, NetOptions.build(isUrlOpen, isProxiedOpen, netHints, facts.certificates)),
                 deinterlace = facts.file?.deinterlace == true,

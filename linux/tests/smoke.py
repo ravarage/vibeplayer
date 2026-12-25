@@ -85,6 +85,40 @@ def pause_for(seconds):
         time.sleep(0.005)
 
 
+def late_sound():
+    """A live channel whose sound track starts after its picture."""
+    parts = []
+    for i, sound in enumerate(([], ["-f", "lavfi", "-i", "sine=440"])):
+        parts.append(f"{home}/live{i}.ts")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25", *sound, "-t", "9", "-c:v", "libx264", "-preset", "ultrafast", "-g", "25",
+                        "-pix_fmt", "yuv420p", "-c:a", "aac", "-output_ts_offset", str(9 * i), "-mpegts_start_pid", "256", parts[-1]], check=True)
+    playing = threading.Event()
+
+    class Channel(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp2t")
+            self.end_headers()
+            for part in parts:
+                with open(part, "rb") as f:
+                    self.wfile.write(f.read())
+                self.wfile.flush()
+                playing.wait(20)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Channel)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    win.play(f"http://127.0.0.1:{server.server_port}/live.ts")
+    kinds = lambda: [t["type"] for t in player.tracks]
+    wait("a live channel starts with its picture alone", lambda: player.ready and player.position > 0.3 and kinds() == ["video"], 25)
+    playing.set()
+    wait("its sound is turned on when it comes", lambda: kinds() == ["video", "audio"] and player.selected("audio") == 1, 25)
+    server.shutdown()
+
+
 silent = {}
 
 
@@ -271,6 +305,14 @@ if half != "player":
     remote._switch_frames()
     wait("a frame of a network video is its picture", lambda: win.thumbs.get(library.Video(remote.entries[1].play), lambda _: None))
     shot("remote_pictures")
+    from vibeplayer import widgets
+    said, name = {}, widgets.name
+    widgets.name = network.name = lambda w, text: (said.__setitem__(w, text), name(w, text))[1]
+    inside = RemotePage(win, remote.source, frames=True)
+    assert said[inside.pictures] == "Hide pictures", "a folder opened with pictures on offers to hide them"
+    inside._switch_frames()
+    assert said[inside.pictures] == "Load pictures", "and to load them once they are hidden"
+    widgets.name = network.name = name
 
     # An address with a user: the password is asked for, and written nowhere
     from vibeplayer import passwords
@@ -628,6 +670,7 @@ if half != "library":
     player.suspend(False)
     wait("but it plays when the window comes back", lambda: not player.failure and player.path.endswith("tv.mkv") and player.position > 0.3)
     store["background_audio"] = False
+    late_sound()
     win.play(first)
     wait("others are left alone", lambda: player.path == first and player.position > 0.5 and 20 < fps() < 28)
     player.set_deinterlace(True)

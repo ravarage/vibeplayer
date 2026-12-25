@@ -501,6 +501,9 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
   `TrackControl` (P29, P32, P33) and `ExternalSubtitles` (P47). They see mpv only as `Mpv`, on
   the command thread and only while there is a handle, so they are tested with a fake (`EnginePartsTest`). Its `init` is the last thing in
   the class: the command thread uses all fields at once.
+- Live channels often send the picture first. mpv 0.42 turns on a sound track that comes later when `aid` is still "auto", whatever its
+  language, so `track-list/count` is observed and the usual rules choose (`TrackControl.onTracksChanged`, P86). The Linux app sets
+  `aid` itself, to "no" for a file without sound, and has to choose in any case.
 - `OpenPlan` holds what `openVideo` decides from the stored rows: start, speed, tracks (P57).
 - `OpenRequest` is what the player is asked to open (screen, queue, playlist, TV); `openVideo` adds what is remembered and gives the engine a
   `LoadRequest`, which is also what is loaded again on another mpv handle (P79). A new value of either goes into that class, not into parameters.

@@ -199,7 +199,7 @@ open class PanelScreenshotTest {
         Box(Modifier.fillMaxSize()) {
             BrightnessIndicator(visible = true, brightness = 0.6f, modifier = Modifier.align(Alignment.CenterStart).padding(start = 64.dp))
             VolumeIndicator(visible = true, volume = 22, maxVolume = 30, percent = 150, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 64.dp))
-            SwipeSeekIndicator(visible = true, deltaSeconds = 20, targetPositionMs = 754_000L, durationMs = 1_420_000L, modifier = Modifier.align(Alignment.Center))
+            SwipeSeekIndicator(visible = true, deltaSeconds = 20, targetPositionMs = 754_000L, modifier = Modifier.align(Alignment.Center))
             ChapterSkipButton(chapters, currentChapter = 1, controlsVisible = true, onSkip = {},
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 40.dp))
         }

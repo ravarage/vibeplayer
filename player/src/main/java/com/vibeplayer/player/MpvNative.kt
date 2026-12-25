@@ -39,44 +39,17 @@ object MpvNative {
 
 data class ThumbnailFrame(val width: Int, val height: Int, val stride: Int, val pixels: ByteArray)
 
+/** The numbers of mpv's client.h that the app uses. */
 object MpvFormat {
-    const val NONE: Int = 0
     const val STRING: Int = 1
-    const val OSD_STRING: Int = 2
     const val FLAG: Int = 3
     const val INT64: Int = 4
     const val DOUBLE: Int = 5
-    const val NODE: Int = 6
-    const val NODE_ARRAY: Int = 7
-    const val NODE_MAP: Int = 8
-    const val BYTE_ARRAY: Int = 9
 }
 
 object MpvEvent {
-    const val NONE: Int = 0
-    const val SHUTDOWN: Int = 1
-    const val LOG_MESSAGE: Int = 2
-    const val GET_PROPERTY_REPLY: Int = 3
-    const val SET_PROPERTY_REPLY: Int = 4
-    const val COMMAND_REPLY: Int = 5
-    const val START_FILE: Int = 6
     const val END_FILE: Int = 7
     const val FILE_LOADED: Int = 8
-    const val TRACKS_CHANGED: Int = 9
-    const val TRACK_SWITCHED: Int = 10
-    const val IDLE: Int = 11
-    const val PAUSE: Int = 12
-    const val UNPAUSE: Int = 13
-    const val TICK: Int = 14
-    const val SCRIPT_INPUT_DISPATCH: Int = 15
-    const val CLIENT_MESSAGE: Int = 16
-    const val VIDEO_RECONFIG: Int = 17
-    const val AUDIO_RECONFIG: Int = 18
-    const val METADATA_UPDATE: Int = 19
     const val SEEK: Int = 20
     const val PLAYBACK_RESTART: Int = 21
-    const val PROPERTY_CHANGE: Int = 22
-    const val CHAPTER_CHANGE: Int = 23
-    const val QUEUE_OVERFLOW: Int = 24
-    const val HOOK: Int = 25
 }

@@ -46,25 +46,47 @@ internal class TrackControl(
 
     /** Reads the tracks; [select] when the file has just loaded. */
     fun update(select: Boolean = false) = onMpv { mpv ->
-        val tracks = (0 until (mpv.long("track-list/count") ?: 0L)).mapNotNull { read(mpv, "track-list/$it") }
+        if (!read(mpv) || !select) return@onMpv
+        val now = state.value
+        pending?.takeIf { now.tracks.isNotEmpty() }?.let {
+            pending = null
+            select(mpv, it, now.tracks, now.selectedAudioTrackId, now.selectedSubTrackId)
+        }
+        showSecond(mpv)
+    }
+
+    /**
+     * The file that plays has more tracks, or fewer. The sound of a live channel can start later than its picture; mpv turns on
+     * the first such track by itself, so the one in the wanted language is chosen here as if it had been there from the start.
+     */
+    fun onTracksChanged() = onMpv { mpv ->
+        val hadSound = state.value.tracks.any { it.type == "audio" }
+        if (!read(mpv) || hadSound) return@onMpv
+        val now = state.value
+        if (now.tracks.none { it.type == "audio" }) return@onMpv
+        val wanted = TrackSelector.selectTracks(now.tracks, requested?.file, requested?.folder, requested?.preferences ?: LanguagePreferences())
+        if (change(mpv, "aid", wanted.audioEnabled, wanted.selectedAudioTrackId, now.selectedAudioTrackId)) {
+            Log.i("VP", "The sound came later: aid=${wanted.selectedAudioTrackId}")
+            state.update { it.copy(selectedAudioTrackId = mpv.id("aid")) }
+        }
+    }
+
+    /** False when the answers of mpv are no longer wanted. */
+    private fun read(mpv: Mpv): Boolean {
+        val tracks = (0 until (mpv.long("track-list/count") ?: 0L)).mapNotNull { track(mpv, "track-list/$it") }
         val aid = mpv.id("aid")
         val sid = mpv.id("sid")
         val second = mpv.id("secondary-sid")
-        if (abandoned()) return@onMpv
+        if (abandoned()) return false
         state.update { it.copy(tracks = tracks, selectedAudioTrackId = aid, selectedSubTrackId = sid, secondSubTrackId = second) }
         Log.i("VP", "Updated tracks (${tracks.size}): aid=$aid, sid=$sid")
         for (t in tracks) {
             Log.i("VP-Track", "id=${t.id} type=${t.type} lang=${t.lang} title=${t.title} forced=${t.forced} kind=${TrackSelector.getSubtitleKind(t)}")
         }
-        if (!select) return@onMpv
-        pending?.takeIf { tracks.isNotEmpty() }?.let {
-            pending = null
-            select(mpv, it, tracks, aid, sid)
-        }
-        showSecond(mpv)
+        return true
     }
 
-    private fun read(mpv: Mpv, at: String): Track? {
+    private fun track(mpv: Mpv, at: String): Track? {
         return Track(
             id = mpv.long("$at/id")?.toInt() ?: return null,
             type = mpv.string("$at/type") ?: return null,

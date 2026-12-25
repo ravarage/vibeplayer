@@ -10,7 +10,7 @@ from . import downloads, jellyfin, library, net, passwords
 from .net import Entry
 from .page import Page
 from .thumb import Thumb, watched_of
-from .widgets import CENTER, H, V, Wrap, box, button, chip, clear, empty_state, icon, icon_button, icon_tile, in_thread, label, on_hold, password_field, pill, scroller, text_button
+from .widgets import CENTER, H, V, Wrap, box, button, chip, clear, empty_state, icon, icon_button, icon_tile, in_thread, label, name, on_hold, password_field, pill, scroller, text_button
 
 
 def _heading(text, *actions):
@@ -172,8 +172,7 @@ class SourceDialog:
         window.dialog("Edit source" if stored else "Add a source", self.body, [("Cancel", None), ("Save", self._save)])
 
     def _fill(self):
-        while child := self.body.get_first_child():
-            self.body.remove(child)
+        clear(self.body)
         self.body.append(Wrap([chip(text, lambda k=kind: self._choose(k), kind == self.kind, net.ICONS[kind]) for kind, text in net.TYPES.items()]))
         f, web, share = self.fields, self.kind in net.URL_TYPES, self.kind == "SMB"
         hints = {"name": "Name", "host": self.HINTS[self.kind] if web else "Server name or address", "port": f"Port (empty = {net.PORTS.get(self.kind)})",
@@ -243,7 +242,7 @@ class RemotePage(Page):
         self.rows = None
         # Frames read out of the videos, only when asked for: each one downloads a piece of its file.
         self.frames = frames
-        self.pictures = self.bar.add("image", "Load pictures", self._switch_frames)
+        self.pictures = self.bar.add("image", self._pictures_text(), self._switch_frames)
         self.pictures.set_visible(False)
         self.load()
 
@@ -252,8 +251,11 @@ class RemotePage(Page):
             self.window.toast("Pictures are loaded on Wi-Fi only")
             return
         self.frames = not self.frames
-        self.pictures.set_tooltip_text("Hide pictures" if self.frames else "Load pictures")
+        name(self.pictures, self._pictures_text())
         self.refresh()
+
+    def _pictures_text(self):
+        return "Hide pictures" if self.frames else "Load pictures"
 
     @staticmethod
     def _can_show_frame(e):

@@ -255,7 +255,7 @@ class Ctx:
             self.phone.tap(x, y)
 
     def top_xy(self, k_dp):
-        w, h = self.size()
+        w, _ = self.size()
         return w - self.dpx(k_dp), self.dpx(45)
 
     # Fallback positions (dp from the right) in landscape: lock, More (⋮, P11-05), mini player, aspect, sub, audio;
