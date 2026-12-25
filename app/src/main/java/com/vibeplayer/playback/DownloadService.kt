@@ -39,7 +39,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** Saves the videos of [Downloads] to the phone, one after the other, and goes on with the app closed. */
 class DownloadService : Service() {

@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P79-01 One description of what is opened** — *Accept*: `tools/shower_check.sh` passes. By hand: open a half-watched video with its own speed, tracks, delays and
+aspect ratio, switch between Efficient and Quality: all of it stays. The mini player's buttons work and it grows out of the picture's place.
+
 **P77-01 Jellyfin on a slow connection** — *Accept*: watch from a Jellyfin server over a slow connection, jump around and close the player: the server
 shows the position you left at.
 

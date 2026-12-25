@@ -261,63 +261,24 @@ object TrackSelector {
                 langMatches(activeAudio.lang, it)
             }
 
-            if (audioIsPreferred) {
-                when (preferences.subtitleMode) {
-                    SubtitleMode.OFF -> {
-                        selectedSubId = null
-                        subEnabled = false
-                        subResolved = true
+            // Audio that is not in a preferred language gets full subtitles, whatever the mode.
+            val match = when (if (audioIsPreferred) preferences.subtitleMode else SubtitleMode.FULL) {
+                SubtitleMode.OFF -> null
+                SubtitleMode.FORCED_ONLY ->
+                    inOrder(subTracks, preferences.preferredSubtitleLanguages, SubtitleKind.SIGNS_OR_FORCED) ?: subTracks.firstOrNull {
+                        getSubtitleKind(it) == SubtitleKind.SIGNS_OR_FORCED && langMatches(it.lang, activeAudio?.lang)
                     }
-                    SubtitleMode.FORCED_ONLY -> {
-                        val match = inOrder(subTracks, preferences.preferredSubtitleLanguages, SubtitleKind.SIGNS_OR_FORCED) ?: subTracks.firstOrNull {
-                            getSubtitleKind(it) == SubtitleKind.SIGNS_OR_FORCED &&
-                            langMatches(it.lang, activeAudio.lang)
-                        }
-                        if (match != null) {
-                            selectedSubId = match.id
-                            subEnabled = true
-                        } else {
-                            selectedSubId = null
-                            subEnabled = false
-                        }
-                        subResolved = true
-                    }
-                    SubtitleMode.FULL -> {
-                        val match = fullSubtitle(subTracks, preferences.preferredSubtitleLanguages)
-                        if (match != null) {
-                            selectedSubId = match.id
-                            subEnabled = true
-                        } else {
-                            selectedSubId = null
-                            subEnabled = false
-                        }
-                        subResolved = true
-                    }
-                }
-            } else {
-                // Audio is NOT in a preferred language: full subtitles in preferred subtitle language
-                val match = fullSubtitle(subTracks, preferences.preferredSubtitleLanguages)
-                if (match != null) {
-                    selectedSubId = match.id
-                    subEnabled = true
-                } else {
-                    selectedSubId = null
-                    subEnabled = false
-                }
-                subResolved = true
+                SubtitleMode.FULL -> fullSubtitle(subTracks, preferences.preferredSubtitleLanguages)
             }
+            selectedSubId = match?.id
+            subEnabled = match != null
+            subResolved = true
         }
 
         // Rule 4: mpv default
         if (!subResolved && subTracks.isNotEmpty()) {
-            val defaultTrack = subTracks.firstOrNull { it.selected }
-            if (defaultTrack != null) {
-                selectedSubId = defaultTrack.id
-                subEnabled = true
-            } else {
-                selectedSubId = null
-                subEnabled = false
-            }
+            selectedSubId = subTracks.firstOrNull { it.selected }?.id
+            subEnabled = selectedSubId != null
         }
 
         return TrackSelectionResult(

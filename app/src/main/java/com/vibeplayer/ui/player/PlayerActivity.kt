@@ -1,5 +1,6 @@
 package com.vibeplayer.ui.player
 
+import android.app.PictureInPictureParams
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
@@ -79,6 +80,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
+import com.vibeplayer.playback.OpenRequest
 import com.vibeplayer.playback.VideoFormatDetector
 import com.vibeplayer.player.PlaybackConfig
 
@@ -424,7 +426,7 @@ class PlayerActivity : ComponentActivity() {
         // Maintain up-to-date PiP params as playback/file state changes
         lifecycleScope.launch {
             playerEngine.state
-                .map { PipState(it.videoWidth, it.videoHeight, it.paused, PipHelper.startsByItself(it)) }
+                .map { PipHelper.Content(it) }
                 .distinctUntilChanged()
                 .collect { state -> updatePipParams(state) }
         }
@@ -850,16 +852,16 @@ class PlayerActivity : ComponentActivity() {
             } else null
             val path = shown.path
             shown.handedOver()
-            viewModel.openVideo(
+            viewModel.openVideo(OpenRequest(
                 path = path,
                 identityKey = currentIdentityKey,
                 folderKey = currentFolderKey,
                 title = shown.title,
                 playbackConfig = startup.config,
                 shaderPreset = startup.preset,
-                startPositionOverride = debugStartMs,
+                startPositionMs = debugStartMs,
                 netHints = netHintsFrom(intent)
-            )
+            ))
         }
     }
 
@@ -942,19 +944,8 @@ class PlayerActivity : ComponentActivity() {
 
     fun enterPip() {
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
-        val bounds = windowBounds()
-        val state = playerEngine.state.value
-        val params = PipHelper.buildPipParams(
-            context = this,
-            videoWidth = state.videoWidth,
-            videoHeight = state.videoHeight,
-            windowWidth = bounds.width(),
-            windowHeight = bounds.height(),
-            isPaused = state.paused,
-            startsByItself = PipHelper.startsByItself(state)
-        )
         try {
-            val success = enterPictureInPictureMode(params)
+            val success = enterPictureInPictureMode(pipParams(PipHelper.Content(playerEngine.state.value), windowBounds()).first)
             Log.i("VP", "enterPictureInPictureMode: success=$success")
         } catch (e: Exception) {
             Log.e("VP", "Failed to enter Picture-in-Picture: ${e.message}", e)
@@ -963,34 +954,24 @@ class PlayerActivity : ComponentActivity() {
 
     private val debugReceiver by lazy { if (com.vibeplayer.BuildConfig.DEBUG) PlayerDebugReceiver(viewModel) else null }
 
-    private fun updatePipParams(state: PipState) {
+    /** The mini player's window, and where the picture is on the screen now. */
+    private fun pipParams(content: PipHelper.Content, bounds: Rect): Pair<PictureInPictureParams, Rect?> {
+        val picture = PipHelper.calculateSourceRectHint(bounds.width(), bounds.height(), content.videoWidth, content.videoHeight)
+        return PipHelper.buildPipParams(this, content, picture) to picture
+    }
+
+    private fun updatePipParams(content: PipHelper.Content) {
         val bounds = windowBounds()
-        val rectHint = PipHelper.calculateSourceRectHint(bounds.width(), bounds.height(), state.videoWidth, state.videoHeight)
-        val params = PipHelper.buildPipParams(
-            context = this,
-            videoWidth = state.videoWidth,
-            videoHeight = state.videoHeight,
-            windowWidth = bounds.width(),
-            windowHeight = bounds.height(),
-            isPaused = state.paused,
-            startsByItself = state.startsByItself
-        )
+        val (params, picture) = pipParams(content, bounds)
         try {
             setPictureInPictureParams(params)
-            val rectStr = rectHint?.let { "${it.left},${it.top},${it.right},${it.bottom}" } ?: "none"
+            val rectStr = picture?.let { "${it.left},${it.top},${it.right},${it.bottom}" } ?: "none"
             val boundsStr = "${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}"
             Log.i("VP", "PiP params set: bounds=$boundsStr sourceRectHint=$rectStr")
         } catch (e: Exception) {
             Log.w("VP", "Failed to setPictureInPictureParams: ${e.message}")
         }
     }
-
-    private data class PipState(
-        val videoWidth: Int,
-        val videoHeight: Int,
-        val paused: Boolean,
-        val startsByItself: Boolean
-    )
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()

@@ -262,6 +262,22 @@ fun PanelChip(
 }
 
 /** Small grey label above a group of rows. */
+/** "Reset" at the end of a label line. */
+@Composable
+fun PanelReset(tag: String? = null, onClick: () -> Unit) {
+    Text(
+        text = "Reset",
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+        color = PanelColors.accent,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick)
+            .semantics { tag?.let { tag(it) } }
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    )
+}
+
 @Composable
 fun PanelSectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(

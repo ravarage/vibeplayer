@@ -118,32 +118,12 @@ internal class PlaybackSetup(private val context: Context, private val engine: (
                 ?: resolvedProfile?.decodeMode?.hwdec
         }
 
-        if (BuildConfig.DEBUG) {
-            val probeVo = intent.getStringExtra("probe_vo")
-            val probeRenderer = intent.getStringExtra("probe_renderer")
-            if (probeVo in setOf("gpu", "gpu-next") && probeRenderer in setOf("vulkan", "opengl")) {
-                return PlaybackConfig(
-                    mode = PlaybackMode.QUALITY,
-                    renderer = if (probeRenderer == "vulkan") Renderer.VULKAN
-                    else Renderer.GLES,
-                    voOverride = probeVo,
-                    debugMsgLevel = debugMsgLevel,
-                    shaderCacheDir = shaderCache,
-                    fastProfile = fastProfile,
-                    hwdecOverride = hwdecOverride,
-                    formatProfile = resolvedProfile,
-                    debugMpvOptions = debugMpvOptions
-                )
-            }
-        }
-
         val effectiveRenderer = resolvedProfile?.renderer ?: when (targetRendererSetting) {
             RendererSetting.VULKAN -> if (isVulkanAvailable) Renderer.VULKAN else Renderer.GLES
             RendererSetting.GLES -> Renderer.GLES
             RendererSetting.AUTO -> if (mode == PlaybackMode.QUALITY && isVulkanAvailable) Renderer.VULKAN else Renderer.GLES
         }
-
-        return PlaybackConfig(
+        val config = PlaybackConfig(
             mode = mode,
             renderer = effectiveRenderer,
             voOverride = resolvedProfile?.vo,
@@ -154,5 +134,17 @@ internal class PlaybackSetup(private val context: Context, private val engine: (
             formatProfile = resolvedProfile,
             debugMpvOptions = debugMpvOptions
         )
+        if (BuildConfig.DEBUG) {
+            val probeVo = intent.getStringExtra("probe_vo")
+            val probeRenderer = intent.getStringExtra("probe_renderer")
+            if (probeVo in setOf("gpu", "gpu-next") && probeRenderer in setOf("vulkan", "opengl")) {
+                return config.copy(
+                    mode = PlaybackMode.QUALITY,
+                    renderer = if (probeRenderer == "vulkan") Renderer.VULKAN else Renderer.GLES,
+                    voOverride = probeVo
+                )
+            }
+        }
+        return config
     }
 }

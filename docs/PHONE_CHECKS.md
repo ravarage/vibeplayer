@@ -16,6 +16,7 @@ exact acceptance. Write what fails as "P73-01: what happened"; what is not menti
 ## 2. Gestures and controls
 - [ ] All gestures once (P62-01), double taps (P67-01), pinch near an edge (P46-01), swipe to seek (P46-03).
 - [ ] In a dark room: the first brightness swipe starts at the brightness the screen has (P72-01).
+- [ ] A half-watched video with its own speed, tracks, delays and aspect ratio: switch between Efficient and Quality, all of it stays (P79-01).
 - [ ] The speed slider (P72-02); lock, wait, touch, unlock (P48-03).
 - [ ] Hold the seek bar at the end of an episode until the next one starts, then let go: it does not jump (P71-02).
 - [ ] Zoom in, go to the next video: no zoom (P44-05). Let the last video end and press Play (P44-03).
@@ -35,7 +36,7 @@ Swipe the app away first, so that the first video starts it (P44-08).
 - [ ] Music in another app after the call, then Play (P44-09); the same with a paused video while switching Efficient/Quality (P47-04).
 - [ ] Background audio on, leave with Back: the next episode follows (P43-01).
 - [ ] Pause for more than five minutes: the screen goes off (P43-02).
-- [ ] Mini player with the screen off and on (P44-02). Pause, turn the phone both ways, once into the mini player: the whole picture (P45-01).
+- [ ] Mini player with the screen off and on (P44-02). Pause, turn the phone both ways, once into the mini player: the whole picture, and its three buttons work (P45-01, P79-01).
 - [ ] Rename the video that is in the mini player (P54-01). Tap the app icon while a video from a file manager is in the mini player (P55-02).
 - [ ] Notifications and Back swipes during a video (P48-02). The resume tile while turning the phone (P68-01).
 

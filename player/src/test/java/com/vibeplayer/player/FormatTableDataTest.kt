@@ -2,7 +2,6 @@ package com.vibeplayer.player
 
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -160,7 +159,7 @@ class FormatTableDataTest {
         assertFails { FormatProfileTable.parse("""{"version":2,"default":{"rows":{}}}""") }
         assertFails { FormatProfileTable.parse("""{"version":1,"default":{"rows":{}}}""") }
         assertFails { FormatProfileTable.parse("""{"version":1,""") }
-        assertFalse(FormatProfileTable.isInstalled)
+        assertEquals(FormatProfileTable.SOURCE_BUILT_IN, resolve(VideoFormat.H264_8BIT).tableSource)
     }
 
     @Test

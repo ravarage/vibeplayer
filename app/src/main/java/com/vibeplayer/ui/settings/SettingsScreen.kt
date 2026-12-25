@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.vibeplayer.ui.common.rememberSearch
 import com.vibeplayer.BuildConfig
 import com.vibeplayer.R
 import com.vibeplayer.data.prefs.AppSettings
@@ -78,14 +79,10 @@ fun SettingsScreen(
     initialPage: SettingsPage? = null
 ) {
     var page by rememberSaveable { mutableStateOf(initialPage) }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
+    val search = rememberSearch()
     val goBack = {
         when {
-            searching -> {
-                searching = false
-                query = ""
-            }
+            search.active -> search.stop()
             page != null -> page = null
             else -> onBack()
         }
@@ -96,11 +93,11 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    if (searching) SearchField(query = query, onQueryChange = { query = it }, placeholder = "Search settings")
+                    if (search.active) SearchField(query = search.query, onQueryChange = { search.query = it }, placeholder = "Search settings")
                     else Text(page?.title ?: "Settings", fontWeight = FontWeight.Bold)
                 },
                 navigationIcon = { IconAction(R.drawable.ic_arrow_back, "back", goBack) },
-                actions = { if (!searching) IconAction(R.drawable.ic_search, "search", { searching = true }) },
+                actions = { if (!search.active) IconAction(R.drawable.ic_search, "search", { search.start() }) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         },
@@ -119,15 +116,15 @@ fun SettingsScreen(
         }
         val shownPage = page
         // Each page keeps its own scroll position.
-        key(if (searching) "search" else shownPage?.name) {
+        key(if (search.active) "search" else shownPage?.name) {
             Column(Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 when {
-                    searching -> if (query.isNotBlank()) {
+                    search.active -> if (search.query.isNotBlank()) {
                         var empty by remember { mutableStateOf(false) }
                         Column(Modifier.fillMaxWidth().onSizeChanged { empty = it.height == 0 }) {
-                            CompositionLocalProvider(LocalSettingsQuery provides query) { SettingsPage.shown.forEach { pageContent(it) } }
+                            CompositionLocalProvider(LocalSettingsQuery provides search.query) { SettingsPage.shown.forEach { pageContent(it) } }
                         }
-                        if (empty) EmptyState(R.drawable.ic_search, "No setting matches \"${query.trim()}\"", Modifier.fillMaxWidth())
+                        if (empty) EmptyState(R.drawable.ic_search, "No setting matches \"${search.query.trim()}\"", Modifier.fillMaxWidth())
                     }
                     shownPage != null -> pageContent(shownPage)
                     else -> {

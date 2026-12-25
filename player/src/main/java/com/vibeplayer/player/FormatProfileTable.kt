@@ -114,8 +114,6 @@ object FormatProfileTable {
     @Volatile
     private var active = FormatTableSelection(BUILT_IN_PROFILES, SOURCE_BUILT_IN)
 
-    val isInstalled: Boolean get() = active.source != SOURCE_BUILT_IN
-
     fun getProfile(format: VideoFormat): FormatProfile =
         active.rows[format] ?: BUILT_IN_PROFILES[format] ?: OTHER_PROFILE
 

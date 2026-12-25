@@ -37,21 +37,3 @@ object HoldGesture {
     fun label(speed: Double): String =
         if (speed % 1.0 == 0.0) "${speed.toInt()}x" else "${speed}x"
 }
-
-/** Starts and ends the temporary speed; ending is idempotent and always clears the override. */
-class HoldSpeedController(private val setOverride: (Double?) -> Unit) {
-    var active: Double? = null
-        private set
-
-    fun start(speed: Double) {
-        if (active != null) return
-        active = speed
-        setOverride(speed)
-    }
-
-    fun end() {
-        if (active == null) return
-        active = null
-        setOverride(null)
-    }
-}

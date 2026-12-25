@@ -24,16 +24,15 @@ import com.vibeplayer.playback.PlaybackService
 import com.vibeplayer.playback.ResumeInfo
 import com.vibeplayer.playback.SleepTimer
 import com.vibeplayer.playback.TvService
+import com.vibeplayer.playback.OpenRequest
 import com.vibeplayer.playback.UpNext
 import com.vibeplayer.playback.VulkanDriverCache
 import com.vibeplayer.player.Equalizer
 import com.vibeplayer.player.Log
-import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.PerfLog
 import com.vibeplayer.player.PictureAdjust
 import com.vibeplayer.player.DecoderChoice
 import com.vibeplayer.player.PlayerEngine
-import com.vibeplayer.player.PlaybackConfig
 import com.vibeplayer.player.RendererSetting
 import com.vibeplayer.player.ShaderPreset
 import com.vibeplayer.player.SubtitleStyle
@@ -144,8 +143,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     @Volatile private var isBound = false
 
     /** What to open once the service is there. */
-    private class PendingOpen(val path: String, val open: (PlaybackService) -> Unit)
-    @Volatile private var pendingOpen: PendingOpen? = null
+    @Volatile private var pendingOpen: OpenRequest? = null
 
     data class NowPlaying(val path: String, val title: String)
 
@@ -225,7 +223,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
             pendingOpen?.let {
                 pendingOpen = null
-                it.open(s)
+                s.openVideo(it)
             }
         }
 
@@ -276,29 +274,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun playsUnseen(): Boolean =
         (service?.isBackgroundAudioEnabled() ?: backgroundAudioEnabled) && !playerEngine.state.value.isSilent
 
-    fun openVideo(
-        path: String,
-        sizeBytes: Long = 0L,
-        identityKey: String? = null,
-        folderKey: String? = null,
-        startFromBeginning: Boolean = false,
-        playAfterLoad: Boolean = false,
-        title: String? = null,
-        playbackConfig: PlaybackConfig? = null,
-        shaderPreset: ShaderPreset? = null,
-        startPositionOverride: Long? = null,
-        netHints: NetHints? = null
-    ) {
-        _nowPlaying.value = NowPlaying(path, title ?: File(path).name)
-        val open = { service: PlaybackService ->
-            service.openVideo(
-                path, sizeBytes, identityKey, folderKey, startFromBeginning, playAfterLoad, title,
-                playbackConfig, shaderPreset, startPositionOverride, netHints = netHints
-            )
-        }
-        active?.let { return open(it) }
+    fun openVideo(video: OpenRequest) {
+        _nowPlaying.value = NowPlaying(video.path, video.title ?: File(video.path).name)
+        active?.let { return it.openVideo(video) }
         pendingOpen?.let { PlayerEngine.closeFdPath(it.path) }
-        pendingOpen = PendingOpen(path, open)
+        pendingOpen = video
     }
 
     /** Quality/efficient switch (and renderer re-resolve) on the service-owned engine. */

@@ -67,74 +67,32 @@ object PipHelper {
         }
     }
 
-    fun buildPipParams(
-        context: Context,
-        videoWidth: Int,
-        videoHeight: Int,
-        windowWidth: Int,
-        windowHeight: Int,
-        isPaused: Boolean,
-        startsByItself: Boolean
-    ): PictureInPictureParams {
-        val aspect = calculateAspectRatio(videoWidth, videoHeight)
-        val rectHint = calculateSourceRectHint(windowWidth, windowHeight, videoWidth, videoHeight)
+    /** What the mini player's window depends on. */
+    data class Content(val videoWidth: Int, val videoHeight: Int, val paused: Boolean, val startsByItself: Boolean) {
+        constructor(state: PlayerState) : this(state.videoWidth, state.videoHeight, state.paused, startsByItself(state))
+    }
 
-        val rewindIntent = PendingIntent.getBroadcast(
-            context,
-            1,
-            Intent(ACTION_REWIND).setPackage(context.packageName),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val playPauseIntent = PendingIntent.getBroadcast(
-            context,
-            2,
-            Intent(ACTION_PLAY_PAUSE).setPackage(context.packageName),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val forwardIntent = PendingIntent.getBroadcast(
-            context,
-            3,
-            Intent(ACTION_FORWARD).setPackage(context.packageName),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val rewindAction = RemoteAction(
-            Icon.createWithResource(context, R.drawable.ic_pip_rewind),
-            "Rewind",
-            "Rewind",
-            rewindIntent
-        )
-
-        val playPauseAction = if (isPaused) {
-            RemoteAction(
-                Icon.createWithResource(context, R.drawable.ic_pip_play),
-                "Play",
-                "Play",
-                playPauseIntent
+    fun buildPipParams(context: Context, content: Content, rectHint: Rect?): PictureInPictureParams {
+        fun button(requestCode: Int, action: String, icon: Int, title: String): RemoteAction {
+            val intent = PendingIntent.getBroadcast(
+                context, requestCode, Intent(action).setPackage(context.packageName),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-        } else {
-            RemoteAction(
-                Icon.createWithResource(context, R.drawable.ic_pip_pause),
-                "Pause",
-                "Pause",
-                playPauseIntent
-            )
+            return RemoteAction(Icon.createWithResource(context, icon), title, title, intent)
         }
-
-        val forwardAction = RemoteAction(
-            Icon.createWithResource(context, R.drawable.ic_pip_forward),
-            "Forward",
-            "Forward",
-            forwardIntent
-        )
+        val playPause =
+            if (content.paused) button(2, ACTION_PLAY_PAUSE, R.drawable.ic_pip_play, "Play")
+            else button(2, ACTION_PLAY_PAUSE, R.drawable.ic_pip_pause, "Pause")
 
         val builder = PictureInPictureParams.Builder()
-            .setAspectRatio(aspect)
-            .setActions(listOf(rewindAction, playPauseAction, forwardAction))
+            .setAspectRatio(calculateAspectRatio(content.videoWidth, content.videoHeight))
+            .setActions(listOf(
+                button(1, ACTION_REWIND, R.drawable.ic_pip_rewind, "Rewind"), playPause, button(3, ACTION_FORWARD, R.drawable.ic_pip_forward, "Forward")
+            ))
 
         // Before Android 12 the activity enters the mini player itself (onUserLeaveHint).
         if (Build.VERSION.SDK_INT >= 31) {
-            builder.setSeamlessResizeEnabled(true).setAutoEnterEnabled(startsByItself)
+            builder.setSeamlessResizeEnabled(true).setAutoEnterEnabled(content.startsByItself)
         }
 
         if (rectHint != null) {

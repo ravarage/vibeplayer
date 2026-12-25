@@ -2,7 +2,6 @@ package com.vibeplayer.ui.player
 
 import com.vibeplayer.ui.player.HoldGesture.Outcome
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class HoldGestureTest {
@@ -16,17 +15,6 @@ class HoldGestureTest {
     @Test fun movedAtTimeoutIsDragNotHold() = assertEquals(Outcome.DRAG, c(moved = 21f))
     @Test fun withinSlopStillHolds() = assertEquals(Outcome.HOLD, c(moved = 20f))
     @Test fun notAllowedNeverHolds() = assertEquals(Outcome.PENDING, c(allowed = false))
-
-    @Test fun releaseRestores() {
-        val calls = mutableListOf<Double?>()
-        val h = HoldSpeedController { calls += it }
-        h.start(2.0)
-        h.start(3.0) // ignored while active
-        h.end()
-        h.end() // idempotent
-        assertEquals(listOf(2.0, null), calls)
-        assertNull(h.active)
-    }
 
     @Test fun normalizeAndLabel() {
         assertEquals(2.0, HoldGesture.normalize(2.5), 0.0)

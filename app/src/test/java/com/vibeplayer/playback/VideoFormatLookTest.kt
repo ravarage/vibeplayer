@@ -27,18 +27,18 @@ class VideoFormatLookTest {
     fun `the service does not open the file the player screen has just looked at`() {
         file("/a.mkv", "video/hevc")
         file("/b.mkv", "video/av01")
-        assertEquals(VideoFormat.HEVC, VideoFormatDetector.detect(app, "/a.mkv"))
+        assertEquals(VideoFormat.HEVC, VideoFormatDetector.detectClip(app, "/a.mkv").format)
         ShadowMediaExtractor.reset() // from here on opening one finds nothing
-        assertEquals(VideoFormat.HEVC, VideoFormatDetector.detect(app, "/a.mkv"))
-        assertEquals("another file", VideoFormat.OTHER, VideoFormatDetector.detect(app, "/b.mkv"))
+        assertEquals(VideoFormat.HEVC, VideoFormatDetector.detectClip(app, "/a.mkv").format)
+        assertEquals("another file", VideoFormat.OTHER, VideoFormatDetector.detectClip(app, "/b.mkv").format)
         ShadowSystemClock.advanceBy(Duration.ofSeconds(6))
-        assertEquals("the file may be a new one by now", VideoFormat.OTHER, VideoFormatDetector.detect(app, "/a.mkv"))
+        assertEquals("the file may be a new one by now", VideoFormat.OTHER, VideoFormatDetector.detectClip(app, "/a.mkv").format)
     }
 
     @Test
     fun `a look that found nothing is not remembered`() {
-        assertEquals(VideoFormat.OTHER, VideoFormatDetector.detect(app, "/c.mkv"))
+        assertEquals(VideoFormat.OTHER, VideoFormatDetector.detectClip(app, "/c.mkv").format)
         file("/c.mkv", "video/hevc")
-        assertEquals(VideoFormat.HEVC, VideoFormatDetector.detect(app, "/c.mkv"))
+        assertEquals(VideoFormat.HEVC, VideoFormatDetector.detectClip(app, "/c.mkv").format)
     }
 }

@@ -23,15 +23,17 @@ object ProfilingController {
 
     @get:RequiresApi(36)
     private val resultConsumer by lazy @RequiresApi(36) { Consumer<ProfilingResult> { result ->
-        val logMsg = ProfilingManagerHelper.formatResultLog(
-            filePath = result.resultFilePath,
-            errorCode = result.errorCode,
-            errorMessage = result.errorMessage,
-            tag = result.tag,
-            triggerType = result.triggerType
-        )
-        Log.i(TAG, logMsg)
+        Log.i(TAG, describe(result))
     } }
+
+    @RequiresApi(36)
+    private fun describe(result: ProfilingResult): String = ProfilingManagerHelper.formatResultLog(
+        filePath = result.resultFilePath,
+        errorCode = result.errorCode,
+        errorMessage = result.errorMessage,
+        tag = result.tag,
+        triggerType = result.triggerType
+    )
 
     @Volatile
     private var isRegistered = false
@@ -98,14 +100,7 @@ object ProfilingController {
                 null,
                 backgroundExecutor,
                 { result ->
-                    val logMsg = "Direct request result: " + ProfilingManagerHelper.formatResultLog(
-                        filePath = result.resultFilePath,
-                        errorCode = result.errorCode,
-                        errorMessage = result.errorMessage,
-                        tag = result.tag,
-                        triggerType = result.triggerType
-                    )
-                    Log.i(TAG, logMsg)
+                    Log.i(TAG, "Direct request result: " + describe(result))
                     onResult?.invoke(result)
                 }
             )
