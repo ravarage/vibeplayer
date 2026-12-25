@@ -167,10 +167,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _folderShow = MutableStateFlow(FolderShow())
     val folderShow: StateFlow<FolderShow> = _folderShow.asStateFlow()
 
-    fun addBookmark() { active?.addBookmark() }
-    fun deleteBookmark(id: Long) { active?.deleteBookmark(id) }
-    fun setFolderSpeed(speed: Float?) { active?.setFolderSpeed(speed) }
-    fun setFolderAutoSkip(on: Boolean?) { active?.setFolderAutoSkip(on) }
+    fun addBookmark() { active?.bookmarks?.add() }
+    fun deleteBookmark(id: Long) { active?.bookmarks?.delete(id) }
+    fun setFolderSpeed(speed: Float?) { active?.showSettings?.setSpeed(speed) }
+    fun setFolderAutoSkip(on: Boolean?) { active?.showSettings?.setAutoSkip(on) }
 
     fun playOnTv(tv: Dlna.Server) {
         val active = active ?: return
@@ -215,10 +215,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     s.upNext.collect { _upNext.value = it }
                 }
                 launch {
-                    s.bookmarks.collect { _bookmarks.value = it }
+                    s.bookmarks.all.collect { _bookmarks.value = it }
                 }
                 launch {
-                    s.folderShow.collect { _folderShow.value = it }
+                    s.showSettings.show.collect { _folderShow.value = it }
                 }
             }
             pendingOpen?.let {

@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P89-01 Engine and service in smaller parts** — *Accept*: `tools/shower_check.sh` passes. By hand: hold for double speed and let go, swipe to seek, frame
+step, A-B repeat, deinterlacing on and off, a bookmark, speed for the whole folder, "Up next", a subtitle file beside the video, Home and back: all as before.
+
 **P88-01 Permission questions that get no answer** — *Accept*: new install, a video opened before the library was ever shown: wait ten seconds
 before allowing the videos: the video plays, and the question about notifications still comes, then or with the next video.
 

@@ -24,4 +24,4 @@ A new round adds its checks to PHONE_CHECKS.md, not here; the tests of `tools/de
 - No task is DONE before it ran on the device. CI runs on tags only. Passwords never in plain text.
 
 ## Ideas left
-Split `PlayerEngine` and `PlaybackService` further; wait for the decoder's fence on OpenGL ES (measure on the 778G first).
+Wait for the decoder's fence on OpenGL ES (measure on the 778G first).
