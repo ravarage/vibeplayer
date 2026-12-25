@@ -1,10 +1,12 @@
 package com.vibeplayer.ui.common
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.runtime.Composable
@@ -14,6 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+
+/** What Android calls reading the videos of this phone. */
+val VIDEO_PERMISSION: String =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
 
 /** Whether the app has [permission]; looked at again each time the screen comes back, as it may have been allowed in the settings. */
 @Composable

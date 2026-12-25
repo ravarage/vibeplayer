@@ -10,6 +10,7 @@ exact acceptance. Write what fails as "P73-01: what happened"; what is not menti
 - [ ] From a file manager or a chat app: the real name shows and it plays; add a subtitle file with the picker (P70-01).
 - [ ] A video with an emoji in its name (P49-02), a video without sound, locked and unlocked (P49-03).
 - [ ] A live TV channel has sound soon after its picture (P86-01).
+- [ ] New install: the videos permission and the notification question each come once, and playing starts after "Allow" (P87-01).
 - [ ] `adb logcat -s VP-Perf` shows one `Format detection for` line for each opened video (P71-01).
 
 - [ ] A file without chapters shows no chapter button and no ticks (P4-15).

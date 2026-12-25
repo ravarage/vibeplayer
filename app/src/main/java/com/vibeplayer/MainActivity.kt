@@ -1,8 +1,6 @@
 package com.vibeplayer
 
-import android.Manifest
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -36,6 +34,7 @@ import com.vibeplayer.player.Log
 import com.vibeplayer.player.NativeLibs
 import com.vibeplayer.ui.browser.BrowserRoot
 import com.vibeplayer.ui.common.openAppSettings
+import com.vibeplayer.ui.common.VIDEO_PERMISSION
 import com.vibeplayer.ui.common.rememberGranted
 import com.vibeplayer.ui.theme.VibeTheme
 import kotlinx.coroutines.flow.first
@@ -93,24 +92,19 @@ class MainActivity : ComponentActivity() {
 fun BrowserPermissionWrapper(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current
-    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.READ_MEDIA_VIDEO
-    } else {
-        Manifest.permission.READ_EXTERNAL_STORAGE
-    }
 
-    var hasPermission by rememberGranted(permission)
+    var hasPermission by rememberGranted(VIDEO_PERMISSION)
     // Refused twice: Android shows no dialog any more and answers "no" at once.
     var asksNoMore by rememberSaveable { mutableStateOf(false) }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasPermission = granted
-        asksNoMore = !granted && activity?.shouldShowRequestPermissionRationale(permission) == false
-        Log.i("VP", "$permission granted by user: $granted, asks no more: $asksNoMore")
+        asksNoMore = !granted && activity?.shouldShowRequestPermissionRationale(VIDEO_PERMISSION) == false
+        Log.i("VP", "$VIDEO_PERMISSION granted by user: $granted, asks no more: $asksNoMore")
     }
 
     LaunchedEffect(Unit) {
-        if (!hasPermission) launcher.launch(permission)
+        if (!hasPermission) launcher.launch(VIDEO_PERMISSION)
     }
 
     if (hasPermission) {
@@ -130,7 +124,7 @@ fun BrowserPermissionWrapper(content: @Composable () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(onClick = {
-                    if (asksNoMore) openAppSettings(context) else launcher.launch(permission)
+                    if (asksNoMore) openAppSettings(context) else launcher.launch(VIDEO_PERMISSION)
                 }) {
                     Text(if (asksNoMore) "Open settings" else "Grant Permission")
                 }
