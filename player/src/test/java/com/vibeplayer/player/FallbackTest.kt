@@ -1,5 +1,7 @@
 package com.vibeplayer.player
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,7 +10,7 @@ class FallbackTest {
 
     @Test
     fun testTransientNoIgnoredDuringGracePeriodAfterRestart() {
-        val result = PlayerEngine.computeFallback(
+        val result = FallbackBadge.isFallback(
             hwdec = "no",
             codec = "h264",
             durationMs = 30_000L,
@@ -23,7 +25,7 @@ class FallbackTest {
 
     @Test
     fun testNoPersistingPastGracePeriodTriggersFallback() {
-        val result = PlayerEngine.computeFallback(
+        val result = FallbackBadge.isFallback(
             hwdec = "no",
             codec = "h264",
             durationMs = 30_000L,
@@ -38,7 +40,7 @@ class FallbackTest {
 
     @Test
     fun testPlaybackNotYetRestartedReturnsFalse() {
-        val result = PlayerEngine.computeFallback(
+        val result = FallbackBadge.isFallback(
             hwdec = "no",
             codec = "h264",
             durationMs = 30_000L,
@@ -53,7 +55,7 @@ class FallbackTest {
     @Test
     fun testHardwareDecodingActiveReturnsFalse() {
         assertFalse(
-            PlayerEngine.computeFallback(
+            FallbackBadge.isFallback(
                 hwdec = "mediacodec",
                 codec = "h264",
                 durationMs = 30_000L,
@@ -63,7 +65,7 @@ class FallbackTest {
             )
         )
         assertFalse(
-            PlayerEngine.computeFallback(
+            FallbackBadge.isFallback(
                 hwdec = "mediacodec-copy",
                 codec = "hevc",
                 durationMs = 30_000L,
@@ -76,7 +78,7 @@ class FallbackTest {
 
     @Test
     fun testNonHwdecCodecReturnsFalse() {
-        val result = PlayerEngine.computeFallback(
+        val result = FallbackBadge.isFallback(
             hwdec = "no",
             codec = "av1",
             durationMs = 30_000L,
@@ -89,9 +91,9 @@ class FallbackTest {
 
     @Test
     fun testMissingFileOrDurationReturnsFalse() {
-        assertFalse(PlayerEngine.computeFallback(hwdec = "no", codec = "h264", durationMs = 0L, hasFilePath = true, playbackRestartMs = 1000L, nowMs = 5000L))
-        assertFalse(PlayerEngine.computeFallback(hwdec = "no", codec = "h264", durationMs = 30_000L, hasFilePath = false, playbackRestartMs = 1000L, nowMs = 5000L))
-        assertFalse(PlayerEngine.computeFallback(hwdec = "no", codec = null, durationMs = 30_000L, hasFilePath = true, playbackRestartMs = 1000L, nowMs = 5000L))
+        assertFalse(FallbackBadge.isFallback(hwdec = "no", codec = "h264", durationMs = 0L, hasFilePath = true, playbackRestartMs = 1000L, nowMs = 5000L))
+        assertFalse(FallbackBadge.isFallback(hwdec = "no", codec = "h264", durationMs = 30_000L, hasFilePath = false, playbackRestartMs = 1000L, nowMs = 5000L))
+        assertFalse(FallbackBadge.isFallback(hwdec = "no", codec = null, durationMs = 30_000L, hasFilePath = true, playbackRestartMs = 1000L, nowMs = 5000L))
     }
 
     @Test
@@ -99,7 +101,7 @@ class FallbackTest {
         for (codec in listOf("h264", "H264", "hevc", "HEVC", "vp9", "VP9")) {
             assertTrue(
                 "Codec $codec must report fallback when 'no' persists",
-                PlayerEngine.computeFallback(
+                FallbackBadge.isFallback(
                     hwdec = "no",
                     codec = codec,
                     durationMs = 30_000L,
@@ -113,7 +115,7 @@ class FallbackTest {
 
     @Test
     fun testAlreadyFallbackPreservedAcrossSeek() {
-        val result = PlayerEngine.computeFallback(
+        val result = FallbackBadge.isFallback(
             hwdec = "no",
             codec = "h264",
             durationMs = 30_000L,
@@ -128,7 +130,7 @@ class FallbackTest {
 
     @Test
     fun testHardwareRecoveryClearsFallback() {
-        val result = PlayerEngine.computeFallback(
+        val result = FallbackBadge.isFallback(
             hwdec = "mediacodec",
             codec = "h264",
             durationMs = 30_000L,
@@ -143,7 +145,7 @@ class FallbackTest {
     @Test
     fun testSoftwareByDesignNeverShowsBadge() {
         // P6-07: H.264 10-bit is decoded in software on purpose (hwdecOverride = "no").
-        val result = PlayerEngine.computeFallback(
+        val result = FallbackBadge.isFallback(
             hwdec = "no",
             codec = "h264",
             durationMs = 30_000L,
@@ -161,7 +163,7 @@ class FallbackTest {
         // Playback restarted long ago, a seek is in progress and hwdec-current just turned "no".
         assertFalse(
             "A 'no' while the seek is pending must not show the badge",
-            PlayerEngine.computeFallback(
+            FallbackBadge.isFallback(
                 hwdec = "no", codec = "h264", durationMs = 300_000L,
                 playbackRestartMs = 1_000L, nowMs = 60_000L,
                 hwdecNoSinceMs = 59_990L, seekPending = true
@@ -170,7 +172,7 @@ class FallbackTest {
         // The seek's playback-restart came, but "no" has not lasted the grace period yet.
         assertFalse(
             "A 'no' shortly after the seek's restart must not show the badge",
-            PlayerEngine.computeFallback(
+            FallbackBadge.isFallback(
                 hwdec = "no", codec = "h264", durationMs = 300_000L,
                 playbackRestartMs = 60_200L, nowMs = 60_500L,
                 hwdecNoSinceMs = 59_990L, seekPending = false
@@ -179,7 +181,7 @@ class FallbackTest {
         // A short "no" without a SEEK event (decoder reinit) is ignored too, even long after the restart.
         assertFalse(
             "A 'no' reported less than the grace period ago must not show the badge",
-            PlayerEngine.computeFallback(
+            FallbackBadge.isFallback(
                 hwdec = "no", codec = "hevc", durationMs = 300_000L,
                 playbackRestartMs = 1_000L, nowMs = 60_000L,
                 hwdecNoSinceMs = 59_500L
@@ -191,7 +193,7 @@ class FallbackTest {
     fun testRealFallbackAfterSeekShowsBadge() {
         // hwdec-current stayed "no" past the grace period after the restart: a real software fallback.
         assertTrue(
-            PlayerEngine.computeFallback(
+            FallbackBadge.isFallback(
                 hwdec = "no", codec = "h264", durationMs = 300_000L,
                 playbackRestartMs = 60_200L, nowMs = 61_800L,
                 hwdecNoSinceMs = 59_990L, seekPending = false
@@ -199,7 +201,7 @@ class FallbackTest {
         )
         // Real fallback from the start of the file ("no" since before the first restart).
         assertTrue(
-            PlayerEngine.computeFallback(
+            FallbackBadge.isFallback(
                 hwdec = "no", codec = "vp9", durationMs = 300_000L,
                 playbackRestartMs = 2_000L, nowMs = 3_600L,
                 hwdecNoSinceMs = 500L
@@ -210,11 +212,33 @@ class FallbackTest {
     @Test
     fun testSoftwareByConfigNeverShowsBadgeAfterSeek() {
         assertFalse(
-            PlayerEngine.computeFallback(
+            FallbackBadge.isFallback(
                 hwdec = "no", codec = "h264", durationMs = 300_000L,
                 playbackRestartMs = 1_000L, nowMs = 60_000L,
                 hwdecNoSinceMs = 500L, softwareByDesign = true
             )
         )
+    }
+
+    @Test
+    fun `the badge comes once software decoding lasts, and goes with the hardware`() {
+        var time = 10_000L
+        val waiting = mutableListOf<() -> Unit>()
+        val state = MutableStateFlow(PlayerState())
+        val badge = FallbackBadge(state, { time }, { true }, { false }) { _, block -> waiting += block; Job() }
+        badge.update { it.copy(videoCodec = "hevc") }
+        badge.update { it.copy(durationMs = 60_000L) }
+        badge.onDecoder("no")
+        badge.onRestart()
+        assertFalse(state.value.fallback)
+        time += FallbackBadge.GRACE_MS + 50L
+        waiting.last()()
+        assertTrue(state.value.fallback)
+        badge.onSeekAsked()
+        badge.onSeek()
+        badge.update { it.copy(durationMs = 60_001L) }
+        assertTrue("stays during a seek", state.value.fallback)
+        badge.onDecoder("mediacodec")
+        assertFalse(state.value.fallback)
     }
 }
