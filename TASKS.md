@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P84-01 One thumbnail cache without leftovers** — *Accept*: `tools/shower_check.sh` passes. By hand: the library and a folder show their pictures, scroll
+as smoothly as before, and show them at once after the app was closed.
+
 **P83-01 Player controls in parts** — *Accept*: `tools/shower_check.sh` passes (its own scripts changed as well). By hand: every button of the player
 once, upright and wide; the controls hide after three seconds and stay while a panel is open.
 

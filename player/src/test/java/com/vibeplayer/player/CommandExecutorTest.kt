@@ -1,5 +1,6 @@
 package com.vibeplayer.player
 
+import java.util.Collections
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -100,7 +101,7 @@ class CommandExecutorTest {
         val executor = CommandExecutor("VP-Command-stuck") { 0L }
         val stuck = CountDownLatch(1)
         val started = CountDownLatch(1)
-        val order = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val order = Collections.synchronizedList(mutableListOf<String>())
         executor.execute {
             started.countDown()
             while (stuck.count > 0) try { stuck.await() } catch (_: InterruptedException) { } // mpv ignores interrupts

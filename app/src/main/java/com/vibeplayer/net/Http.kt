@@ -12,6 +12,9 @@ import java.net.URI
 import java.net.URL
 import java.nio.charset.Charset
 import java.util.Base64
+import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 
 /** Plain HttpURLConnection calls for listings and playlists (P13); blocking, IO thread only. */
 object Http {
@@ -94,7 +97,7 @@ object Http {
         val tls = u.scheme.equals("https", ignoreCase = true)
         val port = if (u.port > 0) u.port else if (tls) 443 else 80
         val socket: Socket = if (tls) {
-            (javax.net.ssl.SSLSocketFactory.getDefault().createSocket() as javax.net.ssl.SSLSocket).also { s ->
+            (SSLSocketFactory.getDefault().createSocket() as SSLSocket).also { s ->
                 try {
                     s.soTimeout = timeoutMs // the handshake too: a server may take the connection and say nothing
                     s.connect(InetSocketAddress(u.host, port), timeoutMs)
@@ -102,7 +105,7 @@ object Http {
                     val params = s.sslParameters
                     params.endpointIdentificationAlgorithm = "HTTPS"
                     if (!u.host.contains(':') && !u.host.matches(Regex("[0-9.]+"))) {
-                        params.serverNames = listOf(javax.net.ssl.SNIHostName(u.host))
+                        params.serverNames = listOf(SNIHostName(u.host))
                     }
                     s.sslParameters = params
                     s.startHandshake()

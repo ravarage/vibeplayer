@@ -8,6 +8,7 @@ import com.vibeplayer.player.Log
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 
 /**
  * External subtitle files: opening one for mpv (UTF-8 as a descriptor, anything else converted to a
@@ -112,7 +113,7 @@ class SubtitleFiles(private val context: Context) {
 }
 
 /** InputStream.readNBytes, which Android has since 13. */
-internal fun java.io.InputStream.readUpTo(limit: Int): ByteArray {
+internal fun InputStream.readUpTo(limit: Int): ByteArray {
     val out = ByteArrayOutputStream()
     val chunk = ByteArray(16 * 1024)
     while (out.size() < limit) {

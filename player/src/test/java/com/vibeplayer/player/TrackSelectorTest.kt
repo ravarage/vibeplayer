@@ -1,5 +1,6 @@
 package com.vibeplayer.player
 
+import org.junit.Assert
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -241,16 +242,16 @@ class TrackSelectorTest {
             Track(3, "sub", lang = "jpn"),
             Track(1, "audio", lang = "jpn")
         )
-        org.junit.Assert.assertEquals(3, TrackSelector.secondSubtitle(tracks, 2, listOf("ja")))
-        org.junit.Assert.assertEquals(3, TrackSelector.secondSubtitle(tracks, 2, chosen = 3))
+        Assert.assertEquals(3, TrackSelector.secondSubtitle(tracks, 2, listOf("ja")))
+        Assert.assertEquals(3, TrackSelector.secondSubtitle(tracks, 2, chosen = 3))
         for ((first, chosen) in listOf(3 to 3, null to 3, 2 to 99, 2 to null)) {
-            org.junit.Assert.assertNull(TrackSelector.secondSubtitle(tracks, first, chosen))
+            Assert.assertNull(TrackSelector.secondSubtitle(tracks, first, chosen))
         }
-        org.junit.Assert.assertEquals(2, TrackSelector.secondSubtitle(tracks, 3, listOf("en")))
-        org.junit.Assert.assertEquals(1, TrackSelector.secondSubtitle(tracks, 2, listOf("en")))
-        org.junit.Assert.assertNull(TrackSelector.secondSubtitle(tracks, 3, listOf("ja")))
-        org.junit.Assert.assertNull(TrackSelector.secondSubtitle(tracks, null, listOf("ja")))
-        org.junit.Assert.assertNull(TrackSelector.secondSubtitle(tracks, 2, emptyList()))
+        Assert.assertEquals(2, TrackSelector.secondSubtitle(tracks, 3, listOf("en")))
+        Assert.assertEquals(1, TrackSelector.secondSubtitle(tracks, 2, listOf("en")))
+        Assert.assertNull(TrackSelector.secondSubtitle(tracks, 3, listOf("ja")))
+        Assert.assertNull(TrackSelector.secondSubtitle(tracks, null, listOf("ja")))
+        Assert.assertNull(TrackSelector.secondSubtitle(tracks, 2, emptyList()))
     }
 
     @Test

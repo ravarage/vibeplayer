@@ -1,5 +1,6 @@
 package com.vibeplayer.ui.net
 
+import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -20,6 +21,7 @@ import com.vibeplayer.data.prefs.BrowserPreferences
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.NetSource
 import com.vibeplayer.net.NetType
+import com.vibeplayer.ui.theme.VibeTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -40,7 +42,7 @@ class NetworkScreenshotTest {
 
     @Test
     fun networkScreen() {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val context = ApplicationProvider.getApplicationContext<Context>()
         // Android 17 asks for it; without it the screen starts with a notice.
         shadowOf(context as Application).grantPermissions(Manifest.permission.ACCESS_LOCAL_NETWORK)
         val repo = NetRepository(context)
@@ -54,7 +56,7 @@ class NetworkScreenshotTest {
             prefs.addRecentLink("https://example.com/stream/master.m3u8")
         }
         compose.setContent {
-            com.vibeplayer.ui.theme.VibeTheme {
+            VibeTheme {
                 NetworkScreen(repo = repo, preferences = prefs, onBack = {}, onBrowse = {})
             }
         }
@@ -69,7 +71,7 @@ class NetworkScreenshotTest {
         val saved = ArrayList<String?>()
         val source = NetSource(id = 7, type = NetType.SFTP.name, name = "Home PC", host = "192.168.1.10", username = "me", secret = "x")
         compose.setContent {
-            com.vibeplayer.ui.theme.VibeTheme { SourceDialog(source, onDismiss = {}, onSave = { _, password -> saved += password }) }
+            VibeTheme { SourceDialog(source, onDismiss = {}, onSave = { _, password -> saved += password }) }
         }
         compose.onNodeWithText("Save").performClick()
         val field = compose.onNode(hasText("Password", substring = true) and hasSetTextAction())

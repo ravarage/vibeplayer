@@ -1,5 +1,6 @@
 package com.vibeplayer.net
 
+import java.net.URL
 /**
  * P13: M3U / M3U8 playlists, as IPTV providers and media servers write them:
  * `#EXTM3U`, `#EXTINF:-1 tvg-logo="..." group-title="News",Channel name`, `#EXTGRP:`, `#EXTVLCOPT:http-user-agent=`
@@ -78,7 +79,7 @@ object M3u {
         if (base == null || Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(url)) return url
         return try {
             // URL, not URI.resolve: the JDK's URI drops the slash when the base has no path ("http://h:p" + "x").
-            java.net.URL(java.net.URL(base), url.replace(" ", "%20")).toString()
+            URL(URL(base), url.replace(" ", "%20")).toString()
         } catch (e: Exception) {
             url
         }

@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.db.WatchProgress
 import com.vibeplayer.data.media.VideoItem
-import com.vibeplayer.data.thumbs.AsyncThumbnail
+import com.vibeplayer.ui.common.AsyncThumbnail
 import com.vibeplayer.data.thumbs.FrameExtractor
 import com.vibeplayer.data.thumbs.MediaMetadataRetrieverFrameExtractor
 import com.vibeplayer.data.thumbs.ThumbnailCache

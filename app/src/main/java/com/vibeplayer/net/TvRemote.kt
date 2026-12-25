@@ -1,6 +1,7 @@
 package com.vibeplayer.net
 
 import java.io.IOException
+import java.util.Locale
 
 /** P36: plays an address on a TV and steers it (UPnP AVTransport). Blocking; IO thread only. */
 class TvRemote(private val tv: Dlna.Server) {
@@ -57,7 +58,7 @@ class TvRemote(private val tv: Dlna.Server) {
                 (subtitle?.let { "<res protocolInfo=\"http-get:*:text/srt:*\">${Dlna.escape(it)}</res><sec:CaptionInfoEx sec:type=\"srt\">${Dlna.escape(it)}</sec:CaptionInfoEx>" } ?: "") +
                 "</item></DIDL-Lite>"
 
-        fun clock(ms: Long): String = (ms / 1000).let { "%d:%02d:%02d".format(java.util.Locale.ROOT, it / 3600, it / 60 % 60, it % 60) }
+        fun clock(ms: Long): String = (ms / 1000).let { "%d:%02d:%02d".format(Locale.ROOT, it / 3600, it / 60 % 60, it % 60) }
 
         /** "1:02:03.5" in ms; null for NOT_IMPLEMENTED and the like. */
         fun millis(clock: String?): Long? {

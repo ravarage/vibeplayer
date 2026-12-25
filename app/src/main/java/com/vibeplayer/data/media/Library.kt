@@ -6,7 +6,6 @@ import com.vibeplayer.data.db.HistoryKey
 import com.vibeplayer.data.db.WatchProgress
 import com.vibeplayer.net.Jellyfin
 import com.vibeplayer.ui.browser.ContinueWatchingItem
-import com.vibeplayer.ui.normalizeMediaPath
 import java.io.File
 
 /**

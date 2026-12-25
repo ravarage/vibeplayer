@@ -1,5 +1,6 @@
 package com.vibeplayer.data.backup
 
+import android.app.Application
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.vibeplayer.data.db.AppDatabase
@@ -22,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class BackupExportTest {
-    private val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+    private val context = ApplicationProvider.getApplicationContext<Application>()
 
     /** Before too: one that another test left open lies in that test's folder. */
     @Before

@@ -1,5 +1,6 @@
 package com.vibeplayer.player
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,7 +65,7 @@ class NetOptionsTest {
 
     @Test
     fun `every line for the log goes through Log`() {
-        val others = listOf("src/main", "../app/src/main").flatMap { java.io.File(it).walk().filter { f -> f.extension == "kt" } }
+        val others = listOf("src/main", "../app/src/main").flatMap { File(it).walk().filter { f -> f.extension == "kt" } }
             .filter { "android.util.Log" in it.readText() }.map { it.name }
         assertEquals(listOf("Log.kt"), others)
     }

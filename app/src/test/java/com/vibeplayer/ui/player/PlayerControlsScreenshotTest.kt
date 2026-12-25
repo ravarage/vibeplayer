@@ -15,6 +15,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.vibeplayer.player.Chapter
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.PlayerState
+import com.vibeplayer.ui.theme.VibeTheme
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -41,7 +42,7 @@ class PlayerControlsScreenshotTest {
 
     private fun shot(name: String) {
         compose.setContent {
-            com.vibeplayer.ui.theme.VibeTheme {
+            VibeTheme {
                 Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2E5E8C), Color(0xFFB0643C), Color(0xFF3C8C5A))))) {
                     PlayerControls(
                         playerEngine = remember { PlayerEngine(waitForInitialConfig = true) },

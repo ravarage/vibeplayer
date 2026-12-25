@@ -51,6 +51,7 @@ import com.vibeplayer.data.media.VideoFolder
 import com.vibeplayer.data.media.VideoItem
 import com.vibeplayer.ui.common.finishedWork
 import com.vibeplayer.ui.common.tag
+import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +67,7 @@ private fun videoInfo(video: VideoItem): String = buildList {
         if (video.dateModified > 0) add(DateFormat.getDateInstance().format(Date(video.dateModified * 1000)))
     }
     if (facts.isNotEmpty()) add(facts.joinToString(" · "))
-    java.io.File(video.path).parent?.let { add(it) }
+    File(video.path).parent?.let { add(it) }
 }.joinToString("\n")
 
 /** A bottom sheet with a heading and [ActionRow]s. */
@@ -172,7 +173,7 @@ fun VideoActionsHost(target: VideoItem?, db: AppDatabase, onDone: () -> Unit, hi
                 if (!VideoFileActions.rename(context.contentResolver, uri, newName)) return@withContext null
                 // MediaStore may adjust the name (a clash adds " (1)"): move the history to the name it kept.
                 val kept = VideoFileActions.displayName(context.contentResolver, uri) ?: newName
-                if (kept == java.io.File(action.path).name) return@withContext null
+                if (kept == File(action.path).name) return@withContext null
                 VideoFileActions.moveHistory(db, action.path, kept, action.sizeBytes)
                 kept
             }

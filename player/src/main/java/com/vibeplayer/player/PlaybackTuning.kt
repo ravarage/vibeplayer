@@ -1,5 +1,6 @@
 package com.vibeplayer.player
 
+import kotlin.math.abs
 /** Dropped frames of one configuration on this phone, added up over normal playback. */
 data class TuningSample(val frames: Long = 0, val drops: Long = 0, val failed: Boolean = false) {
     val dropRate: Double get() = if (frames <= 0) 0.0 else drops.toDouble() / frames
@@ -112,7 +113,7 @@ object PlaybackTuning {
         elapsedMs: Long, positionDeltaMs: Long, dropsBefore: Long, dropsNow: Long, fps: Double, speed: Double, displayHz: Double
     ): Pair<Long, Long>? {
         if (elapsedMs <= 0 || speed != 1.0 || fps < 10.0 || fps > displayHz + 1.0) return null
-        if (dropsNow < dropsBefore || kotlin.math.abs(positionDeltaMs - elapsedMs) > MAX_CLOCK_ERROR_MS) return null
+        if (dropsNow < dropsBefore || abs(positionDeltaMs - elapsedMs) > MAX_CLOCK_ERROR_MS) return null
         val frames = (elapsedMs / 1000.0 * fps).toLong()
         return frames to (dropsNow - dropsBefore).coerceAtMost(frames)
     }

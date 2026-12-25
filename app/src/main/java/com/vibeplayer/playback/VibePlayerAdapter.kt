@@ -2,6 +2,7 @@ package com.vibeplayer.playback
 
 import android.os.Looper
 import android.os.SystemClock
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -13,13 +14,14 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.PlayerState
+import kotlin.math.abs
 
 /**
  * Adapts [PlayerEngine] to AndroidX Media3 [Player] using [SimpleBasePlayer].
  * Exposes playback state, duration, position, speed, metadata, and handles
  * play/pause, seek, 10s skip, and previous/next neighbour navigation.
  */
-@androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(UnstableApi::class)
 class VibePlayerAdapter(
     looper: Looper,
     private val engine: PlayerEngine,
@@ -134,7 +136,7 @@ class VibePlayerAdapter(
         }
 
         fun isPositionJump(positionMs: Long, publishedMs: Long, elapsedMs: Long, rate: Double): Boolean =
-            kotlin.math.abs(positionMs - (publishedMs + elapsedMs * rate)) > JUMP_MS
+            abs(positionMs - (publishedMs + elapsedMs * rate)) > JUMP_MS
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {

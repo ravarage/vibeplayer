@@ -1,5 +1,6 @@
 package com.vibeplayer.player
 
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
@@ -138,7 +139,7 @@ object OperatingRate {
         if (!mediaCodecOpens(hwdec, clip.format, hwdecCodecs, gpuApi)) return null
         val fps = sanitizeFps(clip.fps)
         if (fps != null) {
-            return kotlin.math.ceil(fps * 2.0 - 1e-6).toInt().coerceIn(MIN_RATE, MAX_RATE)
+            return ceil(fps * 2.0 - 1e-6).toInt().coerceIn(MIN_RATE, MAX_RATE)
         }
         val longSide = maxOf(clip.width ?: 0, clip.height ?: 0)
         val heavy = longSide >= UHD_LONG_SIDE || (clip.format == VideoFormat.HEVC && clip.tenBit)

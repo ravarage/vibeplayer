@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: a2e653f
+Last reviewed commit: 169e86d
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -219,6 +219,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P81-01 | Smaller engine (FallbackBadge, StatsReader, CheckLog, MpvLog); redraw after every resize | IN PROGRESS | CLAUDE-CLOUD | see git log (P81) | 2026-12-25, cloud: all tests; Android 14 emulator. Next: on the phone. |
 | P82-01 | Opening a video: OpenFactsReader reads, OpenPlan decides, the service opens. A player that is shown again while mpv is stuck gets a new mpv (it stayed black) | IN PROGRESS | CLAUDE-CLOUD | see git log (P82) | 2026-12-25, cloud: all tests; Android 14 emulator. Next: on the phone. |
 | P83-01 | PlayerControls in three files, the Linux gestures in one of their own, devcheck without what it kept for builds before 0.10 | IN PROGRESS | CLAUDE-CLOUD | see git log (P83) | 2026-12-25, cloud: all tests, screenshots unchanged; Linux app run. Next: on the phone. |
+| P84-01 | ThumbnailCache half as long and tested; AsyncThumbnail in ui/common, normalizeMediaPath in data/media; full names became imports | IN PROGRESS | CLAUDE-CLOUD | see git log (P84) | 2026-12-25, cloud: all tests, screenshots unchanged. Next: on the phone. |
 | P76-01 | Linux: the mini player stays small for the next video | IN PROGRESS | CLAUDE-CLOUD | see git log (P76) | 2026-12-25, cloud: smoke test. Next: on a real phone. |
 | P75-01 | Linux: a folder and search results are brought up to date in place | IN PROGRESS | CLAUDE-CLOUD | see git log (P75) | 2026-12-25, cloud: smoke test with 42 files, upright and sideways, mpv 0.42; unit test of the list difference. Next: on a real phone. |
 | P74-01 | The video's shape is read as one, without mpv's empty window | IN PROGRESS | CLAUDE-CLOUD | see git log (P74) | 2026-12-25, cloud: `EnginePartsTest`; Android 14 emulator: a wide clip turned the screen landscape, upright, landscape before, once now; an upright clip stayed upright although mpv reported its empty 960x540 window after loading. Next: on the phone. |

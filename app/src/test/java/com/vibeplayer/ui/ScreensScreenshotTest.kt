@@ -23,6 +23,10 @@ import com.vibeplayer.data.media.VideoItem
 import com.vibeplayer.data.prefs.AppSettings
 import com.vibeplayer.data.prefs.HiddenFolder
 import com.vibeplayer.playback.PlayQueue
+import com.vibeplayer.player.DevicePolicy
+import com.vibeplayer.player.DeviceProfile
+import com.vibeplayer.player.HwDecoder
+import com.vibeplayer.player.PlaybackTuning
 import com.vibeplayer.player.SubtitleStyle
 import com.vibeplayer.player.Track
 import com.vibeplayer.ui.browser.FolderListScreen
@@ -32,6 +36,7 @@ import com.vibeplayer.ui.player.SubtitleStyleSheet
 import com.vibeplayer.ui.player.SubtitleTrackSheet
 import com.vibeplayer.ui.settings.SettingsPage
 import com.vibeplayer.ui.settings.SettingsScreen
+import com.vibeplayer.ui.theme.VibeTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,7 +82,7 @@ open class ScreensScreenshotTest {
     )
 
     private fun shot(name: String, content: @Composable () -> Unit) {
-        compose.setContent { com.vibeplayer.ui.theme.VibeTheme { Surface(Modifier.fillMaxSize()) { content() } } }
+        compose.setContent { VibeTheme { Surface(Modifier.fillMaxSize()) { content() } } }
         save(name)
     }
 
@@ -116,16 +121,16 @@ open class ScreensScreenshotTest {
 
     @Test fun settingsStart() = shot("settings_start", settings(null))
     @Test fun settingsPlayback() {
-        val fourK = com.vibeplayer.player.HwDecoder(true, 4096, 2304)
-        val phone = com.vibeplayer.player.DeviceProfile(
+        val fourK = HwDecoder(true, 4096, 2304)
+        val phone = DeviceProfile(
             "SM7325", "Adreno (TM) 642L", (1 shl 22) or (3 shl 12),
-            com.vibeplayer.player.DevicePolicy.HARDWARE_FORMATS.dropLast(1).associateWith { fourK }
+            DevicePolicy.HARDWARE_FORMATS.dropLast(1).associateWith { fourK }
         )
-        com.vibeplayer.player.PlaybackTuning.install(phone, emptyMap())
+        PlaybackTuning.install(phone, emptyMap())
         try {
             shot("settings_playback", settings(SettingsPage.PLAYBACK))
         } finally {
-            com.vibeplayer.player.PlaybackTuning.install(null, emptyMap())
+            PlaybackTuning.install(null, emptyMap())
         }
     }
     @Test fun settingsSubtitles() = shot("settings_subtitles", settings(SettingsPage.SUBTITLES))
