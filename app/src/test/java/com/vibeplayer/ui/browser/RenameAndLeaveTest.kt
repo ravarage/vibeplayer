@@ -25,8 +25,10 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.media.VideoItem
+import com.vibeplayer.ui.common.finishedWork
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -103,14 +105,13 @@ class RenameAndLeaveTest {
         while (!Media.renamed.await(20, TimeUnit.MILLISECONDS)) compose.waitForIdle()
         shown = false
         compose.waitForIdle()
+        // To its end, not only until the history has the new name: the database must not be closed under it.
         val end = System.currentTimeMillis() + 5_000
-        var position: Long? = null
-        while (position == null && System.currentTimeMillis() < end) {
+        while (finishedWork.coroutineContext.job.children.any() && System.currentTimeMillis() < end) {
             shadowOf(Looper.getMainLooper()).idle()
-            position = runBlocking { db.fileSettingsDao().getByKey("$new:9")?.positionMs }
             Thread.sleep(20)
         }
         assertTrue("renamed", new.exists() && !old.exists())
-        assertEquals(5_000L, position)
+        assertEquals(5_000L, runBlocking { db.fileSettingsDao().getByKey("$new:9") }?.positionMs)
     }
 }

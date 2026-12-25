@@ -22,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -100,7 +99,7 @@ fun TvPanel(
         }
         items(tvs, key = { it.controlUrl }) { tv ->
             TrackRow(title = tv.name, subtitle = "Tap to play there", isSelected = false, onClick = { onPlay(tv) }, icon = R.drawable.ic_live_tv,
-                modifier = Modifier.semantics { tag("tv_${tv.name}") })
+                tag = "tv_${tv.name}")
         }
         if (tvs.isNotEmpty()) item { PanelSectionLabel("The TV plays the file by itself, so it must know the format. Shaders and picture settings stay here.") }
     }

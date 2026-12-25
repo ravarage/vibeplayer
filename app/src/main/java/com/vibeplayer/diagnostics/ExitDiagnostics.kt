@@ -19,7 +19,9 @@ data class ProcessExitRecord(
     val pssBytes: Long,
     val rssBytes: Long,
     val timestampMs: Long
-)
+) {
+    val time: String get() = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(timestampMs))
+}
 
 object ExitDiagnostics {
     const val TAG = "VibeExit"
@@ -53,8 +55,7 @@ object ExitDiagnostics {
         val pssMb = record.pssBytes / (1024 * 1024)
         val rssMb = record.rssBytes / (1024 * 1024)
         val descStr = record.description ?: "none"
-        val timeStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(record.timestampMs))
-        return "reason=${record.reasonName} (${record.reasonCode}) desc=$descStr pss=${record.pssBytes} (${pssMb}MB) rss=${record.rssBytes} (${rssMb}MB) timestamp=${record.timestampMs} ($timeStr)"
+        return "reason=${record.reasonName} (${record.reasonCode}) desc=$descStr pss=${record.pssBytes} (${pssMb}MB) rss=${record.rssBytes} (${rssMb}MB) timestamp=${record.timestampMs} (${record.time})"
     }
 
     fun filterNewExits(records: List<ProcessExitRecord>, lastSeenTimestamp: Long): List<ProcessExitRecord> {

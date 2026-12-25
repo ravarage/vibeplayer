@@ -52,15 +52,10 @@ def subtitles(view):
         second = p.second_subtitle()
         rows.append(section("Second subtitle, at the top"))
         rows.append(_chips(chip("Off", lambda: view.choose_second("no"), second == "no"),
-                           *(chip(_short(t), lambda i=t["id"]: view.choose_second(i), t["id"] == second) for t in others)))
+                           *(chip(tracks.label(t), lambda i=t["id"]: view.choose_second(i), t["id"] == second) for t in others)))
     head = [chip("Style", lambda: view.open_panel("style"), symbol="palette"), chip("Sync", lambda: view.open_panel("sync"), symbol="timer"),
             chip("Load", lambda: _load_subtitle(view), symbol="folder-open")]
     return "Subtitles", head, rows
-
-
-def _short(t):
-    text = " ".join(filter(None, ((t.get("lang") or "").upper(), t.get("title")))) or f"#{t['id']}"
-    return text[:25].rstrip() + "…" if len(text) > 26 else text
 
 
 def _load_subtitle(view):

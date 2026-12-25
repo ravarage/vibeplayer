@@ -15,8 +15,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -31,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.vibeplayer.ui.common.rememberSearch
 import com.vibeplayer.BuildConfig
 import com.vibeplayer.R
 import com.vibeplayer.data.prefs.AppSettings
@@ -39,14 +36,11 @@ import com.vibeplayer.data.prefs.HiddenFolder
 import com.vibeplayer.data.prefs.PlaybackModeOption
 import com.vibeplayer.data.prefs.ShaderPresetOption
 import com.vibeplayer.diagnostics.ExitDiagnostics
-import java.text.SimpleDateFormat
-import java.util.Date
 import com.vibeplayer.player.VolumeBoost
-import com.vibeplayer.ui.browser.SearchField
 import com.vibeplayer.ui.common.EmptyState
-import com.vibeplayer.ui.common.IconAction
+import com.vibeplayer.ui.common.SearchTopBar
+import com.vibeplayer.ui.common.rememberSearch
 import com.vibeplayer.ui.player.HoldGesture
-import java.util.Locale
 
 enum class SettingsPage(val title: String, val summary: String, @DrawableRes val icon: Int) {
     PLAYBACK("Playback", "Quality mode, renderer, auto-play, background audio", R.drawable.ic_video_settings),
@@ -91,15 +85,7 @@ fun SettingsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    if (search.active) SearchField(query = search.query, onQueryChange = { search.query = it }, placeholder = "Search settings")
-                    else Text(page?.title ?: "Settings", fontWeight = FontWeight.Bold)
-                },
-                navigationIcon = { IconAction(R.drawable.ic_arrow_back, "back", goBack) },
-                actions = { if (!search.active) IconAction(R.drawable.ic_search, "search", { search.start() }) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
-            )
+            SearchTopBar(search, "Search settings", title = { Text(page?.title ?: "Settings", fontWeight = FontWeight.Bold) }, onBack = goBack)
         },
         modifier = modifier
     ) { innerPadding ->
@@ -262,13 +248,10 @@ private fun DeveloperPage(settings: AppSettings, onUpdate: Update) {
     if (Build.VERSION.SDK_INT >= 30) SettingsGroup("Process exits") {
         if (exits.isEmpty()) SettingsClickableRow(title = "No earlier exits recorded", enabled = false, onClick = {})
         exits.take(5).forEach { exit ->
-            val date = remember(exit.timestampMs) {
-                SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(exit.timestampMs))
-            }
             val mb = 1024 * 1024
             SettingsClickableRow(
                 title = exit.reasonName + if (exit.description.isNullOrBlank()) "" else " · ${exit.description}",
-                value = date,
+                value = remember(exit.timestampMs) { exit.time },
                 description = "PSS ${exit.pssBytes / mb} MB · RSS ${exit.rssBytes / mb} MB (code ${exit.reasonCode})",
                 enabled = false,
                 onClick = {}

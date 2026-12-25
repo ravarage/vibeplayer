@@ -1,14 +1,12 @@
 package com.vibeplayer.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import com.vibeplayer.R
 import com.vibeplayer.player.Track
@@ -69,7 +67,7 @@ fun AudioTrackSheet(
                     onSelectTrack(track.id)
                     onDismiss()
                 },
-                modifier = Modifier.semantics { tag("audio_track_${track.id}") }
+                tag = "audio_track_${track.id}"
             )
         }
         item {
@@ -81,7 +79,7 @@ fun AudioTrackSheet(
                     onSelectTrack(null)
                     onDismiss()
                 },
-                modifier = Modifier.semantics { tag("audio_track_off") }
+                tag = "audio_track_off"
             )
         }
     }
@@ -148,7 +146,7 @@ fun SubtitleTrackSheet(
                     onSelectTrack(null)
                     onDismiss()
                 },
-                modifier = Modifier.semantics { tag("sub_track_off") }
+                tag = "sub_track_off"
             )
         }
 
@@ -180,7 +178,7 @@ fun SubtitleTrackSheet(
                     onSelectTrack(track.id)
                     onDismiss()
                 },
-                modifier = Modifier.semantics { tag("sub_track_${track.id}") }
+                tag = "sub_track_${track.id}"
             )
         }
 
@@ -188,11 +186,7 @@ fun SubtitleTrackSheet(
         if (onSelectSecond != null && selectedTrackId != null && others.isNotEmpty()) {
             item { PanelSectionLabel("Second subtitle, at the top") }
             item {
-                FlowRow(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                PanelChips {
                     PanelChip(text = "Off", selected = secondTrackId == null, onClick = { onSelectSecond(null) }, tag = "second_sub_off")
                     others.forEach { t ->
                         PanelChip(

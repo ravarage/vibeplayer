@@ -12,6 +12,16 @@ def _tap_need(ctx, desc, what):
     ctx.sleep(1.2)
 
 
+def _tap_in_more(ctx, tag):
+    """Opens More and taps the row or chip [tag]; returns the log mark from before the tap."""
+    _open_panel(ctx, "more", "More", "more_panel")
+    row = _find_desc_scroll(ctx, tag)
+    need(row, f"no {tag} in More")
+    mark = ctx.log.mark()
+    ctx.phone.tap(*uix.center(row))
+    return mark
+
+
 @check("p14_library", "Home switches between grid and list; settings search finds a row (P14)")
 def p14_library(ctx):
     ctx.launch_main()
@@ -139,11 +149,7 @@ def p15_decoder(ctx):
     start = ctx.log.wait(r"hwdec=(\S+)", 8, since=ctx.log.mark(), tag="VP-Check")
     need(start and start[1].group(1).startswith("mediacodec"), "the clip did not start on the hardware decoder")
     for choice, wanted in (("software", "no"), ("auto", "mediacodec")):
-        _open_panel(ctx, "more", "More", "more_panel")
-        row = _find_desc_scroll(ctx, f"decoder_{choice}")
-        need(row, f"no decoder choice '{choice}' in More")
-        m = ctx.log.mark()
-        ctx.phone.tap(*uix.center(row))
+        m = _tap_in_more(ctx, f"decoder_{choice}")
         need(ctx.log.wait(rf"hwdec={wanted}\S* vo=", 15, since=m, tag="VP-Check"), f"decoder did not change to {wanted}")
         ctx.sleep(2)
         ctx.shot(f"decoder_{wanted}")
@@ -155,11 +161,7 @@ def p15_decoder(ctx):
 def p19_deinterlace(ctx):
     _play(ctx, EP1)
     for wanted in ("true", "false"):
-        _open_panel(ctx, "more", "More", "more_panel")
-        row = _find_desc_scroll(ctx, "deinterlace")
-        need(row, "no 'Deinterlace' row in More")
-        m = ctx.log.mark()
-        ctx.phone.tap(*uix.center(row))
+        m = _tap_in_more(ctx, "deinterlace")
         need(ctx.log.wait(rf"Deinterlace: {wanted} ", 8, since=m, tag="VP"), f"deinterlacing did not change to {wanted}")
         _close_panel(ctx)
         ctx.sleep(2)
@@ -170,11 +172,7 @@ def p19_deinterlace(ctx):
 @check("p19_save_frame", "More > Save this frame puts a picture into Pictures/Vibe Player (P19; leaves one small picture there)")
 def p19_save_frame(ctx):
     _play(ctx, EP1)
-    _open_panel(ctx, "more", "More", "more_panel")
-    row = _find_desc_scroll(ctx, "save_frame")
-    need(row, "no 'Save this frame' row in More")
-    m = ctx.log.mark()
-    ctx.phone.tap(*uix.center(row))
+    m = _tap_in_more(ctx, "save_frame")
     hit = ctx.log.wait(r"Save frame: saved=(\w+) (\d+)x(\d+)", 10, since=m, tag="VP")
     _close_panel(ctx)
     need(hit and hit[1].group(1) == "true", "the frame was not saved")

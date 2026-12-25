@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vibeplayer.R
 import com.vibeplayer.playback.PlayQueue
@@ -45,7 +44,8 @@ fun QueueSheet(
                         onPlay(entry)
                         onDismiss()
                     },
-                    modifier = Modifier.weight(1f).semantics { tag("queue_item_$index") }
+                    modifier = Modifier.weight(1f),
+                    tag = "queue_item_$index"
                 )
                 if (index > 0) {
                     IconAction(R.drawable.ic_swap_vert, "queue_up_$index", { queue.move(entry.id, up = true) }, size = 20.dp, tint = PanelColors.secondaryText, spoken = "Earlier")

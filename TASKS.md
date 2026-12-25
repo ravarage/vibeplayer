@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P85-01 The same code only once** — *Accept*: `tools/shower_check.sh` passes, which also runs the shared `tools/phone_lib.sh`. By hand: a video keeps its
+chosen audio and subtitle, also in the next episode; the sliders of Picture, Equalizer and Subtitle style work; the search works in the library, a folder and the settings.
+
 **P84-01 One thumbnail cache without leftovers** — *Accept*: `tools/shower_check.sh` passes. By hand: the library and a folder show their pictures, scroll
 as smoothly as before, and show them at once after the app was closed.
 

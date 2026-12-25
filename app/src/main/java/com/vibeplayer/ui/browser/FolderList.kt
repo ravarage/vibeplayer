@@ -29,34 +29,34 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.vibeplayer.ui.common.rememberSearch
 import com.vibeplayer.R
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.media.Library
 import com.vibeplayer.data.media.VideoFolder
 import com.vibeplayer.data.media.VideoItem
-import com.vibeplayer.ui.common.AsyncThumbnail
 import com.vibeplayer.data.thumbs.ThumbnailCache
+import com.vibeplayer.ui.common.AsyncThumbnail
 import com.vibeplayer.ui.common.EmptyState
+import com.vibeplayer.ui.common.GridToggle
 import com.vibeplayer.ui.common.IconAction
+import com.vibeplayer.ui.common.SearchTopBar
 import com.vibeplayer.ui.common.ThumbLabel
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.ui.common.rememberSearch
 import com.vibeplayer.ui.common.tag
 
 /** The home screen: Continue Watching, then the folders as cover cards or rows; search over every video. */
@@ -102,25 +102,14 @@ fun FolderListScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    if (search.active) SearchField(query = search.query, onQueryChange = { search.query = it }, placeholder = "Search all videos")
-                    else Text("Vibe Player", fontWeight = FontWeight.Bold)
-                },
-                navigationIcon = { if (search.active) IconAction(R.drawable.ic_arrow_back, "close_search", search::stop) },
+            SearchTopBar(
+                search, "Search all videos",
+                title = { Text("Vibe Player", fontWeight = FontWeight.Bold) },
                 actions = {
-                    if (!search.active) {
-                        IconAction(R.drawable.ic_search, "search", { search.start() })
-                        IconAction(
-                            if (grid) R.drawable.ic_view_list else R.drawable.ic_grid_view,
-                            if (grid) "view_list" else "view_grid",
-                            { onGridChange(!grid) }
-                        )
-                        IconAction(R.drawable.ic_language, "network", onNetworkClick)
-                        IconAction(R.drawable.ic_settings, "settings", onSettingsClick)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+                    GridToggle(grid, onGridChange)
+                    IconAction(R.drawable.ic_language, "network", onNetworkClick)
+                    IconAction(R.drawable.ic_settings, "settings", onSettingsClick)
+                }
             )
         },
         modifier = modifier

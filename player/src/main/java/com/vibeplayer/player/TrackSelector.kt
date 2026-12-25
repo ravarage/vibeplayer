@@ -135,6 +135,10 @@ object TrackSelector {
             ?: tracks.firstOrNull { !title.isNullOrBlank() && titleMatches(it.title, title) }
     }
 
+    /** What a rule decided: a track, or with [on] false none, as the user switched it off. A rule that decides nothing gives null. */
+    private class Choice(val id: Int?, val on: Boolean = true)
+
+    /** What was chosen for the file wins over what was chosen for its folder, and that over the languages of the settings. */
     fun selectTracks(
         tracks: List<Track>,
         fileChoice: FileTrackChoice? = null,
@@ -143,149 +147,61 @@ object TrackSelector {
     ): TrackSelectionResult {
         val audioTracks = tracks.filter { it.type == "audio" }
         val subTracks = tracks.filter { it.type == "sub" }
-
-        // --- 1. AUDIO SELECTION ---
-        var selectedAudioId: Int? = null
-        var audioEnabled = true
-        var audioResolved = false
-
-        // Rule 1: Per-file choice
-        if (fileChoice != null) {
-            if (!fileChoice.audioEnabled) {
-                selectedAudioId = null
-                audioEnabled = false
-                audioResolved = true
-            } else {
-                val match = remembered(audioTracks, fileChoice.audioTrackId, fileChoice.audioTrackLang, fileChoice.audioTrackTitle)
-                if (match != null) {
-                    selectedAudioId = match.id
-                    audioEnabled = true
-                    audioResolved = true
-                }
-            }
-        }
-
-        // Rule 2: Folder choice
-        if (!audioResolved && folderChoice != null) {
-            if (!folderChoice.audioLang.isNullOrBlank() || !folderChoice.audioTitle.isNullOrBlank()) {
-                val match = audioTracks.firstOrNull {
-                    langMatches(it.lang, folderChoice.audioLang) && titleMatches(it.title, folderChoice.audioTitle)
-                } ?: audioTracks.firstOrNull {
-                    langMatches(it.lang, folderChoice.audioLang)
-                }
-                if (match != null) {
-                    selectedAudioId = match.id
-                    audioEnabled = true
-                    audioResolved = true
-                }
-            }
-        }
-
-        // Rule 3: Language defaults from settings
-        if (!audioResolved) {
-            for (prefLang in preferences.preferredAudioLanguages) {
-                val match = audioTracks.firstOrNull { langMatches(it.lang, prefLang) }
-                if (match != null) {
-                    selectedAudioId = match.id
-                    audioEnabled = true
-                    audioResolved = true
-                    break
-                }
-            }
-        }
-
-        // Rule 4: mpv default
-        if (!audioResolved && audioTracks.isNotEmpty()) {
-            val defaultTrack = audioTracks.firstOrNull { it.selected } ?: audioTracks.first()
-            selectedAudioId = defaultTrack.id
-            audioEnabled = true
-        }
-
-        // --- 2. SUBTITLE SELECTION ---
-        var selectedSubId: Int? = null
-        var subEnabled = true
-        var subResolved = false
-
-        // Rule 1: Per-file choice
-        if (fileChoice != null) {
-            if (!fileChoice.subEnabled) {
-                selectedSubId = null
-                subEnabled = false
-                subResolved = true
-            } else {
-                val match = remembered(subTracks, fileChoice.subTrackId, fileChoice.subTrackLang, fileChoice.subTrackTitle)
-                if (match != null) {
-                    selectedSubId = match.id
-                    subEnabled = true
-                    subResolved = true
-                }
-            }
-        }
-
-        // Rule 2: Folder choice
-        if (!subResolved && folderChoice != null) {
-            if (!folderChoice.subEnabled) {
-                selectedSubId = null
-                subEnabled = false
-                subResolved = true
-            } else if (!folderChoice.subLang.isNullOrBlank()) {
-                val match = subTracks.firstOrNull {
-                    langMatches(it.lang, folderChoice.subLang) && titleMatches(it.title, folderChoice.subTitle)
-                } ?: subTracks.firstOrNull {
-                    langMatches(it.lang, folderChoice.subLang) && getSubtitleKind(it).name == folderChoice.subKind
-                } ?: subTracks.firstOrNull {
-                    langMatches(it.lang, folderChoice.subLang)
-                }
-                if (match != null) {
-                    selectedSubId = match.id
-                    subEnabled = true
-                    subResolved = true
-                }
-            } else if (folderChoice.subKind != null) {
-                // One without a language was chosen, as "Episode 1.srt" is.
-                val match = subTracks.firstOrNull {
-                    it.lang.isNullOrBlank() && !it.title.isNullOrBlank() && titleMatches(it.title, folderChoice.subTitle)
-                } ?: subTracks.firstOrNull(::isUnnamedFile)
-                if (match != null) {
-                    selectedSubId = match.id
-                    subEnabled = true
-                    subResolved = true
-                }
-            }
-        }
-
-        // Rule 3: Language defaults from settings
-        if (!subResolved && subTracks.isNotEmpty()) {
-            val activeAudio = audioTracks.firstOrNull { it.id == selectedAudioId }
-            val audioIsPreferred = activeAudio != null && preferences.preferredAudioLanguages.any {
-                langMatches(activeAudio.lang, it)
-            }
-
-            // Audio that is not in a preferred language gets full subtitles, whatever the mode.
-            val match = when (if (audioIsPreferred) preferences.subtitleMode else SubtitleMode.FULL) {
-                SubtitleMode.OFF -> null
-                SubtitleMode.FORCED_ONLY ->
-                    inOrder(subTracks, preferences.preferredSubtitleLanguages, SubtitleKind.SIGNS_OR_FORCED) ?: subTracks.firstOrNull {
-                        getSubtitleKind(it) == SubtitleKind.SIGNS_OR_FORCED && langMatches(it.lang, activeAudio?.lang)
-                    }
-                SubtitleMode.FULL -> fullSubtitle(subTracks, preferences.preferredSubtitleLanguages)
-            }
-            selectedSubId = match?.id
-            subEnabled = match != null
-            subResolved = true
-        }
-
-        // Rule 4: mpv default
-        if (!subResolved && subTracks.isNotEmpty()) {
-            selectedSubId = subTracks.firstOrNull { it.selected }?.id
-            subEnabled = selectedSubId != null
-        }
-
+        val audio = fileChoice?.let { fileAudio(audioTracks, it) }
+            ?: folderChoice?.let { folderAudio(audioTracks, it) }
+            ?: Choice((inOrder(audioTracks, preferences.preferredAudioLanguages) ?: audioTracks.firstOrNull { it.selected } ?: audioTracks.firstOrNull())?.id)
+        val sub = fileChoice?.let { fileSubtitle(subTracks, it) }
+            ?: folderChoice?.let { folderSubtitle(subTracks, it) }
+            ?: preferredSubtitle(subTracks, audioTracks.firstOrNull { it.id == audio.id }, preferences)
         return TrackSelectionResult(
-            selectedAudioTrackId = selectedAudioId,
-            audioEnabled = audioEnabled,
-            selectedSubTrackId = selectedSubId,
-            subEnabled = subEnabled
+            selectedAudioTrackId = audio.id,
+            audioEnabled = audio.on,
+            selectedSubTrackId = sub.id,
+            subEnabled = sub.on
         )
+    }
+
+    private fun Track?.asChoice(): Choice? = this?.let { Choice(it.id) }
+
+    private fun fileAudio(tracks: List<Track>, file: FileTrackChoice): Choice? =
+        if (!file.audioEnabled) Choice(null, on = false)
+        else remembered(tracks, file.audioTrackId, file.audioTrackLang, file.audioTrackTitle).asChoice()
+
+    private fun fileSubtitle(subs: List<Track>, file: FileTrackChoice): Choice? =
+        if (!file.subEnabled) Choice(null, on = false)
+        else remembered(subs, file.subTrackId, file.subTrackLang, file.subTrackTitle).asChoice()
+
+    private fun folderAudio(tracks: List<Track>, folder: FolderTrackChoice): Choice? {
+        if (folder.audioLang.isNullOrBlank() && folder.audioTitle.isNullOrBlank()) return null
+        val sameLanguage = tracks.filter { langMatches(it.lang, folder.audioLang) }
+        return (sameLanguage.firstOrNull { titleMatches(it.title, folder.audioTitle) } ?: sameLanguage.firstOrNull()).asChoice()
+    }
+
+    private fun folderSubtitle(subs: List<Track>, folder: FolderTrackChoice): Choice? {
+        if (!folder.subEnabled) return Choice(null, on = false)
+        if (!folder.subLang.isNullOrBlank()) {
+            val sameLanguage = subs.filter { langMatches(it.lang, folder.subLang) }
+            return (sameLanguage.firstOrNull { titleMatches(it.title, folder.subTitle) }
+                ?: sameLanguage.firstOrNull { getSubtitleKind(it).name == folder.subKind }
+                ?: sameLanguage.firstOrNull()).asChoice()
+        }
+        if (folder.subKind == null) return null
+        // One without a language was chosen, as "Episode 1.srt" is.
+        return (subs.firstOrNull { it.lang.isNullOrBlank() && !it.title.isNullOrBlank() && titleMatches(it.title, folder.subTitle) }
+            ?: subs.firstOrNull(::isUnnamedFile)).asChoice()
+    }
+
+    private fun preferredSubtitle(subs: List<Track>, audio: Track?, preferences: LanguagePreferences): Choice {
+        if (subs.isEmpty()) return Choice(null)
+        val audioIsPreferred = audio != null && preferences.preferredAudioLanguages.any { langMatches(audio.lang, it) }
+        val languages = preferences.preferredSubtitleLanguages
+        // Audio that is not in a preferred language gets full subtitles, whatever the mode.
+        val track = when (if (audioIsPreferred) preferences.subtitleMode else SubtitleMode.FULL) {
+            SubtitleMode.OFF -> null
+            SubtitleMode.FORCED_ONLY -> inOrder(subs, languages, SubtitleKind.SIGNS_OR_FORCED)
+                ?: subs.firstOrNull { getSubtitleKind(it) == SubtitleKind.SIGNS_OR_FORCED && langMatches(it.lang, audio?.lang) }
+            SubtitleMode.FULL -> fullSubtitle(subs, languages)
+        }
+        return Choice(track?.id, on = track != null)
     }
 }

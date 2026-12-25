@@ -607,20 +607,22 @@ class PlayerView(Gtk.Overlay):
         self.player.apply()
         self.refresh_panel()
 
-    def choose_audio(self, aid):
+    def _choose(self, kind, prop, i):
+        """Plays the track and remembers it for this file; returns it, or None for "no"."""
         p = self.player
-        p.mpv["aid"] = aid
-        t = next((t for t in p.tracks if t.get("type") == "audio" and t["id"] == aid), None)
-        self.store.choose(p.path, aid=aid, aid_is=t and tracks.identity(t))
+        p.mpv[prop] = i
+        t = next((t for t in p.tracks if t.get("type") == kind and t["id"] == i), None)
+        self.store.choose(p.path, **{prop: i, prop + "_is": t and tracks.identity(t)})
+        return t
+
+    def choose_audio(self, aid):
+        p, t = self.player, self._choose("audio", "aid", aid)
         if t and t.get("lang"):
             self.store.choose_show(p.path, audio_lang=t["lang"], audio_title=(t.get("title") or "").strip().lower())
         self.close_panel()
 
     def choose_subtitle(self, sid):
-        p = self.player
-        p.mpv["sid"] = sid
-        t = next((t for t in p.tracks if t.get("type") == "sub" and t["id"] == sid), None)
-        self.store.choose(p.path, sid=sid, sid_is=t and tracks.identity(t))
+        p, t = self.player, self._choose("sub", "sid", sid)
         if sid == "no":
             p.mpv["secondary-sid"] = "no"
             self.store.choose_show(p.path, sub_off=True)

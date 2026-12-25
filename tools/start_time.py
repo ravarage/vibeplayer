@@ -10,8 +10,7 @@ Prints every run and the median of intent_to_restart_ms; exits 1 if that median 
 threshold (or if any run produced no playback-restart), 2 when there is no usable data.
 --clip NAME picks another file in /sdcard/Movies/vibeplayer-test (default ichiban.mp4; the P7-02
 acceptance clip is h264_1080p.mp4). Each run also prints the VP-Perf marks relative to the intent.
-Never clears app data. Needs the phone connected (plain adb, /home/rava/vibeplayer/tools/bin first
-in PATH) and the test video on the phone.
+Never clears app data. Needs the phone connected (adb through tools/bin) and the test video on the phone.
 """
 import os
 import re
@@ -20,7 +19,7 @@ import subprocess
 import sys
 import time
 
-TOOLS = "/home/rava/vibeplayer/tools"
+TOOLS = os.path.dirname(os.path.abspath(__file__))
 os.environ["PATH"] = TOOLS + "/bin:" + os.environ.get("PATH", "")
 PKG = "com.vibeplayer"
 VIDEO = "file:///sdcard/Movies/vibeplayer-test/ichiban.mp4"

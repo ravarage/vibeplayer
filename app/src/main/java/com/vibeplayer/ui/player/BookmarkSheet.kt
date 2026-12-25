@@ -45,9 +45,8 @@ fun BookmarkSheet(
                         onJump(b)
                         onDismiss()
                     },
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { tag("bookmark_${b.id}") }
+                    modifier = Modifier.weight(1f),
+                    tag = "bookmark_${b.id}"
                 )
                 Box(
                     modifier = Modifier
