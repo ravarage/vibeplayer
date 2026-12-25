@@ -77,6 +77,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **Brightness swipe**: starts from the brightness the screen has. It started from 50 %, so the first swipe in a dark room lit the screen up.
 - **Speed slider**: a late answer of the player could move it back while the finger was on it, and the older speed was saved for the video.
 - **Linux app, panels**: a bookmark is where the video is when Here is tapped, not where it was when the panel opened; "Reset" for the picture shows as soon as something is changed.
+- **Linux app, mini player**: "next" on the lock screen or a headset keeps it small instead of opening the whole player.
 - **Linux app, Network**: a half-typed link stays when the search for media servers ends.
 - **Linux app, long folders**: closing a video keeps the place in the list instead of going back to the top, and search results show what was watched or renamed.
 - **Turning the screen**: on a slow phone the player could turn upright and back when a video started, and take mpv's empty window for the video's shape.

@@ -198,7 +198,8 @@ class PlayerView(Gtk.Overlay):
 
     # Opening and leaving
 
-    def play(self, path, title=None, playlist=None, entry=None, start=None):
+    def play(self, path, title=None, playlist=None, entry=None, start=None, stay=False):
+        """[stay]: the next video of a small player plays small too, also when a headset or the lock screen asks for it."""
         self.save_position(stopped=True)
         jellyfin.adopt(path, self.store)
         self.playlist = playlist
@@ -215,7 +216,7 @@ class PlayerView(Gtk.Overlay):
         self.name = title or title_of(path)
         self.next_on = None
         at = self.store.resume_at(path) if start is None else start
-        self.expand()
+        self.window.player_shown(False) if stay and self.mini else self.expand()
         for w in (self.resume_card, self.skip_button, self.hold, self.zoom_button):
             w.set_visible(False)
         self._resume = at
@@ -355,13 +356,13 @@ class PlayerView(Gtk.Overlay):
         if step > 0 and self.queued():
             self.play_queued(0)
         elif other := self._in_folder(step):
-            self.play(other, playlist=self.playlist)
+            self.play(other, playlist=self.playlist, stay=True)
 
     def _play_follower(self, path):
-        self.play_queued(0) if self.queue and self.queue[0] == path else self.play(path, playlist=self.playlist)
+        self.play_queued(0) if self.queue and self.queue[0] == path else self.play(path, playlist=self.playlist, stay=True)
 
     def play_queued(self, i):
-        self.play(self.queue.pop(i))
+        self.play(self.queue.pop(i), stay=True)
 
     def _follower(self):
         """What plays by itself after this video, or None."""
@@ -391,12 +392,9 @@ class PlayerView(Gtk.Overlay):
 
     def _play_next_now(self):
         path = self._next[0] if self._next else None
-        mini = self.mini
         self._cancel_next()
         if path:
             self._play_follower(path)
-            if mini:
-                self.shrink()
 
     def _cancel_next(self):
         self._next = None
@@ -723,13 +721,10 @@ class PlayerView(Gtk.Overlay):
         if status.started and status.duration and library.present(status.video.path):
             self.store.set_position(status.video.path, status.position, status.duration)
         if status.finished and here and (path := self._follower()):
-            mini = self.mini
             self._play_follower(path)
             self.player.mpv.pause = True
             self.next_on = status.tv, status.control
             self.store.set_position(status.video.path, status.position, status.duration)  # play() saved where this app had paused
-            if mini:
-                self.shrink()
 
     def save_frame(self):
         p = self.player
