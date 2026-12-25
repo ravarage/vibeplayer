@@ -76,7 +76,7 @@ class ThermalManager(
      * status once the new file plays: checking right away would act on the outgoing file (a vo step-down
      * reconfigures and reloads whatever is loaded) and read its paused/eof state.
      */
-    fun onFileChanged(newPath: String?) {
+    fun onFileChanged() {
         highestTriggeredStatus = null
         val generation = ++fileGeneration
         mainHandler.postDelayed({

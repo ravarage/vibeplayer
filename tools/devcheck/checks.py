@@ -215,7 +215,7 @@ def swipe_seek(ctx):
 
 
 def _vertical(ctx, x, gesture, up):
-    w, h = ctx.size()
+    _, h = ctx.size()
     y1, y2 = (int(h * 0.75), int(h * 0.25)) if up else (int(h * 0.25), int(h * 0.75))
     m = ctx.log.mark()
     proc = ctx.phone.swipe_async(x, y1, x, y2, 1600)
@@ -234,7 +234,7 @@ def _vertical(ctx, x, gesture, up):
 @check("brightness_volume", "Left vertical swipe shows brightness, right shows volume (volume restored)")
 def brightness_volume(ctx):
     ctx.play_clip(H264)
-    w, h = ctx.size()
+    w, _ = ctx.size()
     vol0 = ctx.phone.music_volume()
     try:
         seen_b, ind_b = _vertical(ctx, int(w * 0.2), "LEFT_VERTICAL", True)
@@ -398,7 +398,6 @@ def pip_autoadvance(ctx):
 def resume(ctx):
     _need_clip(ctx, MULTI)
     mark = ctx.play_clip(MULTI)
-    w, h = ctx.size()
     # a fresh playback starts at the saved position if any; wait for a periodic save of >= 8 s
     hit = ctx.log.wait(r"Saved position (\d+) ms", 30, since=mark)
     need(hit, "no periodic 'Saved position' within 30 s")

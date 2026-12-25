@@ -492,7 +492,6 @@ fun GestureLayer(
             visible = showSwipeSeekIndicator,
             deltaSeconds = swipeSeek?.deltaSeconds ?: 0L,
             targetPositionMs = swipeSeek?.targetMs ?: 0L,
-            durationMs = durationMs,
             modifier = Modifier.align(Alignment.Center)
         )
 

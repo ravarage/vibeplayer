@@ -271,6 +271,40 @@ class EnginePartsTest {
     }
 
     @Test
+    fun `sound that starts later than the picture is turned on, unless it was switched off`() {
+        fun late(file: FileTrackChoice?): Pair<Any?, Int?> {
+            val live = FakeMpv(mutableMapOf("track-list/count" to 1L, "track-list/0/id" to 1L, "track-list/0/type" to "video", "aid" to "no", "sid" to "no"))
+            val state = MutableStateFlow(PlayerState())
+            val tracks = TrackControl({ it(live) }, state, { true }, { false })
+            tracks.selectWhenLoaded(file, null, LanguagePreferences(preferredAudioLanguages = listOf("en")))
+            tracks.update(select = true)
+            assertTrue(state.value.isSilent || state.value.isLive)
+            listOf("de", "en").forEachIndexed { i, lang ->
+                live.properties += mapOf("track-list/${i + 1}/id" to i + 1L, "track-list/${i + 1}/type" to "audio", "track-list/${i + 1}/lang" to lang)
+            }
+            live.properties["track-list/count"] = 3L
+            tracks.onTracksChanged()
+            assertEquals(3, state.value.tracks.size)
+            return live.properties["aid"] to state.value.selectedAudioTrackId
+        }
+        assertEquals("2" to 2, late(null))
+        assertEquals("no" to null, late(FileTrackChoice(audioEnabled = false)))
+    }
+
+    @Test
+    fun `switching the sound off is not undone when a subtitle file is added`() {
+        val state = MutableStateFlow(PlayerState())
+        mpv.withTracks()
+        val tracks = TrackControl({ it(mpv) }, state, { true }, { false })
+        tracks.update(select = true)
+        tracks.setAudio(null)
+        mpv.properties["track-list/count"] = 5L
+        mpv.properties += mapOf("track-list/4/id" to 4L, "track-list/4/type" to "sub")
+        tracks.onTracksChanged()
+        assertEquals(5 to "no", state.value.tracks.size to mpv.properties["aid"])
+    }
+
+    @Test
     fun `an abandoned thread changes nothing`() {
         val state = MutableStateFlow(PlayerState())
         TrackControl({ it(mpv.withTracks()) }, state, { true }, { true }).update(select = true)

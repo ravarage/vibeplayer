@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P86-01 Sound that starts later than the picture** — *Accept*: a live TV channel (IPTV) that shows its picture first has sound without opening the
+audio panel, in the language of the settings when there are several. With the sound switched off for that channel it stays off. `tools/shower_check.sh` passes.
+
 **P85-01 The same code only once** — *Accept*: `tools/shower_check.sh` passes, which also runs the shared `tools/phone_lib.sh`. By hand: a video keeps its
 chosen audio and subtitle, also in the next episode; the sliders of Picture, Equalizer and Subtitle style work; the search works in the library, a folder and the settings.
 

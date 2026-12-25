@@ -8,7 +8,7 @@ import secrets
 import socket
 import threading
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from html import escape
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -251,8 +251,8 @@ class Video:
 class Status:
     tv: str
     video: Video
-    position: float = field(default=0.0)
-    duration: float = field(default=0.0)
+    position: float = 0.0
+    duration: float = 0.0
     playing: bool = False
     started: bool = False
     control: str = ""

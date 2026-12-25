@@ -392,6 +392,7 @@ class PlayerEngine(
         const val REPLY_ROTATE = 18L
         const val REPLY_SUB_TEXT = 19L
         const val REPLY_SECOND_SUB_TEXT = 20L
+        const val REPLY_TRACK_COUNT = 21L
     }
 
     private val eventCallback = object : MpvNative.EventCallback {
@@ -456,6 +457,7 @@ class PlayerEngine(
                     chapterControl.onChapter((value as? Number)?.toInt() ?: -1)
                 }
                 "chapter-list/count" -> chapterControl.update()
+                "track-list/count" -> if (fileLoaded) tracks.onTracksChanged()
                 // Not an mpv property: mpv_jni.c reports a file that could not be opened or read this way.
                 "end-file-error" -> {
                     val reason = value?.toString() ?: "unknown error"
@@ -530,14 +532,6 @@ class PlayerEngine(
                     checkGlesInitialization()
                 }
 
-                MpvEvent.TRACKS_CHANGED -> {
-                    Log.i("VP", "mpv event tracks-changed")
-                    tracks.update()
-                }
-                MpvEvent.TRACK_SWITCHED -> {
-                    Log.i("VP", "mpv event track-switched")
-                    tracks.update()
-                }
                 else -> {
                     Log.d("VP", "onEvent: $id")
                 }
@@ -909,6 +903,7 @@ class PlayerEngine(
         }
         MpvNative.observeProperty(handle, REPLY_CHAPTER, "chapter", MpvFormat.INT64)
         MpvNative.observeProperty(handle, REPLY_CHAPTER_COUNT, "chapter-list/count", MpvFormat.INT64)
+        MpvNative.observeProperty(handle, REPLY_TRACK_COUNT, "track-list/count", MpvFormat.INT64)
 
         // Volume boost: mpv may go above 100 %; a new handle starts at the current boost.
         MpvNative.setPropertyLong(handle, "volume-max", VolumeBoost.MPV_VOLUME_MAX.toLong())

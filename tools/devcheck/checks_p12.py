@@ -7,7 +7,7 @@ import re
 
 from . import uix
 from .checks import check, MANUAL
-from .checks_p11 import _tap_desc, _open_panel, _close_panel, _pause_for_ui, _start_clip
+from .checks_p11 import _tap_desc, _open_panel, _close_panel, _start_clip
 from .ctx import Skip, need
 
 P12_DIR = "/sdcard/Movies/vibeplayer-p12"

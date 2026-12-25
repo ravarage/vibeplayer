@@ -163,7 +163,6 @@ fun SwipeSeekIndicator(
     visible: Boolean,
     deltaSeconds: Long,
     targetPositionMs: Long,
-    durationMs: Long,
     modifier: Modifier = Modifier
 ) {
     AnimatedVisibility(

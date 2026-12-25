@@ -79,6 +79,7 @@ class Player(Gtk.GLArea):
         self._mark = None        # (clock, position, drops) of the last look at the counters
         self._generation = 0
         self._change_queued = False
+        self._silent = False     # the video that plays came without a sound track
         self.mpv = mpv.MPV(
             vo="libmpv", profile="fast", hwdec=self.hwdec, volume_max=200, keep_open="yes", keep_open_pause="no", osc=False, input_default_bindings=False,
             input_vo_keyboard=False, sub_auto="fuzzy", audio_client_name="Vibe Player", video_timing_offset=0,
@@ -437,6 +438,7 @@ class Player(Gtk.GLArea):
             self.add_subtitle(loaded)
         aid, sid = tracks.select(self.tracks, self.store.file(self.path), self.store.show(self.path), self.store.settings)
         self.mpv["aid"], self.mpv["sid"] = aid, sid
+        self._silent = not self._has_sound()
         self.mpv["secondary-sid"] = tracks.second_subtitle(self.tracks, sid, self.store["sub_second"])
         track = self._video_track()
         if track and self._forced is None:
@@ -488,7 +490,14 @@ class Player(Gtk.GLArea):
 
     def _emit_change(self):
         self._change_queued = False
+        if self.ready and self._silent and self._has_sound():
+            # A live channel whose sound starts later than its picture: `aid` is "no" since it loaded, so mpv leaves it off.
+            self._silent = False
+            self.mpv["aid"], _ = tracks.select(self.tracks, self.store.file(self.path), self.store.show(self.path), self.store.settings)
         self.emit("changed")
+
+    def _has_sound(self):
+        return any(t.get("type") == "audio" for t in self.tracks)
 
     def _emit_once(self, signal, generation):
         if generation == self._generation and self.path:
