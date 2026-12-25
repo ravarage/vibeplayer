@@ -2,12 +2,14 @@
 import http.server
 import json
 import threading
+import time
 from urllib.parse import parse_qs, urlsplit
 
 
 class FakeJellyfin:
     def __init__(self, video=b"", picture=b"", old=False, seconds=1440):
         self.video, self.picture, self.old, self.token, self.sign_ins, self.requests = video, picture, old, "t1", 0, []
+        self.slow = 0            # seconds it takes to answer what was watched
         self.episode = {"Id": "e1", "Name": "Pilot & more", "Type": "Episode", "MediaType": "Video", "IsFolder": False, "SeriesName": "Show", "SeriesId": "s1",
                         "SeriesPrimaryImageTag": "st", "ParentIndexNumber": 1, "IndexNumber": 2, "RunTimeTicks": seconds * 10_000_000,
                         "UserData": {"PlaybackPositionTicks": seconds * 5_000_000, "Played": False, "LastPlayedDate": "2026-01-02T03:04:05.1234567Z"}}
@@ -37,6 +39,8 @@ class FakeJellyfin:
         body = json.loads(x.rfile.read(int(x.headers.get("Content-Length") or 0)) or "null")
         self.requests.append((x.command, path, body))
         auth = x.headers.get("Authorization") or ""
+        if "/Sessions/" in path:
+            time.sleep(self.slow)
         if path.endswith("/Images/Primary"):
             return self.reply(x, 200, self.picture)
         if path.endswith("/stream"):

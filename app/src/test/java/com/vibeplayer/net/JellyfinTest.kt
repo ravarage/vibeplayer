@@ -1,8 +1,14 @@
 package com.vibeplayer.net
 
+import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.media.Library
 import com.vibeplayer.ui.net.Watched
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,7 +18,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import java.io.IOException
+import javax.crypto.spec.SecretKeySpec
 
 @RunWith(RobolectricTestRunner::class)
 class JellyfinTest {
@@ -96,5 +104,28 @@ class JellyfinTest {
         assertEquals(Watched(0f, true), Watched.of(server, local(60_000, 1500)))
         assertEquals(Watched(0f, true), Watched.of(server.copy(played = true), local(6_000, 500)))
         assertFalse(Watched.of(null, null).done)
+    }
+
+    @Test
+    fun aSlowServerHearsTheNewestPositionNext() {
+        Secrets.testKey = SecretKeySpec(ByteArray(32), "AES")
+        val app = RuntimeEnvironment.getApplication()
+        try {
+            runBlocking(Dispatchers.IO) {
+                val repo = NetRepository(app)
+                repo.save(NetSource(type = NetType.JELLYFIN.name, name = "Home", host = server.address, username = "me"), "right")
+                server.slowMs = 700
+                val address = "${server.address}/Videos/e1/stream?static=true&name=Pilot"
+                launch { repo.reportWatched(address, 1000, paused = false, stopped = false) }
+                while (server.requests.none { "/Sessions/" in it }) delay(5)
+                // Undispatched: each one waits in line before the next one comes.
+                for (n in 2L..4L) launch(start = CoroutineStart.UNDISPATCHED) { repo.reportWatched(address, n * 1000, paused = false, stopped = n == 4L) }
+            }
+            val told = server.requests.filter { "/Sessions/" in it }.map { Regex("Ticks\":(\\d+)0000000").find(it)!!.groupValues[1] }
+            assertEquals(listOf("1", "4"), told)
+        } finally {
+            Secrets.testKey = null
+            AppDatabase.closeForRestore()
+        }
     }
 }

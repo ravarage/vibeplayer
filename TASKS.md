@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P77-01 Jellyfin on a slow connection** — *Accept*: watch from a Jellyfin server over a slow connection, jump around and close the player: the server
+shows the position you left at.
+
 **P76-01 Next in the mini player (Linux)** — *Accept*: with the small player over the library, "next" on the lock screen or a headset plays the next video
 small.
 
