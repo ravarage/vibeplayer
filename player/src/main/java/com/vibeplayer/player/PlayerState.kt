@@ -10,6 +10,7 @@ data class Track(
     val codec: String? = null,
     val channels: Int? = null,
     val external: Boolean = false,
+    /** mpv's own choice, from before the remembered track is set: what plays now is [PlayerState.selectedAudioTrackId]. */
     val selected: Boolean = false,
     val forced: Boolean = false,
     /** Where an [external] track was read from, as mpv got it (an fdclose:// path for documents). */

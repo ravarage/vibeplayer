@@ -35,4 +35,11 @@ class SavedSubtitleTest {
     fun `Android 10 refuses all`() {
         assertThrows(IOException::class.java) { VideoTarget.placeSubtitle(folder.root, "A.srt") { throw IOException("EPERM") } }
     }
+
+    @Test
+    fun `a video gets the next free name, with its ending`() {
+        for (name in listOf("A.b.mkv", "A.b (1).mkv", "Film")) File(folder.root, name).createNewFile()
+        fun free(name: String) = VideoTarget.freeName(folder.root, name).name
+        assertEquals(listOf("A.b (2).mkv", "B.mkv", "Film (1)"), listOf(free("A.b.mkv"), free("B.mkv"), free("Film")))
+    }
 }

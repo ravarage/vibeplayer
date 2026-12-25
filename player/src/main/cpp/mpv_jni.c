@@ -21,7 +21,6 @@ static jclass g_long_class = NULL;
 static jmethodID g_long_valueOf = NULL;
 static jclass g_double_class = NULL;
 static jmethodID g_double_valueOf = NULL;
-static jclass g_callback_class = NULL;
 static jmethodID g_cb_on_prop = NULL;
 static jmethodID g_cb_on_event = NULL;
 static jclass g_thumb_frame_class = NULL;
@@ -39,6 +38,19 @@ typedef struct {
     double last_time_pos;
 } mpv_holder_t;
 
+/* The class for as long as the app runs, or NULL: what needs it returns nothing then. */
+static jclass find_class(JNIEnv *env, const char *name) {
+    jclass local = (*env)->FindClass(env, name);
+    if (!local) {
+        (*env)->ExceptionClear(env);
+        __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "class %s not found", name);
+        return NULL;
+    }
+    jclass global = (jclass)(*env)->NewGlobalRef(env, local);
+    (*env)->DeleteLocalRef(env, local);
+    return global;
+}
+
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     g_vm = vm;
     JNIEnv *env = NULL;
@@ -50,57 +62,19 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
         __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "av_jni_set_java_vm failed");
     }
 
-    jclass b_cls = (*env)->FindClass(env, "java/lang/Boolean");
-    if (b_cls) {
-        g_boolean_class = (jclass)(*env)->NewGlobalRef(env, b_cls);
+    if ((g_boolean_class = find_class(env, "java/lang/Boolean")))
         g_boolean_valueOf = (*env)->GetStaticMethodID(env, g_boolean_class, "valueOf", "(Z)Ljava/lang/Boolean;");
-        (*env)->DeleteLocalRef(env, b_cls);
-    } else if ((*env)->ExceptionCheck(env)) {
-        (*env)->ExceptionClear(env);
-    }
-
-    jclass l_cls = (*env)->FindClass(env, "java/lang/Long");
-    if (l_cls) {
-        g_long_class = (jclass)(*env)->NewGlobalRef(env, l_cls);
+    if ((g_long_class = find_class(env, "java/lang/Long")))
         g_long_valueOf = (*env)->GetStaticMethodID(env, g_long_class, "valueOf", "(J)Ljava/lang/Long;");
-        (*env)->DeleteLocalRef(env, l_cls);
-    } else if ((*env)->ExceptionCheck(env)) {
-        (*env)->ExceptionClear(env);
-    }
-
-    jclass d_cls = (*env)->FindClass(env, "java/lang/Double");
-    if (d_cls) {
-        g_double_class = (jclass)(*env)->NewGlobalRef(env, d_cls);
+    if ((g_double_class = find_class(env, "java/lang/Double")))
         g_double_valueOf = (*env)->GetStaticMethodID(env, g_double_class, "valueOf", "(D)Ljava/lang/Double;");
-        (*env)->DeleteLocalRef(env, d_cls);
-    } else if ((*env)->ExceptionCheck(env)) {
-        (*env)->ExceptionClear(env);
+    jclass callback = find_class(env, "com/vibeplayer/player/MpvNative$EventCallback");
+    if (callback) {
+        g_cb_on_prop = (*env)->GetMethodID(env, callback, "onPropertyChange", "(Ljava/lang/String;Ljava/lang/Object;)V");
+        g_cb_on_event = (*env)->GetMethodID(env, callback, "onEvent", "(I)V");
     }
-
-    jclass cb_cls = (*env)->FindClass(env, "com/vibeplayer/player/MpvNative$EventCallback");
-    if (cb_cls) {
-        g_callback_class = (jclass)(*env)->NewGlobalRef(env, cb_cls);
-        g_cb_on_prop = (*env)->GetMethodID(env, g_callback_class, "onPropertyChange", "(Ljava/lang/String;Ljava/lang/Object;)V");
-        g_cb_on_event = (*env)->GetMethodID(env, g_callback_class, "onEvent", "(I)V");
-        (*env)->DeleteLocalRef(env, cb_cls);
-    } else {
-        __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "EventCallback class not found in JNI_OnLoad");
-        if ((*env)->ExceptionCheck(env)) {
-            (*env)->ExceptionClear(env);
-        }
-    }
-
-    jclass tf_cls = (*env)->FindClass(env, "com/vibeplayer/player/ThumbnailFrame");
-    if (tf_cls) {
-        g_thumb_frame_class = (jclass)(*env)->NewGlobalRef(env, tf_cls);
+    if ((g_thumb_frame_class = find_class(env, "com/vibeplayer/player/ThumbnailFrame")))
         g_thumb_frame_ctor = (*env)->GetMethodID(env, g_thumb_frame_class, "<init>", "(III[B)V");
-        (*env)->DeleteLocalRef(env, tf_cls);
-    } else {
-        __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "ThumbnailFrame class not found in JNI_OnLoad");
-        if ((*env)->ExceptionCheck(env)) {
-            (*env)->ExceptionClear(env);
-        }
-    }
 
     return JNI_VERSION_1_6;
 }
@@ -577,21 +551,28 @@ Java_com_vibeplayer_player_MpvNative_setSurfaceSize(JNIEnv *env, jobject thiz,
     mpv_set_property_string(holder->mpv, "android-surface-size", size_str);
 }
 
+/* mpv has to be done with the surface before the reference to it goes. */
+static void release_surface(JNIEnv *env, mpv_holder_t *holder) {
+    if (holder->mpv) {
+        mpv_set_property_string(holder->mpv, "vo", "null");
+        mpv_set_property_string(holder->mpv, "force-window", "no");
+        wait_for_vo_unconfigured(holder->mpv);
+        int64_t wid = 0;
+        mpv_set_option(holder->mpv, "wid", MPV_FORMAT_INT64, &wid);
+    }
+    if (holder->surface_ref) {
+        (*env)->DeleteGlobalRef(env, holder->surface_ref);
+        holder->surface_ref = NULL;
+    }
+}
+
 JNIEXPORT void JNICALL
 Java_com_vibeplayer_player_MpvNative_attachSurface(JNIEnv *env, jobject thiz,
                                                    jlong handle, jobject surface) {
     if (!handle || !surface) return;
     mpv_holder_t *holder = (mpv_holder_t *)(intptr_t)handle;
     if (!holder->mpv) return;
-    if (holder->surface_ref) {
-        mpv_set_property_string(holder->mpv, "vo", "null");
-        mpv_set_property_string(holder->mpv, "force-window", "no");
-        wait_for_vo_unconfigured(holder->mpv);
-        int64_t wid = 0;
-        mpv_set_option(holder->mpv, "wid", MPV_FORMAT_INT64, &wid);
-        (*env)->DeleteGlobalRef(env, holder->surface_ref);
-        holder->surface_ref = NULL;
-    }
+    if (holder->surface_ref) release_surface(env, holder);
     jobject g_ref = (*env)->NewGlobalRef(env, surface);
     holder->surface_ref = g_ref;
     int64_t wid = (intptr_t)g_ref;
@@ -607,19 +588,7 @@ Java_com_vibeplayer_player_MpvNative_attachSurface(JNIEnv *env, jobject thiz,
 JNIEXPORT void JNICALL
 Java_com_vibeplayer_player_MpvNative_detachSurface(JNIEnv *env, jobject thiz,
                                                    jlong handle) {
-    if (!handle) return;
-    mpv_holder_t *holder = (mpv_holder_t *)(intptr_t)handle;
-    if (holder->mpv) {
-        mpv_set_property_string(holder->mpv, "vo", "null");
-        mpv_set_property_string(holder->mpv, "force-window", "no");
-        wait_for_vo_unconfigured(holder->mpv);
-        int64_t wid = 0;
-        mpv_set_option(holder->mpv, "wid", MPV_FORMAT_INT64, &wid);
-    }
-    if (holder->surface_ref) {
-        (*env)->DeleteGlobalRef(env, holder->surface_ref);
-        holder->surface_ref = NULL;
-    }
+    if (handle) release_surface(env, (mpv_holder_t *)(intptr_t)handle);
 }
 
 JNIEXPORT void JNICALL
@@ -634,17 +603,7 @@ Java_com_vibeplayer_player_MpvNative_destroy(JNIEnv *env, jobject thiz, jlong ha
         pthread_join(holder->event_thread, NULL);
         holder->thread_running = 0;
     }
-    if (holder->surface_ref) {
-        if (holder->mpv) {
-            mpv_set_property_string(holder->mpv, "vo", "null");
-            mpv_set_property_string(holder->mpv, "force-window", "no");
-            wait_for_vo_unconfigured(holder->mpv);
-            int64_t wid = 0;
-            mpv_set_option(holder->mpv, "wid", MPV_FORMAT_INT64, &wid);
-        }
-        (*env)->DeleteGlobalRef(env, holder->surface_ref);
-        holder->surface_ref = NULL;
-    }
+    if (holder->surface_ref) release_surface(env, holder);
     if (holder->callback) {
         (*env)->DeleteGlobalRef(env, holder->callback);
         holder->callback = NULL;
@@ -659,7 +618,7 @@ Java_com_vibeplayer_player_MpvNative_destroy(JNIEnv *env, jobject thiz, jlong ha
 
 static mpv_node *map_value(mpv_node *node, const char *key) {
     if (!node || node->format != MPV_FORMAT_NODE_MAP) return NULL;
-    for (int i = 0; i < node-> u.list->num; i++) {
+    for (int i = 0; i < node->u.list->num; i++) {
         if (node->u.list->keys[i] && strcmp(node->u.list->keys[i], key) == 0)
             return &node->u.list->values[i];
     }
@@ -669,7 +628,7 @@ static mpv_node *map_value(mpv_node *node, const char *key) {
 JNIEXPORT jobject JNICALL
 Java_com_vibeplayer_player_MpvNative_extractThumbnail(JNIEnv *env, jobject thiz,
         jstring jpath, jint width, jint height, jint timeout_ms, jint start_percent) {
-    if (!jpath || width < 1 || height < 1) return NULL;
+    if (!jpath || width < 1 || height < 1 || !g_thumb_frame_ctor) return NULL;
     char *path = copy_string(env, jpath);
     if (!path) return NULL;
     mpv_handle *mpv = mpv_create();
@@ -686,7 +645,7 @@ Java_com_vibeplayer_player_MpvNative_extractThumbnail(JNIEnv *env, jobject thiz,
         {"demuxer-max-bytes", "4MiB"}, {"demuxer-max-back-bytes", "1MiB"}, /* one paused frame needs no more */
         {"msg-level", "all=no"}, {NULL, NULL}
     };
-    int result = -1;
+    jobject frame = NULL;
     without_scripts(mpv);
     for (int i = 0; options[i][0]; i++) {
         if (mpv_set_option_string(mpv, options[i][0], options[i][1]) < 0) goto cleanup;
@@ -724,37 +683,17 @@ Java_com_vibeplayer_player_MpvNative_extractThumbnail(JNIEnv *env, jobject thiz,
             jbyteArray pixels = (*env)->NewByteArray(env, (jsize)bytes);
             if (pixels) {
                 (*env)->SetByteArrayRegion(env, pixels, 0, (jsize)bytes, (const jbyte *)dn->u.ba->data);
-                jclass cls = g_thumb_frame_class ? g_thumb_frame_class : (*env)->FindClass(env, "com/vibeplayer/player/ThumbnailFrame");
-                jmethodID ctor = g_thumb_frame_ctor ? g_thumb_frame_ctor : (cls ? (*env)->GetMethodID(env, cls, "<init>", "(III[B)V") : NULL);
-                if (cls && ctor) {
-                    jobject frame = (*env)->NewObject(env, cls, ctor, w, h, stride, pixels);
-                    (*env)->DeleteLocalRef(env, pixels);
-                    if (cls != g_thumb_frame_class) {
-                        (*env)->DeleteLocalRef(env, cls);
-                    }
-                    if (frame) {
-                        result = 0;
-                        mpv_free_node_contents(&node);
-                        mpv_terminate_destroy(mpv);
-                        free(path);
-                        return frame;
-                    }
-                } else {
-                    (*env)->DeleteLocalRef(env, pixels);
-                    if (cls && cls != g_thumb_frame_class) {
-                        (*env)->DeleteLocalRef(env, cls);
-                    }
-                }
+                frame = (*env)->NewObject(env, g_thumb_frame_class, g_thumb_frame_ctor, w, h, stride, pixels);
+                (*env)->DeleteLocalRef(env, pixels);
             }
         }
     }
     mpv_free_node_contents(&node);
 cleanup:
-    (void)result;
     mpv_terminate_destroy(mpv);
     free(path);
     if ((*env)->ExceptionCheck(env)) {
         (*env)->ExceptionClear(env);
     }
-    return NULL;
+    return frame;
 }

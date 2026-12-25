@@ -45,7 +45,6 @@ fun AudioTrackSheet(
         }
     ) {
         items(audioTracks, key = { it.id }) { track ->
-            val isSelected = (track.id == selectedTrackId) || track.selected
             val lang = track.lang?.uppercase() ?: "UNKNOWN"
             val codec = track.codec?.uppercase() ?: ""
             val ch = when (track.channels) {
@@ -62,7 +61,7 @@ fun AudioTrackSheet(
             TrackRow(
                 title = title,
                 subtitle = details,
-                isSelected = isSelected,
+                isSelected = track.id == selectedTrackId,
                 onClick = {
                     onSelectTrack(track.id)
                     onDismiss()
@@ -151,7 +150,6 @@ fun SubtitleTrackSheet(
         }
 
         items(subTracks, key = { it.id }) { track ->
-            val isSelected = (selectedTrackId != null && track.id == selectedTrackId)
             val lang = track.lang?.uppercase() ?: ""
             val rawCodec = track.codec
             val codec = when (rawCodec?.lowercase()) {
@@ -173,7 +171,7 @@ fun SubtitleTrackSheet(
             TrackRow(
                 title = title,
                 subtitle = details,
-                isSelected = isSelected,
+                isSelected = track.id == selectedTrackId,
                 onClick = {
                     onSelectTrack(track.id)
                     onDismiss()

@@ -21,9 +21,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vibeplayer.ui.common.tag
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -64,7 +66,7 @@ fun SpeedSheet(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                RoundStepButton("−") { step(-0.1) }
+                RoundStepButton("−", "slower", "Slower") { step(-0.1) }
                 PanelSlider(
                     value = sliderSpeed,
                     spoken = "Speed",
@@ -80,7 +82,7 @@ fun SpeedSheet(
                     valueRange = 0.25f..4.0f,
                     modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
                 )
-                RoundStepButton("+") { step(0.1) }
+                RoundStepButton("+", "faster", "Faster") { step(0.1) }
             }
         }
         item {
@@ -113,13 +115,14 @@ fun SpeedSheet(
 }
 
 @Composable
-private fun RoundStepButton(text: String, onClick: () -> Unit) {
+private fun RoundStepButton(text: String, tag: String, spoken: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(32.dp)
             .clip(CircleShape)
             .background(PanelColors.chip)
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .semantics { tag(tag, spoken) },
         contentAlignment = Alignment.Center
     ) {
         Text(text = text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)

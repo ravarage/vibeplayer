@@ -100,7 +100,7 @@ class Gestures:
         if d["kind"] == "seek" and p.duration:
             d["target"] = min(max(d["position"] + dx * SECONDS_PER_PIXEL, 0), p.duration)
             moved = int(d["target"] - d["position"])
-            self.view.osd.set_label(f"{'-' if moved < 0 else '+'}{abs(moved) // 60:02}:{abs(moved) % 60:02} / {clock(d['target'])}")
+            self.view.osd.set_label(f"{'-' if moved < 0 else '+'}{clock(abs(moved))} / {clock(d['target'])}")
             self.view.osd.set_visible(True)
         elif d["kind"] == "volume":
             top = self.view.store["volume_max"]

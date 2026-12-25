@@ -43,10 +43,9 @@ object OpenPlan {
     fun folderSpeed(file: FileSettings?, show: FolderSettings?): Double? =
         show?.speed?.toDouble()?.takeIf { file == null || file.speed == 1f }
 
-    fun mode(settings: AppSettings): PlaybackMode =
-        if (settings.playbackMode == PlaybackModeOption.QUALITY) PlaybackMode.QUALITY else PlaybackMode.EFFICIENT
+    fun mode(setting: PlaybackModeOption): PlaybackMode = if (setting == PlaybackModeOption.QUALITY) PlaybackMode.QUALITY else PlaybackMode.EFFICIENT
 
-    fun renderer(settings: AppSettings): RendererSetting = when (settings.renderer) {
+    fun renderer(setting: RendererOption): RendererSetting = when (setting) {
         RendererOption.AUTO -> RendererSetting.AUTO
         RendererOption.VULKAN -> RendererSetting.VULKAN
         RendererOption.OPENGL -> RendererSetting.GLES

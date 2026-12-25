@@ -6,6 +6,7 @@ import com.vibeplayer.BuildConfig
 import com.vibeplayer.data.prefs.AppSettings
 import com.vibeplayer.data.prefs.PlaybackModeOption
 import com.vibeplayer.data.prefs.RendererOption
+import com.vibeplayer.playback.OpenPlan
 import com.vibeplayer.playback.VulkanDriverCache
 import com.vibeplayer.player.ClipInfo
 import com.vibeplayer.player.DebugMpvOptions
@@ -46,11 +47,7 @@ internal class PlaybackSetup(private val context: Context, private val engine: (
             "efficient" -> PlaybackMode.EFFICIENT
             // Without settings (onCreate/onNewIntent) keep what the service-owned engine already
             // runs, so reopening from the notification never flips a playing file's mode.
-            else -> when {
-                modeSetting == null -> engine().playbackConfig.mode
-                modeSetting == PlaybackModeOption.QUALITY -> PlaybackMode.QUALITY
-                else -> PlaybackMode.EFFICIENT
-            }
+            else -> modeSetting?.let(OpenPlan::mode) ?: engine().playbackConfig.mode
         }
 
         val rendererArg = intent.getStringExtra("renderer")
@@ -58,26 +55,10 @@ internal class PlaybackSetup(private val context: Context, private val engine: (
             "vulkan" -> RendererSetting.VULKAN
             "gles", "opengl" -> RendererSetting.GLES
             "auto" -> RendererSetting.AUTO
-            else -> when (rendererSetting) {
-                RendererOption.VULKAN -> RendererSetting.VULKAN
-                RendererOption.OPENGL -> RendererSetting.GLES
-                RendererOption.AUTO -> RendererSetting.AUTO
-                null -> RendererSetting.AUTO
-            }
+            else -> rendererSetting?.let(OpenPlan::renderer) ?: RendererSetting.AUTO
         }
 
-        val libMpvChoices = engine().availableGpuApis.ifEmpty {
-            PlayerEngine.cachedGpuApis.ifEmpty {
-                PlayerEngine.getGpuApiChoices()
-            }
-        }
-        val libMpvHasVulkan = libMpvChoices.any { it.equals("vulkan", ignoreCase = true) }
-        val effectiveFormat = format ?: VideoFormat.OTHER
-        val isVulkanAvailable = VulkanDriverCache.isVulkanAvailable(
-            context = context,
-            format = effectiveFormat,
-            libMpvHasVulkan = libMpvHasVulkan
-        ) && !PlayerEngine.sessionVulkanFailed
+        val isVulkanAvailable = VulkanDriverCache.isVulkanAvailable(context, format ?: VideoFormat.OTHER)
 
         val resolvedProfile = if (format != null) {
             FormatProfileTable.resolve(

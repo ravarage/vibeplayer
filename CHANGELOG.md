@@ -89,6 +89,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **SFTP library** JSch 2.28.9 to 2.28.10 (P70).
 
 ### Fixed
+- The audio panel could show the check mark on two tracks.
+- A saved subtitle whose video name has no ending got a wrong second name ("Film (1).Film").
+- The speed panel's round buttons and the close button of the statistics have spoken names; a sideways swipe over an hour reads "1:15:00".
 - A video paused before the player was left could stay black after coming back, until Play.
 - A web folder that leads on to another server no longer gives that server the user name and password; channel lists and DLNA servers can name
   only network addresses.

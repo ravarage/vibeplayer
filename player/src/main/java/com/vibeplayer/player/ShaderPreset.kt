@@ -37,6 +37,9 @@ enum class ShaderPreset(val displayName: String) {
      */
     val vulkanOnly: Boolean get() = isAnime4K || this == FSRCNNX || this == RAVU
 
+    /** For the user, when it is [unavailableOn] what draws now. */
+    val vulkanNotice: String get() = "${if (isAnime4K) "Anime4K" else displayName} needs the Vulkan renderer"
+
     /** True when this preset is wanted but cannot run on [renderer] in [mode] (Vulkan-only presets on OpenGL ES). */
     fun unavailableOn(mode: PlaybackMode, renderer: Renderer): Boolean =
         mode == PlaybackMode.QUALITY && renderer == Renderer.GLES && vulkanOnly
