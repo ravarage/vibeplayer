@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun PlaybackPage(settings: AppSettings, onUpdate: Update) {
     val renderers = remember {
-        val vulkan = PlayerEngine.getGpuApiChoices().any { it.equals("vulkan", ignoreCase = true) }
+        val vulkan = PlayerEngine.hasVulkan()
         RendererOption.entries.filter { it != RendererOption.VULKAN || vulkan }
     }
     SettingsGroup("Engine") {

@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 class OpenFactsTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
-    private val reader = OpenFactsReader(context, db.fileSettingsDao(), db.folderSettingsDao(), flowOf(AppSettings())) { listOf("opengl") }
+    private val reader = OpenFactsReader(context, db.fileSettingsDao(), db.folderSettingsDao(), flowOf(AppSettings())) { false }
 
     @After
     fun close() = db.close()

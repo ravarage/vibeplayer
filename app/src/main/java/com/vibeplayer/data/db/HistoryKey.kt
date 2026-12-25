@@ -1,6 +1,6 @@
 package com.vibeplayer.data.db
 
-/** History keys are "path:size" for files and the bare address for network items (see PlaybackService.computeKey). */
+/** History keys are "path:size" for files and the bare address for network items (see OpenFactsReader.historyKey). */
 object HistoryKey {
     private val SIZE = Regex(":\\d+$")
 

@@ -132,7 +132,7 @@ class VideoTarget private constructor(val out: OutputStream, private val onCommi
         /** "Movie.mkv", or "Movie (1).mkv" when that exists. MediaStore does the same by itself. */
         internal fun freeName(dir: File, name: String): File =
             generateSequence(0) { it + 1 }.map { n ->
-                File(dir, if (n == 0) name else "${name.substringBeforeLast('.')} ($n).${name.substringAfterLast('.')}")
+                File(dir, if (n == 0) name else name.substringBeforeLast('.').let { "$it ($n)${name.drop(it.length)}" })
             }.first { !it.exists() }
     }
 }

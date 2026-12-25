@@ -390,7 +390,7 @@ private fun ShaderSection(c: ShaderControls) {
         val note = when {
             preset == ShaderPreset.NONE -> null
             !c.qualityMode -> "Shaders run in Quality mode only"
-            preset.vulkanOnly && !c.vulkan -> "${if (preset.isAnime4K) "Anime4K" else preset.displayName} needs the Vulkan renderer"
+            preset.vulkanOnly && !c.vulkan -> preset.vulkanNotice
             else -> null
         }
         if (note != null) {

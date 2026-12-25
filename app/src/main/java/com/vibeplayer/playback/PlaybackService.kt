@@ -163,11 +163,7 @@ class PlaybackService : Service() {
 
     private lateinit var appSettingsRepository: AppSettingsRepository
     private val nextVideo = NextVideo(PlayQueue.shared) { appSettingsRepository.appSettingsFlow.first() }
-    private val factsReader by lazy {
-        OpenFactsReader(applicationContext, dao, folderDao, appSettingsRepository.appSettingsFlow) {
-            playerEngine.availableGpuApis.ifEmpty { PlayerEngine.getGpuApiChoices() }
-        }
-    }
+    private val factsReader by lazy { OpenFactsReader(applicationContext, dao, folderDao, appSettingsRepository.appSettingsFlow) }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -918,11 +914,11 @@ class PlaybackService : Service() {
             // applied here, the code path that opens every file: opens from the activity, auto-advance,
             // skip buttons and the MediaSession all end up in this function.
             val format = facts.clip.format
-            val targetMode = OpenPlan.mode(facts.settings)
+            val targetMode = OpenPlan.mode(facts.settings.playbackMode)
             val resolvedConfig = FormatProfileTable.resolve(
                 format = format,
                 mode = targetMode,
-                rendererSetting = OpenPlan.renderer(facts.settings),
+                rendererSetting = OpenPlan.renderer(facts.settings.renderer),
                 isVulkanAvailableForFormat = facts.vulkan,
                 clip = facts.clip,
                 decoder = facts.settings.decoderFor(format)

@@ -44,7 +44,7 @@ class OpenFactsReader(
     private val folders: FolderSettingsDao,
     private val settings: Flow<AppSettings>,
     /** Can create a temporary mpv handle. */
-    private val gpuApis: () -> List<String>
+    private val hasVulkan: () -> Boolean = PlayerEngine::hasVulkan
 ) {
     /** @param probe look into the file for its format; over the network that would download its start once more, and mpv finds it itself. */
     suspend fun read(video: OpenRequest, probe: Boolean): OpenFacts = coroutineScope {
@@ -65,8 +65,7 @@ class OpenFactsReader(
         val device = async(Dispatchers.IO) { DeviceProfiler.ensure(context) }
         // The driver cache reads SharedPreferences and looks at the Vulkan driver's file.
         val vulkan = async(Dispatchers.IO) {
-            val libMpvHasVulkan = gpuApis().any { it.equals("vulkan", ignoreCase = true) }
-            VulkanDriverCache.isVulkanAvailable(context, clip.await().format, libMpvHasVulkan) && !PlayerEngine.sessionVulkanFailed
+            VulkanDriverCache.isVulkanAvailable(context, clip.await().format, hasVulkan())
         }
         device.await()
         OpenFacts(

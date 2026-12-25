@@ -23,9 +23,7 @@ import com.vibeplayer.player.SubtitleStyle
 import com.vibeplayer.player.VolumeBoost
 import com.vibeplayer.ui.player.HoldGesture
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import java.io.IOException
 
 enum class PlaybackModeOption(val displayName: String, val description: String) {
     EFFICIENT("Efficient", "Hardware decoding via MediaCodec, lowest battery, path B (GLES)"),
@@ -163,7 +161,7 @@ data class AppSettings(
 }
 
 /** The choice stored as [name]; [default] for nothing, and for one this version does not have. */
-private inline fun <reified T : Enum<T>> choiceNamed(name: String?, default: T): T = enumValues<T>().firstOrNull { it.name == name } ?: default
+internal inline fun <reified T : Enum<T>> choiceNamed(name: String?, default: T): T = enumValues<T>().firstOrNull { it.name == name } ?: default
 
 object SettingsMigrationPolicy {
     fun resolveMigratedRenderer(rawRenderer: String?, isMigrated: Boolean): RendererOption =
@@ -230,13 +228,9 @@ class AppSettingsRepository(private val context: Context) {
         private val KEY_AUTO_SKIP_CHAPTERS = booleanPreferencesKey("auto_skip_chapters")
     }
 
-    val notificationPermissionDeniedFlow: Flow<Boolean> = context.settingsDataStore.data
-        .catch { exception ->
-            if (exception is IOException) emit(emptyPreferences()) else throw exception
-        }
-        .map { prefs ->
-            prefs[KEY_NOTIFICATION_PERMISSION_DENIED] ?: false
-        }
+    private val stored = context.settingsDataStore.readable()
+
+    val notificationPermissionDeniedFlow: Flow<Boolean> = stored.map { it[KEY_NOTIFICATION_PERMISSION_DENIED] ?: false }
 
     suspend fun setNotificationPermissionDenied(denied: Boolean) {
         context.settingsDataStore.edit { it[KEY_NOTIFICATION_PERMISSION_DENIED] = denied }
@@ -255,11 +249,7 @@ class AppSettingsRepository(private val context: Context) {
         }
     }
 
-    val appSettingsFlow: Flow<AppSettings> = context.settingsDataStore.data
-        .catch { exception ->
-            if (exception is IOException) emit(emptyPreferences()) else throw exception
-        }
-        .map(::read)
+    val appSettingsFlow: Flow<AppSettings> = stored.map(::read)
 
     private fun read(prefs: Preferences): AppSettings {
         fun languages(key: Preferences.Key<String>) = (prefs[key] ?: "en").split(",").map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("en") }

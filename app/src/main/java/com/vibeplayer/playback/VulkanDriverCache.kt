@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.os.Build
 import androidx.core.content.edit
 import com.vibeplayer.player.Log
+import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.VideoFormat
 import java.io.File
 
@@ -112,14 +113,15 @@ object VulkanDriverCache {
      * - libmpv was not built with Vulkan support
      * - The Vulkan driver completely failed to initialize on this driver build
      * - This format has a remembered failure on this driver build
+     * - Vulkan failed since the app was started
      */
     @Synchronized // with recordVulkanFailure: a driver-change reset here must not overwrite a failure recorded meanwhile
     fun isVulkanAvailable(
         context: Context,
         format: VideoFormat,
-        libMpvHasVulkan: Boolean
+        libMpvHasVulkan: Boolean = PlayerEngine.hasVulkan()
     ): Boolean {
-        if (!libMpvHasVulkan) {
+        if (!libMpvHasVulkan || PlayerEngine.sessionVulkanFailed) {
             return false
         }
 

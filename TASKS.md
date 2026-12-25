@@ -1131,6 +1131,11 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P91-01 One check mark in the audio panel** — *Accept*: on a file with two sound tracks, choose the second: only that row has the check mark, also after
+closing and opening the file.
+
+**P91-02 Less code, same behaviour** — *Accept*: `tools/shower_check.sh` passes; thumbnails appear, also of files that only mpv can read (WMV, FLV).
+
 **P90-01 A paused picture that comes back** — *Accept*: pause a video, press Home, open the player again, three times: the picture is there each time,
 at the same place. `tools/devcheck` checks it (`paused_return`), as part of `tools/shower_check.sh`.
 

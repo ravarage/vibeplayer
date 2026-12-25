@@ -60,7 +60,7 @@ internal class ShaderControl(
             val key = "${file()}|${now.renderer}|$preset"
             if (key != noticeKey) {
                 noticeKey = key
-                say("${if (preset.isAnime4K) "Anime4K" else preset.displayName} needs the Vulkan renderer")
+                say(preset.vulkanNotice)
             }
         }
         mpv.set("glsl-shaders", value)

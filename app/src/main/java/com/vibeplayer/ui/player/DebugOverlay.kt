@@ -30,6 +30,8 @@ import com.vibeplayer.R
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.StatsText
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.ui.common.tag
+import androidx.compose.ui.semantics.semantics
 import java.util.Locale
 
 @Composable
@@ -72,6 +74,7 @@ fun DebugOverlay(
                     tint = Color.LightGray,
                     modifier = Modifier
                         .clickable(onClick = onClose)
+                        .semantics { tag("close_stats", "Close") }
                         .padding(4.dp)
                 )
             }

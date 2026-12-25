@@ -14,17 +14,7 @@ object SurfaceFrameRateHelper {
      * Checks if [fps] is a valid video frame rate: not null, finite, positive, and <= 240 fps.
      * Guards against 0, negative, NaN, infinity, and bogus VFR timebases (> 240).
      */
-    fun isValidFps(fps: Double?): Boolean {
-        if (fps == null) return false
-        if (fps.isNaN() || fps.isInfinite()) return false
-        return fps > 0.0 && fps <= MAX_VALID_FPS
-    }
-
-    fun isValidFps(fps: Float?): Boolean {
-        if (fps == null) return false
-        if (fps.isNaN() || fps.isInfinite()) return false
-        return fps > 0.0f && fps <= MAX_VALID_FPS
-    }
+    fun isValidFps(fps: Double?): Boolean = fps != null && fps > 0.0 && fps <= MAX_VALID_FPS // NaN is neither
 
     /**
      * Pure function to decide the frame rate (in fps) to vote to [Surface.setFrameRate].

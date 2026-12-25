@@ -293,13 +293,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         // IO: settings, gpu-api list and the Vulkan driver cache. The user's renderer setting
         // (e.g. OpenGL ES) and remembered per-format Vulkan failures must hold for the toggle too.
         viewModelScope.launch(Dispatchers.IO) {
-            val setting = OpenPlan.renderer(appSettingsRepository.appSettingsFlow.first())
-            val libMpvHasVulkan = engine.availableGpuApis.ifEmpty { PlayerEngine.getGpuApiChoices() }
-                .any { it.equals("vulkan", ignoreCase = true) }
-            val vulkanAvailable = VulkanDriverCache.isVulkanAvailable(
-                getApplication(), engine.currentFormat, libMpvHasVulkan
-            )
-            apply(engine, setting, vulkanAvailable)
+            val setting = OpenPlan.renderer(appSettingsRepository.appSettingsFlow.first().renderer)
+            apply(engine, setting, VulkanDriverCache.isVulkanAvailable(getApplication(), engine.currentFormat))
         }
     }
 

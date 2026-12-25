@@ -284,7 +284,6 @@ class PlayerEngine(
     )
 
     @Volatile var lastVulkanErrorText: String? = null
-    @Volatile var availableGpuApis: List<String> = emptyList()
     @Volatile var currentFormat: VideoFormat = VideoFormat.OTHER
     @Volatile var currentResolvedConfig: ResolvedConfiguration? = null
     /** Told about every Vulkan fallback; [VulkanFailure.scope] says whether the whole driver failed. */
@@ -306,7 +305,7 @@ class PlayerEngine(
         /** Position reads for skip/save: a stalled core never answers. */
         const val POSITION_READ_TIMEOUT_MS = 1_000L
         @Volatile var sessionVulkanFailed: Boolean = false
-        @Volatile var cachedGpuApis: List<String> = emptyList()
+        @Volatile private var cachedGpuApis: List<String> = emptyList()
 
         /** Closes the descriptor of an `fdclose://N` path that mpv never got to own. */
         fun closeFdPath(path: String) {
@@ -318,7 +317,10 @@ class PlayerEngine(
             }
         }
 
-        fun getGpuApiChoices(): List<String> {
+        /** Whether libmpv was built with Vulkan. The first answer can need a temporary handle: not on the main thread before the engine is there. */
+        fun hasVulkan(): Boolean = gpuApis().any { it.equals("vulkan", ignoreCase = true) }
+
+        private fun gpuApis(): List<String> {
             if (cachedGpuApis.isNotEmpty()) return cachedGpuApis
             try {
                 val h = MpvNative.create(false)
@@ -808,7 +810,6 @@ class PlayerEngine(
         val choicesRaw = MpvNative.getPropertyString(handle, "option-info/gpu-api/choices")
         val parsedChoices = RendererResolver.parseGpuApiChoices(choicesRaw)
         if (parsedChoices.isNotEmpty()) {
-            availableGpuApis = parsedChoices
             cachedGpuApis = parsedChoices
         }
         val profile = playbackConfig.formatProfile
@@ -1514,8 +1515,7 @@ class PlayerEngine(
             assertCommandThread()
             val current = playbackConfig
             val (newMode, decoder) = change(current.mode, currentResolvedConfig?.decoder ?: DecoderChoice.AUTO)
-            val isVulkanAvailable = (isVulkanAvailableForFormat
-                ?: availableGpuApis.any { it.equals("vulkan", ignoreCase = true) }) && !sessionVulkanFailed
+            val isVulkanAvailable = (isVulkanAvailableForFormat ?: hasVulkan()) && !sessionVulkanFailed
             val resolved = FormatProfileTable.resolve(
                 format = currentFormat,
                 mode = newMode,

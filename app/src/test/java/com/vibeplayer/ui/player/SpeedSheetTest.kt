@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -31,5 +32,14 @@ class SpeedSheetTest {
         slider.performTouchInput { up() }
         compose.waitForIdle()
         assertEquals(listOf(asked.last()), saved)
+    }
+
+    @Test
+    fun `the step buttons say what they do`() {
+        val saved = mutableListOf<Double>()
+        compose.setContent { SpeedSheet(1.0, onSpeedChanged = {}, onSpeedChangeFinished = { saved += it }, onDismiss = {}) }
+        compose.onNodeWithContentDescription("Slower").performClick()
+        compose.onNodeWithContentDescription("Faster").performClick()
+        assertEquals(listOf(0.9, 1.1), saved)
     }
 }

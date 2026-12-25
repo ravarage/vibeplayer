@@ -29,54 +29,46 @@ val Context.browserDataStore: DataStore<Preferences> by preferencesDataStore(
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
 )
 
-class BrowserPreferences(private val context: Context) {
-    private val sortOrderKey = stringPreferencesKey("video_sort_order")
+/** What is stored, or nothing while the file cannot be read; it is asked for again with the next change. */
+internal fun DataStore<Preferences>.readable(): Flow<Preferences> = data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }
 
-    val sortOrderFlow: Flow<VideoSortOrder> = context.browserDataStore.data
-        .catch { exception ->
-            if (exception is IOException) emit(emptyPreferences()) else throw exception
-        }
-        .map { preferences ->
-        val name = preferences[sortOrderKey] ?: VideoSortOrder.DATE_DESC.name
-        try {
-            VideoSortOrder.valueOf(name)
-        } catch (e: Exception) {
-            VideoSortOrder.DATE_DESC
-        }
+class BrowserPreferences(context: Context) {
+    private val store = context.browserDataStore
+    private val stored = store.readable()
+
+    private val sortOrderKey = stringPreferencesKey("video_sort_order")
+    val sortOrderFlow: Flow<VideoSortOrder> = stored.map { choiceNamed(it[sortOrderKey], VideoSortOrder.DATE_DESC) }
+
+    suspend fun setSortOrder(order: VideoSortOrder) {
+        store.edit { it[sortOrderKey] = order.name }
     }
 
     private val hiddenFoldersKey = stringSetPreferencesKey("hidden_folders")
 
     /** P12-06: folders left out of the folder list, search and Continue Watching. */
-    val hiddenFoldersFlow: Flow<List<HiddenFolder>> = context.browserDataStore.data
-        .catch { exception ->
-            if (exception is IOException) emit(emptyPreferences()) else throw exception
-        }
-        .map { preferences ->
-            (preferences[hiddenFoldersKey] ?: emptySet()).mapNotNull(HiddenFolder::decode).sortedBy { it.name.lowercase() }
-        }
+    val hiddenFoldersFlow: Flow<List<HiddenFolder>> =
+        stored.map { it[hiddenFoldersKey].orEmpty().mapNotNull(HiddenFolder::decode).sortedBy { folder -> folder.name.lowercase() } }
 
     suspend fun setFolderHidden(folder: HiddenFolder, hidden: Boolean) {
-        context.browserDataStore.edit { preferences ->
-            val current = (preferences[hiddenFoldersKey] ?: emptySet()).filterNot { HiddenFolder.decode(it)?.bucketId == folder.bucketId }.toSet()
-            preferences[hiddenFoldersKey] = if (hidden) current + folder.encode() else current
+        store.edit { p ->
+            val others = p[hiddenFoldersKey].orEmpty().filterNot { HiddenFolder.decode(it)?.bucketId == folder.bucketId }.toSet()
+            p[hiddenFoldersKey] = if (hidden) others + folder.encode() else others
         }
     }
 
     private val recentLinksKey = stringPreferencesKey("recent_links")
+    private fun links(p: Preferences) = p[recentLinksKey]?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
 
     /** P13: links opened in Network > Open a link, newest first. */
-    val recentLinksFlow: Flow<List<String>> = context.browserDataStore.data
-        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
-        .map { p -> p[recentLinksKey]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList() }
+    val recentLinksFlow: Flow<List<String>> = stored.map(::links)
 
     suspend fun addRecentLink(link: String) = changeRecentLinks { old -> (listOf(link) + old.filter { it != link }).take(10) }
 
     suspend fun removeRecentLink(link: String) = changeRecentLinks { old -> old.filter { it != link } }
 
     suspend fun changeRecentLinks(change: (List<String>) -> List<String>) {
-        context.browserDataStore.edit { p ->
-            val old = p[recentLinksKey]?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+        store.edit { p ->
+            val old = links(p)
             val new = change(old)
             if (new != old) p[recentLinksKey] = new.joinToString("\n")
         }
@@ -86,27 +78,17 @@ class BrowserPreferences(private val context: Context) {
     private val videoGridKey = booleanPreferencesKey("video_grid")
 
     /** P14: folders as cover cards (default) or rows. */
-    val folderGridFlow: Flow<Boolean> = context.browserDataStore.data
-        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
-        .map { it[folderGridKey] ?: true }
+    val folderGridFlow: Flow<Boolean> = stored.map { it[folderGridKey] ?: true }
 
     /** P14: videos as cards or rows (default: file names are long). */
-    val videoGridFlow: Flow<Boolean> = context.browserDataStore.data
-        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
-        .map { it[videoGridKey] ?: false }
+    val videoGridFlow: Flow<Boolean> = stored.map { it[videoGridKey] ?: false }
 
     suspend fun setFolderGrid(grid: Boolean) {
-        context.browserDataStore.edit { it[folderGridKey] = grid }
+        store.edit { it[folderGridKey] = grid }
     }
 
     suspend fun setVideoGrid(grid: Boolean) {
-        context.browserDataStore.edit { it[videoGridKey] = grid }
-    }
-
-    suspend fun setSortOrder(order: VideoSortOrder) {
-        context.browserDataStore.edit { preferences ->
-            preferences[sortOrderKey] = order.name
-        }
+        store.edit { it[videoGridKey] = grid }
     }
 }
 

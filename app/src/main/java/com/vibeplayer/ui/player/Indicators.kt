@@ -20,10 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
@@ -44,7 +42,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import com.vibeplayer.R
 import com.vibeplayer.ui.common.VibeIcon
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -172,11 +169,7 @@ fun SwipeSeekIndicator(
         modifier = modifier
     ) {
         val sign = if (deltaSeconds >= 0) "+" else "-"
-        val absSec = abs(deltaSeconds)
-        val deltaFormatted = String.format(Locale.US, "%s%02d:%02d", sign, absSec / 60, absSec % 60)
-        val targetFormatted = formatTime(targetPositionMs)
-
-        MessagePill("$deltaFormatted / $targetFormatted", 16.sp)
+        MessagePill("$sign${formatTime(abs(deltaSeconds) * 1000)} / ${formatTime(targetPositionMs)}", 16.sp)
     }
 }
 
@@ -310,15 +303,7 @@ fun AspectIndicator(
         exit = fadeOut(animationSpec = tween(300)),
         modifier = modifier
     ) {
-        val label = when (aspect.lowercase()) {
-            "fit" -> "Fit"
-            "crop" -> "Crop"
-            "stretch" -> "Stretch"
-            "16:9" -> "16:9"
-            "4:3" -> "4:3"
-            else -> aspect.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
-        }
-        MessagePill(label, 14.sp)
+        MessagePill(aspect.replaceFirstChar { it.uppercase() }, 14.sp)
     }
 }
 
@@ -343,12 +328,7 @@ fun HoldSpeedIndicator(
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_fast_forward),
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp)
-            )
+            VibeIcon(R.drawable.ic_fast_forward, size = 18.dp, tint = Color.White)
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = HoldGesture.label(lastSpeed),
