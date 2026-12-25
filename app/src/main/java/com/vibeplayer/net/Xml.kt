@@ -5,6 +5,7 @@ import java.io.StringReader
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import javax.xml.parsers.DocumentBuilderFactory
+import org.xml.sax.InputSource
 
 /** Small namespace-aware DOM helpers for the WebDAV and DLNA replies (P13). */
 internal object Xml {
@@ -22,7 +23,7 @@ internal object Xml {
             quietly { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
             isExpandEntityReferences = false
         }
-        f.newDocumentBuilder().parse(org.xml.sax.InputSource(StringReader(text))).documentElement
+        f.newDocumentBuilder().parse(InputSource(StringReader(text))).documentElement
     } catch (e: Exception) {
         null
     }

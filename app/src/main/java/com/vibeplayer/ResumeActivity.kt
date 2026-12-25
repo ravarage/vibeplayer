@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.media.Library
+import com.vibeplayer.data.media.normalizeMediaPath
 import com.vibeplayer.data.prefs.BrowserPreferences
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.player.Log
@@ -73,7 +74,7 @@ class ResumeActivity : ComponentActivity() {
     }
 
     /** MediaStore's BUCKET_ID of a file: the hash of its folder's path in lower case. */
-    private fun bucketId(path: String): String = File(com.vibeplayer.ui.normalizeMediaPath(path)).parent.orEmpty().lowercase(Locale.ROOT).hashCode().toString()
+    private fun bucketId(path: String): String = File(normalizeMediaPath(path)).parent.orEmpty().lowercase(Locale.ROOT).hashCode().toString()
 }
 
 /** The Quick Settings tile "Resume video". */

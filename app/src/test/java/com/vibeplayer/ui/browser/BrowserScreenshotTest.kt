@@ -11,6 +11,7 @@ import com.vibeplayer.ui.assertSpoken
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.media.VideoItem
+import com.vibeplayer.ui.theme.VibeTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,7 +37,7 @@ class BrowserScreenshotTest {
     @Test
     fun searchResultRows() {
         compose.setContent {
-            com.vibeplayer.ui.theme.VibeTheme {
+            VibeTheme {
                 Column(Modifier.background(Color(0xFF141218))) {
                     VideoItemRow(
                         video(1, "[grp] Bocchi the Rock! - 01.mkv", "Anime"), onClick = {}, folderName = "Anime",

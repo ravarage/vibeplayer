@@ -5,13 +5,13 @@ import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.db.FileSettingsDao
 import com.vibeplayer.data.db.FolderSettings
 import com.vibeplayer.data.db.FolderSettingsDao
+import com.vibeplayer.data.media.normalizeMediaPath
 import com.vibeplayer.data.prefs.AppSettings
 import com.vibeplayer.net.SignIns
 import com.vibeplayer.player.ClipInfo
 import com.vibeplayer.player.NetOptions
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.VideoFormat
-import com.vibeplayer.ui.normalizeMediaPath
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

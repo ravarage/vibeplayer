@@ -51,7 +51,7 @@ import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.media.Library
 import com.vibeplayer.data.media.VideoFolder
 import com.vibeplayer.data.media.VideoItem
-import com.vibeplayer.data.thumbs.AsyncThumbnail
+import com.vibeplayer.ui.common.AsyncThumbnail
 import com.vibeplayer.data.thumbs.ThumbnailCache
 import com.vibeplayer.ui.common.EmptyState
 import com.vibeplayer.ui.common.IconAction

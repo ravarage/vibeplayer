@@ -1,5 +1,6 @@
 package com.vibeplayer.player
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -28,12 +29,12 @@ class LoadRequestTest {
 
     @Test
     fun `numbers are written with a point in every language`() {
-        val before = java.util.Locale.getDefault()
-        java.util.Locale.setDefault(java.util.Locale.GERMANY)
+        val before = Locale.getDefault()
+        Locale.setDefault(Locale.GERMANY)
         try {
             assertEquals(listOf("start=1.500", "speed=1.25"), LoadRequest("/a.mkv", startPositionMs = 1500, speed = 1.25).startOptions().take(2))
         } finally {
-            java.util.Locale.setDefault(before)
+            Locale.setDefault(before)
         }
     }
 }

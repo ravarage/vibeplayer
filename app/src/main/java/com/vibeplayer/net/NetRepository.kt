@@ -6,6 +6,7 @@ import android.net.wifi.WifiManager
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.player.Log
 import com.vibeplayer.player.quietly
+import javax.net.ssl.SSLException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -166,7 +167,7 @@ class NetRepository(private val context: Context, private val connector: ((NetSo
             e is UnknownHostException -> "Server not found: ${e.message}"
             e is ConnectException -> "Cannot connect: ${e.message} (is the server on and the port right?)"
             e is SocketTimeoutException -> "The server did not answer in time"
-            e is javax.net.ssl.SSLException -> "Secure connection failed: ${e.message}"
+            e is SSLException -> "Secure connection failed: ${e.message}"
             e.javaClass.name.startsWith("com.jcraft") -> SftpFs.explain(e)
             e.javaClass.name.startsWith("com.hierynomus") ->
                 if (e.message?.contains("STATUS_LOGON_FAILURE") == true) "SMB: sign-in refused; check the user and password"

@@ -1,6 +1,6 @@
 package com.vibeplayer.data.db
 
-import com.vibeplayer.ui.normalizeMediaPath
+import com.vibeplayer.data.media.normalizeMediaPath
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

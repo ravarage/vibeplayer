@@ -60,10 +60,6 @@ object NavRoutes {
     }
 }
 
-internal fun normalizeMediaPath(path: String): String =
-    path.replace("/sdcard/", "/storage/emulated/0/")
-        .replace("/storage/self/primary/", "/storage/emulated/0/")
-
 @Composable
 fun BrowserNavGraph(
     repository: MediaRepository,

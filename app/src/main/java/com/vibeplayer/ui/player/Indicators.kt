@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.Row
 import com.vibeplayer.R
 import com.vibeplayer.ui.common.VibeIcon
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
@@ -172,7 +173,7 @@ fun SwipeSeekIndicator(
         modifier = modifier
     ) {
         val sign = if (deltaSeconds >= 0) "+" else "-"
-        val absSec = kotlin.math.abs(deltaSeconds)
+        val absSec = abs(deltaSeconds)
         val deltaFormatted = String.format(Locale.US, "%s%02d:%02d", sign, absSec / 60, absSec % 60)
         val targetFormatted = formatTime(targetPositionMs)
 

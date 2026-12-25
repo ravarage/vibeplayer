@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vibeplayer.R
 import com.vibeplayer.data.media.VideoItem
-import com.vibeplayer.data.thumbs.AsyncThumbnail
+import com.vibeplayer.ui.common.AsyncThumbnail
 import com.vibeplayer.data.thumbs.ThumbnailCache
 import com.vibeplayer.ui.common.ThumbLabel
 import com.vibeplayer.ui.common.VibeIcon

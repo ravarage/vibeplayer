@@ -1,5 +1,6 @@
 package com.vibeplayer.ui.net
 
+import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -34,7 +35,7 @@ class SourceFormRestoreTest {
 
     @Test
     fun `the open form keeps what was typed but not the password, and the saved password stays`() {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val context = ApplicationProvider.getApplicationContext<Context>()
         val repo = NetRepository(context)
         runBlocking { repo.save(NetSource(type = NetType.SFTP.name, name = "NAS", host = "nas", secret = "encrypted"), null) }
         val restoration = StateRestorationTester(compose)

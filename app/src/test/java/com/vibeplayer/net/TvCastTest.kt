@@ -1,6 +1,7 @@
 package com.vibeplayer.net
 
 import com.sun.net.httpserver.HttpServer
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.InetAddress
@@ -11,6 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -23,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 /** A TV as the app sees one: SOAP calls in, the file fetched over HTTP. Its clock moves one second per question. */
 private class FakeTv(private val plays: Boolean = true, private val seconds: Int = 100) : AutoCloseable {
@@ -126,10 +129,10 @@ class TvCastTest {
         assertEquals("Living room", cast.status.value!!.tv.name)
         assertEquals(100_000, cast.status.value!!.durationMs)
         cast.setPlaying(false)
-        withTimeout(10_000) { while (tv.state != "PAUSED_PLAYBACK") kotlinx.coroutines.delay(5) }
+        withTimeout(10_000) { while (tv.state != "PAUSED_PLAYBACK") delay(5) }
         cast.setPlaying(true)
         cast.seekTo(500_000)
-        withTimeout(10_000) { while (tv.calls.last() != "seek 0:01:40") kotlinx.coroutines.delay(5) }
+        withTimeout(10_000) { while (tv.calls.last() != "seek 0:01:40") delay(5) }
         run.cancelAndJoin()
         assertEquals("stop", tv.calls.last())
         assertNull(cast.status.value)
@@ -142,8 +145,8 @@ class TvCastTest {
     @Test
     fun `the chosen subtitle file goes along`() = runBlocking {
         val srt = "\uFEFF1\r\n00:00:01,000 --> 00:00:02,000\r\nHello & bye\r\n".toByteArray()
-        val file = java.io.File.createTempFile("sub", ".srt").apply { writeBytes(srt); deleteOnExit() }
-        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val file = File.createTempFile("sub", ".srt").apply { writeBytes(srt); deleteOnExit() }
+        val app = RuntimeEnvironment.getApplication()
         val tv = FakeTv().closing()
         val cast = TvCast(pollMs = 20)
         cast.prepare(tv.device, TvCast.Video("/films/a.mkv", "a", subtitle = file.path))
@@ -165,7 +168,7 @@ class TvCastTest {
             file.writeBytes(text.toByteArray(charset(stored)))
             assertEquals(text, TvCast.subtitle(app, TvCast.Video("/a", "a", subtitle = file.path), "windows-1251")?.decodeToString())
         }
-        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0).apply {
+        val server = com.sun.net.httpserver.HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/a.srt") { ex ->
                 val body = text.toByteArray()
                 if (ex.requestHeaders.getFirst("X-Token") == "t") ex.sendResponseHeaders(200, body.size.toLong()) else ex.sendResponseHeaders(403, -1)
@@ -190,7 +193,7 @@ class TvCastTest {
         val next = TvCast.Video("/b.mkv", "b", positionMs = 7_000)
         cast.prepare(tv.device, next)
         val asked = tv.at
-        withTimeout(10_000) { while (tv.at < asked + 3) kotlinx.coroutines.delay(5) } // the first one is still being followed
+        withTimeout(10_000) { while (tv.at < asked + 3) delay(5) } // the first one is still being followed
         assertEquals(TvCast.Status(tv.device, next), cast.status.value)
         run.cancelAndJoin()
         assertEquals(TvCast.Status(tv.device, next), cast.status.value)
@@ -235,7 +238,7 @@ class TvCastTest {
         val live = "http://127.0.0.1:${page.address.port}/live"
         val tv = FakeTv(seconds = 4).closing()
         val cast = TvCast(pollMs = 5)
-        val read = { v: TvCast.Video -> TvCast.reader(org.robolectric.RuntimeEnvironment.getApplication(), v) }
+        val read = { v: TvCast.Video -> TvCast.reader(RuntimeEnvironment.getApplication(), v) }
         cast.prepare(tv.device, TvCast.Video(live, "News"))
         withTimeout(10_000) { cast.run(read = read) }
         assertEquals(live, tv.uri)
@@ -252,7 +255,7 @@ class TvCastTest {
     fun `a TV that leaves connections open loses the oldest`() {
         val server = FileServer(InetAddress.getLoopbackAddress(), "film.mkv", "video/x-matroska") { bytes() }.closing()
         val url = URL(server.url)
-        val left = List(8) { java.net.Socket(url.host, url.port).apply { soTimeout = 5_000 }.closing() }
+        val left = List(8) { Socket(url.host, url.port).apply { soTimeout = 5_000 }.closing() }
         repeat(2) { assertEquals(-1, runCatching { left[it].getInputStream().read() }.getOrDefault(-1)) }
         left.drop(2).forEach {
             it.getOutputStream().write("HEAD ${url.path} HTTP/1.1\r\n\r\n".toByteArray())

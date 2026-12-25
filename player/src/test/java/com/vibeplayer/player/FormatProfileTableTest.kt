@@ -3,11 +3,12 @@ package com.vibeplayer.player
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class FormatProfileTableTest {
 
-    @org.junit.Before
+    @Before
     fun builtIn() = FormatProfileTable.resetToBuiltIn()
 
     @Test

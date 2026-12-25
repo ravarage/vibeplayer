@@ -2,6 +2,7 @@ package com.vibeplayer.ui.browser
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -29,7 +30,7 @@ fun BrowserRoot(
 ) {
     val context = LocalContext.current
     val effectiveOnPlayVideo: (VideoItem) -> Unit = onPlayVideo ?: { item ->
-        val uri = android.net.Uri.fromFile(File(item.path))
+        val uri = Uri.fromFile(File(item.path))
         Log.i("VP", "Starting ACTION_VIEW intent for Uri: $uri")
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "video/*")

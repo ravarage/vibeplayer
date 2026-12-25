@@ -12,6 +12,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.vibeplayer.player.DecoderChoice
+import com.vibeplayer.player.Equalizer
+import com.vibeplayer.player.SubColor
+import com.vibeplayer.player.SubOutline
 import com.vibeplayer.player.VideoFormat
 import androidx.datastore.preferences.preferencesDataStore
 import com.vibeplayer.data.subs.SubtitleCharset
@@ -139,7 +142,7 @@ data class AppSettings(
         )
     }
 
-    fun equalizer() = com.vibeplayer.player.Equalizer(eqEnabled, com.vibeplayer.player.Equalizer.parseGains(eqGains))
+    fun equalizer() = Equalizer(eqEnabled, Equalizer.parseGains(eqGains))
 
     fun pictureAdjust() = PictureAdjust(pictureBrightness, pictureContrast, pictureSaturation, pictureGamma)
 
@@ -152,8 +155,8 @@ data class AppSettings(
         scale = subtitleScale,
         pos = subtitlePos,
         assOverride = subtitleAssOverride,
-        color = com.vibeplayer.player.SubColor.entries.firstOrNull { it.name == subtitleColor } ?: com.vibeplayer.player.SubColor.WHITE,
-        outline = com.vibeplayer.player.SubOutline.entries.firstOrNull { it.name == subtitleOutline } ?: com.vibeplayer.player.SubOutline.NORMAL,
+        color = SubColor.entries.firstOrNull { it.name == subtitleColor } ?: SubColor.WHITE,
+        outline = SubOutline.entries.firstOrNull { it.name == subtitleOutline } ?: SubOutline.NORMAL,
         box = subtitleBox,
         bold = subtitleBold
     ).normalized()
@@ -372,11 +375,11 @@ class AppSettingsRepository(private val context: Context) {
         }
     }
 
-    suspend fun setEqualizer(eq: com.vibeplayer.player.Equalizer) {
+    suspend fun setEqualizer(eq: Equalizer) {
         val n = eq.normalized()
         context.settingsDataStore.edit {
             it[KEY_EQ_ENABLED] = n.enabled
-            it[KEY_EQ_GAINS] = com.vibeplayer.player.Equalizer.encodeGains(n.gains)
+            it[KEY_EQ_GAINS] = Equalizer.encodeGains(n.gains)
         }
     }
 

@@ -1,5 +1,6 @@
 package com.vibeplayer.ui.net
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -20,6 +21,7 @@ import com.vibeplayer.net.NetSource
 import com.vibeplayer.net.NetType
 import com.vibeplayer.net.RemoteEntry
 import com.vibeplayer.net.RemoteFs
+import com.vibeplayer.ui.theme.VibeTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -45,7 +47,7 @@ class JellyfinScreenshotTest {
 
     @Test
     fun filmsWithPosters() {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val context = ApplicationProvider.getApplicationContext<Context>()
         FakeJellyfin(picture = poster()).use { server ->
             val source = NetSource(id = 7, type = NetType.JELLYFIN.name, name = "Living room", host = server.address, username = "me")
             // The Keystore is not available on the JVM: the session is made with its password here.
@@ -57,7 +59,7 @@ class JellyfinScreenshotTest {
                 }
             }
             compose.setContent {
-                com.vibeplayer.ui.theme.VibeTheme { RemoteBrowserScreen(NetRepository(context, connect), source, onBack = {}) }
+                VibeTheme { RemoteBrowserScreen(NetRepository(context, connect), source, onBack = {}) }
             }
             compose.waitUntil(10_000) { compose.onAllNodes(hasText("Films")).fetchSemanticsNodes().isNotEmpty() }
             compose.waitUntil(10_000) { server.requests.any { "/Images/Primary" in it } }

@@ -1,5 +1,12 @@
 package com.vibeplayer.ui.player
 
+import com.vibeplayer.data.db.Bookmark
+import com.vibeplayer.net.Dlna
+import com.vibeplayer.net.TvCast
+import com.vibeplayer.playback.FolderShow
+import com.vibeplayer.playback.ResumeInfo
+import com.vibeplayer.playback.SleepTimer
+import com.vibeplayer.playback.UpNext
 import com.vibeplayer.player.DecoderChoice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,10 +20,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import com.vibeplayer.player.Equalizer
+import com.vibeplayer.player.PictureAdjust
+import com.vibeplayer.player.SubColor
+import com.vibeplayer.player.SubtitleStyle
 import com.vibeplayer.ui.assertSpoken
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.vibeplayer.player.Chapter
 import com.vibeplayer.player.Track
+import com.vibeplayer.ui.theme.VibeTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,7 +69,7 @@ open class PanelScreenshotTest {
     )
 
     private fun shot(name: String, content: @Composable () -> Unit) {
-        compose.setContent { com.vibeplayer.ui.theme.VibeTheme {
+        compose.setContent { VibeTheme {
             // A stand-in for the video: panels are translucent, so a flat black would hide that.
             Box(
                 Modifier
@@ -91,7 +103,7 @@ open class PanelScreenshotTest {
 
     @Test
     fun equalizerLandscape() = shot("equalizer_land") {
-        EqualizerSheet(com.vibeplayer.player.Equalizer(true, listOf(6, 5, 4, 2, 0, 0, 0, 0, 0, 0)), onPreview = {}, onSave = {}, onDismiss = {})
+        EqualizerSheet(Equalizer(true, listOf(6, 5, 4, 2, 0, 0, 0, 0, 0, 0)), onPreview = {}, onSave = {}, onDismiss = {})
     }
 
     @Test
@@ -114,10 +126,10 @@ open class PanelScreenshotTest {
         MoreSheet(
             sleepTimer = null, onSetSleepTimer = {}, abLoopAMs = 61_000L, abLoopBMs = null, onCycleAbLoop = {},
             loopFile = false, onToggleLoopFile = {}, rotationMode = RotationMode.AUTO, onCycleRotation = {}, onDismiss = {},
-            pictureAdjust = com.vibeplayer.player.PictureAdjust(brightness = 10, saturation = -25),
+            pictureAdjust = PictureAdjust(brightness = 10, saturation = -25),
             bookmarkCount = 2, onOpenBookmarks = {},
             folderShow = FolderShowControls(
-                show = com.vibeplayer.playback.FolderShow("/sdcard/Anime/Bocchi the Rock", speed = 1.25f, autoSkipChapters = true),
+                show = FolderShow("/sdcard/Anime/Bocchi the Rock", speed = 1.25f, autoSkipChapters = true),
                 currentSpeed = 1.25
             )
         )
@@ -127,8 +139,8 @@ open class PanelScreenshotTest {
     fun bookmarksLandscape() = shot("bookmarks_land") {
         BookmarkSheet(
             bookmarks = listOf(
-                com.vibeplayer.data.db.Bookmark(id = 1, fileKey = "k", positionMs = 95_000L, label = "Opening"),
-                com.vibeplayer.data.db.Bookmark(id = 2, fileKey = "k", positionMs = 812_000L, label = "Part B")
+                Bookmark(id = 1, fileKey = "k", positionMs = 95_000L, label = "Opening"),
+                Bookmark(id = 2, fileKey = "k", positionMs = 812_000L, label = "Part B")
             ),
             onAdd = {}, onJump = {}, onDelete = {}, onDismiss = {}
         )
@@ -143,11 +155,11 @@ open class PanelScreenshotTest {
     fun cardsLandscape() = shot("cards_land") {
         Box(Modifier.fillMaxSize()) {
             ResumeChip(
-                info = com.vibeplayer.playback.ResumeInfo("/a/ep01.mkv", 750_000L, 1L), onStartOver = {},
+                info = ResumeInfo("/a/ep01.mkv", 750_000L, 1L), onStartOver = {},
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 40.dp)
             )
             UpNextCard(
-                upNext = com.vibeplayer.playback.UpNext("/a/ep01.mkv", "/a/ep02.mkv", "[grp] Bocchi the Rock! - 02.mkv", Long.MAX_VALUE / 2),
+                upNext = UpNext("/a/ep01.mkv", "/a/ep02.mkv", "[grp] Bocchi the Rock! - 02.mkv", Long.MAX_VALUE / 2),
                 onPlayNow = {}, onCancel = {},
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 40.dp)
             )
@@ -158,7 +170,7 @@ open class PanelScreenshotTest {
     @Config(qualifiers = "w393dp-h873dp-port-xxhdpi")
     fun morePortraitWithQuickActions() = shot("more_port") {
         MoreSheet(
-            sleepTimer = com.vibeplayer.playback.SleepTimer.endOfFile(), onSetSleepTimer = {}, abLoopAMs = null,
+            sleepTimer = SleepTimer.endOfFile(), onSetSleepTimer = {}, abLoopAMs = null,
             abLoopBMs = null, onCycleAbLoop = {}, loopFile = true, onToggleLoopFile = {},
             rotationMode = RotationMode.PORTRAIT, onCycleRotation = {}, onDismiss = {},
             decoder = DecoderControls(DecoderChoice.COPY, DecoderChoice.entries) {},
@@ -170,7 +182,7 @@ open class PanelScreenshotTest {
         )
     }
 
-    private val tvs = listOf(com.vibeplayer.net.Dlna.Server("Living room TV", "", "http://a/1"), com.vibeplayer.net.Dlna.Server("Kodi (bedroom)", "", "http://b/1"))
+    private val tvs = listOf(Dlna.Server("Living room TV", "", "http://a/1"), com.vibeplayer.net.Dlna.Server("Kodi (bedroom)", "", "http://b/1"))
 
     @Test
     @Config(qualifiers = "w393dp-h873dp-port-xxhdpi")
@@ -178,8 +190,8 @@ open class PanelScreenshotTest {
 
     @Test
     fun tvPlaying() = shot("tv_playing_land") {
-        val video = com.vibeplayer.net.TvCast.Video("/a.mkv", "The.Long.Show.S01E03.1080p.WEB-DL.mkv")
-        TvPanel(com.vibeplayer.net.TvCast.Status(tvs[0], video, 754_000L, 1_420_000L, playing = true, started = true), tvs, null, {}, {}, {}, {}, {}, {})
+        val video = TvCast.Video("/a.mkv", "The.Long.Show.S01E03.1080p.WEB-DL.mkv")
+        TvPanel(TvCast.Status(tvs[0], video, 754_000L, 1_420_000L, playing = true, started = true), tvs, null, {}, {}, {}, {}, {}, {})
     }
 
     @Test
@@ -196,14 +208,14 @@ open class PanelScreenshotTest {
     /** Drawn by the app while the decoder fills the screen by itself. */
     @Test
     fun plainSubtitles() = shot("plain_subtitles_land") {
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF557799))) {
-            PlainSubtitles("I was here first.\nWere you?", "A second language", com.vibeplayer.player.SubtitleStyle(), 1920, 1080, null)
+        Box(Modifier.fillMaxSize().background(Color(0xFF557799))) {
+            PlainSubtitles("I was here first.\nWere you?", "A second language", SubtitleStyle(), 1920, 1080, null)
         }
     }
 
     @Test
     @Config(qualifiers = "w393dp-h873dp-port-xxhdpi")
     fun plainSubtitlesPortrait() = shot("plain_subtitles_port") {
-        PlainSubtitles("In a box, yellow, higher up", "", com.vibeplayer.player.SubtitleStyle(pos = 90, color = com.vibeplayer.player.SubColor.YELLOW, box = true), 1920, 1080, null)
+        PlainSubtitles("In a box, yellow, higher up", "", SubtitleStyle(pos = 90, color = SubColor.YELLOW, box = true), 1920, 1080, null)
     }
 }

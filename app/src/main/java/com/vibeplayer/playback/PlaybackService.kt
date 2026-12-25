@@ -11,12 +11,14 @@ import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaSession
 import com.vibeplayer.data.media.ContentFile
-import com.vibeplayer.ui.normalizeMediaPath
 import com.vibeplayer.data.media.VideoFileActions
+import com.vibeplayer.data.db.Bookmark
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.db.FileSettings
 import com.vibeplayer.data.db.FolderSettings
+import com.vibeplayer.data.media.normalizeMediaPath
 import com.vibeplayer.data.prefs.AppSettings
 import com.vibeplayer.data.prefs.AppSettingsRepository
 import com.vibeplayer.data.subs.SubtitleFiles
@@ -61,6 +63,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -126,7 +129,7 @@ class PlaybackService : Service() {
     val playerEngine: PlayerEngine = getOrCreateEngine()
 
     private var playerAdapter: VibePlayerAdapter? = null
-    private var mediaSession: androidx.media3.session.MediaSession? = null
+    private var mediaSession: MediaSession? = null
 
     private lateinit var audioEffectSession: AudioEffectSession
     private val notification by lazy { PlaybackNotification(this) }
@@ -158,9 +161,9 @@ class PlaybackService : Service() {
 
     /** P12-03: bookmarks of the current file, by position. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val bookmarks: StateFlow<List<com.vibeplayer.data.db.Bookmark>> by lazy {
+    val bookmarks: StateFlow<List<Bookmark>> by lazy {
         _currentKeyFlow.flatMapLatest { k ->
-            if (k == null) kotlinx.coroutines.flow.flowOf(emptyList()) else bookmarkDao.observe(k)
+            if (k == null) flowOf(emptyList()) else bookmarkDao.observe(k)
         }.stateIn(serviceScope, SharingStarted.Eagerly, emptyList())
     }
 
@@ -173,7 +176,7 @@ class PlaybackService : Service() {
             val chapter = Chapters.chapterAt(state.chapters, pos)
             val label = chapter?.let { Chapters.displayTitle(it) }
             val id = withContext(Dispatchers.IO) {
-                bookmarkDao.insert(com.vibeplayer.data.db.Bookmark(fileKey = key, positionMs = pos, label = label))
+                bookmarkDao.insert(Bookmark(fileKey = key, positionMs = pos, label = label))
             }
             Log.i("VP", "Bookmark $id added at $pos ms for key=$key")
             playerEngine.showOnScreenMessage("Bookmark added at ${com.vibeplayer.ui.player.formatTime(pos)}")
@@ -203,10 +206,10 @@ class PlaybackService : Service() {
     fun setFolderAutoSkip(on: Boolean?) = updateFolderShow { it.copy(autoSkipChapters = on) }
 
     private fun updateFolderShow(change: (FolderSettings) -> FolderSettings) {
-        val folder = currentFolderPath?.takeIf { it.startsWith("/") }?.let { com.vibeplayer.ui.normalizeMediaPath(it) } ?: return
+        val folder = currentFolderPath?.takeIf { it.startsWith("/") }?.let { normalizeMediaPath(it) } ?: return
         serviceScope.launch {
             val saved = withContext(Dispatchers.IO) { folderDao.edit(folder, change) }
-            if (currentFolderPath?.let { com.vibeplayer.ui.normalizeMediaPath(it) } != folder) return@launch
+            if (currentFolderPath?.let { normalizeMediaPath(it) } != folder) return@launch
             _folderShow.value = FolderShow(folder, saved.speed, saved.autoSkipChapters)
             applyAutoSkip()
             Log.i("VP", "Folder settings for $folder: speed=${saved.speed} autoSkip=${saved.autoSkipChapters}")
@@ -565,7 +568,7 @@ class PlaybackService : Service() {
         if (activeService !== this || mediaSession != null) return
         val adapter = VibePlayerAdapter(mainLooper, playerEngine, this)
         playerAdapter = adapter
-        mediaSession = androidx.media3.session.MediaSession.Builder(this, adapter)
+        mediaSession = MediaSession.Builder(this, adapter)
             .setId("vibeplayer_session")
             .setSessionActivity(notification.openPlayer)
             .setCallback(HeadsetButtons({ headsetSkips }, ::skip))

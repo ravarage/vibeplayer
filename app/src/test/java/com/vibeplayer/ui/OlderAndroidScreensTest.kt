@@ -1,6 +1,7 @@
 package com.vibeplayer.ui
 
 import com.vibeplayer.playback.DeviceProfiler
+import com.vibeplayer.ui.player.PanelScreenshotTest
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
@@ -18,6 +19,6 @@ class OlderAndroidScreensTest : ScreensScreenshotTest() {
 }
 
 @Config(sdk = [26])
-class OlderAndroidPanelsTest : com.vibeplayer.ui.player.PanelScreenshotTest() {
+class OlderAndroidPanelsTest : PanelScreenshotTest() {
     override val prefix = "android8_"
 }

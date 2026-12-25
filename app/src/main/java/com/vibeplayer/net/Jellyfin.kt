@@ -1,6 +1,7 @@
 package com.vibeplayer.net
 
 import android.os.Build
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.URLDecoder
@@ -94,7 +95,7 @@ object Jellyfin {
             val reply = Http.request("$base/Users/AuthenticateByName", "POST", listOf("Authorization: $client"), body, "application/json")
             if (reply.code == 401 || reply.code == 403) throw IOException("Jellyfin: sign-in refused; check the user and password")
             Http.check(reply, "Jellyfin")
-            val o = try { JSONObject(reply.text) } catch (e: org.json.JSONException) { throw IOException("This address does not answer like a Jellyfin server") }
+            val o = try { JSONObject(reply.text) } catch (e: JSONException) { throw IOException("This address does not answer like a Jellyfin server") }
             userId = o.getJSONObject("User").getString("Id")
             return o.getString("AccessToken").also { token = it } to userId
         }

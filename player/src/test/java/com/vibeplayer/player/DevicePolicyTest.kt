@@ -1,5 +1,6 @@
 package com.vibeplayer.player
 
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,7 +22,7 @@ class DevicePolicyTest {
     private val fhd = ClipInfo(VideoFormat.AV1, 24.0, 1920, 1080)
     private val uhd = ClipInfo(VideoFormat.HEVC, 60.0, 3840, 2160, tenBit = true)
 
-    private val shipped = java.io.File("src/main/assets/format_table.json").readText()
+    private val shipped = File("src/main/assets/format_table.json").readText()
 
     @Before
     fun defaultTable() {

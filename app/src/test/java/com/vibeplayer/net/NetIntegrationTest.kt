@@ -1,5 +1,9 @@
 package com.vibeplayer.net
 
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.Proxy
+import java.net.URL
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -179,7 +183,7 @@ class NetIntegrationTest {
         try {
             HttpIndexFs("http://127.0.0.1:8765/", user, "wrong").list("http://127.0.0.1:8765/")
             fail("listed with a wrong password")
-        } catch (e: java.io.IOException) {
+        } catch (e: IOException) {
             assertTrue(e.message, e.message!!.contains("sign-in refused"))
         }
     }
@@ -217,7 +221,7 @@ class NetIntegrationTest {
     }
 
     private fun rangeLength(url: String, headers: List<String>, range: String): Long {
-        val c = java.net.URL(url).openConnection(java.net.Proxy.NO_PROXY) as java.net.HttpURLConnection
+        val c = URL(url).openConnection(Proxy.NO_PROXY) as HttpURLConnection
         headers.forEach { c.setRequestProperty(it.substringBefore(':'), it.substringAfter(':').trim()) }
         c.setRequestProperty("Range", range)
         try {

@@ -3,17 +3,19 @@ package com.vibeplayer.net
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 
 /** As much of a Jellyfin server as the app uses, with its field names. [old]: before 10.9, without the /User... addresses. */
 class FakeJellyfin(private val old: Boolean = false, private val picture: ByteArray = ByteArray(0)) : AutoCloseable {
-    val requests = java.util.concurrent.CopyOnWriteArrayList<String>()
+    val requests = CopyOnWriteArrayList<String>()
     @Volatile var token = "t1"
     @Volatile var signIns = 0
     /** How long it takes to answer what was watched. */
     @Volatile var slowMs = 0L
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/jf/") { answer(it) }
-        executor = java.util.concurrent.Executors.newCachedThreadPool()
+        executor = Executors.newCachedThreadPool()
         start()
     }
     val address = "http://127.0.0.1:${server.address.port}/jf"

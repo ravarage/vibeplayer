@@ -40,7 +40,6 @@ import androidx.lifecycle.lifecycleScope
 import com.vibeplayer.MainActivity
 import com.vibeplayer.data.media.ContentFile
 import com.vibeplayer.data.prefs.AppSettings
-import com.vibeplayer.data.prefs.AppSettingsRepository
 import com.vibeplayer.data.thumbs.ThumbnailPause
 import com.vibeplayer.playback.DeviceProfiler
 import com.vibeplayer.playback.FormatTableLoader
@@ -262,8 +261,6 @@ class PlayerActivity : ComponentActivity() {
         tryStartPlayback()
     }
 
-    private val appSettingsRepository by lazy { AppSettingsRepository(applicationContext) }
-
     private val requestNotificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { isGranted ->
@@ -271,7 +268,7 @@ class PlayerActivity : ComponentActivity() {
         ownScreenOpens = false
         if (!isGranted) {
             lifecycleScope.launch(Dispatchers.IO) {
-                appSettingsRepository.setNotificationPermissionDenied(true)
+                viewModel.appSettingsRepository.setNotificationPermissionDenied(true)
             }
         }
     }
@@ -301,7 +298,7 @@ class PlayerActivity : ComponentActivity() {
             ) {
                 lifecycleScope.launch {
                     val denied = withContext(Dispatchers.IO) {
-                        appSettingsRepository.notificationPermissionDeniedFlow.first()
+                        viewModel.appSettingsRepository.notificationPermissionDeniedFlow.first()
                     }
                     if (!denied) {
                         ownScreenOpens = true

@@ -13,6 +13,7 @@ import android.system.Os
 import android.system.OsConstants
 import android.util.Log
 import com.vibeplayer.playback.PlaybackService
+import com.vibeplayer.player.DebugMpvOptions
 import com.vibeplayer.player.MpvNative
 import com.vibeplayer.player.PlaybackConfig
 import com.vibeplayer.player.PlayerEngine
@@ -29,6 +30,7 @@ import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.withContext
 
 object BenchmarkRunner {
 
@@ -280,7 +282,7 @@ object BenchmarkRunner {
                 mode = mode,
                 vo = resolvedVo,
                 renderer = actualRenderer,
-                profile = com.vibeplayer.player.DebugMpvOptions.parse(mpvOpts).options
+                profile = DebugMpvOptions.parse(mpvOpts).options
                     .takeIf { it.isNotEmpty() }
                     ?.let { "$profile+${com.vibeplayer.player.DebugMpvOptions.label(it)}" } ?: profile,
                 decoder = decoder,
@@ -303,7 +305,7 @@ object BenchmarkRunner {
 
             // 12. Cleanup
             app.unregisterActivityLifecycleCallbacks(lifecycleListener)
-            kotlinx.coroutines.withContext(Dispatchers.Main) { activity?.finish() }
+            withContext(Dispatchers.Main) { activity?.finish() }
             endBenchmarkMode()
         }
     }
@@ -318,7 +320,7 @@ object BenchmarkRunner {
             if (PlaybackService.currentInstance == null) break
             delay(100L)
         }
-        kotlinx.coroutines.withContext(Dispatchers.Main) {
+        withContext(Dispatchers.Main) {
             PlaybackService.benchmarkRun = false
         }
         Log.i("VP", "Benchmark: run over, benchmark mode off (service gone: ${com.vibeplayer.playback.PlaybackService.currentInstance == null})")

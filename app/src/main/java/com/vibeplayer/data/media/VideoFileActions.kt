@@ -11,7 +11,6 @@ import com.vibeplayer.data.subs.SubtitleMatcher
 import com.vibeplayer.net.MediaNames
 import com.vibeplayer.playback.PlayQueue
 import com.vibeplayer.player.Log
-import com.vibeplayer.ui.normalizeMediaPath
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
