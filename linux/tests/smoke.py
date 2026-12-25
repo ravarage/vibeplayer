@@ -41,9 +41,10 @@ subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=720x57
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from vibeplayer.__main__ import App, GLib  # noqa: E402
 from gi.repository import Gdk, Gtk  # noqa: E402
-from vibeplayer import library, playerview, policy  # noqa: E402
+from vibeplayer import library, network, playerview, policy  # noqa: E402
 from vibeplayer.network import NetworkPage, RemotePage, SourceDialog  # noqa: E402
 from vibeplayer.settings import PAGES, SettingsPage  # noqa: E402
+from vibeplayer.thumb import Thumb  # noqa: E402
 from vibeplayer.widgets import Slider  # noqa: E402
 from vibeplayer.window import FolderPage  # noqa: E402
 
@@ -155,10 +156,38 @@ if half != "player":
     added = videos + "/New one.mkv"
     os.link(second, added)
     win._back_in_front()
-    wait("a file that came meanwhile is there", lambda: [v.name for v in win.nav.get_visible_page().videos()].count("New one.mkv") == 1 and win.nav.get_visible_page()._body.get_first_child() is not shown)
+    wait("a file that came meanwhile is there", lambda: [v.name for v in win.nav.get_visible_page().videos()].count("New one.mkv") == 1 and [v.name for v in shown.videos].count("New one.mkv") == 1)
     os.remove(added)
     win._back_in_front()
     wait("and gone when it is", lambda: len(dict(win.folders)[videos]) == 2)
+    many = [f"{videos}/Ep 3{n:02}.mkv" for n in range(40)]
+    for path in many:
+        os.link(second, path)
+    win._back_in_front()
+    page = win.nav.get_visible_page()
+    wait("a long folder", lambda: len(page.shown.videos) == 42)
+    pause_for(0.5)
+    page.shown.get_vadjustment().set_value(900)
+    pause_for(0.5)
+    seen = mapped(Thumb, page.shown)[4].video.path
+    store.mark(seen, True, 60)
+    win.player_shown(False)
+    pause_for(0.5)
+    wait("closing a video stays at its place in the folder", lambda: abs(page.shown.get_vadjustment().get_value() - 900) < 2)
+    wait("and shows that it was watched", lambda: [t.video.path for t in mapped(Thumb, page.shown) if t.tick.get_visible()] == [seen])
+    page.bar.start_search()
+    page.bar.field.set_text("Ep 3")
+    wait("searched", lambda: len(page.shown.videos) == 40)
+    os.rename(many[5], videos + "/Ep 3 other.mkv")
+    win._back_in_front()
+    wait("a renamed file has its new name among the results", lambda: "Ep 3 other.mkv" in [v.name for v in page.shown.videos] and len(page.shown.videos) == 40)
+    page.bar.stop_search()
+    for path in [*many, videos + "/Ep 3 other.mkv"]:
+        if os.path.exists(path):
+            os.remove(path)
+    store.forget(seen)
+    win._back_in_front()
+    wait("the long folder is short again", lambda: len(page.shown.videos) == 2)
     del win.is_active
     win.video_actions(win.video(first))
     shot("actions")
@@ -200,6 +229,12 @@ if half != "player":
     store.sources.append({"type": "HTTP", "name": "Test folder", "host": address, "port": 0, "path": "", "user": ""})
     win.nav.push(NetworkPage(win))
     shot("network")
+    page, discover = win.nav.get_visible_page(), network.net.discover
+    network.net.discover = lambda: time.sleep(0.3) or [("A server", "http://192.168.1.9/d.xml")]
+    page.link.set_text("https://half.typ")
+    page._discover()
+    wait("a half-typed link stays while media servers are looked for", lambda: page.servers and page.link.get_mapped() and page.link.get_text() == "https://half.typ")
+    network.net.discover = discover
     win.nav.get_visible_page()._edit(None)
     shot("network_add")
     win.layers.close_top()

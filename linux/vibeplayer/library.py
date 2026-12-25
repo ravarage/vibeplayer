@@ -143,6 +143,14 @@ def own_subtitles(path):
     return mine
 
 
+def difference(old, new):
+    """(where, how many are gone there, what came in their place): the one stretch in which two lists differ."""
+    shorter = min(len(old), len(new))
+    first = next((i for i in range(shorter) if old[i] != new[i]), shorter)
+    last = next((i for i in range(shorter - first) if old[-1 - i] != new[-1 - i]), shorter - first)
+    return first, len(old) - last - first, new[first:len(new) - last]
+
+
 def taken(new, old):
     """Another file has the name [new]. "Ep01.mkv" is the same one as "ep01.mkv" on a memory card, which does not tell capitals apart."""
     return os.path.exists(new) and not os.path.samefile(new, old)

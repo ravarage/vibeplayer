@@ -32,6 +32,11 @@ class AppBar(Gtk.WindowHandle):
         self.actions.append(b)
         return b
 
+    @property
+    def query(self):
+        """What is searched for now; "" outside a search."""
+        return self.field.get_text().strip() if self.searching else ""
+
     def set_subtitle(self, text):
         self.subtitle.set_label(text)
         self.subtitle.set_visible(bool(text))
@@ -79,6 +84,10 @@ class Page(Adw.NavigationPage):
 
     def search(self, query):
         pass
+
+    @property
+    def shown(self):
+        return self._body.get_first_child()
 
     def show(self, widget):
         clear(self._body)

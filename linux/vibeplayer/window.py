@@ -34,17 +34,26 @@ class Videos(Gtk.ScrolledWindow):
 
     def __init__(self, window, videos, grid, show_folder=False):
         self.window, self.grid, self.show_folder = window, grid, show_folder
-        model = Gio.ListStore()
-        model.splice(0, 0, [_Item(v) for v in videos])
+        self.videos, self._model = [], Gio.ListStore()
+        chosen = Gtk.NoSelection(model=self._model)
+        if grid:
+            view = Gtk.GridView(model=chosen, min_columns=1, max_columns=12, margin_start=10, margin_end=10)
+        else:
+            view = Gtk.ListView(model=chosen)
+        super().__init__(child=view, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        self._view = view
+        self.update(videos)
+
+    def update(self, videos):
+        """Shows [videos], and what was watched since, without leaving the place in the list."""
+        old, self.videos = self.videos, list(videos)
+        first, gone, new = library.difference(old, self.videos)
+        if gone or new:
+            self._model.splice(first, gone, [_Item(v) for v in new])
         factory = Gtk.SignalListItemFactory()
         factory.connect("setup", self._setup)
         factory.connect("bind", self._bind)
-        chosen = Gtk.NoSelection(model=model)
-        if grid:
-            view = Gtk.GridView(model=chosen, factory=factory, min_columns=1, max_columns=12, margin_start=10, margin_end=10)
-        else:
-            view = Gtk.ListView(model=chosen, factory=factory)
-        super().__init__(child=view, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        self._view.set_factory(factory)
 
     def _setup(self, _, item):
         thumb = Thumb(self.window, 12 if self.grid else 10)
@@ -75,9 +84,17 @@ class Videos(Gtk.ScrolledWindow):
             content.folder.get_last_child().set_label(os.path.basename(video.folder))
 
 
-def _results(window, videos, query, show_folder=False):
-    found = library.search(videos, query)
-    return Videos(window, found, False, show_folder) if found else empty_state("search", f'No videos match "{query.strip()}"')
+def _show_videos(page, videos, grid, empty, show_folder=False, stay=False):
+    """[stay]: the same list as before, which may have changed a little."""
+    old = page.shown
+    if stay and videos and isinstance(old, Videos) and (old.grid, old.show_folder) == (grid, show_folder):
+        old.update(videos)
+    else:
+        page.show(Videos(page.window, videos, grid, show_folder) if videos else empty())
+
+
+def _show_results(page, videos, query, show_folder=False, stay=False):
+    _show_videos(page, library.search(videos, query), False, lambda: empty_state("search", f'No videos match "{query.strip()}"'), show_folder, stay)
 
 
 class Home(Page):
@@ -95,15 +112,16 @@ class Home(Page):
         self.window.store.save()
         self.refresh()
 
-    def search(self, query):
+    def search(self, query, stay=False):
         if not query or not query.strip():
             self.refresh()
             return
         everything = library.sort([v for _, videos in self.window.shown_folders() for v in videos], "NAME_ASC")
-        self.show(_results(self.window, everything, query, True))
+        _show_results(self, everything, query, True, stay)
 
     def refresh(self):
-        if self.bar.searching and self.bar.field.get_text().strip():
+        if self.bar.query:
+            self.search(self.bar.query, stay=True)
             return
         w = self.window
         grid = w.store["grid_home"]
@@ -131,7 +149,7 @@ class Home(Page):
             content.append(flow)
         else:
             content.append(box(V, *(self._folder(*f, False) for f in folders), spacing=4, margin_start=16, margin_end=16))
-        old = self._body.get_first_child()
+        old = self.shown
         at = old.get_vadjustment().get_value() if isinstance(old, Gtk.ScrolledWindow) and getattr(old, "home", False) else 0
         scroll = scroller(content)
         scroll.home = True
@@ -204,18 +222,20 @@ class FolderPage(Page):
     def videos(self):
         return library.sort(dict(self.window.folders or ()).get(self.folder, ()), self.window.store["sort"])
 
-    def refresh(self):
+    def refresh(self, stay=True):
         videos, grid = self.videos(), self.window.store["grid_folder"]
         self.bar.set_subtitle(count(len(videos)))
         self.view.get_child().set_from_icon_name(f"vp-{'view-list' if grid else 'grid-view'}-symbolic")
-        if not self.bar.searching:
-            self.show(Videos(self.window, videos, grid) if videos else empty_state("movie", "No videos in this folder"))
-
-    def search(self, query):
-        if query and query.strip():
-            self.show(_results(self.window, self.videos(), query))
+        if self.bar.query:
+            self.search(self.bar.query, stay=True)
         else:
-            self.refresh()
+            _show_videos(self, videos, grid, lambda: empty_state("movie", "No videos in this folder"), stay=stay)
+
+    def search(self, query, stay=False):
+        if query and query.strip():
+            _show_results(self, self.videos(), query, stay=stay)
+        else:
+            self.refresh(stay=False)
 
     def _switch(self):
         self.window.store["grid_folder"] = not self.window.store["grid_folder"]
@@ -230,7 +250,7 @@ class FolderPage(Page):
             menu.popdown()
             s["sort"] = order
             s.save()
-            self.refresh()
+            self.refresh(stay=False)
         rows = box(V)
         for order, text in library.SORTS.items():
             mark = icon("check", 20, "accent", opacity=1 if order == s["sort"] else 0)

@@ -55,18 +55,25 @@ class NetworkPage(Page):
         for source in sorted(s.sources, key=lambda x: x["name"].casefold()):
             subtitle = f"{net.TYPES[source['type']]} · {source['host']} {source.get('path') or ''}".strip()
             content.append(source_row(net.ICONS[source["type"]], source["name"], subtitle, lambda x=source: self._browse(x), lambda x=source: self._actions(x)))
+        self.found = box(V)
+        content.append(self.found)
+        self.show_servers()
+        self.show(scroller(content))
+
+    def show_servers(self):
+        """Only this part is drawn again when the search ends: a link may be half typed by then."""
+        clear(self.found)
         search = text_button("Searching…" if self.searching else "Search", self._discover)
         search.set_sensitive(not self.searching)
-        content.append(_heading("Media servers on this Wi-Fi (DLNA)", search))
+        self.found.append(_heading("Media servers on this Wi-Fi (DLNA)", search))
         if self.searching:
-            content.append(Gtk.Spinner(spinning=True, width_request=40, height_request=40, margin_top=16))
+            self.found.append(Gtk.Spinner(spinning=True, width_request=40, height_request=40, margin_top=16))
         elif self.servers == []:
-            content.append(label("None answered. Is DLNA sharing on in Jellyfin, Plex, Kodi, MiniDLNA or Windows media streaming, on the same Wi-Fi?", "body-s", wrap=True,
-                                 margin_start=16, margin_end=16))
+            self.found.append(label("None answered. Is DLNA sharing on in Jellyfin, Plex, Kodi, MiniDLNA or Windows media streaming, on the same Wi-Fi?", "body-s", wrap=True,
+                                    margin_start=16, margin_end=16))
         for title, place in self.servers or ():
             source = {"type": "DLNA", "name": title, "host": place}
-            content.append(source_row("cell-tower", title, place, lambda x=source: self._browse(x), lambda x=source: self._edit(x)))
-        self.show(scroller(content))
+            self.found.append(source_row("cell-tower", title, place, lambda x=source: self._browse(x), lambda x=source: self._edit(x)))
 
     def show_downloads(self):
         """Only this part is drawn again while a video is being saved."""
@@ -122,9 +129,9 @@ class NetworkPage(Page):
     def _discover(self):
         def done(found, _error):
             self.searching, self.servers = False, found or []
-            self.refresh()
+            self.show_servers()
         self.searching = True
-        self.refresh()
+        self.show_servers()
         in_thread(net.discover, done)
 
     def _actions(self, source):
