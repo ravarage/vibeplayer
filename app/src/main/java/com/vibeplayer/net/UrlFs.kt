@@ -32,10 +32,13 @@ class HttpIndexFs(private val url: String, user: String, password: String) : Rem
     override val root: String = url.trim().let { if (it.endsWith("/")) it else "$it/" }
     private val auth = listOfNotNull(Http.basicAuth(user, password))
 
+    /** A folder may lead on to another server, which must not see the sign-in. */
+    private fun authFor(address: String) = if (NetRepository.sameOrigin(url, address)) auth else emptyList()
+
     override fun list(path: String): List<RemoteEntry> {
-        val reply = Http.request(path, headers = auth)
+        val reply = Http.request(path, headers = authFor(path))
         Http.check(reply, "Web folder")
-        return MediaNames.sort(HttpIndex.parse(reply.text, reply.finalUrl).map { if (it.isDir) it else it.copy(headers = auth) })
+        return MediaNames.sort(HttpIndex.parse(reply.text, reply.finalUrl).map { if (it.isDir) it else it.copy(headers = authFor(it.path)) })
     }
 }
 

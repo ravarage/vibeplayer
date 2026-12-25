@@ -218,7 +218,8 @@ def search(device, service, seconds=3):
              f"ST: {device}\r\n\r\n").encode()
     places = []
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        s.sendto(query, ("239.255.255.250", 1900))
+        for _ in range(2):  # one may get lost on Wi-Fi
+            s.sendto(query, ("239.255.255.250", 1900))
         end = time.monotonic() + seconds
         try:
             while (left := end - time.monotonic()) > 0:  # for all answers together: a device that never stops sending is not waited for

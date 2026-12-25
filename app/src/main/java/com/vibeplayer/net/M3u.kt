@@ -1,6 +1,8 @@
 package com.vibeplayer.net
 
+import com.vibeplayer.player.NetOptions
 import java.net.URL
+
 /**
  * P13: M3U / M3U8 playlists, as IPTV providers and media servers write them:
  * `#EXTM3U`, `#EXTINF:-1 tvg-logo="..." group-title="News",Channel name`, `#EXTGRP:`, `#EXTVLCOPT:http-user-agent=`
@@ -49,7 +51,8 @@ object M3u {
                 else -> {
                     val url = resolve(line, baseUrl)
                     val name = title?.ifBlank { null } ?: url.substringAfterLast('/').substringBefore('?').ifBlank { url }
-                    out += RemoteEntry(
+                    // mpv also has schemes that read or run local things: a list from anywhere may name only network addresses.
+                    if (NetOptions.isUrl(url)) out += RemoteEntry(
                         name = name, path = url, isDir = false, playUrl = url, userAgent = ua, referrer = referrer,
                         group = entryGroup ?: extGroup, logo = logo, live = isLive(url)
                     )

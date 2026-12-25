@@ -1,3 +1,6 @@
+import glob
+import os
+import re
 import unittest
 from _path import *  # noqa
 from devcheck.safety import check_adb_args as chk, Refused
@@ -96,6 +99,17 @@ class InputTextTests(unittest.TestCase):
         for bad in ("input text a b", "input text $(reboot)", "input text 'x'", "input text a;reboot"):
             with self.assertRaises(Refused):
                 chk(["shell", bad])
+
+
+class TypedTextTests(unittest.TestCase):
+    def test_what_the_checks_type_passes_the_filter(self):
+        typed = []
+        for path in glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "checks*.py")):
+            with open(path) as f:
+                typed += re.findall(r'phone\.text\("([^"]*)"\)', f.read())
+        self.assertTrue(typed)
+        for text in typed:
+            self.assertTrue(chk(["shell", f"input text {text}"]))
 
 
 if __name__ == "__main__":

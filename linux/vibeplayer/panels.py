@@ -83,8 +83,8 @@ def audio(view):
             details = [(t.get("lang") or "unknown").upper(), (t.get("codec") or "").upper(), CHANNELS.get(channels, f"{channels} ch") if channels else ""]
             rows.append(track_row(t.get("title") or f"Track #{t['id']}", " · ".join(filter(None, details)), t["id"] == aid, lambda i=t["id"]: view.choose_audio(i)))
     rows.append(track_row("Mute / Off", "", aid == "no", lambda: view.choose_audio("no")))
-    head = [chip("Equalizer", lambda: view.open_panel("equalizer"), sound.active(s["eq_on"], s["eq_gains"]), "equalizer"),
-            chip("Night", lambda: view.set("night_mode", not s["night_mode"]), s["night_mode"], "nightlight")]
+    head = [chip("EQ", lambda: view.open_panel("equalizer"), sound.active(s["eq_on"], s["eq_gains"]), "equalizer"),
+            chip("Night on" if s["night_mode"] else "Night", lambda: view.set("night_mode", not s["night_mode"]), s["night_mode"], "nightlight")]
     return "Audio Tracks", head, rows
 
 

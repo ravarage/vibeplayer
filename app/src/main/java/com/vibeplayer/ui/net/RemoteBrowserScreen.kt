@@ -51,6 +51,7 @@ import com.vibeplayer.net.RemoteSession
 import com.vibeplayer.net.SignIns
 import com.vibeplayer.player.Log
 import com.vibeplayer.ui.browser.ActionSheet
+import com.vibeplayer.ui.browser.formatFileSize
 import com.vibeplayer.ui.common.ActionRow
 import com.vibeplayer.ui.common.EmptyState
 import com.vibeplayer.ui.common.IconAction
@@ -128,7 +129,7 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
     }
 
     actionsFor?.let { e ->
-        ActionSheet(title = e.name, subtitle = sizeText(e.size), onDismiss = { actionsFor = null }) {
+        ActionSheet(title = e.name, subtitle = formatFileSize(e.size), onDismiss = { actionsFor = null }) {
             ActionRow(R.drawable.ic_play_arrow, "Play", "net_play") {
                 actionsFor = null
                 NetLauncher.play(context, source.id, e, entries.orEmpty())
@@ -220,7 +221,7 @@ fun RemoteBrowserScreen(repo: NetRepository, source: NetSource, onBack: () -> Un
                             }
                             val detail = listOfNotNull(
                                 e.group?.takeIf { stack.size <= 1 },
-                                sizeText(e.size).ifEmpty { null },
+                                formatFileSize(e.size).ifEmpty { null },
                                 "live".takeIf { e.live },
                                 e.detail
                             ).joinToString(" · ")

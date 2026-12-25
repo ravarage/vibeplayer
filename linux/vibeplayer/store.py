@@ -25,6 +25,12 @@ DEFAULTS = {
     "grid_home": True, "grid_folder": False, "sort": "DATE_DESC",
 }
 
+# The names a setting can have; another one, from a newer version or a changed file, is the default as on Android.
+CHOICES = {
+    "subtitle_mode": ("FORCED_ONLY", "FULL", "OFF"), "sub_color": ("WHITE", "YELLOW", "CYAN", "GREEN"), "sub_outline": ("NONE", "THIN", "NORMAL", "THICK"),
+    "shader": ("NONE", "ANIME4K_A", "ANIME4K_B", "ANIME4K_C", "SNAPDRAGON_GSR", "FSRCNNX", "RAVU"), "sort": tuple(library.SORTS),
+}
+
 
 def state_path():
     base = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
@@ -70,6 +76,9 @@ class Store:
         saved = _is(data.get("settings"), dict)
         self.settings = {k: saved[k] if type(saved.get(k)) is type(v) or isinstance(v, float) and isinstance(saved.get(k), int) else
                          (list(v) if isinstance(v, list) else v) for k, v in DEFAULTS.items()}
+        for k, names in CHOICES.items():
+            if self.settings[k] not in names:
+                self.settings[k] = DEFAULTS[k]
         for k in ("audio_languages", "subtitle_languages", "sub_folders"):
             self.settings[k] = _texts(self.settings[k])
         if len(self.settings["eq_gains"]) != len(sound.BANDS) or not all(map(_number, self.settings["eq_gains"])):

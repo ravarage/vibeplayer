@@ -162,30 +162,12 @@ data class AppSettings(
     ).normalized()
 }
 
+/** The choice stored as [name]; [default] for nothing, and for one this version does not have. */
+private inline fun <reified T : Enum<T>> choiceNamed(name: String?, default: T): T = enumValues<T>().firstOrNull { it.name == name } ?: default
+
 object SettingsMigrationPolicy {
-    fun resolveMigratedRenderer(rawRenderer: String?, isMigrated: Boolean): RendererOption {
-        return when {
-            !isMigrated -> {
-                if (rawRenderer == null || rawRenderer == "OPENGL") {
-                    RendererOption.AUTO
-                } else {
-                    try {
-                        RendererOption.valueOf(rawRenderer)
-                    } catch (_: Exception) {
-                        RendererOption.AUTO
-                    }
-                }
-            }
-            rawRenderer == null -> RendererOption.AUTO
-            else -> {
-                try {
-                    RendererOption.valueOf(rawRenderer)
-                } catch (_: Exception) {
-                    RendererOption.AUTO
-                }
-            }
-        }
-    }
+    fun resolveMigratedRenderer(rawRenderer: String?, isMigrated: Boolean): RendererOption =
+        if (!isMigrated && rawRenderer == "OPENGL") RendererOption.AUTO else choiceNamed(rawRenderer, RendererOption.AUTO)
 
     fun shouldUpdateRawRendererOnMigration(rawRenderer: String?, isMigrated: Boolean): Boolean {
         if (isMigrated) return false
@@ -280,44 +262,11 @@ class AppSettingsRepository(private val context: Context) {
         .map(::read)
 
     private fun read(prefs: Preferences): AppSettings {
-        val playbackMode = try {
-            PlaybackModeOption.valueOf(prefs[KEY_PLAYBACK_MODE] ?: PlaybackModeOption.EFFICIENT.name)
-        } catch (_: Exception) {
-            PlaybackModeOption.EFFICIENT
-        }
-
-        val isMigrated = prefs[KEY_RENDERER_MIGRATED_TO_AUTO] ?: false
-        val rawRenderer = prefs[KEY_RENDERER]
-        val renderer = SettingsMigrationPolicy.resolveMigratedRenderer(rawRenderer, isMigrated)
-
-        val shaderPreset = try {
-            when (val name = prefs[KEY_SHADER_PRESET]) {
-                "ANIME4K" -> ShaderPresetOption.ANIME4K_A
-                "GSR" -> ShaderPresetOption.SNAPDRAGON_GSR
-                null -> ShaderPresetOption.NONE
-                else -> ShaderPresetOption.valueOf(name)
-            }
-        } catch (_: Exception) {
-            ShaderPresetOption.NONE
-        }
-
-        val audioLangsStr = prefs[KEY_PREFERRED_AUDIO_LANGS] ?: "en"
-        val preferredAudioLanguages = audioLangsStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-            .ifEmpty { listOf("en") }
-
-        val subLangsStr = prefs[KEY_PREFERRED_SUB_LANGS] ?: "en"
-        val preferredSubtitleLanguages = subLangsStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-            .ifEmpty { listOf("en") }
-
-        val subtitleMode = try {
-            SubtitlePreferenceMode.valueOf(prefs[KEY_SUBTITLE_MODE] ?: SubtitlePreferenceMode.FORCED_ONLY.name)
-        } catch (_: Exception) {
-            SubtitlePreferenceMode.FORCED_ONLY
-        }
+        fun languages(key: Preferences.Key<String>) = (prefs[key] ?: "en").split(",").map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("en") }
 
         return AppSettings(
-            playbackMode = playbackMode,
-            renderer = renderer,
+            playbackMode = choiceNamed(prefs[KEY_PLAYBACK_MODE], PlaybackModeOption.EFFICIENT),
+            renderer = SettingsMigrationPolicy.resolveMigratedRenderer(prefs[KEY_RENDERER], prefs[KEY_RENDERER_MIGRATED_TO_AUTO] ?: false),
             gesturesEnabled = prefs[KEY_GESTURES_ENABLED] ?: true,
             skipSeconds = prefs[KEY_SKIP_SECONDS] ?: 10,
             headsetSkips = prefs[KEY_HEADSET_SKIPS] ?: false,
@@ -325,10 +274,14 @@ class AppSettingsRepository(private val context: Context) {
             backgroundAudio = prefs[KEY_BACKGROUND_AUDIO] ?: false,
             autoPlayNext = prefs[KEY_AUTO_PLAY_NEXT] ?: true,
             nextCountdownSeconds = (prefs[KEY_NEXT_COUNTDOWN] ?: 5).coerceIn(0, 60),
-            shaderPreset = shaderPreset,
-            preferredAudioLanguages = preferredAudioLanguages,
-            preferredSubtitleLanguages = preferredSubtitleLanguages,
-            subtitleMode = subtitleMode,
+            shaderPreset = when (val name = prefs[KEY_SHADER_PRESET]) {
+                "ANIME4K" -> ShaderPresetOption.ANIME4K_A
+                "GSR" -> ShaderPresetOption.SNAPDRAGON_GSR
+                else -> choiceNamed(name, ShaderPresetOption.NONE)
+            },
+            preferredAudioLanguages = languages(KEY_PREFERRED_AUDIO_LANGS),
+            preferredSubtitleLanguages = languages(KEY_PREFERRED_SUB_LANGS),
+            subtitleMode = choiceNamed(prefs[KEY_SUBTITLE_MODE], SubtitlePreferenceMode.FORCED_ONLY),
             subtitleScale = SubtitleStyle.normalizeScale(prefs[KEY_SUB_SCALE] ?: 1.0),
             subtitlePos = SubtitleStyle.normalizePos(prefs[KEY_SUB_POS] ?: 100),
             subtitleAssOverride = prefs[KEY_SUB_ASS_OVERRIDE] ?: false,

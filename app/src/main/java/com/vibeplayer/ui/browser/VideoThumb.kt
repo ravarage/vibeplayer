@@ -25,6 +25,7 @@ import com.vibeplayer.data.thumbs.ThumbnailCache
 import com.vibeplayer.ui.common.ThumbLabel
 import com.vibeplayer.ui.common.VibeIcon
 import com.vibeplayer.ui.common.tag
+import com.vibeplayer.ui.player.formatTime
 
 /**
  * A video's picture with its duration, watch progress, watched mark and NEW label; the size comes from
@@ -67,7 +68,7 @@ fun VideoThumb(
 
         if (video.durationMs > 0) {
             ThumbLabel(
-                formatDuration(video.durationMs),
+                formatTime(video.durationMs),
                 Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = if (progress > 0f) 7.dp else 4.dp)
             )
         }

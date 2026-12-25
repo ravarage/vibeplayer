@@ -106,5 +106,15 @@ class TapTests(unittest.TestCase):
         self.assertEqual(taps, [(2400 - 92, 112), (1200 - 195, 540), (1200, 540), (1200 + 195, 540)])
 
 
+class CrashTests(unittest.TestCase):
+    def test_a_crash_counts_once_for_each_check(self):
+        crash = "E AndroidRuntime: FATAL EXCEPTION: main\nE AndroidRuntime: Process: com.vibeplayer, PID: 5\n"
+        ctx = Ctx(FakePhone({"crash": crash}), "/nonexistent", sleep=lambda _: None)
+        for name in ("one", "one", "two"):
+            ctx.cur = name
+            ctx.scan_crash()
+        self.assertEqual(ctx.crashes, ["[one] FATAL EXCEPTION in com.vibeplayer", "[two] FATAL EXCEPTION in com.vibeplayer"])
+
+
 if __name__ == "__main__":
     unittest.main()

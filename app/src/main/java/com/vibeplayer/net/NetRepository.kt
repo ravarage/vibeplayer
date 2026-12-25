@@ -153,11 +153,11 @@ class NetRepository(private val context: Context, private val connector: ((NetSo
         private val reports = Mutex()
         private val newestReport = ConcurrentHashMap<String, Any>()
 
+        private val SERVER = Regex("^[^/?#]+://[^/?#]+") // a path may have what URI refuses
+
         /** Same scheme, host and port: a password never goes to another server. */
         fun sameOrigin(a: String, b: String): Boolean {
-            fun origin(u: String) = runCatching {
-                URI(u.substringBefore('?').replace(" ", "%20")).let { Triple(it.scheme?.lowercase(), it.host?.lowercase(), it.port) }
-            }.getOrNull()?.takeIf { it.first != null && it.second != null }
+            fun origin(u: String) = SERVER.find(u)?.let { runCatching { HttpIndex.origin(URI(it.value)) }.getOrNull() }
             val x = origin(a) ?: return false
             return x == origin(b)
         }

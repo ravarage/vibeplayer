@@ -3,6 +3,7 @@ package com.vibeplayer.player
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,6 +37,16 @@ class PlayControlsTest {
         seek.subtitleLine(true)
         seek.subtitleLine(false)
         assertEquals(listOf("seek -10.000 relative+exact", "seek 2.500 relative", "frame-step", "frame-back-step", "sub-seek 1", "sub-seek -1"), mpv.commands)
+    }
+
+    @Test
+    fun `a picture that comes back while paused, or without sound, is sent to its place`() {
+        fun place(silent: Boolean, paused: Boolean) =
+            FakeMpv(mutableMapOf("time-pos" to 46.1, "pause" to paused)).placeOfNewPicture(silent)
+        assertEquals(46.1, place(silent = false, paused = true))
+        assertEquals(46.1, place(silent = true, paused = false))
+        assertNull(place(silent = false, paused = false))
+        assertNull(FakeMpv(mutableMapOf("pause" to true)).placeOfNewPicture(silent = false))
     }
 
     @Test

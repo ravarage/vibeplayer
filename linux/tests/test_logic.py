@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../tools"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fake_jellyfin import FakeJellyfin  # noqa: E402
 from fake_tv import FakeTv  # noqa: E402
-from vibeplayer import downloads, hardware as hw, jellyfin, library, net, passwords, policy, sound, theme, thumbs, tracks, tv, zoom  # noqa: E402
+from vibeplayer import downloads, hardware as hw, jellyfin, library, net, passwords, policy, sound, store, theme, thumbs, tracks, tv, zoom  # noqa: E402
 from vibeplayer.crashguard import CrashGuard  # noqa: E402
 from vibeplayer.policy import Sample  # noqa: E402
 from vibeplayer.store import DEFAULTS, Store  # noqa: E402
@@ -273,6 +273,16 @@ class Files(unittest.TestCase):
         self.assertEqual((s["skip_seconds"], s["hold_speed"], "unknown" in s.settings), (10, 3.0, False))
         s.restore({**before, "links": [5, "http://host/a.mkv"], "sources": [None, {"type": "HTTP"}, {"type": "HTTP", "name": "x", "host": "http://host/"}]})
         self.assertEqual((s.links, [x["name"] for x in s.sources]), (["http://host/a.mkv"], ["x"]))
+
+    def test_a_choice_this_version_does_not_know_is_the_default(self):
+        s = Store(os.path.join(self.tmp.name, "state.json"))
+        for key, names in store.CHOICES.items():
+            self.assertIn(store.DEFAULTS[key], names)
+            s.restore({**s.dump(), "settings": {key: "SOMETHING_NEWER"}})
+            self.assertEqual(s[key], store.DEFAULTS[key])
+            s.restore({**s.dump(), "settings": {key: names[-1]}})
+            self.assertEqual(s[key], names[-1])
+        self.assertEqual(library.sort([], s["sort"]), [])
 
 
 class Library(unittest.TestCase):

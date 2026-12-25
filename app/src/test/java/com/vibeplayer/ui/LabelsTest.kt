@@ -56,5 +56,6 @@ class LabelsTest {
         assertFalse(NetRepository.sameOrigin("https://nas:5006/dav", "http://nas:5006/dav/a.mkv"))
         assertFalse(NetRepository.sameOrigin("https://nas:5006", "https://nas.evil.com:5006/a.mkv"))
         assertFalse(NetRepository.sameOrigin("nas", "nas"))
+        assertTrue(NetRepository.sameOrigin("https://nas/dav", "https://nas:443/dav/[Group] 100%.mkv"))
     }
 }

@@ -152,20 +152,10 @@ object VideoFormatDetector {
                 val format = extractor.getTrackFormat(i)
                 val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
                 if (mime.startsWith("video/")) {
-                    val profile = if (format.containsKey(MediaFormat.KEY_PROFILE)) {
-                        try { format.getInteger(MediaFormat.KEY_PROFILE) } catch (_: Throwable) { null }
-                    } else null
-
-                    val bitDepth = when {
-                        format.containsKey("bit-depth") -> try { format.getInteger("bit-depth") } catch (_: Throwable) { null }
-                        format.containsKey("bits-per-sample") -> try { format.getInteger("bits-per-sample") } catch (_: Throwable) { null }
-                        else -> null
-                    }
-
+                    val profile = intOrNull(format, MediaFormat.KEY_PROFILE)
+                    val bitDepth = intOrNull(format, "bit-depth") ?: intOrNull(format, "bits-per-sample")
                     val detected = parseFormat(mime, profile, bitDepth)
-                    val fps = if (format.containsKey(MediaFormat.KEY_FRAME_RATE)) {
-                        frameRate(format)
-                    } else null
+                    val fps = if (format.containsKey(MediaFormat.KEY_FRAME_RATE)) frameRate(format) else null
                     val width = intOrNull(format, MediaFormat.KEY_WIDTH)
                     val height = intOrNull(format, MediaFormat.KEY_HEIGHT)
                     val clip = ClipInfo(

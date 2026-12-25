@@ -39,6 +39,7 @@ streams, pipes/redirects) raises `Refused` and the check FAILs.
 | brightness_volume | `LEFT_VERTICAL` / `RIGHT_VERTICAL` logged, music volume (STREAM_MUSIC) changed by the volume swipe, then restored; indicator `NN %` captured via uiautomator when possible (screenshots saved) |
 | lock_unlock | lock icon -> `Unlock` button; horizontal swipe while locked produces no `HORIZONTAL` gesture; after Unlock it does |
 | orientation_home | screenshot is landscape for the wide clip; Home enters PiP; expanding returns to a landscape moving picture |
+| paused_return | A paused video still shows its picture after Home and return |
 | pip | Home logs PiP entered; `dumpsys activity activities` has a pinned com.vibeplayer task with bounds; bounds aspect within 10 % of dwidth/dheight; crop of the bounds is non-black and changes between shots; expand (double tap on the window, else `am start` fallback) leaves PiP and picture moves |
 | pip_autoadvance | multi_track.mkv seeked near its end, Home to PiP, `Auto-play: ... ended -> <next in natural order>` within 40 s, `playback-restart`, still pinned, PiP crop moving |
 | resume | after a periodic `Saved position >= 8 s`, force-stop and relaunch logs `Resume: resuming from N ms` within ~12 s of the saved value and picture moves |
@@ -72,7 +73,7 @@ streams, pipes/redirects) raises `Refused` and the check FAILs.
 | p13_hls | An HLS stream (.m3u8, as IPTV and many sites serve) plays (P13) |
 | p13_folder_next | Network > web folder link: the folder lists, a file plays, next plays the following file, its subtitle is offered (P13) |
 | p13_m3u_channels | Network > M3U link: groups and channels list, a channel plays with its user agent (P13) |
-| p14_library | Home switches between grid and list; settings search finds a row (P14) |
+| p14_library | Home switches between grid and list; settings search takes text (P14) |
 | p14_second_sub | Subtitles > Second subtitle shows another track at the top; Off removes it (P14) |
 | p14_sub_style | Subtitles > Style changes the look on the video at once (P14) |
 | p14_time_left | Tapping the length at the seek bar shows the time left (P14) |

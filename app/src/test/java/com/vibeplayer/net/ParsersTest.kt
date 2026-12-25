@@ -102,6 +102,8 @@ class DlnaTest {
               <res protocolInfo="http-get:*:video/x-matroska:*" size="99">http://x/film.mkv</res></item>
             <item id="12"><dc:title>Song</dc:title><upnp:class>object.item.audioItem</upnp:class>
               <res protocolInfo="http-get:*:audio/mpeg:*">http://x/song.mp3</res></item>
+            <item id="13"><dc:title>Local</dc:title><upnp:class>object.item.videoItem</upnp:class>
+              <res protocolInfo="http-get:*:video/mp4:*">file:///data/a.mp4</res></item>
             </DIDL-Lite>"""
         val soap = """<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:BrowseResponse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1">
             <Result>${didl.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")}</Result>

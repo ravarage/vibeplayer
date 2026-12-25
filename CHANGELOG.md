@@ -89,6 +89,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **SFTP library** JSch 2.28.9 to 2.28.10 (P70).
 
 ### Fixed
+- A video paused before the player was left could stay black after coming back, until Play.
+- A web folder that leads on to another server no longer gives that server the user name and password; channel lists and DLNA servers can name
+  only network addresses.
 - A video that hung while the player was left stayed black when it was opened again; it now goes on where it was.
 - A video paused right after opening, before its first picture, stayed black.
 - Linux app: the library was empty on phones without configured special folders; it shows `~/Videos` now.

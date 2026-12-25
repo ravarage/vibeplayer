@@ -524,6 +524,10 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
 - B-08: whatever waits behind a stuck command thread, a new video or a surface, is watched by `PlayerEngine.watchQueued`; it replaces the handle.
 - Parts of the engine with their own tests: `FallbackBadge` (software although hardware was asked for), `PlayerStats.read` (overlay numbers),
   `CheckLog` (the `VP-Check` line), `MpvLog` (why Vulkan failed) (P81).
+- mpv 0.42 keeps a first picture that lies after the sound until the sound gets there; paused that is never. So `attachSurface` seeks to the
+  current place when the video is paused or silent (`placeOfNewPicture`, P90). Drawing again does not help: there is no picture yet.
+- `HttpIndex.origin` (scheme, host, port) decides whether a sign-in may go along; `NetOptions.isUrl` decides what a list from outside may
+  name. `formatTime` and `formatFileSize` write every time and size (P90).
 - `PlayerScreen` draws the player, `PlayerScreenState` is what it and the activity share (locked, controls, mini player, rotation); the activity
   keeps the window, intents, keys, receivers and permissions (P80).
 - `PlayerActivity` hands the volume to `VolumeControl`, the setup from settings and intent to
