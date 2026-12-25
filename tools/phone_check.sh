@@ -9,8 +9,7 @@
 #   tools/phone_check.sh --no-build # skip gradle and install (app already on the phone)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-REPO=$(pwd)
-export PATH="$REPO/tools/bin:$PATH"
+. tools/phone_lib.sh
 OUT="/tmp/vp_phone_check/$(date +%Y%m%d-%H%M%S)"
 P11_DIR=/sdcard/Movies/vibeplayer-p11
 FULL=0
@@ -23,21 +22,13 @@ for a in "$@"; do
   esac
 done
 mkdir -p "$OUT/assets"
-say() { printf '\n== %s\n' "$*"; }
 
 say "Checks before starting"
-for t in ffmpeg python3; do command -v "$t" >/dev/null || { echo "missing: $t"; exit 1; }; done
-python3 -c "import PIL" 2>/dev/null || { echo "missing: Python Pillow (pip install pillow, or the python-pillow package)"; exit 1; }
-adb get-state >/dev/null 2>&1 || { echo "phone not on adb (Wi-Fi address in tools/bin/phone_wifi, or plug in USB)"; exit 1; }
-echo "phone: $(adb shell getprop ro.product.model | tr -d '\r'), battery $(adb shell dumpsys battery | grep -m1 level | tr -dc 0-9) %"
-echo "commit: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"
+need_tools ffmpeg python3
+need_pillow
+need_phone
 
-if [ "$BUILD" = 1 ]; then
-  say "Build and install (debug)"
-  native/build.sh update  # the engine this version was made for
-  ./gradlew :app:assembleDebug 2>&1 | tee "$OUT/build.log" | tail -3
-  adb install -r app/build/outputs/apk/debug/app-debug.apk | tail -1
-fi
+if [ "$BUILD" = 1 ]; then build_and_install "$OUT"; fi
 
 say "P11 test clips"
 # Bump when the clips change, so phones with older clips get the new ones.

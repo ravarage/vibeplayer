@@ -3,34 +3,30 @@ package com.vibeplayer.ui.player
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.vibeplayer.R
 import com.vibeplayer.playback.FolderShow
+import com.vibeplayer.playback.SleepTimer
 import com.vibeplayer.player.DecoderChoice
 import com.vibeplayer.player.DevicePolicy
 import com.vibeplayer.player.DeviceProfile
 import com.vibeplayer.player.PictureAdjust
-import com.vibeplayer.playback.SleepTimer
 import com.vibeplayer.player.ResolvedConfiguration
 import com.vibeplayer.player.ShaderPreset
 import com.vibeplayer.player.ShaderUi
@@ -96,7 +92,6 @@ data class DecoderControls(val selected: DecoderChoice, val options: List<Decode
 data class QuickAction(val label: String, val tag: String, val selected: Boolean = false, val onClick: () -> Unit)
 
 /** Sleep timer, A-B repeat, loop and rotation. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MoreSheet(
     sleepTimer: SleepTimer?,
@@ -139,11 +134,7 @@ fun MoreSheet(
     PlayerPanel(title = "More", onDismiss = onDismiss) {
         if (quickActions.isNotEmpty()) {
             item {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                PanelChips {
                     quickActions.forEach { a ->
                         PanelChip(text = a.label, selected = a.selected, tag = a.tag, onClick = a.onClick)
                     }
@@ -153,14 +144,7 @@ fun MoreSheet(
         item {
             Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
                 PanelSectionLabel("Sleep timer: " + SleepTimer.label(sleepTimer, now))
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                        .semantics { tag("sleep_timer") },
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                PanelChips(Modifier.semantics { tag("sleep_timer") }, vertical = 0.dp) {
                     PanelChip(text = "Off", selected = sleepTimer == null, onClick = { onSetSleepTimer(null) })
                     SleepTimer.MINUTE_CHOICES.forEach { m ->
                         PanelChip(
@@ -187,7 +171,7 @@ fun MoreSheet(
                 isSelected = abLoopAMs != null,
                 onClick = onCycleAbLoop,
                 icon = R.drawable.ic_timer,
-                modifier = Modifier.semantics { tag("ab_repeat") }
+                tag = "ab_repeat"
             )
         }
         item {
@@ -197,7 +181,7 @@ fun MoreSheet(
                 isSelected = loopFile,
                 onClick = onToggleLoopFile,
                 icon = R.drawable.ic_replay,
-                modifier = Modifier.semantics { tag("loop_file") }
+                tag = "loop_file"
             )
         }
         if (onSaveFrame != null) {
@@ -208,7 +192,7 @@ fun MoreSheet(
                     isSelected = false,
                     onClick = onSaveFrame,
                     icon = R.drawable.ic_photo_camera,
-                    modifier = Modifier.semantics { tag("save_frame") }
+                    tag = "save_frame"
                 )
             }
         }
@@ -220,7 +204,7 @@ fun MoreSheet(
                     isSelected = tvName != null,
                     onClick = onOpenTv,
                     icon = R.drawable.ic_cell_tower,
-                    modifier = Modifier.semantics { tag("play_on_tv") }
+                    tag = "play_on_tv"
                 )
             }
         }
@@ -232,7 +216,7 @@ fun MoreSheet(
                     isSelected = false,
                     onClick = onOpenBookmarks,
                     icon = R.drawable.ic_bookmarks,
-                    modifier = Modifier.semantics { tag("bookmarks") }
+                    tag = "bookmarks"
                 )
             }
         }
@@ -244,7 +228,7 @@ fun MoreSheet(
                     isSelected = false,
                     onClick = onOpenQueue,
                     icon = R.drawable.ic_playlist_play,
-                    modifier = Modifier.semantics { tag("queue") }
+                    tag = "queue"
                 )
             }
         }
@@ -252,11 +236,7 @@ fun MoreSheet(
             item {
                 Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp).semantics { tag("video_decoder") }) {
                     PanelSectionLabel("Video decoder: try another if the picture is wrong")
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    PanelChips {
                         decoder.options.forEach { choice ->
                             PanelChip(
                                 text = DecoderControls.label(choice), selected = choice == decoder.selected,
@@ -275,7 +255,7 @@ fun MoreSheet(
                     isSelected = deinterlace,
                     onClick = { onSetDeinterlace(!deinterlace) },
                     icon = R.drawable.ic_live_tv,
-                    modifier = Modifier.semantics { tag("deinterlace") }
+                    tag = "deinterlace"
                 )
             }
         }
@@ -295,7 +275,7 @@ fun MoreSheet(
                 isSelected = rotationMode != RotationMode.AUTO,
                 onClick = onCycleRotation,
                 icon = R.drawable.ic_screen_rotation,
-                modifier = Modifier.semantics { tag("rotate") }
+                tag = "rotate"
             )
         }
     }
@@ -328,45 +308,21 @@ private fun PictureSection(
 
 @Composable
 private fun PictureSlider(label: String, value: Int, onChange: (Int) -> Unit, onDone: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, end = 8.dp)
-            .semantics { tag("picture_${label.lowercase()}") },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(text = label, fontSize = 12.sp, color = Color.White, modifier = Modifier.width(76.dp))
-        PanelSlider(
-            value = value.toFloat(),
-            spoken = label,
-            onValueChange = { onChange((it / 5f).toInt() * 5) },
-            onValueChangeFinished = onDone,
-            valueRange = -100f..100f,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = if (value > 0) "+$value" else "$value",
-            fontSize = 12.sp,
-            color = if (value != 0) PanelColors.accent else PanelColors.secondaryText,
-            textAlign = TextAlign.End,
-            modifier = Modifier.width(36.dp)
-        )
-    }
+    PanelSliderRow(
+        label, value.toFloat(), -100f..100f, if (value > 0) "+$value" else "$value", labelWidth = 76.dp, textWidth = 36.dp,
+        onChange = { onChange((it / 5f).toInt() * 5) }, onDone = onDone,
+        modifier = Modifier.semantics { tag("picture_${label.lowercase()}") }, changed = value != 0
+    )
 }
 
 /** "This folder": a speed and auto-skip for every file of a show (P12-04). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FolderShowSection(c: FolderShowControls) {
     val folderName = c.show.folderPath?.substringAfterLast('/')?.ifEmpty { null } ?: "this folder"
     val speed = c.currentSpeed.toFloat()
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         PanelSectionLabel("Whole folder: $folderName")
-        FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        PanelChips(vertical = 0.dp) {
             val folderSpeed = c.show.speed
             when {
                 folderSpeed != null && folderSpeed == speed ->
@@ -391,7 +347,7 @@ private fun FolderShowSection(c: FolderShowControls) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(text = "Auto-skip intro", fontSize = 12.sp, color = Color.White, modifier = Modifier.weight(1f))
+            Text(text = "Auto-skip intro", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
             PanelChip(text = "App", selected = c.show.autoSkipChapters == null, tag = "folder_skip_default",
                 onClick = { c.onSetAutoSkip(null) })
             PanelChip(text = "On", selected = c.show.autoSkipChapters == true, tag = "folder_skip_on",
@@ -403,17 +359,12 @@ private fun FolderShowSection(c: FolderShowControls) {
 }
 
 /** Shader presets and an original/processed compare (P12-08). Shaders run in Quality mode; Anime4K on Vulkan only. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShaderSection(c: ShaderControls) {
     val preset = c.ui.preset
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         PanelSectionLabel("Shaders")
-        FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        PanelChips(vertical = 0.dp) {
             ShaderPreset.entries.forEach { p ->
                 val label = when (p) {
                     ShaderPreset.NONE -> "Off"

@@ -3,8 +3,6 @@ package com.vibeplayer.ui.player
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
 import com.vibeplayer.player.Chapter
 import com.vibeplayer.player.Chapters
 import com.vibeplayer.ui.common.tag
@@ -32,7 +30,7 @@ fun ChapterSheet(
                     onSelectChapter(chapter.index)
                     onDismiss()
                 },
-                modifier = Modifier.semantics { tag("chapter_${chapter.index}") }
+                tag = "chapter_${chapter.index}"
             )
         }
     }

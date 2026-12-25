@@ -1,7 +1,7 @@
 #!/bin/bash
 # Exit 0 when the phone may be used for tests: on a charger, or battery at MIN% or more (default 15).
 # The user needs at least 10% left in the morning. Exit 1 = stop phone work and report.
-export PATH=/home/rava/vibeplayer/tools/bin:$PATH
+export PATH="$(dirname "$0")/bin:$PATH"
 MIN=${1:-15}
 b=$(timeout 20 adb shell dumpsys battery 2>/dev/null) || { echo "battery: no device"; exit 2; }
 level=$(echo "$b" | awk '/ level:/{print $2; exit}')

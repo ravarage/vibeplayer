@@ -6,7 +6,7 @@ reachable on the phone as http://127.0.0.1:8765 through `adb reverse`; without i
 from . import uix
 from .checks import check, MANUAL
 from .checks_p11 import _tap_desc
-from .checks_p12 import _find_desc
+from .checks_p12 import _find_desc, _shown_position
 from .ctx import Skip, need, PLAYER
 
 import os
@@ -63,17 +63,10 @@ def p13_http_link(ctx):
     m2 = ctx.log.mark()
     ctx.phone.broadcast(extras="--es action seek:40000")
     need(ctx.wait_restart(m2, 10), "no playback-restart after seeking to 40 s")
-    # The position is only refreshed while the controls are up (time-pos observed): show them, then read a
-    # VP-Check line written after that, not one from before the seek.
-    ctx.sleep(1.0)
-    ctx.controls_nodes()
-    m3 = ctx.log.mark()
-    ctx.sleep(2.5)
-    hit = ctx.log.wait(r"pos_ms=(\d+)", 8, since=m3, tag="VP-Check")
-    pos = hit[1].group(1) if hit else None
-    need(pos is not None and int(pos) >= 38_000, f"after seeking to 40 s the position is {pos} ms (no Range support?)")
+    pos = _shown_position(ctx)
+    need(pos is not None and pos >= 38_000, f"after seeking to 40 s the position is {pos} ms (no Range support?)")
     ctx.need_moving("http picture")
-    return f"played over http with the network options; seek to 40 s landed at {pos or '?'} ms"
+    return f"played over http with the network options; seek to 40 s landed at {pos} ms"
 
 
 @check("p13_hls", "An HLS stream (.m3u8, as IPTV and many sites serve) plays (P13)")

@@ -18,23 +18,26 @@ def _need_p11(ctx, name=CH):
         raise Skip(f"{name} not in {P11_DIR}: run tools/phone_check.sh, it creates and pushes the P11 clips")
 
 
-def _play_p11(ctx, name=CH, extras="", timeout=25, pause=False):
-    _need_p11(ctx, name)
-    ctx.trace("wake")
+def _start_clip(ctx, path, extras="", timeout=25, pause=False, settle=2.0):
+    """Opens a file of the phone in a fresh app and waits for the first picture; returns the log mark from before."""
+    name = path.rsplit("/", 1)[-1]
     ctx.phone.wake()
-    ctx.trace("stop app")
     ctx.stop_app()
-    ctx.trace("clear log")
     ctx.clear_log()
     mark = ctx.log.mark()
     ctx.trace(f"start {name} {extras}".strip())
-    ctx.phone.start_activity(PLAYER, data=file_uri(f"{P11_DIR}/{name}"), extras=extras)
+    ctx.phone.start_activity(PLAYER, data=file_uri(path), extras=extras)
     need(ctx.wait_restart(mark, timeout), f"no playback-restart within {timeout} s of launching {name}")
     ctx.trace(f"playing (log buffer {ctx.log.raw_count} lines)")
-    ctx.sleep(2.0)
+    ctx.sleep(settle)
     if pause:
         _pause_for_ui(ctx)
     return mark
+
+
+def _play_p11(ctx, name=CH, **how):
+    _need_p11(ctx, name)
+    return _start_clip(ctx, f"{P11_DIR}/{name}", **how)
 
 
 def _pause_for_ui(ctx):
@@ -272,12 +275,12 @@ MANUAL.extend([
      "Settings > Subtitles > Subtitle folders > pick Movies/vibeplayer-p11. Open p11_chapters.mkv: 'p11_chapters.srt' is in the subtitle panel without loading it. "
      "Open p11_arabic.mkv with Settings > Subtitles > Subtitle encoding = Arabic (Windows-1256): its subtitle shows Arabic letters, not garbage."),
     ("p11_search", "Search (P11-07)",
-     "Folder screen: tap 🔍, type 'p11 chapters': p11_chapters.mkv is listed; back closes the search. In the WhatsApp Video folder, typing stays smooth."),
+     "Folder screen: tap the search button, type 'p11 chapters': p11_chapters.mkv is listed; back closes the search. In the WhatsApp Video folder, typing stays smooth."),
     ("p11_sleep_rotate", "Sleep timer and Rotate (P11-05)",
      "More > Sleep timer 15 min with the screen off: playback pauses at 15 min. More > 'End of video': pauses at the end, no next file. "
      "More > Rotate turns a landscape video to portrait and back to Auto."),
     ("p11_portrait", "Portrait top bar (P11-08)",
-     "Rotate to Portrait: the top bar shows back, title, 🎵, 💬, ⋮, 🔒 without overlap; speed, chapters, aspect, mini player and the mode are chips at the top of More."),
+     "Rotate to Portrait: the top bar shows back, title, audio, subtitles, More and lock without overlap; speed, chapters, aspect, mini player and the mode are chips at the top of More."),
     ("p11_viper", "ViPER4Android (P11-09)",
      "With ViPER4Android installed, play a video: ViPER lists Vibe Player's session and its effects are audible."),
     ("p11_autoskip", "Auto-skip (P11-01)",

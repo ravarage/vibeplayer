@@ -8,15 +8,13 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.getValue
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -43,16 +41,21 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -175,7 +178,8 @@ fun TrackRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int? = null,
-    titleLines: Int = 1
+    titleLines: Int = 1,
+    tag: String? = null
 ) {
     Row(
         modifier = modifier
@@ -185,7 +189,10 @@ fun TrackRow(
             .background(if (isSelected) PanelColors.accentSoft else Color.Transparent)
             .clickable(onClick = onClick)
             // For TalkBack, and how tools/devcheck finds the chosen row.
-            .semantics { selected = isSelected }
+            .semantics {
+                selected = isSelected
+                if (tag != null) tag(tag)
+            }
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -261,7 +268,43 @@ fun PanelChip(
     }
 }
 
-/** Small grey label above a group of rows. */
+/** Chips side by side, on as many lines as they need. */
+@Composable
+internal fun PanelChips(modifier: Modifier = Modifier, vertical: Dp = 4.dp, content: @Composable () -> Unit) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = vertical).then(modifier),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) { content() }
+}
+
+/** A name, a slider and its value as [text], which has the accent colour when it is [changed]. */
+@Composable
+internal fun PanelSliderRow(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    text: String,
+    labelWidth: Dp,
+    textWidth: Dp,
+    onChange: (Float) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    changed: Boolean = true
+) {
+    Row(modifier = modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(labelWidth))
+        PanelSlider(
+            value = value, spoken = label, onValueChange = onChange, onValueChangeFinished = onDone, valueRange = range,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text, fontSize = 12.sp, color = if (changed) PanelColors.accent else PanelColors.secondaryText,
+            textAlign = TextAlign.End, modifier = Modifier.width(textWidth)
+        )
+    }
+}
+
 /** "Reset" at the end of a label line. */
 @Composable
 fun PanelReset(tag: String? = null, onClick: () -> Unit) {
@@ -278,6 +321,7 @@ fun PanelReset(tag: String? = null, onClick: () -> Unit) {
     )
 }
 
+/** Small grey label above a group of rows. */
 @Composable
 fun PanelSectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(

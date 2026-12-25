@@ -14,10 +14,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 def adb_env():
     env = dict(os.environ)
-    for d in (os.path.join(REPO, "tools", "bin"), "/home/rava/vibeplayer/tools/bin"):
-        if os.path.exists(os.path.join(d, "adb")):
-            env["PATH"] = d + os.pathsep + env.get("PATH", "")
-            break
+    env["PATH"] = os.path.join(REPO, "tools", "bin") + os.pathsep + env.get("PATH", "")
     env.pop("ANDROID_SERIAL", None)
     return env
 

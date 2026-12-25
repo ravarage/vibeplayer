@@ -13,7 +13,7 @@ import re
 import subprocess
 import sys
 
-os.environ["PATH"] = "/home/rava/vibeplayer/tools/bin:" + os.environ.get("PATH", "")
+os.environ["PATH"] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin") + os.pathsep + os.environ.get("PATH", "")
 
 
 def dumpsys(pkg):

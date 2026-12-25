@@ -27,8 +27,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +40,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.vibeplayer.ui.common.rememberSearch
 import com.vibeplayer.R
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.db.FileSettings
@@ -54,12 +51,15 @@ import com.vibeplayer.data.media.VideoSort
 import com.vibeplayer.data.prefs.VideoSortOrder
 import com.vibeplayer.data.thumbs.ThumbnailCache
 import com.vibeplayer.ui.common.EmptyState
+import com.vibeplayer.ui.common.GridToggle
 import com.vibeplayer.ui.common.IconAction
+import com.vibeplayer.ui.common.SearchTopBar
 import com.vibeplayer.ui.common.VibeIcon
+import com.vibeplayer.ui.common.rememberSearch
 import com.vibeplayer.ui.common.tag
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 /** One folder's videos, as rows or cards. [videos] is null until MediaStore answered. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,37 +95,26 @@ fun VideoListScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            SearchTopBar(
+                search, "Search in $folderName",
                 title = {
-                    if (search.active) {
-                        SearchField(query = search.query, onQueryChange = { search.query = it }, placeholder = "Search in $folderName")
-                    } else {
-                        Column {
-                            Text(folderName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.titleLarge)
-                            sorted?.let { list ->
-                                Text(
-                                    if (list.size == 1) "1 video" else "${list.size} videos",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                    Column {
+                        Text(folderName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleLarge)
+                        sorted?.let { list ->
+                            Text(
+                                if (list.size == 1) "1 video" else "${list.size} videos",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 },
-                navigationIcon = { IconAction(R.drawable.ic_arrow_back, "back", if (search.active) search::stop else onBack) },
+                onBack = onBack,
                 actions = {
-                    if (!search.active) {
-                        IconAction(R.drawable.ic_search, "search", { search.start() })
-                        IconAction(
-                            if (grid) R.drawable.ic_view_list else R.drawable.ic_grid_view,
-                            if (grid) "view_list" else "view_grid",
-                            { onGridChange(!grid) }
-                        )
-                        SortMenu(sortOrder, onSortOrderChange, onRefresh)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+                    GridToggle(grid, onGridChange)
+                    SortMenu(sortOrder, onSortOrderChange, onRefresh)
+                }
             )
         },
         modifier = modifier

@@ -7,8 +7,8 @@ import re
 
 from . import uix
 from .checks import check, MANUAL
-from .checks_p11 import _tap_desc, _open_panel, _close_panel, _pause_for_ui
-from .ctx import Skip, need, PLAYER, file_uri
+from .checks_p11 import _tap_desc, _open_panel, _close_panel, _pause_for_ui, _start_clip
+from .ctx import Skip, need
 
 P12_DIR = "/sdcard/Movies/vibeplayer-p12"
 EP1 = "p12_ep01.mkv"      # 60 s, audio eng (default) + jpn, two embedded SRTs (eng, jpn; a line every 5 s), chapters
@@ -30,19 +30,20 @@ def _fresh(ctx):
     return files[-1]
 
 
-def _play(ctx, name, extras="", timeout=25, pause=False, settle=2.0):
+def _play(ctx, name, extras="", **how):
     _need(ctx, name)
-    ctx.phone.wake()
-    ctx.stop_app()
-    ctx.clear_log()
-    mark = ctx.log.mark()
-    ctx.trace(f"start {name} {extras}".strip())
-    ctx.phone.start_activity(PLAYER, data=file_uri(f"{P12_DIR}/{name}"), extras=extras)
-    need(ctx.wait_restart(mark, timeout), f"no playback-restart within {timeout} s of launching {name}")
-    ctx.sleep(settle)
-    if pause:
-        _pause_for_ui(ctx)
-    return mark
+    return _start_clip(ctx, f"{P12_DIR}/{name}", extras, **how)
+
+
+def _shown_position(ctx):
+    """The position in ms, or None. It is only followed while the controls are up (power saving): show them, then
+    read a VP-Check line written after that."""
+    ctx.sleep(1.0)
+    ctx.controls_nodes()
+    m = ctx.log.mark()
+    ctx.sleep(2.5)
+    hit = ctx.log.wait(r"pos_ms=(\d+)", 8, since=m, tag="VP-Check")
+    return int(hit[1].group(1)) if hit else None
 
 
 def _debug(ctx, action):
@@ -118,16 +119,9 @@ def p12_resume_chip(ctx):
     need(ctx.log.wait(r"Resume: start over", 5, since=m3), "tapping Start over logged no 'Resume: start over'")
     seek = ctx.log.wait(r"seekTo 0 ms", 5, since=m3)
     need(seek, "Start over did not seek to 0 ('seekTo 0 ms')")
-    # VP-Check's position follows time-pos, which is only observed while the controls are up (power
-    # saving): show them, then read a line logged after that.
-    ctx.sleep(1.0)
-    ctx.controls_nodes()
-    m4 = ctx.log.mark()
-    ctx.sleep(2.5)
-    after = ctx.log.wait(r"pos_ms=(\d+)", 8, since=m4, tag="VP-Check")
-    pos = after[1].group(1) if after else None
-    need(pos is None or int(pos) < 10_000, f"position after Start over is {pos} ms")
-    return f"chip shown on the resumed open; Start over went back to {pos or '?'} ms (screenshot resume_chip)"
+    pos = _shown_position(ctx)
+    need(pos is None or pos < 10_000, f"position after Start over is {pos} ms")
+    return f"chip shown on the resumed open; Start over went back to {'?' if pos is None else pos} ms (screenshot resume_chip)"
 
 
 @check("p12_up_next", "End of a file: 'Up next' card; Cancel stays; the countdown then plays the next file (P12-02)")

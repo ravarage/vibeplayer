@@ -10,8 +10,7 @@
 #                                     # open in the PC's firewall); for when adb reverse does not get through
 set -euo pipefail
 cd "$(dirname "$0")/.."
-REPO=$(pwd)
-export PATH="$REPO/tools/bin:$PATH"
+. tools/phone_lib.sh
 OUT="/tmp/vp_network_check/$(date +%Y%m%d-%H%M%S)"
 SERVE="${XDG_CACHE_HOME:-$HOME/.cache}/vibeplayer-net-test"
 PORT=8765
@@ -25,19 +24,12 @@ for a in "$@"; do
   esac
 done
 mkdir -p "$OUT" "$SERVE/hls"
-say() { printf '\n== %s\n' "$*"; }
 
 say "Checks before starting"
-for t in ffmpeg python3; do command -v "$t" >/dev/null || { echo "missing: $t"; exit 1; }; done
-adb get-state >/dev/null 2>&1 || { echo "phone not on adb"; exit 1; }
-echo "commit: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"
+need_tools ffmpeg python3
+need_phone
 
-if [ "$BUILD" = 1 ]; then
-  say "Build and install (debug)"
-  native/build.sh update  # the engine this version was made for
-  ./gradlew :app:assembleDebug 2>&1 | tee "$OUT/build.log" | tail -3
-  adb install -r app/build/outputs/apk/debug/app-debug.apk | tail -1
-fi
+if [ "$BUILD" = 1 ]; then build_and_install "$OUT"; fi
 
 say "Test clips ($SERVE)"
 if [ ! -f "$SERVE/.version2" ]; then

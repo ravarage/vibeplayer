@@ -10,8 +10,7 @@
 #   tools/overnight.sh --no-build
 set -uo pipefail
 cd "$(dirname "$0")/.."
-REPO=$(pwd)
-export PATH="$REPO/tools/bin:$PATH"
+. tools/phone_lib.sh
 OUT="/tmp/vp_overnight/$(date +%Y%m%d-%H%M%S)"
 BUILD=1
 for a in "$@"; do
@@ -24,23 +23,15 @@ mkdir -p "$OUT"
 : > "$OUT/BENCHMARK_rows.md"  # run_matrix.py appends only to an existing file
 SUMMARY="$OUT/summary.txt"
 say() { printf '\n== %s  (%s)\n' "$*" "$(date +%H:%M)" | tee -a "$SUMMARY"; }
-battery() { adb shell dumpsys battery | awk '/ level:/{l=$2} /(AC|USB|Wireless) powered: true/{p=1} END{print l "%" (p ? " charging" : " on battery")}'; }
 
 say "Checks before starting"
-adb get-state >/dev/null 2>&1 || { echo "phone not on adb"; exit 1; }
-echo "phone: $(adb shell getprop ro.product.model | tr -d '\r'), battery $(battery)" | tee -a "$SUMMARY"
-echo "commit: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)" | tee -a "$SUMMARY"
+need_phone | tee -a "$SUMMARY" || exit 1
 case "$(battery)" in
   *charging*) ;;
   *) echo "Put the phone on its charger first: 2.5 hours of 4K playback would drain it."; exit 1 ;;
 esac
 
-if [ "$BUILD" = 1 ]; then
-  say "Build and install (debug)"
-  native/build.sh update || exit 1  # the engine this version was made for
-  ./gradlew :app:assembleDebug 2>&1 | tee "$OUT/build.log" | tail -3
-  adb install -r app/build/outputs/apk/debug/app-debug.apk | tail -1 | tee -a "$SUMMARY"
-fi
+if [ "$BUILD" = 1 ]; then build_and_install "$OUT"; fi
 
 RC=0
 say "P6-05 stability (2 x 30 min)"
