@@ -9,6 +9,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +22,18 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 /** What Android calls reading the videos of this phone. */
 val VIDEO_PERMISSION: String =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+/**
+ * Asks for one permission. Null without an answer: Android shows one question at a time and drops another one, also the same
+ * one asked again by a screen that was made anew meanwhile. The usual contract calls that a refusal.
+ */
+class AskPermission : ActivityResultContract<String, Boolean?>() {
+    private val asking = ActivityResultContracts.RequestMultiplePermissions()
+
+    override fun createIntent(context: Context, input: String): Intent = asking.createIntent(context, arrayOf(input))
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Boolean? = asking.parseResult(resultCode, intent).values.firstOrNull()
+}
 
 /** Whether the app has [permission]; looked at again each time the screen comes back, as it may have been allowed in the settings. */
 @Composable
