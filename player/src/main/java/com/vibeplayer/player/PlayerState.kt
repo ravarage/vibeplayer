@@ -109,6 +109,11 @@ data class PlayerState(
     /** Open and without a length, as a TV channel is: there is no place in it to seek to. */
     val isLive: Boolean get() = tracks.isNotEmpty() && durationMs <= 0L
 
+    /** Another file is being opened: nothing of the one before is left in the lists. */
+    fun withoutTracks(): PlayerState = copy(
+        tracks = emptyList(), selectedAudioTrackId = null, selectedSubTrackId = null, chapters = emptyList(), currentChapter = -1
+    )
+
     /** Open and nothing to hear: without its picture mpv says that such a video has ended. */
     val isSilent: Boolean get() = tracks.isNotEmpty() && selectedAudioTrackId == null
 }

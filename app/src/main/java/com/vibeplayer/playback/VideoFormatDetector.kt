@@ -106,13 +106,6 @@ object VideoFormatDetector {
             try { format.getFloat(MediaFormat.KEY_FRAME_RATE).toDouble() } catch (_: ClassCastException) { null }
         }
 
-    /**
-     * Detects [VideoFormat] for the given file or content URI using [MediaExtractor].
-     * Must be called off the main thread.
-     */
-    fun detect(context: Context, pathOrUri: String, identityKey: String? = null): VideoFormat =
-        detectClip(context, pathOrUri, identityKey).format
-
     private class Look(val key: String, val clip: ClipInfo, val atMs: Long)
     @Volatile private var lastLook: Look? = null
 
@@ -120,7 +113,7 @@ object VideoFormatDetector {
     private const val REMEMBERED_MS = 5_000L
 
     /**
-     * [detect] plus the track's frame rate (KEY_FRAME_RATE, null when absent or implausible), size and
+     * The [VideoFormat] of a file or content URI (by [MediaExtractor]), the track's frame rate (KEY_FRAME_RATE, null when absent or implausible), size and
      * bit depth, for the MediaCodec operating-rate hint (P6-08 fix). Must be called off the main thread.
      */
     fun detectClip(context: Context, pathOrUri: String, identityKey: String? = null): ClipInfo {

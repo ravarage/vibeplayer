@@ -26,6 +26,7 @@ import com.vibeplayer.net.TvCast
 import com.vibeplayer.net.SignIns
 import com.vibeplayer.player.Chapters
 import com.vibeplayer.player.ClipInfo
+import com.vibeplayer.player.LoadRequest
 import com.vibeplayer.player.Log
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.NetOptions
@@ -484,13 +485,13 @@ class PlaybackService : Service() {
             PlayQueue.shared.remove(u.queueId)
             Log.i("VP", "Queue: playing ${u.path}")
             // Not from the beginning: a queued video can be one that was left half watched.
-            openVideo(u.path, playAfterLoad = !onTv, paused = onTv, leavingPositionSaved = onTv)
+            openVideo(OpenRequest(u.path, playAfterLoad = !onTv, paused = onTv, leavingPositionSaved = onTv))
             return
         }
         Log.i("VP", "Auto-play: ${u.endedPath} ended -> ${u.path}")
         val netItem = NetPlaylist.neighbour(currentIdentity, forward = true)?.takeIf { it.identity == u.path }
         if (netItem != null) openNetItem(netItem, startFromBeginning = true, leavingPositionSaved = onTv, paused = onTv)
-        else openVideo(u.path, startFromBeginning = true, playAfterLoad = !onTv, paused = onTv, leavingPositionSaved = onTv)
+        else openVideo(OpenRequest(u.path, fromBeginning = true, playAfterLoad = !onTv, paused = onTv, leavingPositionSaved = onTv))
     }
 
     /** Stops the countdown; the ended file stays on its last frame. */
@@ -844,7 +845,7 @@ class PlaybackService : Service() {
     fun playQueued(item: PlayQueue.Item) {
         PlayQueue.shared.remove(item.id)
         Log.i("VP", "Queue: playing ${item.path}")
-        openVideo(item.path, playAfterLoad = true)
+        openVideo(OpenRequest(item.path, playAfterLoad = true))
     }
 
     /** The video that plays here got a new name: its position is saved under that one from now on. On the main thread. */
@@ -903,7 +904,7 @@ class PlaybackService : Service() {
                 if (queued != null) {
                     PlayQueue.shared.remove(queued.id)
                     Log.i("VP", "Queue: skipping to ${queued.path}")
-                    openVideo(queued.path, playAfterLoad = true, leavingPositionSaved = true)
+                    openVideo(OpenRequest(queued.path, playAfterLoad = true, leavingPositionSaved = true))
                     return@launch
                 }
             }
@@ -915,7 +916,7 @@ class PlaybackService : Service() {
                 if (forward) FolderPlaylist.next(from) else FolderPlaylist.previous(from)
             } ?: return@launch
             if (currentVideoPath != from) return@launch
-            openVideo(target, playAfterLoad = true, leavingPositionSaved = true)
+            openVideo(OpenRequest(target, playAfterLoad = true, leavingPositionSaved = true))
         }
     }
 
@@ -943,12 +944,11 @@ class PlaybackService : Service() {
                 return@launch
             }
             val e = item.entry
-            openVideo(
-                path, identityKey = item.identity, folderKey = item.identity.substringBeforeLast('/', ""),
-                startFromBeginning = startFromBeginning, playAfterLoad = !paused, title = item.title,
-                leavingPositionSaved = leavingPositionSaved, paused = paused,
-                netHints = NetHints(e.headers, e.userAgent, e.referrer, e.live)
-            )
+            openVideo(OpenRequest(
+                path, identityKey = item.identity, folderKey = item.identity.substringBeforeLast('/', ""), title = item.title,
+                fromBeginning = startFromBeginning, playAfterLoad = !paused, paused = paused,
+                leavingPositionSaved = leavingPositionSaved, netHints = NetHints(e.headers, e.userAgent, e.referrer, e.live)
+            ))
         }
     }
 
@@ -956,43 +956,23 @@ class PlaybackService : Service() {
     private fun reopenContentUri(identity: String): String? =
         if (identity.startsWith("content://")) ContentFile.openForMpv(contentResolver, Uri.parse(identity)) else null
 
-    fun computeKey(path: String, sizeBytes: Long = 0L): String {
+    /** IO only. */
+    private fun computeKey(path: String): String {
         val normalized = SignIns.without(com.vibeplayer.ui.normalizeMediaPath(path))
-        val size = if (sizeBytes > 0L) {
-            sizeBytes
-        } else {
-            val f = File(normalized)
-            if (f.exists()) f.length() else {
-                val fOrig = File(path)
-                if (fOrig.exists()) fOrig.length() else 0L
-            }
-        }
+        val size = File(normalized).length().takeIf { it > 0L } ?: File(path).length() // 0: there is no such file
         return if (size > 0L) "$normalized:$size" else normalized
     }
 
-    fun openVideo(
-        path: String,
-        sizeBytes: Long = 0L,
-        identityKey: String? = null,
-        folderKey: String? = null,
-        startFromBeginning: Boolean = false,
-        playAfterLoad: Boolean = false,
-        title: String? = null,
-        playbackConfig: PlaybackConfig? = null,
-        shaderPreset: ShaderPreset? = null,
-        startPositionOverride: Long? = null,
-        /** skipToNeighbour already saved the leaving file with a fresh (bounded) read. */
-        leavingPositionSaved: Boolean = false,
-        /** P13: sign-in / IPTV headers and live flag of a network file. */
-        netHints: NetHints? = null,
-        /** Open it without playing: a TV plays it. */
-        paused: Boolean = false
-    ) {
+    fun openVideo(video: OpenRequest) {
+        val path = video.path
+        val identityKey = video.identityKey
+        val folderKey = video.folderKey
+        val netHints = video.netHints
         val leavingKey = currentKey
         val leavingPath = currentVideoPath
         val leavingPos = playerEngine.lastKnownPositionMs()
         val leavingState = playerEngine.state.value
-        if (!benchmarkRun && !leavingPositionSaved && leavingKey != null && leavingPath != null && leavingPath != path) {
+        if (!benchmarkRun && !video.leavingPositionSaved && leavingKey != null && leavingPath != null && leavingPath != path) {
             saveScope.launch {
                 savePositionSnapshot(leavingKey, leavingPos, leavingState)
             }
@@ -1010,7 +990,7 @@ class PlaybackService : Service() {
         currentVideoPath = path
         currentFolderPath = folderKey?.let(SignIns::without) ?: File(SignIns.without(path)).parent
         _currentPath.value = path
-        val resolvedTitle = title ?: when {
+        val resolvedTitle = video.title ?: when {
             path.startsWith("/") -> File(path).name
             identityKey?.startsWith("content://") == true -> ContentFile.name(contentResolver, Uri.parse(identityKey))
             path.startsWith("content://") -> ContentFile.name(contentResolver, Uri.parse(path))
@@ -1054,7 +1034,7 @@ class PlaybackService : Service() {
             val showFolderKey = com.vibeplayer.ui.normalizeMediaPath(resolvedFolderKey)
             // P7-02: key (File.exists/length), per-file row, folder row, app settings, and format detection in parallel,
             // none of it on the main thread; loadfile follows with everything at once.
-            val keyDeferred = async(Dispatchers.IO) { computeKey(identityKey ?: path, sizeBytes) }
+            val keyDeferred = async(Dispatchers.IO) { computeKey(identityKey ?: path) }
             val caDeferred = if (NetOptions.needsCertificateCheck(path, netHints)) async(Dispatchers.IO) { CertificateList.file(this@PlaybackService) } else null
             val fileDeferred = async(Dispatchers.IO) {
                 val k = keyDeferred.await()
@@ -1104,8 +1084,8 @@ class PlaybackService : Service() {
                 file = fileSettings,
                 server = NetPlaylist.item(identityKey ?: path)?.entry?.watch,
                 live = netHints?.live == true,
-                override = startPositionOverride,
-                fromBeginning = startFromBeginning
+                override = video.startPositionMs,
+                fromBeginning = video.fromBeginning
             )
             start.why?.let { Log.i("VP", "Resume: $it, key $key") }
 
@@ -1124,9 +1104,6 @@ class PlaybackService : Service() {
             // Only a real folder (not a content:// open from another app) gets the Whole folder settings.
             _folderShow.value = FolderShow(showFolderKey.takeIf { it.startsWith("/") }, showSettings?.speed, showSettings?.autoSkipChapters)
             applyAutoSkip()
-            val aspect = fileSettings?.aspect
-            val subDelayMs = fileSettings?.subDelayMs ?: 0
-            val audioDelayMs = fileSettings?.audioDelayMs ?: 0
 
             // Quality/efficient mode and renderer come from settings (or the launch intent) and are
             // applied here, the code path that opens every file: opens from the activity, auto-advance,
@@ -1148,10 +1125,11 @@ class PlaybackService : Service() {
 
             Log.i("VP", "Picked configuration for ${detectedFormat.label}: ${resolvedConfig.chosenRowDescription} (table: ${resolvedConfig.tableSource}, reason: ${resolvedConfig.reason})")
 
-            if (playbackConfig?.isOutdatedBy(resolvedConfig) == true) {
-                Log.i("VP", "The first look at the file said ${playbackConfig.formatProfile?.format?.label}: using what was found now")
+            val askedConfig = video.playbackConfig
+            if (askedConfig?.isOutdatedBy(resolvedConfig) == true) {
+                Log.i("VP", "The first look at the file said ${askedConfig.formatProfile?.format?.label}: using what was found now")
             }
-            val targetConfig = OpenPlan.config(playbackConfig, playerEngine.playbackConfig, targetMode, resolvedConfig)
+            val targetConfig = OpenPlan.config(askedConfig, playerEngine.playbackConfig, targetMode, resolvedConfig)
             playerEngine.provideInitialConfig(targetConfig)
             playerEngine.awaitInitialised()
             if (generation != loadGeneration || currentVideoPath != path) return@launch
@@ -1159,7 +1137,7 @@ class PlaybackService : Service() {
             // The new file is loaded below: the leaving one is not loaded again.
             playerEngine.prepareFor(targetConfig)
 
-            val effectivePreset = shaderPreset ?: ShaderPreset.valueOf(appSettings.shaderPreset.name)
+            val effectivePreset = video.shaderPreset ?: ShaderPreset.valueOf(appSettings.shaderPreset.name)
             if (effectivePreset != ShaderPreset.NONE) shaderExtraction.await()
             playerEngine.setShaderPreset(effectivePreset)
             playerEngine.setSubtitleStyle(appSettings.subtitleStyle())
@@ -1170,22 +1148,25 @@ class PlaybackService : Service() {
             if (generation != loadGeneration || currentVideoPath != path) return@launch
 
             thermalManager.onFileChanged(path)
-            playerEngine.load(
+            val request = LoadRequest(
                 path = path,
                 startPositionMs = start.positionMs,
-                paused = paused || PlaybackLifecyclePolicy.opensPaused(playersShown, appSettings.backgroundAudio),
                 audioTrackId = if (audioEnabled) fileChoice?.audioTrackId else null,
                 audioEnabled = audioEnabled,
                 subTrackId = if (subEnabled) fileChoice?.subTrackId else null,
                 subEnabled = subEnabled,
                 speed = folderSpeed ?: fileSettings?.speed?.toDouble() ?: 1.0,
-                aspect = aspect,
-                subDelayMs = subDelayMs,
-                audioDelayMs = audioDelayMs,
+                aspect = fileSettings?.aspect,
+                subDelayMs = fileSettings?.subDelayMs ?: 0,
+                audioDelayMs = fileSettings?.audioDelayMs ?: 0,
                 identity = identityKey ?: path,
                 clip = detectedClip,
-                netOptions = NetOptions.build(isUrlOpen, isProxiedOpen, netHints, caFile),
-                deinterlace = fileSettings?.deinterlace == true
+                netOptions = NetOptions.build(isUrlOpen, isProxiedOpen, netHints, caFile)
+            )
+            playerEngine.load(
+                request,
+                deinterlace = fileSettings?.deinterlace == true,
+                paused = video.paused || PlaybackLifecyclePolicy.opensPaused(playersShown, appSettings.backgroundAudio)
             )
             externalSub?.let { (subFdPath, subTitle) ->
                 externalSub = null // mpv closes it
@@ -1215,7 +1196,7 @@ class PlaybackService : Service() {
                     _resumedFrom.value = null
                 }
             }
-            if (playAfterLoad) playerEngine.play()
+            if (video.playAfterLoad) playerEngine.play()
         }
         loadJob?.invokeOnCompletion {
             externalSub?.let { PlayerEngine.closeFdPath(it.first) }

@@ -98,7 +98,7 @@ private fun DecodersGroup(settings: AppSettings, onUpdate: Update) {
             description = phone.gpu.ifBlank { "Graphics chip not reported" },
             enabled = false, onClick = {}
         )
-        DevicePolicy.HARDWARE_FORMATS.forEach { format ->
+        (DevicePolicy.HARDWARE_FORMATS + DevicePolicy.OLD_FORMATS).forEach { format ->
             val name = decoderName(format)
             val hardware = phone.decoders[format]
             if (hardware == null) {
@@ -106,7 +106,7 @@ private fun DecodersGroup(settings: AppSettings, onUpdate: Update) {
                     title = "$name decoder", value = "Software",
                     description = "This phone has no hardware decoder for $name", enabled = false, onClick = {}
                 )
-            } else {
+            } else if (format in DevicePolicy.HARDWARE_FORMATS) {
                 SettingsChoiceRow(
                     title = "$name decoder", options = DecoderChoice.entries, selected = settings.decoderFor(format),
                     label = DecoderControls::label,
@@ -120,16 +120,6 @@ private fun DecodersGroup(settings: AppSettings, onUpdate: Update) {
                         }
                     },
                     onSelect = { choice -> onUpdate { it.withDecoder(format, choice) } }
-                )
-            }
-        }
-        DevicePolicy.OLD_FORMATS.forEach { format ->
-            val name = decoderName(format)
-            val hardware = phone.decoders[format]
-            if (hardware == null) {
-                SettingsClickableRow(
-                    title = "$name decoder", value = "Software",
-                    description = "This phone has no hardware decoder for $name", enabled = false, onClick = {}
                 )
             } else {
                 SettingsChoiceRow(

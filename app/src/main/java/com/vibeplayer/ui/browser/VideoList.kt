@@ -34,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.vibeplayer.ui.common.rememberSearch
 import com.vibeplayer.R
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.db.FileSettings
@@ -90,21 +90,15 @@ fun VideoListScreen(
         value = videos?.let { list -> withContext(Dispatchers.Default) { VideoSort.sort(list, sortOrder) } }
     }
 
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
-    val stopSearch = {
-        searching = false
-        query = ""
-    }
-    BackHandler(enabled = searching, onBack = stopSearch)
-    val results = rememberSearchResults(sorted.orEmpty(), searching, query, sortByName = false)
+    val search = rememberSearch()
+    val results = rememberSearchResults(sorted.orEmpty(), search.active, search.query, sortByName = false)
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    if (searching) {
-                        SearchField(query = query, onQueryChange = { query = it }, placeholder = "Search in $folderName")
+                    if (search.active) {
+                        SearchField(query = search.query, onQueryChange = { search.query = it }, placeholder = "Search in $folderName")
                     } else {
                         Column {
                             Text(folderName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -119,10 +113,10 @@ fun VideoListScreen(
                         }
                     }
                 },
-                navigationIcon = { IconAction(R.drawable.ic_arrow_back, "back", if (searching) stopSearch else onBack) },
+                navigationIcon = { IconAction(R.drawable.ic_arrow_back, "back", if (search.active) search::stop else onBack) },
                 actions = {
-                    if (!searching) {
-                        IconAction(R.drawable.ic_search, "search", { searching = true })
+                    if (!search.active) {
+                        IconAction(R.drawable.ic_search, "search", { search.start() })
                         IconAction(
                             if (grid) R.drawable.ic_view_list else R.drawable.ic_grid_view,
                             if (grid) "view_list" else "view_grid",
@@ -140,8 +134,8 @@ fun VideoListScreen(
             val shown = sorted
             val onLong: ((VideoItem) -> Unit)? = if (db != null) ({ actionTarget = it }) else null
             when {
-                searching && query.isNotBlank() -> SearchResults(
-                    results = results, query = query, library = library, thumbnailCache = thumbnailCache,
+                search.active && search.query.isNotBlank() -> SearchResults(
+                    results = results, query = search.query, library = library, thumbnailCache = thumbnailCache,
                     showFolder = false, onPlayVideo = onPlayVideo, onLongClick = onLong
                 )
                 shown == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))

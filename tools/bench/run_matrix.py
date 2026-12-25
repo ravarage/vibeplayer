@@ -221,44 +221,7 @@ def compute_summary_from_samples(
     driver_mtime: str,
 ) -> dict[str, Any]:
     """Pure helper to derive the summary row from per-second sample dictionaries."""
-    if not samples:
-        return {
-            "timestamp": timestamp,
-            "run_id": run_id,
-            "file": os.path.basename(file_path),
-            "mode": mode,
-            "vo": vo,
-            "renderer": renderer,
-            "profile": profile,
-            "decoder": decoder,
-            "shader": shader,
-            "shader_cache": shader_cache,
-            "requested_seconds": requested_seconds,
-            "actual_seconds": 0,
-            "loops": loops,
-            "startup_drops": 0,
-            "steady_drops": 0,
-            "total_drops": 0,
-            "startup_decoder_drops": 0,
-            "steady_decoder_drops": 0,
-            "total_decoder_drops": 0,
-            "mistimed_frames": 0,
-            "vo_delayed_frames": 0,
-            "estimated_vf_fps": 0.0,
-            "container_fps": 0.0,
-            "display_fps": 0.0,
-            "cpu_percent_avg": 0.0,
-            "battery_current_avg": 0.0,
-            "battery_temp_start": battery_temp_start,
-            "battery_temp_end": battery_temp_end,
-            "charging": charging,
-            "vulkan_api_version": vulkan_api,
-            "vulkan_device_name": vulkan_device,
-            "driver_hash": driver_hash,
-            "driver_mtime": driver_mtime,
-        }
-
-    last = samples[-1]
+    last = samples[-1] if samples else {}
     total_drops = int(last.get("frame_drop_count", 0))
     total_dec_drops = int(last.get("decoder_frame_drop_count", 0))
 

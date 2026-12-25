@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -143,6 +144,20 @@ fun VolumeIndicator(
 }
 
 @Composable
+private fun MessagePill(text: String, size: TextUnit) {
+    Text(
+        text = text,
+        color = Color.White,
+        fontSize = size,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xB3000000))
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    )
+}
+
+@Composable
 fun SwipeSeekIndicator(
     visible: Boolean,
     deltaSeconds: Long,
@@ -161,20 +176,7 @@ fun SwipeSeekIndicator(
         val deltaFormatted = String.format(Locale.US, "%s%02d:%02d", sign, absSec / 60, absSec % 60)
         val targetFormatted = formatTime(targetPositionMs)
 
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xB3000000))
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "$deltaFormatted / $targetFormatted",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-        }
+        MessagePill("$deltaFormatted / $targetFormatted", 16.sp)
     }
 }
 
@@ -316,20 +318,7 @@ fun AspectIndicator(
             "4:3" -> "4:3"
             else -> aspect.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
         }
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xB3000000))
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = label,
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        MessagePill(label, 14.sp)
     }
 }
 

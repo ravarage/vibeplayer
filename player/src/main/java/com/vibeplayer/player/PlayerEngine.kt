@@ -154,24 +154,6 @@ class PlayerEngine(
     @Volatile private var needsSurface = 0
 
     // ---- B-08 safety net state ----
-    private data class LoadRequest(
-        val path: String,
-        val startPositionMs: Long,
-        val audioTrackId: Int?,
-        val audioEnabled: Boolean,
-        val subTrackId: Int?,
-        val subEnabled: Boolean,
-        val speed: Double,
-        val aspect: String?,
-        val subDelayMs: Int = 0,
-        val audioDelayMs: Int = 0,
-        /** Stable identity of the file (its content:// URI for an fdclose:// path); defaults to the path. */
-        val identity: String = path,
-        /** Format detection result (frame rate, size) for the MediaCodec operating-rate hint (P6-08 fix). */
-        val clip: ClipInfo? = null,
-        /** P13: per-file network options (NetOptions.build); kept for reloads on a new handle. */
-        val netOptions: List<String> = emptyList()
-    )
     /** What was asked last, play or pause: a stuck mpv does not take it, the handle after it does. */
     @Volatile private var wantsPaused = false
     @Volatile private var lastLoad: LoadRequest? = null
@@ -847,7 +829,7 @@ class PlayerEngine(
             tracks.selectAgain()
             lastLoad = latest
             if (latest.path == pathGivenToMpv) reloadOnNewHandle(latest, latestSerial, wantsPaused, "B-08 new open", reuseOpenFd = true)
-            else loadRequest(latest, wantsPaused)
+            else loadInternal(latest, wantsPaused)
             markIssued(latestSerial)
         }
     }
@@ -1270,32 +1252,16 @@ class PlayerEngine(
         }
     }
 
-    fun load(
-        path: String,
-        startPositionMs: Long = 0L,
-        audioTrackId: Int? = null,
-        audioEnabled: Boolean = true,
-        subTrackId: Int? = null,
-        subEnabled: Boolean = true,
-        speed: Double = 1.0,
-        aspect: String? = null,
-        subDelayMs: Int = 0,
-        audioDelayMs: Int = 0,
-        identity: String? = null,
-        /** What the format detection learned about the video track; null when unknown. */
-        clip: ClipInfo? = null,
-        /** P13: network options for this file (cache, reconnect, sign-in headers). */
-        netOptions: List<String> = emptyList(),
-        /** The remembered choice for this file. */
-        deinterlace: Boolean = false,
-        paused: Boolean = false
-    ) {
-        val fileIdentity = identity ?: path
+    /** @param deinterlace the remembered choice for this file. */
+    fun load(request: LoadRequest, deinterlace: Boolean = false, paused: Boolean = false) {
         val hadOverride = speedOverride != null
         speedOverride = null // P3-09: a new file never inherits a hold
         _position.value = 0L
-        _state.update { it.copy(durationMs = 0L, tracks = emptyList(), selectedAudioTrackId = null, selectedSubTrackId = null, chapters = emptyList(), currentChapter = -1, subDelayMs = SyncDelay.clamp(subDelayMs), audioDelayMs = SyncDelay.clamp(audioDelayMs)) }
-        val request = LoadRequest(path, startPositionMs, audioTrackId, audioEnabled, subTrackId, subEnabled, speed, aspect, subDelayMs, audioDelayMs, fileIdentity, clip, netOptions)
+        _state.update {
+            it.withoutTracks().copy(
+                durationMs = 0L, subDelayMs = SyncDelay.clamp(request.subDelayMs), audioDelayMs = SyncDelay.clamp(request.audioDelayMs)
+            )
+        }
         wantsPaused = paused
         lastLoad = request
         pathGivenToMpv = "" // the number of a closed descriptor is used again
@@ -1310,68 +1276,35 @@ class PlayerEngine(
             // lastLoad to it; the newest open takes it back so a stall recovery or a save uses this file.
             if (latestOpenSerial == serial && !isStaleCommandThread()) lastLoad = request
             rememberedDeinterlace = deinterlace
-            loadInternal(
-                path = path,
-                startPositionMs = startPositionMs,
-                audioTrackId = audioTrackId,
-                audioEnabled = audioEnabled,
-                subTrackId = subTrackId,
-                subEnabled = subEnabled,
-                speed = speed,
-                aspect = aspect,
-                subDelayMs = subDelayMs,
-                audioDelayMs = audioDelayMs,
-                paused = paused,
-                identity = fileIdentity,
-                clip = clip,
-                netOptions = netOptions
-            )
+            loadInternal(request, paused)
             if (!isStaleCommandThread()) markIssued(serial)
         }
     }
 
-    private fun loadInternal(
-        path: String,
-        startPositionMs: Long = 0L,
-        audioTrackId: Int? = null,
-        audioEnabled: Boolean = true,
-        subTrackId: Int? = null,
-        subEnabled: Boolean = true,
-        speed: Double = 1.0,
-        aspect: String? = null,
-        subDelayMs: Int = 0,
-        audioDelayMs: Int = 0,
-        paused: Boolean = false,
-        identity: String = path,
-        clip: ClipInfo? = null,
-        netOptions: List<String> = emptyList()
-    ) {
+    private fun loadInternal(request: LoadRequest, paused: Boolean) {
         assertCommandThread()
         if (isStaleCommandThread()) {
-            Log.w("VP", "loadInternal: command thread was abandoned; $path is not loaded here")
+            Log.w("VP", "loadInternal: command thread was abandoned; ${request.path} is not loaded here")
             return
         }
         loadInternalCount++
-        currentFilePath = path
-        if (identity != currentFileIdentity) {
+        currentFilePath = request.path
+        if (request.identity != currentFileIdentity) {
             chapterControl.onNewFile()
             shaders.onNewFile()
             tracks.onNewFile()
             // The tracks and chapters again: an update that was waiting when [load] emptied them has filled them once more.
             _state.update {
-                it.copy(
-                    abLoopAMs = null, abLoopBMs = null, loopFile = false, deinterlace = rememberedDeinterlace,
-                    tracks = emptyList(), selectedAudioTrackId = null, selectedSubTrackId = null, chapters = emptyList(), currentChapter = -1
-                )
+                it.withoutTracks().copy(abLoopAMs = null, abLoopBMs = null, loopFile = false, deinterlace = rememberedDeinterlace)
             }
         }
-        currentFileIdentity = identity
-        subtitleFiles.onLoad(identity)
+        currentFileIdentity = request.identity
+        subtitleFiles.onLoad(request.identity)
         // B-08: one place every load passes through (open, reconfigure, fallbacks, stall reload).
         val wasRecovering = softwareRecoveryIdentity
-        softwareRecoveryIdentity = StallPolicy.recoveryAfterLoad(softwareRecoveryIdentity, identity)
+        softwareRecoveryIdentity = StallPolicy.recoveryAfterLoad(softwareRecoveryIdentity, request.identity)
         if (wasRecovering != null && softwareRecoveryIdentity == null) {
-            Log.i("VP", "B-08 recovery over: $identity is another file, hardware decoding allowed again")
+            Log.i("VP", "B-08 recovery over: ${request.identity} is another file, hardware decoding allowed again")
         }
         fileLoaded = false
         lastPlaybackRestartMs = 0L
@@ -1380,6 +1313,7 @@ class PlayerEngine(
         fallbackCheckJob?.cancel()
         fallbackCheckJob = null
         videoZoom.reset() // mpv keeps it from file to file
+        val clip = request.clip
         val clipFps = clip?.fps?.takeIf { SurfaceFrameRateHelper.isValidFps(it) }
         // The player turns, and a direct surface gets its shape, before the first picture; mpv tells the exact size later.
         clip?.shownSize?.let { (w, h) -> _state.update { it.copy(videoWidth = w, videoHeight = h) } }
@@ -1390,7 +1324,7 @@ class PlayerEngine(
                 buffering = false,
                 error = null,
                 fallback = false,
-                aspect = aspect,
+                aspect = request.aspect,
                 rendererInUse = if (playbackConfig.mode == PlaybackMode.QUALITY) playbackConfig.renderer.name else "GLES",
                 lastVulkanError = lastVulkanErrorText,
                 containerFps = clipFps
@@ -1408,25 +1342,7 @@ class PlayerEngine(
                 savedVid = null
                 loadedWithoutVideo = false
             }
-            if (startPositionMs > 0L) {
-                val sec = String.format(Locale.US, "%.3f", startPositionMs / 1000.0)
-                options.add("start=$sec")
-            }
-            if (!audioEnabled) {
-                options.add("aid=no")
-            } else if (audioTrackId != null) {
-                options.add("aid=$audioTrackId")
-            }
-
-            if (!subEnabled) {
-                options.add("sid=no")
-            } else if (subTrackId != null) {
-                options.add("sid=$subTrackId")
-            }
-
-            // Always written: setSpeed() changes mpv's global speed, so a file without its own
-            // speed (1.0) would otherwise inherit the previous file's.
-            options.add("speed=" + String.format(Locale.US, "%.2f", speed))
+            options.addAll(request.startOptions())
 
             // A-B repeat and loop are global mpv options: written on every load so a new file starts
             // without them and a reload of the same file (reconfigure, fallback) keeps them.
@@ -1436,10 +1352,7 @@ class PlayerEngine(
             options.add("ab-loop-b=$loopB")
             options.add("loop-file=" + if (st.loopFile) "inf" else "no")
 
-            // P4-13: the delays are per file; a new file must not inherit the previous file's values,
-            // so the defaults are written explicitly. The subtitle style is global.
-            options.add("sub-delay=${SyncDelay.toSeconds(subDelayMs)}")
-            options.add("audio-delay=${SyncDelay.toSeconds(audioDelayMs)}")
+            // The subtitle style is global.
             picture.subtitles.mpvOptions().forEach { (k, v) -> options.add("$k=$v") }
             // Chosen again by language once the new file's tracks are known (TrackControl).
             options.add("secondary-sid=no")
@@ -1452,7 +1365,7 @@ class PlayerEngine(
                 MpvNative.setPropertyBoolean(handle, "pause", false)
             }
 
-            AspectOptions.of(aspect).forEach { (k, v) ->
+            AspectOptions.of(request.aspect).forEach { (k, v) ->
                 MpvNative.setPropertyString(handle, k, v)
                 options.add("$k=$v")
             }
@@ -1467,12 +1380,12 @@ class PlayerEngine(
                     handleHwdec = it
                 }
             }
-            val software = StallPolicy.softwareAfterStall(softwareRecoveryIdentity, identity)
+            val software = StallPolicy.softwareAfterStall(softwareRecoveryIdentity, request.identity)
             if (software && !hwdecForcedSoftware) {
                 MpvNative.setPropertyString(handle, "hwdec", "no")
                 hwdecForcedSoftware = true
                 handleHwdec = "no"
-                Log.w("VP", "B-08: $identity stalled with hardware decoding earlier; loading it with hwdec=no")
+                Log.w("VP", "B-08: ${request.identity} stalled with hardware decoding earlier; loading it with hwdec=no")
             } else if (!software && hwdecForcedSoftware) {
                 playbackConfig.getOptionTable()["hwdec"]?.let {
                     MpvNative.setPropertyString(handle, "hwdec", it)
@@ -1520,22 +1433,15 @@ class PlayerEngine(
             evaluateHdr()
 
             // P13: network files (cache, reconnect, sign-in and IPTV headers); per-file, so the next file starts clean.
-            options.addAll(netOptions)
+            options.addAll(request.netOptions)
 
-            val cmd = if (options.isNotEmpty()) {
-                val optStr = options.joinToString(",")
-                // Sign-in headers stay out of the log (P13).
-                val shown = options.joinToString(",") { if (it.startsWith("http-header-fields=")) "http-header-fields=<hidden>" else it }
-                Log.i("VP", "Loading $path with options: $shown")
-                arrayOf("loadfile", path, "replace", "-1", optStr)
-            } else {
-                Log.i("VP", "Loading $path from start without options")
-                arrayOf("loadfile", path, "replace")
-            }
+            // Sign-in headers stay out of the log (P13).
+            val shown = options.joinToString(",") { if (it.startsWith("http-header-fields=")) "http-header-fields=<hidden>" else it }
+            Log.i("VP", "Loading ${request.path} with options: $shown")
             PerfLog.mark("loadfile-issued")
-            pathGivenToMpv = path
-            val res = MpvNative.command(handle, cmd)
-            Log.i("VP", "loadfile res=$res for $path")
+            pathGivenToMpv = request.path
+            val res = MpvNative.command(handle, arrayOf("loadfile", request.path, "replace", "-1", options.joinToString(",")))
+            Log.i("VP", "loadfile res=$res for ${request.path}")
             if (paused) {
                 MpvNative.setPropertyBoolean(handle, "pause", true)
             }
@@ -1551,25 +1457,6 @@ class PlayerEngine(
 
     /** Set just before mpv gets it: an fdclose:// descriptor belongs to that handle from then on. */
     @Volatile private var pathGivenToMpv = ""
-
-    private fun loadRequest(request: LoadRequest, paused: Boolean) {
-        loadInternal(
-            path = request.path,
-            startPositionMs = request.startPositionMs,
-            audioTrackId = request.audioTrackId,
-            audioEnabled = request.audioEnabled,
-            subTrackId = request.subTrackId,
-            subEnabled = request.subEnabled,
-            speed = request.speed,
-            aspect = request.aspect,
-            subDelayMs = request.subDelayMs,
-            audioDelayMs = request.audioDelayMs,
-            paused = paused,
-            identity = request.identity,
-            clip = request.clip,
-            netOptions = request.netOptions
-        )
-    }
 
     /**
      * Loads [request] again on the current handle as load number [serial] (already counted in
@@ -1593,7 +1480,7 @@ class PlayerEngine(
         when {
             plan == ReloadPolicy.Plan.Same || (plan == ReloadPolicy.Plan.Impossible && reuseOpenFd) -> {
                 lastLoad = request
-                loadRequest(request, paused)
+                loadInternal(request, paused)
             }
             plan == ReloadPolicy.Plan.Impossible -> {
                 Log.w("VP", "$why: ${request.path} cannot be reopened on the new handle; reopen the file to continue")
@@ -1625,7 +1512,7 @@ class PlayerEngine(
                         }
                         val reopened = request.copy(path = fresh)
                         lastLoad = reopened
-                        loadRequest(reopened, paused)
+                        loadInternal(reopened, paused)
                     }
                     try {
                         if (released) closeFdPath(fresh) else commandExecutor.execute(task)
@@ -1727,15 +1614,8 @@ class PlayerEngine(
             }
             val curIdentity = currentFileIdentity.ifEmpty { curPath }
             // Also paused by mpv itself, at the end of a video.
-            val wasPaused = _state.value.paused || wantsPaused
-            val curAid = _state.value.selectedAudioTrackId
-            val curAudioEnabled = curAid != null || _state.value.tracks.none { it.type == "audio" }
-            val curSid = _state.value.selectedSubTrackId
-            val curSubEnabled = curSid != null
-            val curSpeed = _state.value.speed
-            val curAspect = _state.value.aspect
-            val curSubDelay = _state.value.subDelayMs
-            val curAudioDelay = _state.value.audioDelayMs
+            val playing = _state.value
+            val wasPaused = playing.paused || wantsPaused
             val surface = attachedSurface
 
             // The time-pos read above blocks on a stuck core; if it returned only after an abandon,
@@ -1762,7 +1642,7 @@ class PlayerEngine(
 
             playbackConfig = newConfig
             // P3-09: the new mpv handle starts at speed 1.0; a hold in progress ends with the reconfigure
-            // (curSpeed above is the file's own speed, never the hold override).
+            // (the speed read above is the file's own, never the hold override).
             speedOverride = null
             if (!initHandle()) return@executeCommand
 
@@ -1777,7 +1657,14 @@ class PlayerEngine(
                 // reused fd, so a fresh one is resolved from the file's content:// identity.
                 val serial = loadSerial.incrementAndGet()
                 val curLoad = lastLoad?.takeIf { it.identity == curIdentity }
-                val request = LoadRequest(curPath, curPos, curAid, curAudioEnabled, curSid, curSubEnabled, curSpeed, curAspect, curSubDelay, curAudioDelay, curIdentity, curLoad?.clip, curLoad?.netOptions ?: emptyList())
+                val request = LoadRequest(
+                    path = curPath, startPositionMs = curPos,
+                    audioTrackId = playing.selectedAudioTrackId,
+                    audioEnabled = playing.selectedAudioTrackId != null || playing.tracks.none { it.type == "audio" },
+                    subTrackId = playing.selectedSubTrackId, subEnabled = playing.selectedSubTrackId != null,
+                    speed = playing.speed, aspect = playing.aspect, subDelayMs = playing.subDelayMs, audioDelayMs = playing.audioDelayMs,
+                    identity = curIdentity, clip = curLoad?.clip, netOptions = curLoad?.netOptions.orEmpty()
+                )
                 reloadOnNewHandle(request, serial, wasPaused, "reconfigure")
             }
         }

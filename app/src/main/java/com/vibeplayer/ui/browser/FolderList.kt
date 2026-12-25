@@ -1,6 +1,5 @@
 package com.vibeplayer.ui.browser
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +36,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Alignment
@@ -47,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.vibeplayer.ui.common.rememberSearch
 import com.vibeplayer.R
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.media.Library
@@ -98,26 +97,20 @@ fun FolderListScreen(
             onDismiss = { continueTarget = null }
         )
     }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
-    val stopSearch = {
-        searching = false
-        query = ""
-    }
-    BackHandler(enabled = searching, onBack = stopSearch)
-    val results = rememberSearchResults(library.videos, searching, query, sortByName = true)
+    val search = rememberSearch()
+    val results = rememberSearchResults(library.videos, search.active, search.query, sortByName = true)
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    if (searching) SearchField(query = query, onQueryChange = { query = it }, placeholder = "Search all videos")
+                    if (search.active) SearchField(query = search.query, onQueryChange = { search.query = it }, placeholder = "Search all videos")
                     else Text("Vibe Player", fontWeight = FontWeight.Bold)
                 },
-                navigationIcon = { if (searching) IconAction(R.drawable.ic_arrow_back, "close_search", stopSearch) },
+                navigationIcon = { if (search.active) IconAction(R.drawable.ic_arrow_back, "close_search", search::stop) },
                 actions = {
-                    if (!searching) {
-                        IconAction(R.drawable.ic_search, "search", { searching = true })
+                    if (!search.active) {
+                        IconAction(R.drawable.ic_search, "search", { search.start() })
                         IconAction(
                             if (grid) R.drawable.ic_view_list else R.drawable.ic_grid_view,
                             if (grid) "view_list" else "view_grid",
@@ -134,9 +127,9 @@ fun FolderListScreen(
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             when {
-                searching && query.isNotBlank() -> SearchResults(
+                search.active && search.query.isNotBlank() -> SearchResults(
                     results = results,
-                    query = query,
+                    query = search.query,
                     library = library,
                     thumbnailCache = thumbnailCache,
                     showFolder = true,
@@ -256,6 +249,18 @@ private fun NewLabel(count: Int, modifier: Modifier = Modifier) = ThumbLabel(
 )
 
 @Composable
+private fun FolderNameAndCount(folder: VideoFolder) {
+    Text(
+        folder.name,
+        style = MaterialTheme.typography.bodyLarge,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+    Text(countText(folder), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
 fun FolderCard(folder: VideoFolder, newCount: Int, cache: ThumbnailCache?, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     Column(Modifier.clip(RoundedCornerShape(14.dp)).folderActions(folder, onClick, onLongClick)) {
         Box {
@@ -263,14 +268,7 @@ fun FolderCard(folder: VideoFolder, newCount: Int, cache: ThumbnailCache?, onCli
             if (newCount > 0) NewLabel(newCount, Modifier.align(Alignment.TopStart).padding(6.dp))
         }
         Spacer(Modifier.height(6.dp))
-        Text(
-            folder.name,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(countText(folder), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FolderNameAndCount(folder)
     }
 }
 
@@ -286,16 +284,7 @@ fun FolderItemRow(folder: VideoFolder, newCount: Int, cache: ThumbnailCache?, on
     ) {
         FolderCover(folder, cache, Modifier.size(width = 84.dp, height = 52.dp), corner = 10)
         Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                folder.name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(countText(folder), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Column(Modifier.weight(1f)) { FolderNameAndCount(folder) }
         if (newCount > 0) NewLabel(newCount, Modifier.padding(horizontal = 8.dp))
         VibeIcon(R.drawable.ic_chevron_right, size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
