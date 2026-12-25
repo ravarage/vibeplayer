@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Looper
 import com.vibeplayer.data.db.AppDatabase
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.junit.After
@@ -22,8 +23,8 @@ class LateServerTest {
     fun close() = AppDatabase.closeForRestore()
 
     private fun resume(address: String, meanwhile: () -> Unit): List<String> {
-        val job = CoroutineScope(Dispatchers.Main).launch { NetLauncher.resume(app, address) }
-        shadowOf(Looper.getMainLooper()).runOneTask()
+        // Undispatched: the tap is handled before [meanwhile], whatever else waits in the main thread's queue.
+        val job = CoroutineScope(Dispatchers.Main).launch(start = CoroutineStart.UNDISPATCHED) { NetLauncher.resume(app, address) }
         meanwhile()
         while (!job.isCompleted) {
             Thread.sleep(5)

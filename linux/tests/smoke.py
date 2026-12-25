@@ -20,8 +20,9 @@ os.environ.update(XDG_STATE_HOME=home + "/state", XDG_CONFIG_HOME=home + "/confi
 videos, movies = home + "/Videos/Anime", home + "/Videos/Movies"
 for folder in (videos, movies, home + "/config"):
     os.makedirs(folder)
-with open(home + "/config/user-dirs.dirs", "w") as f:
-    f.write('XDG_VIDEOS_DIR="$HOME/Videos"\nXDG_PICTURES_DIR="$HOME/Pictures"\n')
+if half != "library":  # that half runs like a phone that has no special folders set up
+    with open(home + "/config/user-dirs.dirs", "w") as f:
+        f.write('XDG_VIDEOS_DIR="$HOME/Videos"\nXDG_PICTURES_DIR="$HOME/Pictures"\n')
 with open(home + "/ep.srt", "w") as f:
     f.write("1\n00:00:00,000 --> 00:00:59,000\nSubtitle line\n")
 with open(home + "/meta", "w") as f:
@@ -404,7 +405,7 @@ if half != "library":
     view.show_controls(False)
     width = view.size[0]
     for _ in range(2):
-        view._tapped(None, 2, width - 20, 200)
+        view.fingers.tapped(None, 2, width - 20, 200)
     wait("double tap skips and adds up", lambda: "20" in view.sides["right"][1].get_label() and 49 < player.position < 54)
     player.seek_to(20)
     wait("seeks back", lambda: 19 < player.position < 23)
@@ -420,10 +421,10 @@ if half != "library":
     view.lock_screen.seeked = tell
     player.seek_to(20)
     wait("and back", lambda: 19 < player.position < 23)
-    view._held(type("G", (), {"set_state": lambda *_: None}), width - 20, 300)
+    view.fingers.held(type("G", (), {"set_state": lambda *_: None}), width - 20, 300)
     wait("holding plays faster", lambda: player.speed == store["hold_speed"])
-    view._released()
-    wait("letting go plays at the old speed", lambda: player.speed == 1.0 and view._normal_speed is None)
+    view.fingers.released()
+    wait("letting go plays at the old speed", lambda: player.speed == 1.0 and view.fingers.normal_speed is None)
     player.mpv.pause = True
     player.cycle_ab()
     if player.ab[0] is None or player.mpv["ab-loop-a"] not in ("no", False):
@@ -440,8 +441,8 @@ if half != "library":
     view.set_sleep(None)
     player.mpv.pause = False
     view.set_speed(1.5)
-    view._held(type("G", (), {"set_state": lambda *_: None}), width - 20, 300)
-    view._drag = {"x": width - 100, "y": 250, "kind": "seek", "target": 30}
+    view.fingers.held(type("G", (), {"set_state": lambda *_: None}), width - 20, 300)
+    view.fingers.drag = {"x": width - 100, "y": 250, "kind": "seek", "target": 30}
     view.osd.set_visible(True)
     seek_finger, sought, seek_to = Gtk.GestureDrag(), [], player.seek_to
     view.seek._begin(seek_finger, 10, 5)
@@ -453,7 +454,7 @@ if half != "library":
     type(player).duration = told
     if player.ready or store.file(held) != kept:
         raise SystemExit(f"FAILED: the new video got the place of the one before: {store.file(held)}")
-    wait("another video starts under the finger", lambda: player.path == held and player.duration and view._normal_speed is None and not view.osd.get_visible())
+    wait("another video starts under the finger", lambda: player.path == held and player.duration and view.fingers.normal_speed is None and not view.osd.get_visible())
     player.seek_to = lambda *a, **k: sought.append(a)
     view.seek._update(seek_finger, 40, 0)
     view.seek._end(seek_finger, 40, 0)
@@ -461,7 +462,7 @@ if half != "library":
     if sought or view.seek.dragging or view.scrub_label.get_opacity():
         raise SystemExit(f"FAILED: a finger on the seek bar moved the new video: {sought}")
     player.mpv.speed = 1.25
-    view._released()
+    view.fingers.released()
     pause_for(0.1)
     if player.speed != 1.25:
         raise SystemExit(f"FAILED: letting go set the speed of the new video to {player.speed}")
@@ -469,17 +470,17 @@ if half != "library":
     fingers = type("G", (), {"set_state": lambda *_: None, "get_bounding_box_center": lambda *_: (True, view.size[0] * 0.75, view.size[1] / 2)})()
     before = player.mpv.volume
     for x, y, moved in ((width - 100, 5, False), (width - 100, 250, True)):  # from the edge: the system's own swipe
-        view._drag = {"x": x, "y": y, "kind": None}
-        view._dragged(fingers, 0, 60)
-        view._drag_ended()
+        view.fingers.drag = {"x": x, "y": y, "kind": None}
+        view.fingers.dragged(fingers, 0, 60)
+        view.fingers.drag_ended()
         if (player.mpv.volume != before) != moved:
             raise SystemExit(f"FAILED: a swipe from {x},{y} set the volume to {player.mpv.volume}")
     player.mpv.volume = before
     print("ok a swipe from the edge changes nothing")
-    view._zoom = (*player.zoom, fingers.get_bounding_box_center()[1:])
-    view._zoomed(fingers, 2)
+    view.fingers.zoom = (*player.zoom, fingers.get_bounding_box_center()[1:])
+    view.fingers.zoomed(fingers, 2)
     wait("a pinch enlarges what is between the fingers", lambda: player.zoom[0] == 1 and -0.26 < player.zoom[1] < -0.05 and view.zoom_button.get_visible())
-    view._reset_zoom()
+    view.reset_zoom()
     view.set("night_mode", True)
     view.set("eq_on", True)
     wait("the equalizer and night mode are heard", lambda: player.mpv.af)
@@ -587,7 +588,7 @@ if half != "library":
     small = view.next_card.get_visible() or view.zoom_button.get_visible()
     view.expand()
     wait("made large again it shows what is next and the zoom", lambda: not small and view.next_card.get_visible() and view.zoom_button.get_visible())
-    view._reset_zoom()
+    view.reset_zoom()
     player.seek_by(-6)
     wait("a key that goes back stops the countdown", lambda: view._next is None and not view.next_card.get_visible())
     view._skippable = "ending"

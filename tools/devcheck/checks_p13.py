@@ -25,7 +25,6 @@ def _server_up(ctx):
 
 def _play_url(ctx, url, timeout=30):
     _server_up(ctx)
-    ctx.ctrl_pinned = False
     ctx.phone.wake()
     ctx.stop_app()
     ctx.clear_log()

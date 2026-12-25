@@ -35,7 +35,7 @@ Only here: Settings > Library and backup > Video folders, and f for full screen.
 
 ## Code
 
-`window.py` library, `page.py` app bar and search, `settings.py`, `network.py`, `playerview.py` controls and gestures, `panels.py`,
+`window.py` library, `page.py` app bar and search, `settings.py`, `network.py`, `playerview.py` controls, `gestures.py`, `panels.py`,
 `widgets.py` and `theme.py` the Material look, `player.py` mpv, `net.py` server formats, `jellyfin.py`, `downloads.py`, `store.py` history and settings.
 When the Android app changes, change this one too. After a changed icon run `python3 tools/make_icons.py`.
 
