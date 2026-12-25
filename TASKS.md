@@ -1131,6 +1131,8 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P75-01 The place in a long folder (Linux)** — *Accept*: on a Linux phone, play a video far down in a long folder and close it: the list is where it was.
+
 **P74-01 The screen turns once** — *Accept*: a wide video and one filmed upright each turn the screen at most once when they open, and after going
 to the home screen and back.
 

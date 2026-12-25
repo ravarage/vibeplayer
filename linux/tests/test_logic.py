@@ -275,6 +275,13 @@ class Files(unittest.TestCase):
 
 
 class Library(unittest.TestCase):
+    def test_the_difference_of_two_lists_is_one_stretch(self):
+        for old, new, expected in (("abc", "abc", (3, 0, "")), ("abc", "abxc", (2, 0, "x")), ("abc", "ac", (1, 1, "")), ("", "ab", (0, 0, "ab")),
+                                   ("ab", "", (0, 2, "")), ("aa", "aaa", (2, 0, "a")), ("abcd", "axyd", (1, 2, "xy")), ("abc", "cab", (0, 3, "cab"))):
+            first, gone, came = library.difference(old, new)
+            self.assertEqual((old, new, expected), (old, new, (first, gone, came)))
+            self.assertEqual(new, old[:first] + came + old[first + gone:])
+
     def test_texts(self):
         self.assertEqual((library.clock(1420), library.clock(3725)), ("23:40", "1:02:05"))
         self.assertEqual((library.count(1), library.count(23)), ("1 video", "23 videos"))
