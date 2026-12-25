@@ -5,12 +5,13 @@ import time
 
 from gi.repository import Gdk, GLib, Gtk
 
-from . import jellyfin, library, net, policy, tracks, tv, zoom
+from . import jellyfin, library, net, policy, tracks, tv
+from .gestures import Gestures
 from .library import clock, frame_name, title_of
 from .panels import Panel, times
 from .player import ASPECTS, Player
 from .thumbs import is_remote
-from .system import Backlight, LockScreen
+from .system import LockScreen
 from .widgets import CENTER, END, FILL, H, START, V, Slider, box, button, clear, icon, icon_button, in_thread, label, name
 
 HIDE_MS = 3000
@@ -18,9 +19,6 @@ RESUME_CHIP_MS = 8000
 WAIT_SHOWN_AFTER_S = 0.8
 SKIP_BUTTON_MS = 10000
 SCREEN_ON_WHILE_PAUSED_MS = 5 * 60000
-STREAK_MS = 700
-EDGE = 24                  # a swipe that begins this close to an edge of the screen is the system's
-SECONDS_PER_PIXEL = 0.1    # Android: 40 ms for each physical pixel of a 2.5x screen
 
 
 class PlayerView(Gtk.Overlay):
@@ -37,9 +35,7 @@ class PlayerView(Gtk.Overlay):
         self.sleep = None         # monotonic seconds, "end" or None
         self.locked = self.mini = False
         self.panel = None
-        self.light = Backlight()
         self.lock_screen = LockScreen(self)
-        self._shade_level = 1.0   # stands in for the backlight where there is none
         self._timers = {}
         self._inhibit = 0
         self.tvs = None           # [(name, control address)] once looked for
@@ -50,15 +46,11 @@ class PlayerView(Gtk.Overlay):
         self._next = None         # (path, at) while "Up next" counts down
         self._chapter = -1
         self._skipped = set()
-        self._drag = None
-        self._streak = None
-        self._normal_speed = None
         self._resume = 0
         self._skippable = None    # "opening", "ending" ... of the current chapter
         self._fresh = False       # its button shows for a while without the controls
-        self._mouse_at = None
         self._build()
-        self._gestures()
+        self.fingers = Gestures(self)
         p = self.player
         self._handlers = [p.connect("notice", lambda _, text: self.window.toast(text)), p.connect("changed", lambda *_: self._changed()), p.connect("loaded", lambda *_: self._loaded()), p.connect("moved", lambda *_: self.lock_screen.seeked()),
                           p.connect("ended", lambda *_: self._ended()),
@@ -68,7 +60,7 @@ class PlayerView(Gtk.Overlay):
 
     def close(self):
         """The window closes: nothing may ask the player for anything after this."""
-        self.light.restore()
+        self.fingers.light.restore()
         for handler in self._handlers:
             self.player.disconnect(handler)
         self._set_active(False)
@@ -119,7 +111,7 @@ class PlayerView(Gtk.Overlay):
                                        START, END, start=24, bottom=124)
         self.next_when, self.next_title = label("", "body-s", "muted"), label("", "body-m", "semi", lines=2)
         self.next_card = self._layer(box(V, self.next_when, self.next_title, box(H, self._card_button("Play now", self._play_next_now, "play-arrow", True),
-                                                                                self._card_button("Cancel", self._cancel_next), spacing=8), css=("card",), spacing=8),
+                                                                                self._card_button("Cancel", self.cancel_next), spacing=8), css=("card",), spacing=8),
                                      END, END, end=24, bottom=110)
         self.next_card.set_size_request(200, -1)
         self.next_title.set_max_width_chars(34)
@@ -140,7 +132,7 @@ class PlayerView(Gtk.Overlay):
         self.hold_text = label("")
         self.hold = self._layer(box(H, icon("fast-forward", 18), self.hold_text, css=("osd", "hold"), spacing=6, can_target=False), CENTER, START, top=24)
         self.zoom_text = label("")
-        self.zoom_button = self._layer(button(box(H, icon("zoom-in", 16), self.zoom_text, spacing=6), self._reset_zoom, "osd", "zoom", tip="Reset zoom"), CENTER, START, top=110)
+        self.zoom_button = self._layer(button(box(H, icon("zoom-in", 16), self.zoom_text, spacing=6), self.reset_zoom, "osd", "zoom", tip="Reset zoom"), CENTER, START, top=110)
         self.unlock = self._layer(button(box(H, icon("lock", 22), label("Unlock"), spacing=8), lambda: self.set_locked(False), "unlock", tip="Unlock"), START, START, top=28, start=28)
         self.mini_buttons = self._layer(box(H, icon_button("play-arrow", "Play or pause", self.toggle_pause), icon_button("close", "Close", self.leave), css=("shade",)), FILL, END)
         self.mini_buttons.set_halign(CENTER)
@@ -204,12 +196,11 @@ class PlayerView(Gtk.Overlay):
         jellyfin.adopt(path, self.store)
         self.playlist = playlist
         self._look_around(path)
-        self._cancel_next()
+        self.cancel_next()
         self._skipped.clear()
         self._chapter = -1
         self._skippable = None
-        self._normal_speed = None  # a finger may still hold: letting go must not give the new video the speed of this one
-        self._drag_cancelled()
+        self.fingers.let_go()
         self.seek.let_go()  # or lifting the finger would seek in the new video
         self.scrub_label.set_opacity(0)
         self.seek.ticks = []
@@ -260,10 +251,10 @@ class PlayerView(Gtk.Overlay):
     def leave(self):
         self.save_position(stopped=True)
         self.close_panel()
-        self._cancel_next()
+        self.cancel_next()
         self.player.stop()
         self.sleep = None
-        self.light.restore()
+        self.fingers.light.restore()
         self.set_visible(False)
         self.mini = False
         self._set_active(False)
@@ -392,11 +383,11 @@ class PlayerView(Gtk.Overlay):
 
     def _play_next_now(self):
         path = self._next[0] if self._next else None
-        self._cancel_next()
+        self.cancel_next()
         if path:
             self._play_follower(path)
 
-    def _cancel_next(self):
+    def cancel_next(self):
         self._next = None
         self.next_card.set_visible(False)
 
@@ -475,12 +466,12 @@ class PlayerView(Gtk.Overlay):
 
     def _tick(self):
         if self._next and not self.player.ended:  # went back, by whatever key or button: this video goes on
-            self._cancel_next()
+            self.cancel_next()
         elif self._next:
             self._count_down()
         if isinstance(self.sleep, float) and time.monotonic() >= self.sleep:
             self.sleep = None
-            self._cancel_next()
+            self.cancel_next()
             self.player.mpv.pause = True
             self.window.cast.set_playing(False)
         if self.controls and not self.seek.dragging:
@@ -531,7 +522,7 @@ class PlayerView(Gtk.Overlay):
     def _scrubbed(self, _, value):
         self.player.seek_to(value)
         self.scrub_label.set_opacity(0)
-        self._cancel_next()
+        self.cancel_next()
         self.show_controls(True)
 
     def _frame(self, forward):
@@ -541,7 +532,7 @@ class PlayerView(Gtk.Overlay):
     def set_paused(self, paused):
         p = self.player
         if p.ended and not paused:
-            self._cancel_next()
+            self.cancel_next()
             p.seek_to(0)
         p.mpv.pause = paused
 
@@ -753,169 +744,35 @@ class PlayerView(Gtk.Overlay):
         p.set_aspect(ASPECTS[(ASPECTS.index(p.aspect) + 1) % len(ASPECTS)])
         self.store.choose(p.path, aspect=None if p.aspect == "fit" else p.aspect)
         self.aspect_text.set_label(p.aspect.capitalize())
-        self._flash(self.aspect_text, 800)
+        self.flash(self.aspect_text, 800)
         self.controls and self.show_controls(True)
 
-    def _flash(self, widget, ms):
-        widget.set_visible(not self.mini)
-        self._later(f"flash{id(widget)}", ms, lambda: widget.set_visible(False))
-
-    # Gestures
-
-    def _gestures(self):
-        click = Gtk.GestureClick()
-        click.connect("released", self._tapped)
-        drag = Gtk.GestureDrag()
-        drag.connect("drag-begin", lambda _, x, y: setattr(self, "_drag", {"x": x, "y": y, "kind": None}))
-        drag.connect("drag-update", self._dragged)
-        drag.connect("drag-end", self._drag_ended)
-        drag.connect("cancel", self._drag_cancelled)
-        press = Gtk.GestureLongPress()
-        press.connect("pressed", self._held)
-        press.connect("end", lambda *_: self._released())
-        press.connect("cancel", lambda *_: self._released())
-        pinch = Gtk.GestureZoom()
-        pinch.connect("begin", lambda g, _: setattr(self, "_zoom", (*self.player.zoom, g.get_bounding_box_center()[1:])))
-        pinch.connect("scale-changed", self._zoomed)
-        pinch.connect("end", lambda *_: self.player.zoom[0] < 0.05 and self._reset_zoom())
-        for g in (click, drag, press, pinch):
-            self.add_controller(g)
-        move = Gtk.EventControllerMotion()
-        move.connect("motion", self._mouse)
-        self.add_controller(move)
-
-    def _mouse(self, controller, x, y):
-        """A mouse brings the controls up by moving; a finger only by a tap."""
-        device = controller.get_current_event_device()
-        if device and device.get_source() == Gdk.InputSource.MOUSE and not self.mini and not self.panel and (x, y) != self._mouse_at:
-            if self._mouse_at and not self.controls:
-                self.show_controls(True)
-            self._mouse_at = (x, y)
-
-    def _tapped(self, _, presses, x, y):
-        if self._drag and self._drag["kind"] or self._normal_speed is not None:
-            return
-        if self.mini:
-            self.expand()
-            self.show_controls(True)
-            return
-        if self.locked:
-            self.show_controls(not self.unlock.get_visible())
-            return
-        side = "left" if x < self.size[0] / 2 else "right"
-        now = time.monotonic()
-        streak = self._streak if self._streak and self._streak["side"] == side and now - self._streak["at"] < STREAK_MS / 1000 else None
-        if presses < 2 and not streak:
-            self._streak = None
-            self.show_controls(not self.controls)
-            return
-        step = self.store["skip_seconds"]
-        self._streak = {"side": side, "at": now, "sum": (streak["sum"] if streak else 0) + step}
-        self.player.seek_by(-step if side == "left" else step)
-        w, text = self.sides[side]
-        text.set_label(f"{'-' if side == 'left' else '+'}{self._streak['sum']} s")
-        self.sides["right" if side == "left" else "left"][0].set_visible(False)
-        self._flash(w, STREAK_MS)
-
-    def _dragged(self, gesture, dx, dy):
-        d, p = self._drag, self.player
-        if not d or self.mini or self.locked or self.panel or self._normal_speed is not None or not self.store["gestures"] or not p.path:
-            return
-        width, height = self.size
-        if d["kind"] is None:
-            if math.hypot(dx, dy) < 12:
-                return
-            if min(d["x"], d["y"], width - d["x"], height - d["y"]) < EDGE:
-                d["kind"] = "edge"
-                return
-            d["kind"] = "seek" if abs(dx) > abs(dy) else "light" if d["x"] < width / 2 else "volume"
-            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
-            d.update(position=p.position, volume=p.mpv.volume or 0, light=self._brightness())
-        if d["kind"] == "seek" and p.duration:
-            d["target"] = min(max(d["position"] + dx * SECONDS_PER_PIXEL, 0), p.duration)
-            moved = int(d["target"] - d["position"])
-            self.osd.set_label(f"{'-' if moved < 0 else '+'}{abs(moved) // 60:02}:{abs(moved) % 60:02} / {clock(d['target'])}")
-            self.osd.set_visible(True)
-        elif d["kind"] == "volume":
-            top = self.store["volume_max"]
-            self._set_volume(d["volume"] - dy / height * top)
-        elif d["kind"] == "light":
-            level = min(max(d["light"] - dy / height, 0.01), 1)
-            self._set_brightness(level)
-            self._show_level(self.brightness, level, round(level * 100))
-
-    def _drag_ended(self, *_):
-        d = self._drag
-        if d and "target" in d:
-            self.player.seek_to(d["target"])
-            self._cancel_next()
-            self._flash(self.osd, 800)
-        # The tap that ends with this drag looks at it first.
-        GLib.idle_add(lambda: setattr(self, "_drag", None))
-
-    def _drag_cancelled(self, *_):
-        if self._drag and "target" in self._drag:
-            self.osd.set_visible(False)
-        self._drag = None
-
-    def _set_volume(self, volume):
+    def set_volume(self, volume):
         volume = round(min(max(volume, 0), self.store["volume_max"]))
         self.player.mpv.volume = volume
         self.volume.get_first_child().set_from_icon_name(f"vp-volume-{'off' if volume <= 0 else 'down' if volume < 50 else 'up'}-symbolic")
-        self._show_level(self.volume, min(volume / 100, 1), volume)
+        self.show_level(self.volume, min(volume / 100, 1), volume)
 
-    def _show_level(self, widget, fraction, percent):
+    def show_level(self, widget, fraction, percent):
         widget.bar.set_value(fraction)
         widget.get_last_child().set_label(str(percent))
         widget.set_css_classes(["level", "boost"] if percent > 100 else ["level"])
-        self._flash(widget, 1000)
+        self.flash(widget, 1000)
 
-    def _brightness(self):
-        level = self.light.level
-        return self._shade_level if level is None else level
-
-    def _set_brightness(self, level):
-        def darken():
-            self.light.name = None
-            self._shade_level = level
-            self.dark.set_visible(level < 1)
-            self.dark.set_opacity(min(0.85, 1 - level))
-        darken() if self.light.level is None else self.light.set(level, darken)
-
-    def _held(self, gesture, x, _y):
-        if x < self.size[0] / 2 or self.mini or self.locked or self.panel or not self.store["gestures"] or self.player.paused or (self._drag and self._drag["kind"]):
-            return
-        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
-        self._normal_speed = self.player.speed
-        self.player.mpv.speed = self.store["hold_speed"]
-        self.hold_text.set_label(times(self.store["hold_speed"]))
-        self.hold.set_visible(True)
-
-    def _released(self):
-        if self._normal_speed is not None:
-            self.player.mpv.speed, speed = self._normal_speed, self._normal_speed
-            self.hold.set_visible(False)
-            GLib.idle_add(lambda: setattr(self, "_normal_speed", None) if self._normal_speed == speed else None)
-
-    def _zoomed(self, gesture, scale):
-        if self.mini or self.locked or self.panel or not self.store["gestures"]:
-            return
-        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
-        *area, start = self._zoom
-        width, height = self.size
-
-        def from_middle(point):
-            return point[0] - width / 2, point[1] - height / 2
-        m = self.player.mpv
-        picture = zoom.fitted(self.player.aspect, (m.dwidth or 0, m.dheight or 0), self.size)
-        self.player.set_zoom(*zoom.pinched(area, scale, from_middle(start), from_middle(gesture.get_bounding_box_center()[1:]), picture, self.size))
+    def show_zoom(self):
         level = self.player.zoom[0]
         self.zoom_text.set_label(f"Reset Zoom ({round(2 ** level * 100)}%)")
         self.zoom_button.set_visible(level > 0.01)
 
-    def _reset_zoom(self):
+    def reset_zoom(self):
         self.player.reset_zoom()
         self.zoom_button.set_visible(False)
+
+    def flash(self, widget, ms):
+        widget.set_visible(not self.mini)
+        self._later(f"flash{id(widget)}", ms, lambda: widget.set_visible(False))
+
+    # Keys
 
     def key(self, key):
         step = self.store["skip_seconds"]
@@ -924,7 +781,7 @@ class PlayerView(Gtk.Overlay):
         actions = {Gdk.KEY_space: self.toggle_pause, Gdk.KEY_k: self.toggle_pause, Gdk.KEY_AudioPlay: self.toggle_pause,
                    Gdk.KEY_Left: lambda: self.player.seek_by(-step), Gdk.KEY_j: lambda: self.player.seek_by(-step),
                    Gdk.KEY_Right: lambda: self.player.seek_by(step), Gdk.KEY_l: lambda: self.player.seek_by(step),
-                   Gdk.KEY_Up: lambda: self._set_volume(volume + 5), Gdk.KEY_Down: lambda: self._set_volume(volume - 5),
+                   Gdk.KEY_Up: lambda: self.set_volume(volume + 5), Gdk.KEY_Down: lambda: self.set_volume(volume - 5),
                    Gdk.KEY_n: lambda: self.go(1), Gdk.KEY_p: lambda: self.go(-1), Gdk.KEY_f: self.window.toggle_fullscreen,
                    Gdk.KEY_Page_Up: lambda: self.player.step_chapter(-1), Gdk.KEY_Page_Down: lambda: self.player.step_chapter(1),
                    Gdk.KEY_comma: lambda: self._frame(False), Gdk.KEY_period: lambda: self._frame(True),

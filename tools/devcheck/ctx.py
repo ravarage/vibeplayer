@@ -10,7 +10,6 @@ from .logs import LogView, scan_crashes
 TEST_DIR = "/sdcard/Movies/vibeplayer-test"
 PLAYER = ".ui.player.PlayerActivity"
 VIDEO_EXT = {"mkv", "mp4", "m4v", "webm", "avi", "mov", "ts", "m2ts", "mts", "flv", "wmv", "mpg", "mpeg", "3gp", "ogv"}
-PAUSE_TXT, PLAY_TXT = "❚❚", "▶"
 
 
 class Fail(Exception):
@@ -56,6 +55,10 @@ def natural_cmp(a, b):
 def folder_order(names):
     vids = [n for n in names if n.rsplit(".", 1)[-1].lower() in VIDEO_EXT and "." in n]
     return sorted(vids, key=functools.cmp_to_key(natural_cmp))
+
+
+def controls_shown(ns):
+    return bool(uix.find(ns, desc="play_pause"))
 
 
 def file_uri(path):
@@ -145,8 +148,6 @@ class Ctx:
         self.sleep(0.5)
 
     def launch_clip(self, name, extras=""):
-        self.ctrl_pinned = False
-        self._ctrl_until = 0.0
         """Cold start of the player on a test clip. Returns the log mark taken before the launch."""
         self.phone.wake()
         self.stop_app()
@@ -231,20 +232,17 @@ class Ctx:
                 self.phone.tap(w // 2, int(h * 0.25))
                 self.sleep(0.8)
                 return []
-            if uix.find(ns, desc="play_pause") or uix.find(ns, text=PAUSE_TXT) or uix.find(ns, text=PLAY_TXT):
+            if controls_shown(ns):
                 return ns
             w, h = self.size()
             self.phone.tap(w // 2, int(h * 0.25))
             self.sleep(0.9)
         ns = self.nodes()
-        need(uix.find(ns, desc="play_pause") or uix.find(ns, text=PAUSE_TXT) or uix.find(ns, text=PLAY_TXT), "controls did not appear on tap")
+        need(controls_shown(ns), "controls did not appear on tap")
         return ns
 
     # The overlay hides 3 s after the last interaction (unless paused) and a uiautomator dump takes ~2 s, so the
     # buttons are tapped at fixed dp positions (measured from a dump on the phone) right after showing the overlay.
-    _ctrl_until = 0.0
-    ctrl_pinned = False   # set by checks while the video is paused (overlay does not auto-hide)
-
     def tap_ctrl(self, x, y):
         """Tap an overlay button without knowing whether the overlay is visible: a tap that lands on the gesture
         layer (overlay hidden) logs 'Gesture detected: TAP' and shows the overlay, so repeat the tap once then."""
@@ -264,51 +262,27 @@ class Ctx:
     # the speed chip moves left by one button when the file has chapters (P4-15).
     TOP = {"lock": 37, "more": 86, "pip": 135, "aspect": 184, "sub": 233, "audio": 281, "speed": 328}
 
-    def tap_top(self, which, ns=None):
-        if not ns:
-            # prefer the contentDescription hooks over fixed dp positions (the top bar layout changes, e.g.
-            # the quality chip moved the speed chip): show the controls if hidden, then dump
+    def tap_top(self, which):
+        """The button as the UI dump has it: the top bar's layout changes. A fixed place when there is no dump."""
+        ns = self.nodes()
+        if ns and not uix.find(ns, desc=which):  # the controls are hidden
+            w, h = self.size()
+            self.phone.tap(w // 2, h // 3)
+            self.sleep(0.6)
             ns = self.nodes()
-            if ns and not uix.find_all(ns, desc=which):
-                w, h = self.size()
-                self.phone.tap(w // 2, h // 3)
-                self.sleep(0.6)
-                ns = self.nodes()
-        cands = uix.find_all(ns, desc=which) if ns else []
-        if not cands and ns:
-            spec = {"lock": dict(text="🔒"), "pip": dict(desc="Mini player"), "aspect": dict(desc="Aspect ratio"),
-                    "sub": dict(text="💬"), "audio": dict(text="🎵"),
-                    "speed": dict(regex=r"^\d+(\.\d+)?x$")}[which]
-            cands = uix.find_all(ns, **spec)
-            if which == "speed":
-                cands = [n for n in cands if n.bounds[1] < self.dpx(120)]
-        if cands:
-            self.phone.tap(*uix.center(cands[0]))
+        button = uix.find(ns, desc=which)
+        if button:
+            self.phone.tap(*uix.center(button))
             return "ui"
         self.tap_ctrl(*self.top_xy(self.TOP[which]))
         return "fixed-xy"
 
-    def tap_center_button(self, which, ns=None):
+    def tap_center_button(self, which):
+        """"prev", "pause" or "next"."""
         w, h = self.size()
-        if which == "pause":
-            n = (uix.find(ns, desc="play_pause") or
-                 uix.find(ns, text=PAUSE_TXT) or
-                 uix.find(ns, text=PLAY_TXT)) if ns else None
-            if n:
-                self.phone.tap(*uix.center(n))
-                return "ui"
-            self.tap_ctrl(w // 2, h // 2)
-            return "fixed-xy"
-        else:
-            n = (uix.find(ns, desc=which) or
-                 uix.find(ns, text="|◀" if which == "prev" else "▶|")) if ns else None
-            if n:
-                self.phone.tap(*uix.center(n))
-                return "ui"
-            self.tap_ctrl(w // 2 + self.dpx(78) * (-1 if which == "prev" else 1), h // 2)
-            return "fixed-xy"
+        self.tap_ctrl(w // 2 + self.dpx(78) * {"prev": -1, "pause": 0, "next": 1}[which], h // 2)
 
-    def seek_near_end(self, remaining_s=4.0, start_pos_s=None, max_swipes=5):
+    def seek_near_end(self, remaining_s=4.0, max_swipes=5):
         """Swipe-seek until about remaining_s seconds are left. Needs the duration from the debug log."""
         w, h = self.size()
         dur = self.duration_s()
@@ -317,11 +291,9 @@ class Ctx:
             dur = self.duration_s()
         need(dur, "duration unknown (no debug onPropertyChange log and no Saved position line)")
         pos = None
-        if start_pos_s is None:
-            r = self.last_value(r"Resume: resuming from (\d+) ms")
-            start_pos_s = int(r) / 1000.0 if r else 0.0
+        start_ms = int(self.last_value(r"Resume: resuming from (\d+) ms") or 0)
         for _ in range(max_swipes):
-            left = dur - (pos if pos is not None else (start_pos_s or 0.0))
+            left = dur - (start_ms / 1000.0 if pos is None else pos)
             if pos is not None and left <= remaining_s + 4:
                 break
             dx = int(min(max((left - remaining_s) / 0.04, 150), w * 0.85))
@@ -333,6 +305,3 @@ class Ctx:
             pos = int(hit[1].group(2)) / 1000.0
             self.sleep(0.8)
         return dur, pos
-
-    def end(self):
-        pass

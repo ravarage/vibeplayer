@@ -25,8 +25,6 @@ import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.TvCast
 import com.vibeplayer.net.SignIns
 import com.vibeplayer.player.Chapters
-import com.vibeplayer.player.ClipInfo
-import com.vibeplayer.player.LoadRequest
 import com.vibeplayer.player.Log
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.NetOptions
@@ -215,6 +213,11 @@ class PlaybackService : Service() {
         }
     }
     private lateinit var appSettingsRepository: AppSettingsRepository
+    private val factsReader by lazy {
+        OpenFactsReader(applicationContext, dao, folderDao, appSettingsRepository.appSettingsFlow) {
+            playerEngine.availableGpuApis.ifEmpty { PlayerEngine.getGpuApiChoices() }
+        }
+    }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -248,6 +251,9 @@ class PlaybackService : Service() {
             if (queue.isEmpty()) n else n.copy(next = true)
         }.stateIn(serviceScope, SharingStarted.Eagerly, _neighbours.value)
     }
+
+    /** For work that can wait until the picture is there, but not for ever (P7-02). */
+    private suspend fun awaitFirstFrame() = withTimeoutOrNull(DEFERRED_WORK_TIMEOUT_MS) { playerEngine.firstFrameReady.first { it } }
 
     /** Runs [apply] with a setting now and whenever it changes. Main thread. */
     private fun <T> onSetting(read: (AppSettings) -> T, apply: suspend (T) -> Unit) {
@@ -307,7 +313,7 @@ class PlaybackService : Service() {
         // P7-02: extraction is only needed before a load that uses a shader preset (awaited there);
         // otherwise it starts after the first frame.
         serviceScope.launch {
-            withTimeoutOrNull(DEFERRED_WORK_TIMEOUT_MS) { playerEngine.firstFrameReady.first { it } }
+            awaitFirstFrame()
             shaderExtraction.start()
         }
         onSetting({ it.shaderPreset }) {
@@ -322,7 +328,7 @@ class PlaybackService : Service() {
         // P4-13: the live subtitle-style collector also starts after the first frame; every
         // loadfile already applies the style (openVideo), and setSubtitleStyle ignores an equal value.
         serviceScope.launch {
-            withTimeoutOrNull(DEFERRED_WORK_TIMEOUT_MS) { playerEngine.firstFrameReady.first { it } }
+            awaitFirstFrame()
             appSettingsRepository.appSettingsFlow
                 .map { it.subtitleStyle() }
                 .distinctUntilChanged()
@@ -332,7 +338,7 @@ class PlaybackService : Service() {
         // Initial foreground notification (type mediaPlayback)
         startForegroundCompat()
         serviceScope.launch {
-            withTimeoutOrNull(DEFERRED_WORK_TIMEOUT_MS) { playerEngine.firstFrameReady.first { it } }
+            awaitFirstFrame()
             createMediaSession()
         }
         PerfLog.mark("service-created")
@@ -652,13 +658,18 @@ class PlaybackService : Service() {
                 audioFocus.forgetInterruption()
                 cancelPausedTimeout()
                 saveCurrentPosition()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                isForegroundService = false
-                stopSelf()
+                end()
             }
             ACTION_STOP -> stopFromUser()
         }
         return START_NOT_STICKY
+    }
+
+    /** Out of the foreground, without the notification. */
+    private fun end() {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        isForegroundService = false
+        stopSelf()
     }
 
     /** The user ended playback (notification stop, mini player closed): pause, save, remove the notification. */
@@ -667,9 +678,7 @@ class PlaybackService : Service() {
         cancelPausedTimeout()
         playerEngine.pause()
         saveCurrentPosition()
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        isForegroundService = false
-        stopSelf()
+        end()
     }
 
     override fun onBind(intent: Intent?): IBinder {
@@ -712,9 +721,7 @@ class PlaybackService : Service() {
             Log.i("VP", "onTaskRemoved: stopping service and releasing engine")
             cancelPausedTimeout()
             saveCurrentPosition()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            isForegroundService = false
-            stopSelf()
+            end()
         }
     }
 
@@ -745,9 +752,7 @@ class PlaybackService : Service() {
         if (shouldStop && TvCast.shared.status.value == null && !movingOnTv) {
             Log.i("VP", "PlaybackService stopping itself: boundClients=$boundClients, bgAudio=$backgroundAudioEnabled, paused=${state.paused}, eof=${state.eof}, timeout=$isPausedTimeout")
             cancelPausedTimeout()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            isForegroundService = false
-            stopSelf()
+            end()
         } else {
             val shouldBeInFg = PlaybackLifecyclePolicy.shouldBeInForeground(boundClients, state.paused, audioFocus.resumesOnGain || upNext.value != null)
             if (!shouldBeInFg) {
@@ -956,11 +961,15 @@ class PlaybackService : Service() {
     private fun reopenContentUri(identity: String): String? =
         if (identity.startsWith("content://")) ContentFile.openForMpv(contentResolver, Uri.parse(identity)) else null
 
-    /** IO only. */
-    private fun computeKey(path: String): String {
-        val normalized = SignIns.without(com.vibeplayer.ui.normalizeMediaPath(path))
-        val size = File(normalized).length().takeIf { it > 0L } ?: File(path).length() // 0: there is no such file
-        return if (size > 0L) "$normalized:$size" else normalized
+    /** IO only. A network file plays within the folder or channel list it was opened from (P13), any other within its folder. */
+    private fun neighboursOf(path: String, identity: String): Neighbours {
+        if (NetPlaylist.contains(identity)) return Neighbours(
+            previous = NetPlaylist.neighbour(identity, forward = false) != null,
+            next = NetPlaylist.neighbour(identity, forward = true) != null
+        )
+        val files = if (path.startsWith("/")) FolderPlaylist.list(path) else emptyList()
+        val index = files.indexOf(File(path).absolutePath)
+        return Neighbours(previous = index > 0, next = index >= 0 && index < files.lastIndex)
     }
 
     fun openVideo(video: OpenRequest) {
@@ -1004,17 +1013,7 @@ class PlaybackService : Service() {
         currentIdentity = openIdentity
         currentHints = netHints
         serviceScope.launch(Dispatchers.IO) {
-            val updated = if (NetPlaylist.contains(openIdentity)) {
-                // P13: a network file plays within the folder or channel list it was opened from.
-                Neighbours(
-                    previous = NetPlaylist.neighbour(openIdentity, forward = false) != null,
-                    next = NetPlaylist.neighbour(openIdentity, forward = true) != null
-                )
-            } else {
-                val files = if (path.startsWith("/")) FolderPlaylist.list(path) else emptyList()
-                val index = files.indexOf(File(path).absolutePath)
-                Neighbours(previous = index > 0, next = index >= 0 && index < files.lastIndex)
-            }
+            val updated = neighboursOf(path, openIdentity)
             withContext(Dispatchers.Main.immediate) {
                 if (currentVideoPath == path) _neighbours.value = updated
             }
@@ -1029,101 +1028,48 @@ class PlaybackService : Service() {
         val isNetworkOpen = isUrlOpen || isProxiedOpen
         if (isUrlOpen) serviceScope.launch(Dispatchers.IO) { SignIns.keep(applicationContext, path) }
         loadJob = serviceScope.launch {
-            val resolvedFolderKey = folderKey?.let(SignIns::without) ?: (File(SignIns.without(path)).parent ?: "")
-            // The same folder may be opened as /sdcard/... or /storage/emulated/0/...: one key for the show settings.
-            val showFolderKey = com.vibeplayer.ui.normalizeMediaPath(resolvedFolderKey)
-            // P7-02: key (File.exists/length), per-file row, folder row, app settings, and format detection in parallel,
-            // none of it on the main thread; loadfile follows with everything at once.
-            val keyDeferred = async(Dispatchers.IO) { computeKey(identityKey ?: path) }
-            val caDeferred = if (NetOptions.needsCertificateCheck(path, netHints)) async(Dispatchers.IO) { CertificateList.file(this@PlaybackService) } else null
-            val fileDeferred = async(Dispatchers.IO) {
-                val k = keyDeferred.await()
-                dao.getByKey(k)
-                    ?: dao.getByKey(path)
-                    ?: (if (k.contains("/storage/emulated/0/")) dao.getByKey(k.replace("/storage/emulated/0/", "/sdcard/")) else null)
-                    ?: (if (path.contains("/storage/emulated/0/")) dao.getByKey(path.replace("/storage/emulated/0/", "/sdcard/")) else null)
-            }
-            val folderDeferred = async(Dispatchers.IO) {
-                if (resolvedFolderKey.isNotEmpty()) folderDao.getByPath(resolvedFolderKey) else null
-            }
-            val showFolderDeferred = async(Dispatchers.IO) {
-                if (showFolderKey == resolvedFolderKey) null else if (showFolderKey.isNotEmpty()) folderDao.getByPath(showFolderKey) else null
-            }
-            val settingsDeferred = async(Dispatchers.IO) { appSettingsRepository.appSettingsFlow.first() }
-            val clipDeferred = async(Dispatchers.IO) {
-                // P13: no probing over the network (MediaExtractor would download the start of the file once
-                // more); mpv finds the format itself and the default row applies.
-                if (isNetworkOpen) ClipInfo(VideoFormat.OTHER)
-                else VideoFormatDetector.detectClip(applicationContext, path, identityKey)
-            }
-            val formatDeferred = async { clipDeferred.await().format }
-            // IO: the gpu-api query can create a temporary mpv handle, and the driver cache reads
-            // SharedPreferences and stats the Vulkan driver file.
-            val deviceDeferred = async(Dispatchers.IO) { DeviceProfiler.ensure(applicationContext) }
-            val vulkanDeferred = async(Dispatchers.IO) {
-                val libMpvChoices = playerEngine.availableGpuApis.ifEmpty { PlayerEngine.getGpuApiChoices() }
-                val libMpvHasVulkan = libMpvChoices.any { it.equals("vulkan", ignoreCase = true) }
-                VulkanDriverCache.isVulkanAvailable(
-                    context = applicationContext,
-                    format = formatDeferred.await(),
-                    libMpvHasVulkan = libMpvHasVulkan
-                ) && !PlayerEngine.sessionVulkanFailed
-            }
-
-            val key = keyDeferred.await()
-            val fileSettings = fileDeferred.await()
-            val folderSettings = folderDeferred.await()
-            val appSettings = settingsDeferred.await()
-            val detectedClip = clipDeferred.await()
-            val detectedFormat = detectedClip.format
-            val isVulkanAvailable = vulkanDeferred.await()
-            deviceDeferred.await()
+            val facts = factsReader.read(video, probe = !isNetworkOpen)
             if (generation != loadGeneration || currentVideoPath != path) return@launch
 
             val start = OpenPlan.start(
-                file = fileSettings,
-                server = NetPlaylist.item(identityKey ?: path)?.entry?.watch,
+                file = facts.file,
+                server = NetPlaylist.item(openIdentity)?.entry?.watch,
                 live = netHints?.live == true,
                 override = video.startPositionMs,
                 fromBeginning = video.fromBeginning
             )
-            start.why?.let { Log.i("VP", "Resume: $it, key $key") }
+            start.why?.let { Log.i("VP", "Resume: $it, key ${facts.key}") }
 
-            val fileChoice = fileSettings?.let(OpenPlan::tracks)
             playerEngine.setPendingTrackSelection(
-                fileChoice = fileChoice,
-                folderChoice = folderSettings?.let(OpenPlan::tracks),
-                preferences = OpenPlan.languages(appSettings)
+                fileChoice = facts.file?.let(OpenPlan::tracks),
+                folderChoice = facts.folder?.let(OpenPlan::tracks),
+                preferences = OpenPlan.languages(facts.settings)
             )
-
-            val audioEnabled = fileChoice?.audioEnabled ?: true
-            val subEnabled = fileChoice?.subEnabled ?: true
-            val showSettings = showFolderDeferred.await() ?: folderSettings
-            val folderSpeed = OpenPlan.folderSpeed(fileSettings, showSettings)
-            if (folderSpeed != null) Log.i("VP", "Speed $folderSpeed from folder $resolvedFolderKey")
+            val folderSpeed = OpenPlan.folderSpeed(facts.file, facts.show)
+            if (folderSpeed != null) Log.i("VP", "Speed $folderSpeed from folder ${facts.folderKey}")
             // Only a real folder (not a content:// open from another app) gets the Whole folder settings.
-            _folderShow.value = FolderShow(showFolderKey.takeIf { it.startsWith("/") }, showSettings?.speed, showSettings?.autoSkipChapters)
+            _folderShow.value = FolderShow(facts.showKey.takeIf { it.startsWith("/") }, facts.show?.speed, facts.show?.autoSkipChapters)
             applyAutoSkip()
 
             // Quality/efficient mode and renderer come from settings (or the launch intent) and are
             // applied here, the code path that opens every file: opens from the activity, auto-advance,
             // skip buttons and the MediaSession all end up in this function.
-            val targetMode = OpenPlan.mode(appSettings)
-            val caFile = caDeferred?.await()
+            val format = facts.clip.format
+            val targetMode = OpenPlan.mode(facts.settings)
             val resolvedConfig = FormatProfileTable.resolve(
-                format = detectedFormat,
+                format = format,
                 mode = targetMode,
-                rendererSetting = OpenPlan.renderer(appSettings),
-                isVulkanAvailableForFormat = isVulkanAvailable,
-                clip = detectedClip,
-                decoder = appSettings.decoderFor(detectedFormat)
+                rendererSetting = OpenPlan.renderer(facts.settings),
+                isVulkanAvailableForFormat = facts.vulkan,
+                clip = facts.clip,
+                decoder = facts.settings.decoderFor(format)
             )
             PlaybackConfig.softwareForUnknown =
-                if (detectedFormat != VideoFormat.OTHER) emptySet()
-                else VideoFormat.entries.filter { it.formatKey in appSettings.softwareFormats }.toSet()
+                if (format != VideoFormat.OTHER) emptySet()
+                else VideoFormat.entries.filter { it.formatKey in facts.settings.softwareFormats }.toSet()
             playerEngine.setCurrentFormatProfile(resolvedConfig)
 
-            Log.i("VP", "Picked configuration for ${detectedFormat.label}: ${resolvedConfig.chosenRowDescription} (table: ${resolvedConfig.tableSource}, reason: ${resolvedConfig.reason})")
+            Log.i("VP", "Picked configuration for ${format.label}: ${resolvedConfig.chosenRowDescription} (table: ${resolvedConfig.tableSource}, reason: ${resolvedConfig.reason})")
 
             val askedConfig = video.playbackConfig
             if (askedConfig?.isOutdatedBy(resolvedConfig) == true) {
@@ -1137,57 +1083,42 @@ class PlaybackService : Service() {
             // The new file is loaded below: the leaving one is not loaded again.
             playerEngine.prepareFor(targetConfig)
 
-            val effectivePreset = video.shaderPreset ?: ShaderPreset.valueOf(appSettings.shaderPreset.name)
+            val effectivePreset = video.shaderPreset ?: ShaderPreset.valueOf(facts.settings.shaderPreset.name)
             if (effectivePreset != ShaderPreset.NONE) shaderExtraction.await()
             playerEngine.setShaderPreset(effectivePreset)
-            playerEngine.setSubtitleStyle(appSettings.subtitleStyle())
+            playerEngine.setSubtitleStyle(facts.settings.subtitleStyle())
 
             // P4-14: re-open the remembered external subtitle off the main thread (this coroutine runs on Main).
-            val externalSubUri = fileSettings?.externalSubUri
+            val externalSubUri = facts.file?.externalSubUri
             if (!externalSubUri.isNullOrEmpty()) withContext(Dispatchers.IO) { externalSub = subtitleFiles.reopen(externalSubUri) }
             if (generation != loadGeneration || currentVideoPath != path) return@launch
 
             thermalManager.onFileChanged(path)
-            val request = LoadRequest(
-                path = path,
-                startPositionMs = start.positionMs,
-                audioTrackId = if (audioEnabled) fileChoice?.audioTrackId else null,
-                audioEnabled = audioEnabled,
-                subTrackId = if (subEnabled) fileChoice?.subTrackId else null,
-                subEnabled = subEnabled,
-                speed = folderSpeed ?: fileSettings?.speed?.toDouble() ?: 1.0,
-                aspect = fileSettings?.aspect,
-                subDelayMs = fileSettings?.subDelayMs ?: 0,
-                audioDelayMs = fileSettings?.audioDelayMs ?: 0,
-                identity = identityKey ?: path,
-                clip = detectedClip,
-                netOptions = NetOptions.build(isUrlOpen, isProxiedOpen, netHints, caFile)
-            )
             playerEngine.load(
-                request,
-                deinterlace = fileSettings?.deinterlace == true,
-                paused = video.paused || PlaybackLifecyclePolicy.opensPaused(playersShown, appSettings.backgroundAudio)
+                OpenPlan.load(video, facts, start, folderSpeed, NetOptions.build(isUrlOpen, isProxiedOpen, netHints, facts.certificates)),
+                deinterlace = facts.file?.deinterlace == true,
+                paused = video.paused || PlaybackLifecyclePolicy.opensPaused(playersShown, facts.settings.backgroundAudio)
             )
+            val rememberedTitle = facts.file?.takeIf { it.subEnabled }?.subTrackTitle
             externalSub?.let { (subFdPath, subTitle) ->
                 externalSub = null // mpv closes it
                 // Select it only when it was the last chosen subtitle; the user may have switched to an
                 // embedded track (or turned subtitles off) since loading the file.
-                val selectExternal = (fileSettings?.subEnabled ?: true) && fileSettings?.subTrackTitle == subTitle
+                val selectExternal = rememberedTitle == subTitle
                 playerEngine.addSubtitleTrack(fdPath = subFdPath, title = subTitle, select = selectExternal, sourceUri = externalSubUri)
                 Log.i("VP", "Reopening video: re-added external subtitle $externalSubUri ($subTitle, select=$selectExternal)")
             }
-            val rememberedTitle = if (fileSettings?.subEnabled != false) fileSettings?.subTrackTitle else null
-            NetPlaylist.item(identityKey ?: path)?.takeIf { it.subtitles.isNotEmpty() }?.let {
+            NetPlaylist.item(openIdentity)?.takeIf { it.subtitles.isNotEmpty() }?.let {
                 addNetSubtitles(it, path, generation, rememberedTitle)
             }
-            if (appSettings.subtitleFolders.isNotEmpty() && path.startsWith("/")) {
-                autoLoadSubtitles(path, generation, appSettings.subtitleFolders, externalSubUri, rememberedTitle)
+            if (facts.settings.subtitleFolders.isNotEmpty() && path.startsWith("/")) {
+                autoLoadSubtitles(path, generation, facts.settings.subtitleFolders, externalSubUri, rememberedTitle)
             }
             handedToEngine = true
             lastPathHandedToEngine = path
-            currentKey = key
-            _currentKeyFlow.value = key
-            if (netHints?.live == true) liveKeys += key
+            currentKey = facts.key
+            _currentKeyFlow.value = facts.key
+            if (netHints?.live == true) liveKeys += facts.key
             if (start.resumed) {
                 _resumedFrom.value = ResumeInfo(path = path, positionMs = start.positionMs, generation = generation)
                 // Gone for good after its time, so a recreated activity (rotation) does not show it again.

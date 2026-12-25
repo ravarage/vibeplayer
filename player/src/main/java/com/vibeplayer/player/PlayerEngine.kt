@@ -8,8 +8,6 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.PixelCopy
 import android.view.Surface
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeoutException
@@ -144,7 +142,9 @@ class PlayerEngine(
     @Volatile var subtitleReopener: ((uri: String) -> String?)? = null
     private val ioScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     @Volatile private var attachedSurface: Surface? = null
-        private set
+
+    /** Given to [attachSurface], while the command thread has not taken it yet. */
+    @Volatile private var waitingSurface: Surface? = null
     @Volatile private var savedVid: String? = null
 
     /** The current file was loaded with the file-local option `vid=no`, because there was no surface yet. */
@@ -239,11 +239,8 @@ class PlayerEngine(
         _stats.update { it.copy(thermalStatus = status) }
     }
 
-    @Volatile private var adpfStatus: String? = null
-
     /** P10-06: ADPF hint session status shown in the stats overlay. */
     fun setAdpfStatus(status: String?) {
-        adpfStatus = status
         _stats.update { it.copy(adpfStatus = status) }
     }
 
@@ -300,50 +297,15 @@ class PlayerEngine(
     }
 
     private val checkScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    @Volatile private var lastCheckSnapshot: String = ""
-    @Volatile private var lastCheckLogTimeMs: Long = 0L
+    private val checkLog = CheckLog(System::currentTimeMillis)
 
-    fun emitCheckLog(force: Boolean = false) {
-        val s = _state.value
-        val pos = _position.value
-        val dur = s.durationMs
-        val stateStr = when {
-            s.eof -> "ended"
-            s.paused -> "paused"
-            dur > 0L || pos > 0L -> "playing"
-            else -> "idle"
-        }
-        val hwdec = s.hwdecCurrent
+    private fun emitCheckLog(force: Boolean = false) = checkLog.write(
         // playbackConfig.vo includes the per-format voOverride (P6-07: H.264 runs gpu-next in Efficient mode)
-        val vo = _stats.value.vo.ifEmpty { playbackConfig.vo }
-        val speed = s.speed
-        val aspect = s.aspect ?: "fit"
-        val aid = s.selectedAudioTrackId?.toString() ?: "no"
-        val sid = s.selectedSubTrackId?.toString() ?: "no"
-        val path = currentFilePath
-        val pip = _isInPip.value
-        val renderer = playbackConfig.renderer.name.lowercase()
-
-        val stateSnapshot = "$stateStr|$dur|$hwdec|$vo|$speed|$aspect|$aid|$sid|$path|$pip|$renderer"
-        val now = System.currentTimeMillis()
-        val stateChanged = stateSnapshot != lastCheckSnapshot
-        val timeDue = (now - lastCheckLogTimeMs) >= CHECK_LOG_PERIOD_MS
-
-        if (force || stateChanged || (stateStr == "playing" && timeDue)) {
-            lastCheckSnapshot = stateSnapshot
-            lastCheckLogTimeMs = now
-            Log.i("VP-Check", "state=$stateStr pos_ms=$pos dur_ms=$dur hwdec=$hwdec vo=$vo speed=$speed aspect=$aspect aid=$aid sid=$sid path=$path pip=$pip renderer=$renderer")
-        }
-    }
+        _state.value, _position.value, _stats.value.vo.ifEmpty { playbackConfig.vo }, currentFilePath, _isInPip.value, playbackConfig.renderer, force
+    )
 
     @Volatile var lastVulkanErrorText: String? = null
     @Volatile var availableGpuApis: List<String> = emptyList()
-    @Volatile private var lastPlaybackRestartMs: Long = 0L
-    /** Wall clock at which hwdec-current last turned "no"/empty; 0 while a hardware decoder is reported. */
-    @Volatile private var hwdecNoSinceMs: Long = 0L
-    /** A seek (SEEK event) has not been followed by its PLAYBACK_RESTART yet: the decoder may be reinitialising. */
-    @Volatile private var seekPending: Boolean = false
-    private var fallbackCheckJob: Job? = null
     @Volatile var currentFormat: VideoFormat = VideoFormat.OTHER
     @Volatile var currentResolvedConfig: ResolvedConfiguration? = null
     /** Told about every Vulkan fallback; [VulkanFailure.scope] says whether the whole driver failed. */
@@ -358,52 +320,14 @@ class PlayerEngine(
     companion object {
         private const val DETACH_TIMEOUT_MS = 1500L
         private const val INITIAL_CONFIG_WAIT_MS = 600L
-        private const val CHECK_LOG_PERIOD_MS = 2_000L
         /** Long enough for mpv to have drawn into the old buffer, short enough not to be seen. */
         private const val DRAW_AGAIN_MS = 150L
+        /** As long as the first picture may take to come by itself. */
+        private const val FIRST_PICTURE_MS = 500L
         /** Position reads for skip/save: a stalled core never answers. */
         const val POSITION_READ_TIMEOUT_MS = 1_000L
-        /** hwdec-current must read "no" this long, and playback must have restarted this long ago, to count. */
-        const val FALLBACK_GRACE_PERIOD_MS = 1500L
         @Volatile var sessionVulkanFailed: Boolean = false
         @Volatile var cachedGpuApis: List<String> = emptyList()
-
-        /**
-         * Whether the "SW FALLBACK" badge shows: a hardware-decodable codec runs in software although
-         * hardware decoding was configured. mpv reports hwdec-current "no" transiently while a seek or a
-         * decoder reinit is in progress, so a "no" counts only once playback has restarted (no seek
-         * pending), at least [minTimeSinceRestartMs] after that restart, and after "no" has been reported
-         * continuously for that long ([hwdecNoSinceMs], 0 = unknown). A confirmed fallback stays while
-         * hwdec-current keeps reading "no" ([alreadyFallback]), so it does not flicker on seeks.
-         */
-        fun computeFallback(
-            hwdec: String,
-            codec: String?,
-            durationMs: Long,
-            hasFilePath: Boolean = true,
-            playbackRestartMs: Long = 0L,
-            nowMs: Long = 0L,
-            minTimeSinceRestartMs: Long = FALLBACK_GRACE_PERIOD_MS,
-            alreadyFallback: Boolean = false,
-            /** Software decoding was chosen (format table row such as H.264 10-bit, or decoder=software). */
-            softwareByDesign: Boolean = false,
-            hwdecNoSinceMs: Long = 0L,
-            seekPending: Boolean = false
-        ): Boolean {
-            if (softwareByDesign) return false
-            if (!hasFilePath || durationMs <= 0 || codec.isNullOrEmpty()) {
-                return false
-            }
-            val hwdecCodecs = PlaybackConfig.allowedHwdecCodecs()
-            val isHwdecCodec = hwdecCodecs.any { codec.lowercase().contains(it) }
-            if (!isHwdecCodec) return false
-            val isNo = hwdec == "no" || hwdec.isEmpty()
-            if (!isNo) return false
-            if (alreadyFallback) return true
-            if (playbackRestartMs <= 0L || seekPending) return false
-            if (hwdecNoSinceMs > 0L && (nowMs - hwdecNoSinceMs) < minTimeSinceRestartMs) return false
-            return (nowMs - playbackRestartMs) >= minTimeSinceRestartMs
-        }
 
         /**
          * Whether a Vulkan VO that did not come up within the check window counts as a Vulkan
@@ -480,58 +404,19 @@ class PlayerEngine(
                     // A new handle starts unpaused. For a paused video that is only being opened again this is not
                     // "playing": the service would take the sound away from another app.
                     _state.update { it.copy(paused = MpvValue.flag(value) || (wantsPaused && !fileLoaded)) }
+                    if (MpvValue.flag(value)) later(FIRST_PICTURE_MS, ::showPausedPicture)
                 }
                 "duration" -> {
                     val durationMs = MpvValue.millis(value)
-                    _state.update { current ->
-                        val fallback = computeFallback(
-                            hwdec = current.hwdecCurrent,
-                            codec = current.videoCodec,
-                            durationMs = durationMs
-                        )
-                        current.copy(durationMs = durationMs, fallback = fallback)
-                    }
-                    if (_state.value.hwdecCurrent == "no" || _state.value.hwdecCurrent.isEmpty()) {
-                        scheduleFallbackCheck()
-                    }
+                    fallbackBadge.update { it.copy(durationMs = durationMs) }
                 }
                 "time-pos" -> {
                     _position.value = MpvValue.millis(value)
                 }
-                "hwdec-current" -> {
-                    val hwdec = (value as? String) ?: "no"
-                    if (hwdec == "no" || hwdec.isEmpty()) {
-                        if (hwdecNoSinceMs == 0L) hwdecNoSinceMs = System.currentTimeMillis()
-                    } else {
-                        hwdecNoSinceMs = 0L
-                    }
-                    _state.update { current ->
-                        val fallback = computeFallback(
-                            hwdec = hwdec,
-                            codec = current.videoCodec,
-                            durationMs = current.durationMs
-                        )
-                        current.copy(hwdecCurrent = hwdec, fallback = fallback)
-                    }
-                    if (hwdec == "no" || hwdec.isEmpty()) {
-                        scheduleFallbackCheck()
-                    } else {
-                        fallbackCheckJob?.cancel()
-                    }
-                }
+                "hwdec-current" -> fallbackBadge.onDecoder((value as? String) ?: "no")
                 "video-codec", "video-format" -> {
                     val codec = value as? String
-                    _state.update { current ->
-                        val fallback = computeFallback(
-                            hwdec = current.hwdecCurrent,
-                            codec = codec,
-                            durationMs = current.durationMs
-                        )
-                        current.copy(videoCodec = codec, fallback = fallback)
-                    }
-                    if (_state.value.hwdecCurrent == "no" || _state.value.hwdecCurrent.isEmpty()) {
-                        scheduleFallbackCheck()
-                    }
+                    fallbackBadge.update { it.copy(videoCodec = codec) }
                 }
                 "eof-reached" -> {
                     // Without its picture mpv calls a silent video ended: what was true before stays.
@@ -587,21 +472,16 @@ class PlayerEngine(
 
         override fun onEvent(id: Int) {
             when (id) {
-                MpvEvent.SEEK -> {
-                    // The decoder may reinit and report hwdec-current "no" until the matching restart.
-                    seekPending = true
-                }
+                MpvEvent.SEEK -> fallbackBadge.onSeek()
                 MpvEvent.PLAYBACK_RESTART -> {
                     if (ignoreRestartSerial == loadSerial.get()) return
                     restartSeenSerial = loadSerial.get()
-                    seekPending = false
-                    lastPlaybackRestartMs = System.currentTimeMillis()
+                    fallbackBadge.onRestart()
                     PerfLog.mark("playback-restart")
                     _firstFrameReady.value = true
                     // An error of the video before may have arrived after this one was asked for.
                     _state.update { if (it.opening || it.error != null) it.copy(opening = false, error = null) else it }
                     publishVideoSize()
-                    scheduleFallbackCheck()
                     checkDirect(playing = true)
                 }
                 MpvEvent.END_FILE -> {
@@ -683,13 +563,7 @@ class PlayerEngine(
         scheduleStallCheck(serial, armedAt, StallPolicy.FIRST_CHECK_MS)
     }
 
-    private fun scheduleStallCheck(serial: Int, armedAt: Long, delayMs: Long) {
-        try {
-            watchdog.schedule({ stallCheck(serial, armedAt) }, delayMs, TimeUnit.MILLISECONDS)
-        } catch (_: RejectedExecutionException) {
-            // released
-        }
-    }
+    private fun scheduleStallCheck(serial: Int, armedAt: Long, delayMs: Long) = later(delayMs) { stallCheck(serial, armedAt) }
 
     /** Runs on the watchdog thread; never on main and never on the command thread. */
     private fun stallCheck(serial: Int, armedAt: Long) {
@@ -756,6 +630,7 @@ class PlayerEngine(
             if (leaked != 0L && leaked != handleBeingDestroyed) stuck.onTerminated = { destroyAbandoned(leaked) }
             // Nothing may use the stuck handle from here on (a task queued on the new thread, release()).
             handle = 0L
+            waitingSurface = null // dropped with the queue; the UI brings a new one
             val executor = newCommandExecutor()
             // Queued before the executor is published: a task another thread queues meanwhile
             // (detachSurface, a position read, a load) must not run before the new handle exists.
@@ -780,6 +655,7 @@ class PlayerEngine(
             // requestedConfig, in [tracks] and in the load requests.
             stuck.shutdownNowClosingFds(::closeFdPath)
             statsJob = null
+            if (statsWanted) setStatsEnabled(true)
         }
         return true
     }
@@ -790,34 +666,38 @@ class PlayerEngine(
         Log.w("VP", "B-08: the abandoned mpv handle came back and was destroyed")
     }
 
-    private fun schedulePendingLoadCheck(serial: Int, queuedAt: Long, delayMs: Long) {
-        try {
-            watchdog.schedule({ pendingLoadCheck(serial, queuedAt) }, delayMs, TimeUnit.MILLISECONDS)
-        } catch (_: RejectedExecutionException) {
-            // released
+    /**
+     * Something is queued on the command thread. While it is [waiting], the watchdog looks whether that thread is stuck in a
+     * blocked mpv call; then [abandon] gets it, with the time it has been busy.
+     */
+    private fun watchQueued(
+        waiting: () -> Boolean,
+        queuedAt: Long = SystemClock.elapsedRealtime(),
+        delayMs: Long = StallPolicy.QUEUED_CHECK_MS,
+        abandon: (stuck: CommandExecutor, busyMs: Long) -> Unit
+    ): Unit = later(delayMs) {
+        val executor = commandExecutor
+        val busyMs = executor.busyForMs()
+        when (StallPolicy.onQueued(!released && waiting(), busyMs, SystemClock.elapsedRealtime() - queuedAt)) {
+            StallPolicy.QueuedAction.NONE -> Unit
+            StallPolicy.QueuedAction.RECHECK -> watchQueued(waiting, queuedAt, StallPolicy.QUEUED_RECHECK_MS, abandon)
+            StallPolicy.QueuedAction.ABANDON -> abandon(executor, busyMs)
+        }
+    }
+
+    /** Watchdog thread: the surface of a player that is shown again cannot reach a stuck mpv, so its video goes on in a new one. */
+    private fun abandonForSurface(stuck: CommandExecutor, busyMs: Long) {
+        if (loadIssuedSerial < latestOpenSerial) return // a new video waits as well: its own check does it
+        val request = lastLoad ?: return
+        val position = lastKnownPositionMs()
+        Log.e("VP", "B-08 watchdog: a surface is queued behind a command thread blocked for $busyMs ms; abandoning the stuck handle and opening ${request.path} on a new one at $position ms")
+        abandonStuckHandle(stuck, "B-08 surface") {
+            reloadOnNewHandle(request.copy(startPositionMs = position), loadSerial.incrementAndGet(), wantsPaused, "B-08 surface", reuseOpenFd = true)
         }
     }
 
     /** Watchdog thread: a load still queued behind a stuck command thread abandons that handle. */
-    private fun pendingLoadCheck(serial: Int, queuedAt: Long) {
-        val stuck = commandExecutor
-        val busyMs = stuck.busyForMs()
-        val action = StallPolicy.onPendingLoad(StallPolicy.PendingLoad(
-            released = released,
-            sameLoad = serial == loadSerial.get(),
-            issued = loadIssuedSerial >= serial,
-            alreadyAbandoned = abandonedForSerial == serial,
-            commandBusyMs = busyMs,
-            waitedMs = SystemClock.elapsedRealtime() - queuedAt
-        ))
-        when (action) {
-            StallPolicy.PendingLoadAction.NONE -> return
-            StallPolicy.PendingLoadAction.RECHECK -> {
-                schedulePendingLoadCheck(serial, queuedAt, StallPolicy.LOAD_RECHECK_MS)
-                return
-            }
-            StallPolicy.PendingLoadAction.ABANDON -> Unit
-        }
+    private fun abandonForLoad(serial: Int, stuck: CommandExecutor, busyMs: Long) {
         val request = lastLoad ?: return
         abandonedForSerial = serial
         Log.e("VP", "B-08 watchdog: new open of ${request.path} is queued behind a command thread blocked for $busyMs ms; abandoning the stuck handle and opening it on a new one")
@@ -860,51 +740,26 @@ class PlayerEngine(
         }
     }
 
-    internal fun computeFallback(hwdec: String, codec: String?, durationMs: Long): Boolean {
-        return Companion.computeFallback(
-            hwdec = hwdec,
-            codec = codec,
-            durationMs = durationMs,
-            hasFilePath = currentFilePath.isNotEmpty(),
-            playbackRestartMs = lastPlaybackRestartMs,
-            nowMs = System.currentTimeMillis(),
-            alreadyFallback = _state.value.fallback,
-            // Configured hwdec=no (format row, decoder=software, debug setHwdec, and also the software step
-            // after a GLES failure, which announces itself with an on-screen message instead) shows no badge;
-            // a B-08 stall recovery (hwdecForcedSoftware) is a real fallback and keeps the badge.
-            softwareByDesign = playbackConfig.hwdecOverride == "no" || (handleHwdec == "no" && !hwdecForcedSoftware),
-            hwdecNoSinceMs = hwdecNoSinceMs,
-            seekPending = seekPending
-        )
-    }
-
-    private fun scheduleFallbackCheck() {
-        val current = _state.value
-        val codec = current.videoCodec
-        if (codec == null || !PlaybackConfig.allowedHwdecCodecs().any { codec.lowercase().contains(it) }) {
-            return
-        }
-        fallbackCheckJob?.cancel()
-        fallbackCheckJob = scope.launch {
-            delay(FALLBACK_GRACE_PERIOD_MS + 50L)
-            executeCommand {
-                assertCommandThread()
-                val st = _state.value
-                val fallback = computeFallback(
-                    hwdec = st.hwdecCurrent,
-                    codec = st.videoCodec,
-                    durationMs = st.durationMs
-                )
-                if (st.fallback != fallback) {
-                    _state.update { it.copy(fallback = fallback) }
-                }
+    private val fallbackBadge = FallbackBadge(
+        _state, SystemClock::elapsedRealtime,
+        hasFile = { currentFilePath.isNotEmpty() },
+        // Configured hwdec=no (format row, decoder=software, debug setHwdec, and also the software step
+        // after a GLES failure, which announces itself with an on-screen message instead) shows no badge;
+        // a B-08 stall recovery (hwdecForcedSoftware) is a real fallback and keeps the badge.
+        softwareByDesign = { playbackConfig.hwdecOverride == "no" || (handleHwdec == "no" && !hwdecForcedSoftware) },
+        later = { ms, block ->
+            scope.launch {
+                delay(ms)
+                block()
             }
         }
-    }
+    )
 
     @Volatile private var statsJob: Job? = null
+    @Volatile private var statsWanted = false
 
     fun setStatsEnabled(enabled: Boolean) {
+        statsWanted = enabled
         executeCommand {
             assertCommandThread()
             if (enabled) {
@@ -926,57 +781,17 @@ class PlayerEngine(
     fun logStats() {
         executeCommand {
             assertCommandThread()
-            if (handle != 0L) {
-                val vo = MpvNative.getPropertyString(handle, "current-vo") ?: ""
-                val hwdec = MpvNative.getPropertyString(handle, "hwdec-current") ?: ""
-                val drops = MpvNative.getPropertyLong(handle, "frame-drop-count") ?: 0L
-                val decDrops = MpvNative.getPropertyLong(handle, "decoder-frame-drop-count") ?: 0L
-                val fps = MpvNative.getPropertyDouble(handle, "estimated-vf-fps") ?: 0.0
-                val gpuApi = MpvNative.getPropertyString(handle, "gpu-api")
-                    ?: (playbackConfig.getOptionTable()["gpu-api"] ?: if (playbackConfig.mode == PlaybackMode.QUALITY) "opengl" else "none")
-                val gpuContext = MpvNative.getPropertyString(handle, "gpu-context")
-                    ?: (playbackConfig.getOptionTable()["gpu-context"] ?: "none")
-                val modeStr = "${playbackConfig.mode} (${playbackConfig.vo})"
-                val rendererInUse = playbackConfig.renderer.name
-                // P12-09: what is decoded and how it is shown, for the overlay.
-                val pixfmt = MpvNative.getPropertyString(handle, "video-params/hw-pixelformat")
-                    ?: MpvNative.getPropertyString(handle, "video-params/pixelformat")
-                val sw = MpvNative.getPropertyString(handle, "video-params/pixelformat")
-                val primaries = MpvNative.getPropertyString(handle, "video-params/primaries")
-                val gamma = MpvNative.getPropertyString(handle, "video-params/gamma")
-                val avsync = MpvNative.getPropertyDouble(handle, "avsync")
-                val cache = MpvNative.getPropertyDouble(handle, "demuxer-cache-duration")
-                val shaderFiles = shaders.activeCount()
-                _stats.value = PlayerStats(
-                    vo = vo,
-                    hwdecCurrent = hwdec,
-                    mode = modeStr,
-                    gpuApi = gpuApi,
-                    gpuContext = gpuContext,
-                    rendererInUse = rendererInUse,
+            if (handle == 0L) return@executeCommand
+            _stats.update { old ->
+                old.read(NativeMpv(handle), playbackConfig, _state.value).copy(
                     lastVulkanError = lastVulkanErrorText,
-                    videoW = _state.value.videoWidth,
-                    videoH = _state.value.videoHeight,
-                    fps = fps,
-                    frameDropCount = drops,
-                    decoderFrameDropCount = decDrops,
-                    formatProfileRow = currentResolvedConfig?.chosenRowDescription ?: _state.value.formatProfileRow,
-                    formatProfileReason = currentResolvedConfig?.reason ?: _state.value.formatProfileReason,
                     detectedFormat = currentFormat,
-                    containerFps = _state.value.containerFps,
-                    thermalStatus = _thermalStatus.value,
-                    adpfStatus = adpfStatus,
-                    hdrStatus = hdr.decision.value.overlayText,
-                    videoCodec = _state.value.videoCodec,
-                    pixelFormat = listOfNotNull(pixfmt, sw?.takeIf { it != pixfmt }).joinToString(" / ").ifEmpty { null },
-                    colors = listOfNotNull(primaries, gamma).joinToString(" / ").ifEmpty { null },
-                    shaders = StatsText.shaders(shaders.preset, shaderFiles, shaders.comparing),
-                    avsyncSec = avsync,
-                    cacheSec = cache
+                    shaders = StatsText.shaders(shaders.preset, shaders.activeCount(), shaders.comparing)
                 )
-
-                Log.i("VP-Perf", "Stats: vo=$vo hwdec=$hwdec mode=$modeStr gpuApi=$gpuApi gpuContext=$gpuContext drops=$drops decDrops=$decDrops fps=$fps")
             }
+            Log.i("VP-Perf", _stats.value.run {
+                "Stats: vo=$vo hwdec=$hwdecCurrent mode=$mode gpuApi=$gpuApi gpuContext=$gpuContext drops=$frameDropCount decDrops=$decoderFrameDropCount fps=$fps"
+            })
         }
     }
 
@@ -985,7 +800,7 @@ class PlayerEngine(
 
     private val chapterControl = ChapterControl(
         state = _state, onMpv = ::onMpv, isStale = ::answersAreOld,
-        onSeek = { lastPlaybackRestartMs = System.currentTimeMillis() }, say = { _onScreenMessage.tryEmit(it) }
+        onSeek = { fallbackBadge.onSeekAsked() }, say = { _onScreenMessage.tryEmit(it) }
     )
     private val subtitleFiles = ExternalSubtitles(
         _state, ::onMpvWithFd, { currentFileIdentity }, { fileLoaded }, { released }, onAdded = { tracks.onSubtitleAdded() }, close = ::closeFdPath
@@ -1125,8 +940,11 @@ class PlayerEngine(
     }
 
     fun attachSurface(surface: Surface) {
+        waitingSurface = surface
+        watchQueued(waiting = { waitingSurface === surface }, abandon = ::abandonForSurface)
         executeCommand {
             assertCommandThread()
+            if (waitingSurface === surface) waitingSurface = null
             attachedSurface = surface
             if (handle != 0L) {
                 // The picture starts again at the key frame before; sound would lead mpv back to the right place.
@@ -1163,11 +981,7 @@ class PlayerEngine(
         if (attachedSurface != null) return loadForSurface()
         Log.i("VP", "Nothing to hear and no surface yet: waiting for it")
         val serial = needsSurface
-        try {
-            watchdog.schedule({ if (needsSurface == serial && serial == loadSerial.get() && attachedSurface == null) fail(reason) }, SURFACE_WAIT_MS, TimeUnit.MILLISECONDS)
-        } catch (_: RejectedExecutionException) {
-            // released
-        }
+        later(SURFACE_WAIT_MS) { if (needsSurface == serial && serial == loadSerial.get() && attachedSurface == null) fail(reason) }
     }
 
     private fun loadForSurface() {
@@ -1199,6 +1013,7 @@ class PlayerEngine(
      */
     fun detachSurface(surface: Surface? = null) {
         if (released) return
+        if (surface == null || waitingSurface === surface) waitingSurface = null
         try {
             val future = commandExecutor.submit {
                 assertCommandThread()
@@ -1235,18 +1050,34 @@ class PlayerEngine(
             if (handle != 0L) {
                 MpvNative.setSurfaceSize(handle, width, height)
                 Log.i("VP", "Surface size updated to ${width}x$height")
-                drawStillPictureAgain()
+                drawAgainInNewSize()
             }
         }
     }
 
     /**
      * Android had already handed out the next buffer in the old size, and mpv draws a paused video only once after
-     * the change: into that one, cut off or too small. The buffer after it has the new size.
+     * the change: into that one, cut off or too small. The buffer after it has the new size. Also while it plays: it may be
+     * paused before its next picture.
      */
-    private fun drawStillPictureAgain() {
+    private fun drawAgainInNewSize() = later(DRAW_AGAIN_MS) { picture.drawAgain() }
+
+    /**
+     * Paused after the video was switched on (back from the background, a new handle) but before its first picture, mpv stays
+     * with its empty window until it plays again. A seek to where it is brings the picture.
+     */
+    private fun showPausedPicture() = onMpv { mpv ->
+        if (attachedSurface == null || !fileLoaded || restartSeenSerial != loadSerial.get() || mpv.flag("pause") != true) return@onMpv
+        if (!hasVideoTrack() || VideoRotation.shownSize(mpv) != null) return@onMpv
+        val position = mpv.double("time-pos") ?: return@onMpv
+        Log.i("VP", "Paused without a picture: showing the one at $position s")
+        mpv.command("seek", String.format(Locale.US, "%.3f", position), "absolute+exact")
+    }
+
+    /** On the watchdog's thread, unless the engine is released by then. */
+    private fun later(delayMs: Long, block: () -> Unit) {
         try {
-            watchdog.schedule({ if (_state.value.paused || _state.value.buffering) picture.drawAgain() }, DRAW_AGAIN_MS, TimeUnit.MILLISECONDS)
+            watchdog.schedule(block, delayMs, TimeUnit.MILLISECONDS)
         } catch (_: RejectedExecutionException) {
             // released
         }
@@ -1269,7 +1100,9 @@ class PlayerEngine(
         latestOpenSerial = serial
         // B-08: if the command thread is stuck in a stalled decoder, this load never runs; the
         // watchdog then abandons the stuck handle (next/previous during a stall).
-        schedulePendingLoadCheck(serial, SystemClock.elapsedRealtime(), StallPolicy.LOAD_START_CHECK_MS)
+        watchQueued(waiting = { serial == loadSerial.get() && loadIssuedSerial < serial && abandonedForSerial != serial }) { stuck, busyMs ->
+            abandonForLoad(serial, stuck, busyMs)
+        }
         scope.launch {
             if (hadOverride && handle != 0L) MpvNative.setPropertyDouble(handle, "speed", 1.0)
             // A reconfigure queued before this open reloads the previous file when it runs and sets
@@ -1307,11 +1140,7 @@ class PlayerEngine(
             Log.i("VP", "B-08 recovery over: ${request.identity} is another file, hardware decoding allowed again")
         }
         fileLoaded = false
-        lastPlaybackRestartMs = 0L
-        seekPending = false
-        hwdecNoSinceMs = 0L
-        fallbackCheckJob?.cancel()
-        fallbackCheckJob = null
+        fallbackBadge.reset()
         videoZoom.reset() // mpv keeps it from file to file
         val clip = request.clip
         val clipFps = clip?.fps?.takeIf { SurfaceFrameRateHelper.isValidFps(it) }
@@ -1745,28 +1574,18 @@ class PlayerEngine(
         }
     }
 
-    private var glesCheckJob: Job? = null
-
     private fun checkGlesInitialization() {
-        if (playbackConfig.renderer != Renderer.GLES) {
-            return
-        }
-        glesCheckJob?.cancel()
-        glesCheckJob = scope.launch {
-            if (BuildConfig.DEBUG && debugForceGlesFailureOnce) {
-                debugForceGlesFailureOnce = false
-                handleGlesFailure("Debug forced OpenGL ES failure")
-                return@launch
-            }
-        }
+        if (playbackConfig.renderer != Renderer.GLES || !BuildConfig.DEBUG || !debugForceGlesFailureOnce) return
+        debugForceGlesFailureOnce = false
+        handleGlesFailure("Debug forced OpenGL ES failure")
     }
 
     fun handleVulkanFailure(reason: String, forcedScope: VulkanFailureScope? = null, format: VideoFormat? = currentFormat) {
         sessionVulkanFailed = true
-        val mpvLines = dumpMpvLogSince(handleCreatedAtMs)
+        val mpvLines = MpvLog.since(handleCreatedAtMs)
         val classified = VulkanFailureClassifier.classify(mpvLines, reason)
         val failure = if (forcedScope != null) classified.copy(scope = forcedScope) else classified
-        val errorLines = mpvLines.filter(::isErrorLine).takeLast(10)
+        val errorLines = mpvLines.filter(MpvLog::isError).takeLast(10)
         Log.e("VP", "VULKAN-FAIL: $reason (scope=${failure.scope}${failure.evidence?.let { ", evidence: $it" } ?: ""})")
         for (err in errorLines) {
             Log.e("VP", "VULKAN-FAIL: $err")
@@ -1830,29 +1649,6 @@ class PlayerEngine(
                 detectedFormat = config.format
             )
         }
-    }
-
-    private fun isErrorLine(l: String): Boolean =
-        l.contains("E/") || l.contains("W/") || l.contains("vulkan", ignoreCase = true) ||
-            l.contains("Error", ignoreCase = true) || l.contains("Failed", ignoreCase = true)
-
-    /**
-     * mpv log lines (tag "mpv") of this process since [sinceWallMs]. Bounded to this process and to
-     * the current handle, so a line of an earlier handle, file or process cannot decide the scope.
-     */
-    private fun dumpMpvLogSince(sinceWallMs: Long): List<String> {
-        val lines = mutableListOf<String>()
-        try {
-            val since = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
-                .format(Date(if (sinceWallMs > 0L) sinceWallMs else System.currentTimeMillis()))
-            val process = Runtime.getRuntime().exec(arrayOf(
-                "logcat", "-d", "-v", "brief", "--pid=${android.os.Process.myPid()}", "-t", since, "-s", "mpv"
-            ))
-            process.inputStream.bufferedReader().useLines { logLines -> logLines.forEach { lines.add(it) } }
-        } catch (e: Exception) {
-            Log.w("VP", "Failed to dump logcat: ${e.message}")
-        }
-        return lines
     }
 
     /**
@@ -2233,7 +2029,7 @@ class PlayerEngine(
     fun seekTo(positionMs: Long, exact: Boolean = false) {
         // The end of the seek bar, "previous" in the notification: a live channel has no place to go to.
         if (state.value.isLive) return
-        lastPlaybackRestartMs = System.currentTimeMillis()
+        fallbackBadge.onSeekAsked()
         if (!exact) {
             val now = SystemClock.uptimeMillis()
             if (now - lastKeyframeSeekTime < 50) {
@@ -2284,7 +2080,7 @@ class PlayerEngine(
     )
 
     fun seekRelative(deltaSeconds: Double, exact: Boolean = false) {
-        lastPlaybackRestartMs = System.currentTimeMillis()
+        fallbackBadge.onSeekAsked()
         scope.launch {
             assertCommandThread()
             if (handle != 0L) {
@@ -2310,10 +2106,7 @@ class PlayerEngine(
         watchdog.shutdownNow()
         vulkanCheckJob?.cancel()
         vulkanCheckJob = null
-        glesCheckJob?.cancel()
-        glesCheckJob = null
-        fallbackCheckJob?.cancel()
-        fallbackCheckJob = null
+        fallbackBadge.reset()
         statsJob?.cancel()
         statsJob = null
         checkScope.cancel()
@@ -2364,7 +2157,7 @@ class PlayerEngine(
             combine(_state, _isInPip) { state, _ -> state }.collectLatest { state ->
                 emitCheckLog()
                 while (!state.paused && !state.eof) {
-                    delay(CHECK_LOG_PERIOD_MS)
+                    delay(CheckLog.PERIOD_MS)
                     emitCheckLog()
                 }
             }

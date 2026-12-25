@@ -11,6 +11,7 @@ import com.vibeplayer.net.WatchState
 import com.vibeplayer.player.FileTrackChoice
 import com.vibeplayer.player.FolderTrackChoice
 import com.vibeplayer.player.LanguagePreferences
+import com.vibeplayer.player.LoadRequest
 import com.vibeplayer.player.PlaybackConfig
 import com.vibeplayer.player.PlaybackMode
 import com.vibeplayer.player.RendererSetting
@@ -61,6 +62,28 @@ object OpenPlan {
             voOverride = found.vo,
             hwdecOverride = given?.hwdecOverride?.takeUnless { outdated } ?: found.decodeMode.hwdec,
             formatProfile = found
+        )
+    }
+
+    /** What the engine is asked to load: [video] as it was left. */
+    fun load(video: OpenRequest, facts: OpenFacts, start: Start, folderSpeed: Double?, netOptions: List<String>): LoadRequest {
+        val file = facts.file
+        val audioEnabled = file?.audioEnabled ?: true
+        val subEnabled = file?.subEnabled ?: true
+        return LoadRequest(
+            path = video.path,
+            startPositionMs = start.positionMs,
+            audioTrackId = file?.audioTrackId?.takeIf { audioEnabled },
+            audioEnabled = audioEnabled,
+            subTrackId = file?.subTrackId?.takeIf { subEnabled },
+            subEnabled = subEnabled,
+            speed = folderSpeed ?: file?.speed?.toDouble() ?: 1.0,
+            aspect = file?.aspect,
+            subDelayMs = file?.subDelayMs ?: 0,
+            audioDelayMs = file?.audioDelayMs ?: 0,
+            identity = video.identityKey ?: video.path,
+            clip = facts.clip,
+            netOptions = netOptions
         )
     }
 

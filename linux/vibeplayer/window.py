@@ -274,8 +274,8 @@ class Window(Adw.ApplicationWindow):
         self.phone = hardware.phone_name()
         self.folders = None       # [(folder, [Video])] once the first scan is done
         self.thumbs = Thumbs(GLib.idle_add, Gdk.Texture.new_from_filename)
-        videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or os.path.expanduser("~/Videos")
-        self.downloads = Downloads(os.path.join(videos, library.SAVED), lambda: idle(self._downloads_changed), lambda: idle(self.reload))
+        self.videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or os.path.expanduser("~/Videos")  # not every phone has them set up
+        self.downloads = Downloads(os.path.join(self.videos, library.SAVED), lambda: idle(self._downloads_changed), lambda: idle(self.reload))
         self.cast = tv.Cast(lambda: idle(self._cast_changed), lambda status: idle(lambda: self.view.continue_from_tv(status)))
         self._scan = None        # the scan that is running
         self._asked = None       # the newest video asked for
@@ -305,8 +305,7 @@ class Window(Adw.ApplicationWindow):
     # Library
 
     def reload(self):
-        videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS)
-        roots = [r for r in (videos, *self.store.folders) if r]
+        roots = [self.videos, *self.store.folders]
         self._scan = scan = object()
 
         def work():

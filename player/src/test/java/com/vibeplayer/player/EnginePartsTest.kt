@@ -283,4 +283,38 @@ class EnginePartsTest {
         assertEquals(listOf(false, true, false), listOf(PlayerState(), open, open.copy(durationMs = 1)).map { it.isLive })
         assertEquals(listOf(false, true, false), listOf(PlayerState(), open, open.copy(selectedAudioTrackId = 1)).map { it.isSilent })
     }
+
+    @Test
+    fun `the statistics come from mpv and keep what only the engine knows`() {
+        mpv.properties += mapOf(
+            "current-vo" to "gpu", "hwdec-current" to "mediacodec", "frame-drop-count" to 3L, "video-params/hw-pixelformat" to "mediacodec",
+            "video-params/pixelformat" to "nv12", "video-params/primaries" to "bt.709"
+        )
+        val stats = PlayerStats(thermalStatus = "light", adpfStatus = "on", hdrStatus = "off").read(mpv, PlaybackConfig(), PlayerState(videoCodec = "hevc"))
+        assertEquals(listOf("light", "on", "off", "hevc"), listOf(stats.thermalStatus, stats.adpfStatus, stats.hdrStatus, stats.videoCodec))
+        assertEquals("mediacodec / nv12" to "bt.709", stats.pixelFormat to stats.colors)
+        assertEquals(3L to 0L, stats.frameDropCount to stats.decoderFrameDropCount)
+        mpv.properties["video-params/pixelformat"] = "mediacodec"
+        assertEquals("mediacodec", stats.read(mpv, PlaybackConfig(), PlayerState()).pixelFormat)
+    }
+
+    @Test
+    fun `the check line comes on a change and every two seconds while playing`() {
+        var time = 5_000L
+        val lines = mutableListOf<String>()
+        val log = CheckLog({ time }, lines::add)
+        fun write(s: PlayerState, position: Long, force: Boolean = false) = log.write(s, position, "gpu", "/a.mkv", false, Renderer.GLES, force)
+        val playing = PlayerState(paused = false, durationMs = 9_000L)
+        write(playing, 1L)
+        write(playing, 2L)
+        time += CheckLog.PERIOD_MS
+        write(playing, 3L)
+        write(playing.copy(paused = true), 4L)
+        time += CheckLog.PERIOD_MS
+        write(playing.copy(paused = true), 4L)
+        write(playing.copy(paused = true), 4L, force = true)
+        assertEquals(listOf("playing" to "1", "playing" to "3", "paused" to "4", "paused" to "4"),
+            lines.map { it.substringAfter("state=").substringBefore(' ') to it.substringAfter("pos_ms=").substringBefore(' ') })
+        assertEquals("state=playing pos_ms=1 dur_ms=9000 hwdec=no vo=gpu speed=1.0 aspect=fit aid=no sid=no path=/a.mkv pip=false renderer=gles", lines[0])
+    }
 }

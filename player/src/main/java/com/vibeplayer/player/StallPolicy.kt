@@ -60,11 +60,11 @@ object StallPolicy {
     fun recoveryAfterLoad(recoveryIdentity: String?, loadIdentity: String): String? =
         recoveryIdentity?.takeIf { it == loadIdentity }
 
-    /** First look at a load that has not reached loadfile yet (queued behind the command thread). */
-    const val LOAD_START_CHECK_MS = 1_500L
+    /** First look at something queued on the command thread: a load that has not reached loadfile, or a surface. */
+    const val QUEUED_CHECK_MS = 1_500L
 
-    /** How often a pending load is looked at again. */
-    const val LOAD_RECHECK_MS = 500L
+    /** How often it is looked at again. */
+    const val QUEUED_RECHECK_MS = 500L
 
     /**
      * A single command-thread task running this long is stuck in a blocked mpv call: no healthy
@@ -72,32 +72,21 @@ object StallPolicy {
      */
     const val STUCK_COMMAND_MS = 3_000L
 
-    enum class PendingLoadAction { NONE, RECHECK, ABANDON }
-
-    data class PendingLoad(
-        val released: Boolean,
-        /** The load being watched is still the newest one. */
-        val sameLoad: Boolean,
-        /** Its loadfile command has been issued. */
-        val issued: Boolean,
-        /** The stuck handle was already abandoned for this load. */
-        val alreadyAbandoned: Boolean,
-        /** How long the task running on the command thread has been running (0 when idle). */
-        val commandBusyMs: Long,
-        /** Time since the load was queued. */
-        val waitedMs: Long
-    )
+    enum class QueuedAction { NONE, RECHECK, ABANDON }
 
     /**
-     * A new open (next/previous, auto-advance, a picked file) during a decoder stall queues behind
-     * the blocked command thread and never reaches file-loaded, so the file-loaded watchdog cannot
-     * help: abandon the stuck handle the same way and load the new file on a fresh one.
+     * A new open (next/previous, auto-advance, a picked file) or a surface (the player is shown again) during a decoder stall
+     * queues behind the blocked command thread, where the file-loaded watchdog cannot help: abandon the stuck handle the same
+     * way and go on with a fresh one.
+     *
+     * @param waiting still queued, still wanted, and nobody has abandoned the handle for it.
+     * @param commandBusyMs how long the task running on the command thread has been running (0 when idle).
      */
-    fun onPendingLoad(p: PendingLoad): PendingLoadAction = when {
-        p.released || !p.sameLoad || p.issued || p.alreadyAbandoned -> PendingLoadAction.NONE
-        p.commandBusyMs >= STUCK_COMMAND_MS -> PendingLoadAction.ABANDON
-        p.waitedMs > GIVE_UP_MS -> PendingLoadAction.NONE
-        else -> PendingLoadAction.RECHECK
+    fun onQueued(waiting: Boolean, commandBusyMs: Long, waitedMs: Long): QueuedAction = when {
+        !waiting -> QueuedAction.NONE
+        commandBusyMs >= STUCK_COMMAND_MS -> QueuedAction.ABANDON
+        waitedMs > GIVE_UP_MS -> QueuedAction.NONE
+        else -> QueuedAction.RECHECK
     }
 
     /**

@@ -32,7 +32,6 @@ def _fresh(ctx):
 
 def _play(ctx, name, extras="", timeout=25, pause=False, settle=2.0):
     _need(ctx, name)
-    ctx.ctrl_pinned = False
     ctx.phone.wake()
     ctx.stop_app()
     ctx.clear_log()

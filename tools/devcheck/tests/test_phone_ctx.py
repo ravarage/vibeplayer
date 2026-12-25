@@ -1,7 +1,7 @@
 import unittest
 from _path import *  # noqa
 from devcheck.phone import Phone
-from devcheck.ctx import folder_order, natural_cmp, file_uri, Fail, need
+from devcheck.ctx import Ctx, Fail, controls_shown, file_uri, folder_order, natural_cmp, need
 from devcheck.safety import Refused
 
 
@@ -70,6 +70,40 @@ class OrderTests(unittest.TestCase):
     def test_need(self):
         with self.assertRaises(Fail):
             need(False, "x")
+
+
+class TapTests(unittest.TestCase):
+    """A button is tapped where the UI dump has it, or at its fixed place when there is no dump."""
+
+    SHOWN = ('<hierarchy><node text="" content-desc="" resource-id="" clickable="false" bounds="[0,0][2400,1080]"/>'
+             '<node text="" content-desc="Lock" resource-id="lock" clickable="true" bounds="[2200,60][2300,160]"/>'
+             '<node text="" content-desc="Play or pause" resource-id="play_pause" clickable="true" bounds="[1100,440][1300,640]"/></hierarchy>')
+
+    def ctx(self, *dumps):
+        phone = FakePhone({"wm density": "Physical density: 400\n", "wm size": "Physical size: 1080x2400\n"})
+        left, taps = list(dumps), []
+        phone.ui_xml = lambda: left.pop(0) if len(left) > 1 else left[0]
+        phone.tap = lambda x, y: taps.append((x, y))
+        return Ctx(phone, "/nonexistent", sleep=lambda _: None), taps
+
+    def test_a_button_of_the_dump(self):
+        ctx, taps = self.ctx(self.SHOWN)
+        self.assertTrue(controls_shown(ctx.nodes()))
+        self.assertEqual(ctx.tap_top("lock"), "ui")
+        self.assertEqual(taps, [(2250, 110)])
+
+    def test_hidden_controls_are_shown_first(self):
+        hidden = '<hierarchy><node text="" content-desc="" resource-id="" clickable="false" bounds="[0,0][2400,1080]"/></hierarchy>'
+        ctx, taps = self.ctx(hidden, self.SHOWN)
+        self.assertEqual(ctx.tap_top("lock"), "ui")
+        self.assertEqual(taps, [(1200, 360), (2250, 110)])
+
+    def test_fixed_places_without_a_dump(self):
+        ctx, taps = self.ctx("")
+        self.assertEqual(ctx.tap_top("lock"), "fixed-xy")
+        for which in ("prev", "pause", "next"):
+            ctx.tap_center_button(which)
+        self.assertEqual(taps, [(2400 - 92, 112), (1200 - 195, 540), (1200, 540), (1200 + 195, 540)])
 
 
 if __name__ == "__main__":

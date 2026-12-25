@@ -88,36 +88,23 @@ class StallPolicyTest {
         assertFalse(StallPolicy.softwareAfterStall(uri, null))
     }
 
-    private fun pending(
-        released: Boolean = false,
-        sameLoad: Boolean = true,
-        issued: Boolean = false,
-        abandoned: Boolean = false,
-        busy: Long = 0L,
-        waited: Long = StallPolicy.LOAD_START_CHECK_MS
-    ) = StallPolicy.PendingLoad(released, sameLoad, issued, abandoned, busy, waited)
-
     @Test
-    fun pendingLoadBehindAStuckCommandThreadAbandonsTheHandle() {
-        assertEquals(StallPolicy.PendingLoadAction.ABANDON, StallPolicy.onPendingLoad(pending(busy = StallPolicy.STUCK_COMMAND_MS)))
-        assertEquals(StallPolicy.PendingLoadAction.ABANDON, StallPolicy.onPendingLoad(pending(busy = 60_000L, waited = 60_000L)))
+    fun whatIsQueuedBehindAStuckCommandThreadAbandonsTheHandle() {
+        assertEquals(StallPolicy.QueuedAction.ABANDON, StallPolicy.onQueued(true, StallPolicy.STUCK_COMMAND_MS, StallPolicy.QUEUED_CHECK_MS))
+        assertEquals(StallPolicy.QueuedAction.ABANDON, StallPolicy.onQueued(true, 60_000L, 60_000L))
     }
 
     @Test
-    fun pendingLoadBehindABusyButHealthyThreadWaits() {
+    fun whatIsQueuedBehindABusyButHealthyThreadWaits() {
         // a reconfigure (destroy + create a handle) or the 600 ms initial-config wait
-        assertEquals(StallPolicy.PendingLoadAction.RECHECK, StallPolicy.onPendingLoad(pending(busy = 1_200L)))
-        assertEquals(StallPolicy.PendingLoadAction.RECHECK, StallPolicy.onPendingLoad(pending(busy = 0L)))
+        assertEquals(StallPolicy.QueuedAction.RECHECK, StallPolicy.onQueued(true, 1_200L, StallPolicy.QUEUED_CHECK_MS))
+        assertEquals(StallPolicy.QueuedAction.RECHECK, StallPolicy.onQueued(true, 0L, StallPolicy.QUEUED_CHECK_MS))
     }
 
     @Test
-    fun pendingLoadCheckStopsWhenDoneOrSuperseded() {
-        val busy = StallPolicy.STUCK_COMMAND_MS * 2
-        assertEquals(StallPolicy.PendingLoadAction.NONE, StallPolicy.onPendingLoad(pending(issued = true, busy = busy)))
-        assertEquals(StallPolicy.PendingLoadAction.NONE, StallPolicy.onPendingLoad(pending(sameLoad = false, busy = busy)))
-        assertEquals(StallPolicy.PendingLoadAction.NONE, StallPolicy.onPendingLoad(pending(released = true, busy = busy)))
-        assertEquals(StallPolicy.PendingLoadAction.NONE, StallPolicy.onPendingLoad(pending(abandoned = true, busy = busy)))
-        assertEquals(StallPolicy.PendingLoadAction.NONE, StallPolicy.onPendingLoad(pending(waited = StallPolicy.GIVE_UP_MS + 1)))
+    fun theLookAtTheQueueStopsWhenDoneOrTooLate() {
+        assertEquals(StallPolicy.QueuedAction.NONE, StallPolicy.onQueued(false, StallPolicy.STUCK_COMMAND_MS * 2, StallPolicy.QUEUED_CHECK_MS))
+        assertEquals(StallPolicy.QueuedAction.NONE, StallPolicy.onQueued(true, 0L, StallPolicy.GIVE_UP_MS + 1))
     }
 
     @Test

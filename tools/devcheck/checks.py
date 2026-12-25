@@ -7,7 +7,7 @@ import re
 import time
 
 from . import imgx, pipx, uix
-from .ctx import (Skip, need, TEST_DIR, PLAYER, PAUSE_TXT, PLAY_TXT)
+from .ctx import PLAYER, TEST_DIR, Skip, controls_shown, need
 
 CHECKS = []  # (name, description, fn)
 
@@ -129,13 +129,13 @@ def controls_tap(ctx):
     mark = ctx.log.mark()
     w, h = ctx.size()
     ns0 = ctx.nodes()
-    vis0 = bool(uix.find(ns0, desc="play_pause") or uix.find(ns0, text=PAUSE_TXT) or uix.find(ns0, text=PLAY_TXT))
+    vis0 = controls_shown(ns0)
     before = ctx.shot("before")
     ctx.phone.tap(w // 2, int(h * 0.25))
     ctx.sleep(0.9)
     ns1 = ctx.nodes()
     after = ctx.shot("after")
-    vis1 = bool(uix.find(ns1, desc="play_pause") or uix.find(ns1, text=PAUSE_TXT) or uix.find(ns1, text=PLAY_TXT))
+    vis1 = controls_shown(ns1)
     need(ctx.log.wait(r"Gesture detected: TAP", 3, since=mark), "tap not seen by the gesture layer")
     if ns0 and ns1:
         need(vis0 != vis1, f"controls visibility did not change after a tap (before={vis0}, after={vis1})")
@@ -148,21 +148,17 @@ def controls_tap(ctx):
 @check("play_pause", "Pause button freezes the picture, play resumes it")
 def play_pause(ctx):
     ctx.play_clip(H264)
-    ns = None
     m = ctx.log.mark()
-    how = ctx.tap_center_button("pause", ns)
+    ctx.tap_center_button("pause")
     need(ctx.log.wait(r"togglePause", 4, since=m, tag="VP"), "no togglePause after tapping the centre button")
-    ctx.ctrl_pinned = True  # paused: the overlay stays
     ctx.sleep(1.0)
     ctx.need_still("paused picture")
-    ns = None
     m = ctx.log.mark()
-    ctx.tap_center_button("pause", ns)
+    ctx.tap_center_button("pause")
     need(ctx.log.wait(r"togglePause", 4, since=m, tag="VP"), "no togglePause when resuming")
-    ctx.ctrl_pinned = False
     ctx.sleep(2.0)
     ctx.need_moving("resumed picture")
-    return f"paused (static) then resumed (moving); button found via {how}"
+    return "paused (static) then resumed (moving)"
 
 
 @check("double_tap", "Double tap right/left seeks +-10 s")
@@ -218,7 +214,7 @@ def swipe_seek(ctx):
     return f"forward {d:+d}s, backward {d2:+d}s, picture still moving"
 
 
-def _vertical(ctx, x, gesture, up, vol_read):
+def _vertical(ctx, x, gesture, up):
     w, h = ctx.size()
     y1, y2 = (int(h * 0.75), int(h * 0.25)) if up else (int(h * 0.25), int(h * 0.75))
     m = ctx.log.mark()
@@ -241,12 +237,12 @@ def brightness_volume(ctx):
     w, h = ctx.size()
     vol0 = ctx.phone.music_volume()
     try:
-        seen_b, ind_b = _vertical(ctx, int(w * 0.2), "LEFT_VERTICAL", True, None)
+        seen_b, ind_b = _vertical(ctx, int(w * 0.2), "LEFT_VERTICAL", True)
         need(seen_b, "left vertical swipe was not recognised as LEFT_VERTICAL")
-        _vertical(ctx, int(w * 0.2), "LEFT_VERTICAL", False, None)  # put brightness back
+        _vertical(ctx, int(w * 0.2), "LEFT_VERTICAL", False)  # put brightness back
         ctx.sleep(1.0)
         up = vol0 is None or vol0 < 8
-        seen_v, ind_v = _vertical(ctx, int(w * 0.8), "RIGHT_VERTICAL", up, None)
+        seen_v, ind_v = _vertical(ctx, int(w * 0.8), "RIGHT_VERTICAL", up)
         need(seen_v, "right vertical swipe was not recognised as RIGHT_VERTICAL")
         vol1 = ctx.phone.music_volume()
         if vol0 is not None and vol1 is not None:
@@ -263,8 +259,7 @@ def brightness_volume(ctx):
 @check("lock_unlock", "Lock blocks gestures, Unlock restores them")
 def lock_unlock(ctx):
     ctx.play_clip(H264)
-    ns = None
-    how = ctx.tap_top("lock", ns)
+    how = ctx.tap_top("lock")
     ctx.sleep(1.0)
     ns = ctx.nodes()
     unlock = uix.find(ns, desc="unlock") or uix.find(ns, text="Unlock") or uix.find(ns, contains="Unlock")
@@ -409,7 +404,7 @@ def resume(ctx):
     need(hit, "no periodic 'Saved position' within 30 s")
     saved = round(float(hit[1].group(1)))
     for _ in range(3):
-        if saved >= 8000 or saved >= 40000:
+        if saved >= 8000:
             break
         hit = ctx.log.wait(r"Saved position (\d+) ms", 14, since=hit[0].seq + 1)
         need(hit, "no further periodic save")
@@ -429,10 +424,9 @@ def resume(ctx):
 
 
 def _sheet_rows(ctx, opener, header):
-    ns = None
     hdr = None
     for attempt in range(3):  # the dump can miss a sheet that is still animating, or the tap can miss
-        ctx.tap_top(opener, ns)
+        ctx.tap_top(opener)
         ctx.sleep(1.2)
         ns = ctx.nodes()
         hdr = uix.find(ns, text=header)
@@ -477,8 +471,7 @@ def _sheet_rows(ctx, opener, header):
 
 
 def _is_chosen(row):
-    """The marked track row: selected in the UI dump, or a check mark text in builds before 0.10."""
-    return row[0].selected or "✓" in row[1]
+    return row[0].selected
 
 
 def _is_off(txts, desc=""):
@@ -585,8 +578,7 @@ def folder_track_memory(ctx):
 @check("speed", "Playback speed is remembered per file")
 def speed(ctx):
     ctx.play_clip(H264)
-    ns = None
-    ctx.tap_top("speed", ns)
+    ctx.tap_top("speed")
     chip = None
     for _ in range(3):  # the sheet slides up; an early dump misses the preset rows
         ctx.sleep(1.2)
@@ -616,8 +608,7 @@ def speed(ctx):
         ctx.need_moving("picture at 1.5x")
     finally:
         try:
-            ns = None
-            ctx.tap_top("speed", ns)
+            ctx.tap_top("speed")
             ctx.sleep(1.2)
             ns = ctx.nodes()
             chip = uix.find(ns, desc="speed_1.0") or uix.find(ns, text="1x")
@@ -636,7 +627,7 @@ def _tap_aspect(ctx, tries=3):
     as the current mode again (2026-10-20: crop, crop, stretch, stretch)."""
     for _ in range(tries):
         m = ctx.log.mark()
-        ctx.tap_top("aspect", None)
+        ctx.tap_top("aspect")
         hit = ctx.log.wait(r"setAspect: (\S+)", 4, since=m, tag="VP")
         if hit:
             return hit
@@ -696,11 +687,10 @@ def prev_next(ctx):
     ctx.play_clip(H264)
     out = []
     for which, target in (("next", nxt), ("prev", H264), ("prev", prev), ("next", H264)):
-        ns = None
         loaded = None
         for attempt in range(3):
             m = ctx.log.mark()
-            ctx.tap_center_button(which, ns)
+            ctx.tap_center_button(which)
             loaded = ctx.log.wait(r"loadfile res=0 for .*" + re.escape(target[:14]), 6, since=m)
             if loaded:
                 break
@@ -830,7 +820,7 @@ def settings_version(ctx):
     ctx.launch_main()
     ctx.sleep(4)
     ns = ctx.nodes()
-    gear = uix.find(ns, desc="settings") or uix.find(ns, text="⚙")
+    gear = uix.find(ns, desc="settings")
     need(gear, "settings gear not found on the folder list")
     # tap the gear's left part: a system edge-panel handle overlaps its right half on this phone
     g = gear.bounds

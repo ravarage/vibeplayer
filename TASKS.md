@@ -1131,6 +1131,17 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P83-01 Player controls in parts** — *Accept*: `tools/shower_check.sh` passes (its own scripts changed as well). By hand: every button of the player
+once, upright and wide; the controls hide after three seconds and stay while a panel is open.
+
+**P82-01 Opening a video, in two parts** — *Accept*: `tools/shower_check.sh` passes. By hand: a video goes on where it was left with its speed, tracks,
+aspect and subtitle file; a folder's speed is used; next and previous; stop from the notification.
+A video that hangs while the player is left and opened again goes on (debug build: `debug_stall`).
+
+**P81-01 Smaller engine, and a picture that is whole after turning** — *Accept*: `tools/shower_check.sh` passes; the statistics overlay shows its
+numbers; "SW FALLBACK" does not flash during seeks. Turning the phone and pausing in the same moment leaves a whole picture; so does
+coming back from background audio and pausing at once.
+
 **P80-01 The player screen in its own file** — *Accept*: `tools/shower_check.sh` passes. By hand: lock and unlock, the aspect button, the volume and
 brightness swipes, the rotate button, loading a subtitle file, the buttons of the mini player.
 

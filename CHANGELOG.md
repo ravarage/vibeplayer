@@ -89,6 +89,9 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **SFTP library** JSch 2.28.9 to 2.28.10 (P70).
 
 ### Fixed
+- A video that hung while the player was left stayed black when it was opened again; it now goes on where it was.
+- A video paused right after opening, before its first picture, stayed black.
+- Linux app: the library was empty on phones without configured special folders; it shows `~/Videos` now.
 - **After a stuck decoder or graphics driver (P70)**: when the player had moved the next video to a new engine, the old one could still wake up and load it there a second
   time. A video from another app or an SFTP, SMB or FTP server could then fail to open.
 - **Linux**: a source changed to another server or user left the old password in the keyring (P70).

@@ -20,7 +20,6 @@ def _need_p11(ctx, name=CH):
 
 def _play_p11(ctx, name=CH, extras="", timeout=25, pause=False):
     _need_p11(ctx, name)
-    ctx.ctrl_pinned = False  # a fresh player is playing (as Ctx.launch_clip resets it)
     ctx.trace("wake")
     ctx.phone.wake()
     ctx.trace("stop app")
@@ -44,7 +43,7 @@ def _pause_for_ui(ctx):
     m = ctx.log.mark()
     w, h = ctx.size()
     ctx.trace(f"tap centre {w // 2},{h // 2} to pause (screen {w}x{h})")
-    ctx.tap_center_button("pause", None)
+    ctx.tap_center_button("pause")
     ctx.trace("tapped; waiting for togglePause")
     hit = ctx.log.wait(r"togglePause", 6, since=m, tag="VP")
     ctx.trace(f"togglePause {'seen' if hit else 'NOT seen'}; gesture lines: "
@@ -54,11 +53,10 @@ def _pause_for_ui(ctx):
         ctx.shot("pause_attempt")
         m = ctx.log.mark()
         ctx.trace("no togglePause; tapping the centre button again")
-        ctx.tap_center_button("pause", None)
+        ctx.tap_center_button("pause")
         hit = ctx.log.wait(r"togglePause", 6, since=m, tag="VP")
     ctx.shot("pause_attempt")
     need(hit, "could not pause with the centre button (no togglePause after two taps)")
-    ctx.ctrl_pinned = True
     ctx.sleep(0.8)
 
 
