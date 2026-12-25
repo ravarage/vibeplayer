@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: 71660f7
+Last reviewed commit: 1b83ec0
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -222,6 +222,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P84-01 | ThumbnailCache half as long and tested; AsyncThumbnail in ui/common, normalizeMediaPath in data/media; full names became imports | IN PROGRESS | CLAUDE-CLOUD | see git log (P84) | 2026-12-25, cloud: all tests, screenshots unchanged. Next: on the phone. |
 | P85-01 | One copy each of: the track rules, the panels' chip rows and slider rows, the searchable top bar, the database steps, the opening part of the phone scripts, the devcheck clip start | IN PROGRESS | CLAUDE-CLOUD | see git log (P85) | 2026-12-25, cloud: old and new track rules agree in 400,000 random cases; every database step run on SQLite against its schema; all tests. The phone scripts ran only against a stand-in for adb. Next: on the phone. |
 | P86-01 | A sound track that comes after the picture (live channels) is turned on in the Linux app and chosen by language in both; unused parameters and constants removed; Linux: the pictures button of a network folder says what it does | IN PROGRESS | CLAUDE-CLOUD | see git log (P86) | 2026-12-25, cloud: all tests; Linux app with a live stream whose sound starts late; Android 14 emulator: the same stream has sound (mpv 0.42 turns it on), the choice between several languages only as a unit test. Next: on the phone. |
+| P87-01 | The player screen's class 70 lines shorter: one permission question, one place for forced decoders, no second names for the debug switches; leftover imports | IN PROGRESS | CLAUDE-CLOUD | see git log (P87) | 2026-12-25, cloud: all tests. Next: on the phone. |
 | P76-01 | Linux: the mini player stays small for the next video | IN PROGRESS | CLAUDE-CLOUD | see git log (P76) | 2026-12-25, cloud: smoke test. Next: on a real phone. |
 | P75-01 | Linux: a folder and search results are brought up to date in place | IN PROGRESS | CLAUDE-CLOUD | see git log (P75) | 2026-12-25, cloud: smoke test with 42 files, upright and sideways, mpv 0.42; unit test of the list difference. Next: on a real phone. |
 | P74-01 | The video's shape is read as one, without mpv's empty window | IN PROGRESS | CLAUDE-CLOUD | see git log (P74) | 2026-12-25, cloud: `EnginePartsTest`; Android 14 emulator: a wide clip turned the screen landscape, upright, landscape before, once now; an upright clip stayed upright although mpv reported its empty 960x540 window after loading. Next: on the phone. |

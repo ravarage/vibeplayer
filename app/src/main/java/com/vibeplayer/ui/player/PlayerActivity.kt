@@ -24,19 +24,16 @@ import android.view.Menu
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.background
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import com.vibeplayer.BuildConfig
 import com.vibeplayer.MainActivity
 import com.vibeplayer.data.media.ContentFile
 import com.vibeplayer.data.prefs.AppSettings
@@ -57,6 +54,7 @@ import com.vibeplayer.player.PlaybackConfig
 import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.ShaderPreset
 import com.vibeplayer.player.SubtitleCommands
+import com.vibeplayer.ui.common.VIDEO_PERMISSION
 import java.io.File
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -231,7 +229,7 @@ class PlayerActivity : ComponentActivity() {
     private fun saveFrame() {
         // Before Android 10 an app needs a permission to add a picture.
         val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
-        if (Build.VERSION.SDK_INT < 29 && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+        if (Build.VERSION.SDK_INT < 29 && !isGranted(permission)) {
             ownScreenOpens = true
             requestStorageForFrame.launch(permission)
             return
@@ -289,26 +287,14 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private fun checkNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                lifecycleScope.launch {
-                    val denied = withContext(Dispatchers.IO) {
-                        viewModel.appSettingsRepository.notificationPermissionDeniedFlow.first()
-                    }
-                    if (!denied) {
-                        ownScreenOpens = true
-                        requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        Log.i("VP", "POST_NOTIFICATIONS previously denied; not asking again")
-                    }
-                }
-            }
+    private suspend fun askForNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || isGranted(Manifest.permission.POST_NOTIFICATIONS)) return
+        if (withContext(Dispatchers.IO) { viewModel.appSettingsRepository.notificationPermissionDeniedFlow.first() }) {
+            Log.i("VP", "POST_NOTIFICATIONS previously denied; not asking again")
+            return
         }
+        ownScreenOpens = true
+        requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -348,7 +334,7 @@ class PlayerActivity : ComponentActivity() {
             withTimeoutOrNull(STARTUP_DEFER_TIMEOUT_MS) { engine.firstFrameReady.first { it } }
             ThumbnailPause.setPaused(false)
             // The notification-permission dialog and its DataStore read are not needed for the first frame.
-            if (!PlaybackService.benchmarkRun) checkNotificationPermission()
+            if (!PlaybackService.benchmarkRun) askForNotifications()
         }
         resolveVideoPath()
         startStartupWork(engine)
@@ -425,7 +411,7 @@ class PlayerActivity : ComponentActivity() {
 
         checkPermissionAndProceed()
 
-        ui.statsVisible = com.vibeplayer.BuildConfig.DEBUG &&
+        ui.statsVisible = BuildConfig.DEBUG &&
             (intent.getBooleanExtra("debug_overlay", false) || intent.getStringExtra("debug_overlay")?.toBooleanStrictOrNull() == true)
         setContent {
             PlayerScreen(
@@ -510,10 +496,7 @@ class PlayerActivity : ComponentActivity() {
         // A content:// target is resolved on IO in openResolvedVideo: a network file (P13 provider) connects
         // to its server while opening, which must not happen on the main thread.
         resolveVideoPath()
-        val forceHwdec = intent.getStringExtra("force_hwdec") ?: intent.getStringExtra("hwdec")
-        if (!forceHwdec.isNullOrEmpty()) {
-            playerEngine.setHwdec(forceHwdec)
-        }
+        useDecoderOf(intent)
         if (shown.path != oldPath) {
             // openVideo resolves the per-format configuration and reconfigures at most once.
             // playbackStarted: a cold-start open still waiting for a permission result must not
@@ -530,6 +513,12 @@ class PlayerActivity : ComponentActivity() {
             }
             if (hasTarget(intent) && playerEngine.state.value.paused) playerEngine.play()
         }
+    }
+
+    /** A decoder forced from the command line. */
+    private fun useDecoderOf(intent: Intent) {
+        val hwdec = intent.getStringExtra("force_hwdec") ?: intent.getStringExtra("hwdec")
+        if (!hwdec.isNullOrEmpty()) playerEngine.setHwdec(hwdec)
     }
 
     private fun hasTarget(intent: Intent): Boolean = !intent.getStringExtra("path").isNullOrEmpty() || intent.data != null
@@ -633,52 +622,19 @@ class PlayerActivity : ComponentActivity() {
             return
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.READ_MEDIA_VIDEO
-                ) == PackageManager.PERMISSION_GRANTED
-            ) {
-                tryStartPlayback()
-            } else {
-                requestPermissionLauncher.launch(Manifest.permission.READ_MEDIA_VIDEO)
-            }
-        } else {
-            if (ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.READ_EXTERNAL_STORAGE
-                ) == PackageManager.PERMISSION_GRANTED
-            ) {
-                tryStartPlayback()
-            } else {
-                requestPermissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
-            }
-        }
+        if (isGranted(VIDEO_PERMISSION)) tryStartPlayback() else requestPermissionLauncher.launch(VIDEO_PERMISSION)
     }
+
+    private fun isGranted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     private fun tryStartPlayback() {
         if (playbackStarted) return
 
-        val forceHwdec = intent.getStringExtra("force_hwdec") ?: intent.getStringExtra("hwdec")
-        if (!forceHwdec.isNullOrEmpty()) {
-            playerEngine.setHwdec(forceHwdec)
-        }
-        if (com.vibeplayer.BuildConfig.DEBUG) {
-            if (intent.getBooleanExtra("debug_stall", false)) {
-                playerEngine.debugSimulateStallOnce = true
-            }
-            if (intent.getBooleanExtra("force_vulkan_failure", false) ||
-                intent.getBooleanExtra("debug_force_vulkan_failure", false) ||
-                intent.getBooleanExtra("force_vk_fail", false)
-            ) {
-                playerEngine.debugForceVulkanFailureOnce = true
-            }
-            if (intent.getBooleanExtra("force_gles_failure", false) ||
-                intent.getBooleanExtra("debug_force_gles_failure", false) ||
-                intent.getBooleanExtra("force_gl_fail", false)
-            ) {
-                playerEngine.debugForceGlesFailureOnce = true
-            }
+        useDecoderOf(intent)
+        if (BuildConfig.DEBUG) {
+            if (intent.getBooleanExtra("debug_stall", false)) playerEngine.debugSimulateStallOnce = true
+            if (intent.getBooleanExtra("force_vulkan_failure", false)) playerEngine.debugForceVulkanFailureOnce = true
+            if (intent.getBooleanExtra("force_gles_failure", false)) playerEngine.debugForceGlesFailureOnce = true
         }
         playbackStarted = true
         if (!hasTarget(intent) && PlaybackService.currentInstance?.currentPath?.value == shown.path) {
@@ -707,7 +663,7 @@ class PlayerActivity : ComponentActivity() {
         buildList {
             add(volume.receiver to listOf(VolumeControl.CHANGED))
             add(pipReceiver to listOf(PipHelper.ACTION_REWIND, PipHelper.ACTION_PLAY_PAUSE, PipHelper.ACTION_FORWARD))
-            if (com.vibeplayer.BuildConfig.DEBUG) {
+            if (BuildConfig.DEBUG) {
                 add(PlayerDebugReceiver(viewModel) to listOf("com.vibeplayer.DEBUG_ACTION", "com.vibeplayer.DEBUG_DOUBLE_TAP"))
             }
         }
@@ -724,9 +680,7 @@ class PlayerActivity : ComponentActivity() {
         val (params, picture) = pipParams(content, bounds)
         try {
             setPictureInPictureParams(params)
-            val rectStr = picture?.let { "${it.left},${it.top},${it.right},${it.bottom}" } ?: "none"
-            val boundsStr = "${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}"
-            Log.i("VP", "PiP params set: bounds=$boundsStr sourceRectHint=$rectStr")
+            Log.i("VP", "PiP params set: bounds=${bounds.edges()} sourceRectHint=${picture?.edges() ?: "none"}")
         } catch (e: Exception) {
             Log.w("VP", "Failed to setPictureInPictureParams: ${e.message}")
         }
@@ -746,9 +700,7 @@ class PlayerActivity : ComponentActivity() {
         newConfig: Configuration
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        val bounds = windowBounds()
-        val boundsStr = "${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}"
-        Log.i("VP", "onPictureInPictureModeChanged: isInPictureInPictureMode=$isInPictureInPictureMode bounds=$boundsStr")
+        Log.i("VP", "onPictureInPictureModeChanged: isInPictureInPictureMode=$isInPictureInPictureMode bounds=${windowBounds().edges()}")
         ui.inPip.value = isInPictureInPictureMode
         playerEngine.setIsInPip(isInPictureInPictureMode)
         if (!isInPictureInPictureMode) {
@@ -853,3 +805,6 @@ class PlayerActivity : ComponentActivity() {
         ThumbnailPause.setPaused(false)
     }
 }
+
+/** As the device checks read it. */
+private fun Rect.edges() = "$left,$top,$right,$bottom"

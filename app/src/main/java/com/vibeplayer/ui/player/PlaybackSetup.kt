@@ -20,7 +20,6 @@ import com.vibeplayer.player.Renderer
 import com.vibeplayer.player.RendererSetting
 import com.vibeplayer.player.VideoFormat
 import java.io.File
-import kotlinx.coroutines.launch
 
 /** How to play: the settings and the kind of video, with whatever the launch intent asks for on top (tests and benchmarks). */
 internal class PlaybackSetup(private val context: Context, private val engine: () -> PlayerEngine) {
