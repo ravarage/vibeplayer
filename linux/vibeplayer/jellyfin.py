@@ -250,11 +250,19 @@ def flush(seconds=3):
     done.wait(seconds)
 
 
+def _overtaken(job):
+    """A slow server has not taken [job] before a newer one of the same video came; that a video stopped is always told."""
+    with _reports.mutex:
+        return not job[4] and any(not isinstance(j, threading.Event) and j[:2] == job[:2] for j in _reports.queue)
+
+
 def _reporter():
     while True:
         job = _reports.get()
         if isinstance(job, threading.Event):
             job.set()
+            continue
+        if _overtaken(job):
             continue
         try:
             job[0].report(*job[1:])

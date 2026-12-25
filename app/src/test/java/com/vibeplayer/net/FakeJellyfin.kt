@@ -6,9 +6,11 @@ import java.net.InetSocketAddress
 
 /** As much of a Jellyfin server as the app uses, with its field names. [old]: before 10.9, without the /User... addresses. */
 class FakeJellyfin(private val old: Boolean = false, private val picture: ByteArray = ByteArray(0)) : AutoCloseable {
-    val requests = java.util.Collections.synchronizedList(mutableListOf<String>())
+    val requests = java.util.concurrent.CopyOnWriteArrayList<String>()
     @Volatile var token = "t1"
     @Volatile var signIns = 0
+    /** How long it takes to answer what was watched. */
+    @Volatile var slowMs = 0L
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/jf/") { answer(it) }
         executor = java.util.concurrent.Executors.newCachedThreadPool()
@@ -23,6 +25,7 @@ class FakeJellyfin(private val old: Boolean = false, private val picture: ByteAr
         val query = x.requestURI.query.orEmpty()
         val body = String(x.requestBody.readBytes())
         requests += "${x.requestMethod} $path" + if (body.isEmpty()) "" else " $body"
+        if ("/Sessions/" in path) Thread.sleep(slowMs)
         if (path.endsWith("/Images/Primary")) return x.reply(200, picture)
         val auth = x.requestHeaders.getFirst("Authorization").orEmpty()
         if (path == "/Users/AuthenticateByName") {

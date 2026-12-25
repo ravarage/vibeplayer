@@ -10,6 +10,7 @@ import urllib.request
 WIDTH = 480
 KEEP = 3000
 IDLE_S = 20
+TOO_LONG_S = 60                # a file that hangs the helper must not keep the others waiting
 PLACES = (10, 25, 50, 75)      # percent of the video; the first one that is not dark
 USABLE = 7                     # points of `detail`
 
@@ -112,9 +113,14 @@ class Thumbs:
         try:
             if self._helper is None or self._helper.poll() is not None:
                 self._helper = subprocess.Popen([sys.executable, os.path.abspath(__file__)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-            self._helper.stdin.write(json.dumps([video.path, os.path.join(self.folder, key + ".jpg")]) + "\n")
-            self._helper.stdin.flush()
-            info = json.loads(self._helper.stdout.readline())
+            limit = threading.Timer(TOO_LONG_S, self._helper.kill)
+            limit.start()
+            try:
+                self._helper.stdin.write(json.dumps([video.path, os.path.join(self.folder, key + ".jpg")]) + "\n")
+                self._helper.stdin.flush()
+                info = json.loads(self._helper.stdout.readline())
+            finally:
+                limit.cancel()
         except (OSError, ValueError):  # it died on this file: remembered as one without a picture
             self._stop_helper()
         if not info["width"] and is_remote(video.path):

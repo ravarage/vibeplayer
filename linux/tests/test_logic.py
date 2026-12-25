@@ -2,6 +2,7 @@ import errno
 import contextlib
 import random
 import socket
+import subprocess
 import http.server
 import io
 import json
@@ -535,6 +536,18 @@ class ThumbDetail(unittest.TestCase):
         self.assertEqual(thumbs.detail(*picture(90, 90, 90)), 144)
         self.assertEqual(thumbs.detail(*picture(90, 90, 10)), 16)
         self.assertEqual(thumbs.detail(*picture(1, 1, 1)), 144)
+
+    def test_a_file_that_hangs_the_helper_does_not_stop_the_others(self):
+        with tempfile.TemporaryDirectory() as d:
+            shelf = thumbs.Thumbs.__new__(thumbs.Thumbs)
+            shelf.folder, shelf._helper, start = d, None, subprocess.Popen
+            hangs = lambda *_, **more: start(["sleep", "20"], **more)  # noqa: E731
+            works = lambda *_, **more: start(["sh", "-c", """read -r line; echo '{"duration": 9, "width": 2, "height": 3}'"""], **more)  # noqa: E731
+            with unittest.mock.patch.object(thumbs, "TOO_LONG_S", 0.2):
+                for helper, seconds in ((hangs, 0), (works, 9)):
+                    with unittest.mock.patch.object(thumbs.subprocess, "Popen", helper):
+                        self.assertEqual(shelf._make(f"key{seconds}", library.Video("/a.mkv"))["duration"], seconds)
+            shelf._stop_helper()
 
     def test_damaged_thumbnail_notes(self):
         with tempfile.TemporaryDirectory() as d:
@@ -1072,6 +1085,19 @@ class JellyfinTest(unittest.TestCase):
         jellyfin.flush()
         method, path, body = self.server.requests[-1]
         self.assertEqual((path, body["ItemId"], body["PositionTicks"], self.server.sign_ins), ("/Sessions/Playing/Stopped", "e1", 620_000_000, 2))
+
+    def test_a_slow_server_hears_the_newest_position_next(self):
+        (e,) = jellyfin.session(self.source).list("resume")
+        self.server.slow = 0.4
+        jellyfin.report(e.play, 1, False)
+        while not self.server.said("/Sessions/"):
+            time.sleep(0.005)
+        jellyfin.report(e.play, 2, False)
+        jellyfin.report(e.play, 3, False)
+        jellyfin.report(e.play, 4, False, stopped=True)
+        jellyfin.report(e.play, 5, False)
+        jellyfin.flush()
+        self.assertEqual([r[2]["PositionTicks"] // 10_000_000 for r in self.server.said("/Sessions/")], [1, 4, 5])
 
     def test_wrong_password_is_asked_for(self):
         passwords._known[self.server.address, "me"] = "wrong"

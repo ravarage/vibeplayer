@@ -17,6 +17,7 @@ import java.net.InetAddress
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.UnknownHostException
+import java.util.concurrent.ConcurrentHashMap
 
 /** P13: saved sources, connecting to them, and DLNA discovery. Blocking calls run on IO. */
 class NetRepository(private val context: Context, private val connector: ((NetSource) -> RemoteFs)? = null) {
@@ -74,10 +75,16 @@ class NetRepository(private val context: Context, private val connector: ((NetSo
     /** A Jellyfin video again from its address, with what the server knows about it now; null for any other address. */
     suspend fun jellyfinEntry(url: String): RemoteEntry? = jellyfin(url)?.let { (session, id) -> session.item(id)?.copy(playUrl = url) }
 
-    /** Tells the server how far [url] was watched; other addresses are left alone. One at a time, so the last word is the newest. */
+    /**
+     * Tells the server how far [url] was watched; other addresses are left alone. One at a time, so the last word is the newest;
+     * what a slow server has not taken before the next one comes is left out, except that the video stopped.
+     */
     suspend fun reportWatched(url: String, positionMs: Long, paused: Boolean, stopped: Boolean) {
         if (Jellyfin.video(url) == null) return
+        val mine = Any()
+        newestReport[url] = mine
         reports.withLock {
+            if (!stopped && newestReport[url] !== mine) return
             try {
                 jellyfin(url)?.let { (session, id) -> session.report(id, positionMs, paused, stopped) }
             } catch (e: Exception) {
@@ -143,6 +150,7 @@ class NetRepository(private val context: Context, private val connector: ((NetSo
 
     companion object {
         private val reports = Mutex()
+        private val newestReport = ConcurrentHashMap<String, Any>()
 
         /** Same scheme, host and port: a password never goes to another server. */
         fun sameOrigin(a: String, b: String): Boolean {
