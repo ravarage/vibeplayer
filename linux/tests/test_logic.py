@@ -466,6 +466,10 @@ class Rubbish(unittest.TestCase):
                 s[i:] = s[i:] + s[:30] if kind < 0.9 else []
         return "".join(s)
 
+    def test_a_link_without_a_file_name_shows_the_server_not_the_password(self):
+        self.assertEqual(library.title_of("http://me:s3cret@tv.home:8080/"), "tv.home")
+        self.assertEqual(library.title_of("http://me:s3cret@tv.home/Films/A%20b.mkv"), "A b.mkv")
+
     def test_damaged_text(self):
         self.random = random.Random(5)
         item = {"Type": "Episode", "Id": "x", "MediaType": "Video", "Name": "N", "IndexNumber": 2, "ParentIndexNumber": 1, "SeriesName": "S", "RunTimeTicks": 100,

@@ -511,6 +511,8 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
   and the sleep timer to `NextAndSleep` (P31, P32). `PlayPauseTurns` tells it when playing starts or stops (from "paused", so the first
   video asks for the audio focus too), and `LateOpen` drops a slow network open once a newer video was asked for (P44).
 - A live stream has no length: whether a video is open is `tracks.isNotEmpty()`, never `durationMs > 0` (P44).
+- `PlayerScreen` draws the player, `PlayerScreenState` is what it and the activity share (locked, controls, mini player, rotation); the activity
+  keeps the window, intents, keys, receivers and permissions (P80).
 - `PlayerActivity` hands the volume to `VolumeControl`, the setup from settings and intent to
   `PlaybackSetup` and the debug commands to `PlayerDebugReceiver` (P33). `StartupHints` keeps last time's settings for the first mpv handle;
   the engine's `handle` is a `CurrentHandle`: an abandoned command thread (B-08) reads 0 there, so nothing it still does reaches the new handle;

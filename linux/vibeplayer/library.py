@@ -41,7 +41,7 @@ def title_of(path):
             return path
         if parts.path.endswith("/stream") and (named := parse_qs(parts.query).get("name")):
             return named[0]      # Jellyfin
-        return unquote(os.path.basename(parts.path.rstrip("/"))) or parts.netloc or path
+        return unquote(os.path.basename(parts.path.rstrip("/"))) or parts.hostname or path
     return os.path.basename(path)
 
 
