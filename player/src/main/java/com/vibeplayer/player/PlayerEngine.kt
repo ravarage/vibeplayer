@@ -142,6 +142,9 @@ class PlayerEngine(
     @Volatile var subtitleReopener: ((uri: String) -> String?)? = null
     private val ioScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     @Volatile private var attachedSurface: Surface? = null
+
+    /** Given to [attachSurface], while the command thread has not taken it yet. */
+    @Volatile private var waitingSurface: Surface? = null
     @Volatile private var savedVid: String? = null
 
     /** The current file was loaded with the file-local option `vid=no`, because there was no surface yet. */
@@ -627,6 +630,7 @@ class PlayerEngine(
             if (leaked != 0L && leaked != handleBeingDestroyed) stuck.onTerminated = { destroyAbandoned(leaked) }
             // Nothing may use the stuck handle from here on (a task queued on the new thread, release()).
             handle = 0L
+            waitingSurface = null // dropped with the queue; the UI brings a new one
             val executor = newCommandExecutor()
             // Queued before the executor is published: a task another thread queues meanwhile
             // (detachSurface, a position read, a load) must not run before the new handle exists.
@@ -662,28 +666,38 @@ class PlayerEngine(
         Log.w("VP", "B-08: the abandoned mpv handle came back and was destroyed")
     }
 
-    private fun schedulePendingLoadCheck(serial: Int, queuedAt: Long, delayMs: Long) = later(delayMs) { pendingLoadCheck(serial, queuedAt) }
+    /**
+     * Something is queued on the command thread. While it is [waiting], the watchdog looks whether that thread is stuck in a
+     * blocked mpv call; then [abandon] gets it, with the time it has been busy.
+     */
+    private fun watchQueued(
+        waiting: () -> Boolean,
+        queuedAt: Long = SystemClock.elapsedRealtime(),
+        delayMs: Long = StallPolicy.QUEUED_CHECK_MS,
+        abandon: (stuck: CommandExecutor, busyMs: Long) -> Unit
+    ): Unit = later(delayMs) {
+        val executor = commandExecutor
+        val busyMs = executor.busyForMs()
+        when (StallPolicy.onQueued(!released && waiting(), busyMs, SystemClock.elapsedRealtime() - queuedAt)) {
+            StallPolicy.QueuedAction.NONE -> Unit
+            StallPolicy.QueuedAction.RECHECK -> watchQueued(waiting, queuedAt, StallPolicy.QUEUED_RECHECK_MS, abandon)
+            StallPolicy.QueuedAction.ABANDON -> abandon(executor, busyMs)
+        }
+    }
+
+    /** Watchdog thread: the surface of a player that is shown again cannot reach a stuck mpv, so its video goes on in a new one. */
+    private fun abandonForSurface(stuck: CommandExecutor, busyMs: Long) {
+        if (loadIssuedSerial < latestOpenSerial) return // a new video waits as well: its own check does it
+        val request = lastLoad ?: return
+        val position = lastKnownPositionMs()
+        Log.e("VP", "B-08 watchdog: a surface is queued behind a command thread blocked for $busyMs ms; abandoning the stuck handle and opening ${request.path} on a new one at $position ms")
+        abandonStuckHandle(stuck, "B-08 surface") {
+            reloadOnNewHandle(request.copy(startPositionMs = position), loadSerial.incrementAndGet(), wantsPaused, "B-08 surface", reuseOpenFd = true)
+        }
+    }
 
     /** Watchdog thread: a load still queued behind a stuck command thread abandons that handle. */
-    private fun pendingLoadCheck(serial: Int, queuedAt: Long) {
-        val stuck = commandExecutor
-        val busyMs = stuck.busyForMs()
-        val action = StallPolicy.onPendingLoad(StallPolicy.PendingLoad(
-            released = released,
-            sameLoad = serial == loadSerial.get(),
-            issued = loadIssuedSerial >= serial,
-            alreadyAbandoned = abandonedForSerial == serial,
-            commandBusyMs = busyMs,
-            waitedMs = SystemClock.elapsedRealtime() - queuedAt
-        ))
-        when (action) {
-            StallPolicy.PendingLoadAction.NONE -> return
-            StallPolicy.PendingLoadAction.RECHECK -> {
-                schedulePendingLoadCheck(serial, queuedAt, StallPolicy.LOAD_RECHECK_MS)
-                return
-            }
-            StallPolicy.PendingLoadAction.ABANDON -> Unit
-        }
+    private fun abandonForLoad(serial: Int, stuck: CommandExecutor, busyMs: Long) {
         val request = lastLoad ?: return
         abandonedForSerial = serial
         Log.e("VP", "B-08 watchdog: new open of ${request.path} is queued behind a command thread blocked for $busyMs ms; abandoning the stuck handle and opening it on a new one")
@@ -926,8 +940,11 @@ class PlayerEngine(
     }
 
     fun attachSurface(surface: Surface) {
+        waitingSurface = surface
+        watchQueued(waiting = { waitingSurface === surface }, abandon = ::abandonForSurface)
         executeCommand {
             assertCommandThread()
+            if (waitingSurface === surface) waitingSurface = null
             attachedSurface = surface
             if (handle != 0L) {
                 // The picture starts again at the key frame before; sound would lead mpv back to the right place.
@@ -996,6 +1013,7 @@ class PlayerEngine(
      */
     fun detachSurface(surface: Surface? = null) {
         if (released) return
+        if (surface == null || waitingSurface === surface) waitingSurface = null
         try {
             val future = commandExecutor.submit {
                 assertCommandThread()
@@ -1082,7 +1100,9 @@ class PlayerEngine(
         latestOpenSerial = serial
         // B-08: if the command thread is stuck in a stalled decoder, this load never runs; the
         // watchdog then abandons the stuck handle (next/previous during a stall).
-        schedulePendingLoadCheck(serial, SystemClock.elapsedRealtime(), StallPolicy.LOAD_START_CHECK_MS)
+        watchQueued(waiting = { serial == loadSerial.get() && loadIssuedSerial < serial && abandonedForSerial != serial }) { stuck, busyMs ->
+            abandonForLoad(serial, stuck, busyMs)
+        }
         scope.launch {
             if (hadOverride && handle != 0L) MpvNative.setPropertyDouble(handle, "speed", 1.0)
             // A reconfigure queued before this open reloads the previous file when it runs and sets

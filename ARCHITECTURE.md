@@ -511,6 +511,9 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
   and the sleep timer to `NextAndSleep` (P31, P32). `PlayPauseTurns` tells it when playing starts or stops (from "paused", so the first
   video asks for the audio focus too), and `LateOpen` drops a slow network open once a newer video was asked for (P44).
 - A live stream has no length: whether a video is open is `tracks.isNotEmpty()`, never `durationMs > 0` (P44).
+- `PlaybackService.openVideo`: `OpenFactsReader` reads all that is known about the video side by side (history, folder, settings, format, Vulkan),
+  `OpenPlan` decides from it, the service hands the result to the engine (P82).
+- B-08: whatever waits behind a stuck command thread, a new video or a surface, is watched by `PlayerEngine.watchQueued`; it replaces the handle.
 - Parts of the engine with their own tests: `FallbackBadge` (software although hardware was asked for), `PlayerStats.read` (overlay numbers),
   `CheckLog` (the `VP-Check` line), `MpvLog` (why Vulkan failed) (P81).
 - `PlayerScreen` draws the player, `PlayerScreenState` is what it and the activity share (locked, controls, mini player, rotation); the activity
