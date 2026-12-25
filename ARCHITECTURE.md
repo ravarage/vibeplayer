@@ -501,6 +501,9 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
   `TrackControl` (P29, P32, P33) and `ExternalSubtitles` (P47). They see mpv only as `Mpv`, on
   the command thread and only while there is a handle, so they are tested with a fake (`EnginePartsTest`). Its `init` is the last thing in
   the class: the command thread uses all fields at once.
+- More parts of `PlayerEngine` (P89): `SeekControl`, `SpeedControl` (with the hold), `RepeatControl` (A-B, loop), `DecoderControl` (what the handle decodes with,
+  and what is changed for one file only), `LoadOptions` (what `loadfile` is told), `VideoOutput` (does mpv show a picture), `FrameCopy`, and `Observed`, the list
+  of properties mpv reports. What stays is the handle itself: surface, load, reconfigure and the B-08 recovery, which share one state and one lock.
 - Live channels often send the picture first. mpv 0.42 turns on a sound track that comes later when `aid` is still "auto", whatever its
   language, so `track-list/count` is observed and the usual rules choose (`TrackControl.onTracksChanged`, P86). The Linux app sets
   `aid` itself, to "no" for a file without sound, and has to choose in any case.
@@ -513,6 +516,8 @@ Versions are in PROGRESS.md. What the sources say about this app (measurements a
   `AudioFocusTest`), the notification to `PlaybackNotification`, and the "Up next" countdown
   and the sleep timer to `NextAndSleep` (P31, P32). `PlayPauseTurns` tells it when playing starts or stops (from "paused", so the first
   video asks for the audio focus too), and `LateOpen` drops a slow network open once a newer video was asked for (P44).
+- More parts of `PlaybackService` (P89): `ForegroundControl`, `WatchHistory` (saves the position, tells the server), `NextVideo` (queue, network list, folder),
+  `SubtitleLoader`, `Bookmarks` and `ShowSettings`. The service keeps the open video, Android's calls and the media session.
 - A live stream has no length: whether a video is open is `tracks.isNotEmpty()`, never `durationMs > 0` (P44).
 - `PlaybackService.openVideo`: `OpenFactsReader` reads all that is known about the video side by side (history, folder, settings, format, Vulkan),
   `OpenPlan` decides from it, the service hands the result to the engine (P82).

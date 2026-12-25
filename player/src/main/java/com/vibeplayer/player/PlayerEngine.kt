@@ -1,17 +1,12 @@
 package com.vibeplayer.player
 
 import android.graphics.Bitmap
-import android.graphics.Rect
-import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
-import android.view.PixelCopy
 import android.view.Surface
-import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeoutException
-import kotlin.coroutines.resume
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -36,7 +31,6 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.suspendCancellableCoroutine
 
 class PlayerEngine(
     initialConfig: PlaybackConfig = PlaybackConfig(),
@@ -124,8 +118,6 @@ class PlayerEngine(
     }
 
     private var handle by CurrentHandle { commandExecutor }
-    /** P3-09 temporary speed (hold to fast-forward). Never part of [PlayerState.speed], never persisted. */
-    @Volatile private var speedOverride: Double? = null
     @Volatile var playbackConfig: PlaybackConfig = initialConfig
         private set
     @Volatile private var currentFilePath: String = ""
@@ -188,19 +180,6 @@ class PlayerEngine(
      * hardware decoding returns, and the one-reload budget resets, when another file loads.
      */
     @Volatile private var softwareRecoveryIdentity: String? = null
-    /** hwdec=no was set on the current handle for [softwareRecoveryIdentity] (a new handle starts without). */
-    @Volatile private var hwdecForcedSoftware = false
-    /**
-     * The `hwdec` value last set on the current mpv handle (option table at init, [setHwdec], B-08), which
-     * mpv decodes the next file with; the P6-08 operating-rate hint is decided from it, not from the
-     * requested config ([setHwdec] changes the handle only).
-     */
-    @Volatile private var handleHwdec: String? = null
-    private var handleHwdecCodecs: String? = null // command thread
-    /** [leaveCopyBackForLargeVideo] changed this handle's decoder for the current file only. Command thread. */
-    private var movedToZeroCopy = false
-    /** The deinterlacer needs frames in memory: hwdec went from zero-copy to copy-back for this file. */
-    private var directBeforeDeinterlace: String? = null
     /** [load]'s choice for the file it opens. Command thread. */
     private var rememberedDeinterlace = false
     private val watchdog: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
@@ -329,15 +308,6 @@ class PlayerEngine(
         @Volatile var sessionVulkanFailed: Boolean = false
         @Volatile var cachedGpuApis: List<String> = emptyList()
 
-        /**
-         * Whether a Vulkan VO that did not come up within the check window counts as a Vulkan
-         * failure. Not before the file has loaded (a surface attached while a slow open is still
-         * pending), not without a surface, and not for an audio-only file. mpv switches the video track off
-         * (`vid=no`) when its VO fails, so that counts when the file has one ([hasVideo], cover art excluded).
-         */
-        fun isVulkanVoFailure(fileLoaded: Boolean, surfaceAttached: Boolean, vid: String?, hasVideo: Boolean, voConfigured: Boolean): Boolean =
-            fileLoaded && surfaceAttached && !voConfigured && !vid.isNullOrEmpty() && (vid != "no" || hasVideo)
-
         /** Closes the descriptor of an `fdclose://N` path that mpv never got to own. */
         fun closeFdPath(path: String) {
             val fd = ReloadPolicy.fdOf(path) ?: return
@@ -371,28 +341,6 @@ class PlayerEngine(
         private const val NOTHING_PLAYED = "no audio or video data played"
         private const val SURFACE_WAIT_MS = 3_000L
         private const val LAST_FRAME_MS = 100L
-
-        const val REPLY_PAUSE = 1L
-        const val REPLY_DURATION = 2L
-        const val REPLY_TIME_POS = 3L
-        const val REPLY_HWDEC = 4L
-        const val REPLY_EOF = 5L
-        const val REPLY_BUFFERING = 6L
-        const val REPLY_SPEED = 7L
-        const val REPLY_DWIDTH = 8L
-        const val REPLY_DHEIGHT = 9L
-        const val REPLY_VIDEO_CODEC = 10L
-        const val REPLY_VIDEO_FORMAT = 11L
-        const val REPLY_AID = 12L
-        const val REPLY_SID = 13L
-        const val REPLY_CONTAINER_FPS = 14L
-        const val REPLY_HDR_GAMMA = 15L
-        const val REPLY_CHAPTER = 16L
-        const val REPLY_CHAPTER_COUNT = 17L
-        const val REPLY_ROTATE = 18L
-        const val REPLY_SUB_TEXT = 19L
-        const val REPLY_SECOND_SUB_TEXT = 20L
-        const val REPLY_TRACK_COUNT = 21L
     }
 
     private val eventCallback = object : MpvNative.EventCallback {
@@ -428,7 +376,7 @@ class PlayerEngine(
                 }
                 "speed" -> {
                     // P3-09: while a hold override is active mpv reports the override; state.speed stays the file's own.
-                    if (speedOverride != null) return
+                    if (speed.isHeld) return
                     val spd = (value as? Number)?.toDouble() ?: 1.0
                     _state.update { it.copy(speed = spd) }
                 }
@@ -633,7 +581,7 @@ class PlayerEngine(
                 attachedSurface = null
                 requestedConfig?.let { playbackConfig = it }
                 // Like reconfigure: a hold ends with the handle, an audio-focus duck carries over.
-                speedOverride = null
+                speed.endHold()
                 if (!initHandle()) return@execute
                 Log.w("VP", "$why: new mpv handle (${if (handle != 0L) "ok" else "failed"}) with ${playbackConfig.mode}/${playbackConfig.renderer}; asking the UI for a fresh surface")
                 // The old Surface still belongs to the abandoned handle's video output.
@@ -734,13 +682,16 @@ class PlayerEngine(
         }
     }
 
+    private val decoder = DecoderControl { playbackConfig }
+    private val speed = SpeedControl(::onMpv, _state)
+
     private val fallbackBadge = FallbackBadge(
         _state, SystemClock::elapsedRealtime,
         hasFile = { currentFilePath.isNotEmpty() },
         // Configured hwdec=no (format row, decoder=software, debug setHwdec, and also the software step
         // after a GLES failure, which announces itself with an on-screen message instead) shows no badge;
-        // a B-08 stall recovery (hwdecForcedSoftware) is a real fallback and keeps the badge.
-        softwareByDesign = { playbackConfig.hwdecOverride == "no" || (handleHwdec == "no" && !hwdecForcedSoftware) },
+        // a B-08 stall recovery ([DecoderControl.forcedSoftware]) is a real fallback and keeps the badge.
+        softwareByDesign = { playbackConfig.hwdecOverride == "no" || (decoder.hwdec == "no" && !decoder.forcedSoftware) },
         later = { ms, block ->
             scope.launch {
                 delay(ms)
@@ -801,6 +752,8 @@ class PlayerEngine(
     )
     private val tracks = TrackControl(::onMpv, _state, { fileLoaded }, ::answersAreOld)
     private val videoZoom = VideoZoom(::onMpv, SystemClock::uptimeMillis)
+    private val seek = SeekControl(::onMpv, SystemClock::uptimeMillis) { fallbackBadge.onSeekAsked() }
+    private val repeat = RepeatControl(::onMpv, _state)
 
     fun assertCommandThread() {
         check(Looper.myLooper() != Looper.getMainLooper()) {
@@ -829,7 +782,9 @@ class PlayerEngine(
             return false
         }
         handleCreatedAtMs = System.currentTimeMillis()
-        hwdecForcedSoftware = false
+        val optionTable = playbackConfig.getOptionTable()
+        decoder.onNewHandle(optionTable)
+        leavingDirect = false
         hdr.onNewHandle()
         if (handle == 0L) {
             Log.e("VP", "Failed to create mpv handle")
@@ -840,16 +795,9 @@ class PlayerEngine(
         timePosObserved = true
         MpvNative.setVo(handle, playbackConfig.voList)
 
-        // Options from PlaybackConfig option table
-        val optionTable = playbackConfig.getOptionTable()
         for ((key, value) in optionTable) {
             MpvNative.setOptionString(handle, key, value)
         }
-        handleHwdec = optionTable["hwdec"]
-        handleHwdecCodecs = optionTable["hwdec-codecs"]
-        movedToZeroCopy = false
-        directBeforeDeinterlace = null
-        leavingDirect = false
         if (playbackConfig.debugMpvOptions.isNotEmpty()) {
             Log.i("VP", "Debug mpv_opts applied at init: ${playbackConfig.debugMpvOptions}")
         }
@@ -879,31 +827,8 @@ class PlayerEngine(
             )
         }
 
-        MpvNative.observeProperty(handle, REPLY_PAUSE, "pause", MpvFormat.FLAG)
-        MpvNative.observeProperty(handle, REPLY_DURATION, "duration", MpvFormat.DOUBLE)
-        MpvNative.observeProperty(handle, REPLY_TIME_POS, "time-pos", MpvFormat.DOUBLE)
-        MpvNative.observeProperty(handle, REPLY_HWDEC, "hwdec-current", MpvFormat.STRING)
-        MpvNative.observeProperty(handle, REPLY_EOF, "eof-reached", MpvFormat.FLAG)
-        MpvNative.observeProperty(handle, REPLY_BUFFERING, "paused-for-cache", MpvFormat.FLAG)
-        MpvNative.observeProperty(handle, REPLY_SPEED, "speed", MpvFormat.DOUBLE)
-        MpvNative.observeProperty(handle, REPLY_DWIDTH, "dwidth", MpvFormat.INT64)
-        MpvNative.observeProperty(handle, REPLY_DHEIGHT, "dheight", MpvFormat.INT64)
-        // video-out-params, like dwidth/dheight: the rotation the VO still applies (0 when a filter already did).
-        MpvNative.observeProperty(handle, REPLY_ROTATE, "video-out-params/rotate", MpvFormat.INT64)
-        MpvNative.observeProperty(handle, REPLY_VIDEO_CODEC, "video-codec", MpvFormat.STRING)
-        MpvNative.observeProperty(handle, REPLY_VIDEO_FORMAT, "video-format", MpvFormat.STRING)
-        MpvNative.observeProperty(handle, REPLY_AID, "aid", MpvFormat.STRING)
-        MpvNative.observeProperty(handle, REPLY_SID, "sid", MpvFormat.STRING)
-        MpvNative.observeProperty(handle, REPLY_CONTAINER_FPS, "container-fps", MpvFormat.DOUBLE)
-        MpvNative.observeProperty(handle, REPLY_HDR_GAMMA, "video-params/gamma", MpvFormat.STRING)
         _plainSubtitles.value = "" to ""
-        if (playbackConfig.isDirect) {
-            MpvNative.observeProperty(handle, REPLY_SUB_TEXT, "sub-text", MpvFormat.STRING)
-            MpvNative.observeProperty(handle, REPLY_SECOND_SUB_TEXT, "secondary-sub-text", MpvFormat.STRING)
-        }
-        MpvNative.observeProperty(handle, REPLY_CHAPTER, "chapter", MpvFormat.INT64)
-        MpvNative.observeProperty(handle, REPLY_CHAPTER_COUNT, "chapter-list/count", MpvFormat.INT64)
-        MpvNative.observeProperty(handle, REPLY_TRACK_COUNT, "track-list/count", MpvFormat.INT64)
+        Observed.wanted(playbackConfig.isDirect).forEach { it.start(handle) }
 
         // Volume boost: mpv may go above 100 %; a new handle starts at the current boost.
         MpvNative.setPropertyLong(handle, "volume-max", VolumeBoost.MPV_VOLUME_MAX.toLong())
@@ -924,10 +849,10 @@ class PlayerEngine(
             assertCommandThread()
             if (handle != 0L) {
                 if (visible && !timePosObserved) {
-                    MpvNative.observeProperty(handle, REPLY_TIME_POS, "time-pos", MpvFormat.DOUBLE)
+                    Observed.TIME_POS.start(handle)
                     timePosObserved = true
                 } else if (!visible && timePosObserved) {
-                    MpvNative.unobserveProperty(handle, REPLY_TIME_POS)
+                    Observed.TIME_POS.stop(handle)
                     timePosObserved = false
                 }
             }
@@ -948,7 +873,7 @@ class PlayerEngine(
                 val restoreVid = savedVid ?: "auto"
                 MpvNative.setPropertyString(handle, "vid", restoreVid)
                 Log.i("VP", "Surface attached to mpv handle; restored vid=$restoreVid")
-                if (silentAt != null) MpvNative.command(handle, arrayOf("seek", String.format(Locale.US, "%.3f", silentAt), "absolute+exact"))
+                if (silentAt != null) NativeMpv(handle).seekExactly(silentAt)
                 PerfLog.mark("surface-attached")
                 _threadChangeSerial.update { it + 1 }
                 savedVid = null
@@ -1063,10 +988,10 @@ class PlayerEngine(
      */
     private fun showPausedPicture() = onMpv { mpv ->
         if (attachedSurface == null || !fileLoaded || restartSeenSerial != loadSerial.get() || mpv.flag("pause") != true) return@onMpv
-        if (!hasVideoTrack() || VideoRotation.shownSize(mpv) != null) return@onMpv
+        if (!VideoOutput.hasTrack(mpv) || VideoRotation.shownSize(mpv) != null) return@onMpv
         val position = mpv.double("time-pos") ?: return@onMpv
         Log.i("VP", "Paused without a picture: showing the one at $position s")
-        mpv.command("seek", String.format(Locale.US, "%.3f", position), "absolute+exact")
+        mpv.seekExactly(position)
     }
 
     /** On the watchdog's thread, unless the engine is released by then. */
@@ -1080,8 +1005,7 @@ class PlayerEngine(
 
     /** @param deinterlace the remembered choice for this file. */
     fun load(request: LoadRequest, deinterlace: Boolean = false, paused: Boolean = false) {
-        val hadOverride = speedOverride != null
-        speedOverride = null // P3-09: a new file never inherits a hold
+        val hadHold = speed.endHold()
         _position.value = 0L
         _state.update {
             it.withoutTracks().copy(
@@ -1099,7 +1023,7 @@ class PlayerEngine(
             abandonForLoad(serial, stuck, busyMs)
         }
         scope.launch {
-            if (hadOverride && handle != 0L) MpvNative.setPropertyDouble(handle, "speed", 1.0)
+            if (hadHold && handle != 0L) MpvNative.setPropertyDouble(handle, "speed", 1.0)
             // A reconfigure queued before this open reloads the previous file when it runs and sets
             // lastLoad to it; the newest open takes it back so a stall recovery or a save uses this file.
             if (latestOpenSerial == serial && !isStaleCommandThread()) lastLoad = request
@@ -1156,101 +1080,23 @@ class PlayerEngine(
         }
 
         if (handle != 0L) {
-            val options = mutableListOf<String>()
             // P5-03: no surface (background audio) means no video decoding; vid is restored on attach.
-            if (attachedSurface == null) {
-                savedVid = "auto"
-                loadedWithoutVideo = true
-                options.add("vid=no")
-            } else {
-                savedVid = null
-                loadedWithoutVideo = false
-            }
-            options.addAll(request.startOptions())
-
-            // A-B repeat and loop are global mpv options: written on every load so a new file starts
-            // without them and a reload of the same file (reconfigure, fallback) keeps them.
-            val st = _state.value
-            val (loopA, loopB) = AbLoop.mpvValues(st.abLoopAMs, st.abLoopBMs)
-            options.add("ab-loop-a=$loopA")
-            options.add("ab-loop-b=$loopB")
-            options.add("loop-file=" + if (st.loopFile) "inf" else "no")
-
-            // The subtitle style is global.
-            picture.subtitles.mpvOptions().forEach { (k, v) -> options.add("$k=$v") }
-            // Chosen again by language once the new file's tracks are known (TrackControl).
-            options.add("secondary-sid=no")
-
-            if (paused) {
-                options.add("pause=yes")
-            } else {
-                // pause is global in mpv and survives loadfile: a session paused by the user (or by
-                // keep-open at the end) would open the next file paused.
-                MpvNative.setPropertyBoolean(handle, "pause", false)
-            }
-
-            AspectOptions.of(request.aspect).forEach { (k, v) ->
-                MpvNative.setPropertyString(handle, k, v)
-                options.add("$k=$v")
-            }
+            loadedWithoutVideo = attachedSurface == null
+            savedVid = if (loadedWithoutVideo) "auto" else null
+            val options = LoadOptions.of(request, loadedWithoutVideo, _state.value, picture.subtitles, paused).toMutableList()
+            // pause survives loadfile: a session paused by the user (or by keep-open at the end) would open the next file paused.
+            if (!paused) MpvNative.setPropertyBoolean(handle, "pause", false)
+            AspectOptions.of(request.aspect).forEach { (k, v) -> MpvNative.setPropertyString(handle, k, v) }
 
             shaders.applyTo(NativeMpv(handle))
 
-            if (movedToZeroCopy || directBeforeDeinterlace != null) {
-                movedToZeroCopy = false
-                directBeforeDeinterlace = null
-                playbackConfig.getOptionTable()["hwdec"]?.let {
-                    MpvNative.setPropertyString(handle, "hwdec", it)
-                    handleHwdec = it
-                }
-            }
-            val software = StallPolicy.softwareAfterStall(softwareRecoveryIdentity, request.identity)
-            if (software && !hwdecForcedSoftware) {
-                MpvNative.setPropertyString(handle, "hwdec", "no")
-                hwdecForcedSoftware = true
-                handleHwdec = "no"
-                Log.w("VP", "B-08: ${request.identity} stalled with hardware decoding earlier; loading it with hwdec=no")
-            } else if (!software && hwdecForcedSoftware) {
-                playbackConfig.getOptionTable()["hwdec"]?.let {
-                    MpvNative.setPropertyString(handle, "hwdec", it)
-                    handleHwdec = it
-                }
-                hwdecForcedSoftware = false
-            }
-            applyDeinterlace()
+            decoder.onNewFile(NativeMpv(handle), StallPolicy.softwareAfterStall(softwareRecoveryIdentity, request.identity), request.identity)
+            decoder.deinterlace(NativeMpv(handle), _state.value.deinterlace, whenOff = "auto")
             if (currentResolvedConfig?.let { it.profile.light && it.decodeMode == DecodeMode.SOFTWARE } == true) {
                 options.add("vd-lavc-skiploopfilter=nonref")
             }
 
-            // P6-08 fix: MediaCodec clock hint, per file (after the B-08 decision: never for software), only
-            // when mpv will open a MediaCodec decoder with the handle's hwdec / hwdec-codecs / gpu-api: every
-            // other decoder rejects the AVOption ("AVOption 'operating_rate' not found").
-            val hwdecForFile = if (hwdecForcedSoftware) "no" else handleHwdec
-            val handleOptions = playbackConfig.getOptionTable()
-            // A handle built before this phone's decoders were known (first start) still has the default list.
-            handleOptions["hwdec-codecs"]?.takeIf { it != handleHwdecCodecs }?.let {
-                MpvNative.setPropertyString(handle, "hwdec-codecs", it)
-                handleHwdecCodecs = it
-            }
-            val clipFormat = clip?.format
-            val ratePolicy = when {
-                clipFormat == null -> OperatingRatePolicy.OFF
-                else -> (currentResolvedConfig?.profile?.takeIf { it.format == clipFormat } ?: FormatProfileTable.getProfile(clipFormat)).operatingRate
-            }
-            val rate = OperatingRate.hint(ratePolicy, hwdecForFile, clip, handleOptions["hwdec-codecs"], handleOptions["gpu-api"])
-            val rateOption = OperatingRate.loadOption(
-                rate, playbackConfig.debugMpvOptions,
-                // The 778G keeps its measured setup until a battery test there (ROADMAP.md).
-                fps = clip?.fps.takeIf { PlaybackTuning.device?.isReferenceChip == false }
-            )
-            if (rateOption != null) {
-                options.add(rateOption)
-            } else if (rate != null) {
-                Log.i("VP", "Operating-rate hint $rate not set: debug mpv_opts set vd-lavc-o")
-            }
-            if (clip != null) {
-                Log.i("VP", "Operating rate for ${clip.format.formatKey} fps=${clip.fps} ${clip.width}x${clip.height} tenBit=${clip.tenBit} hwdec=$hwdecForFile hwdec-codecs=${handleOptions["hwdec-codecs"]} gpu-api=${handleOptions["gpu-api"]} policy=${ratePolicy.token} -> ${rate ?: "none"}")
-            }
+            decoder.rateOption(NativeMpv(handle), clip, currentResolvedConfig)?.let(options::add)
 
             // P10-09: HDR output for this file (the previous file's mpv gamma no longer applies).
             hdr.onNewFile(clip?.hdrTransfer)
@@ -1259,9 +1105,7 @@ class PlayerEngine(
             // P13: network files (cache, reconnect, sign-in and IPTV headers); per-file, so the next file starts clean.
             options.addAll(request.netOptions)
 
-            // Sign-in headers stay out of the log (P13).
-            val shown = options.joinToString(",") { if (it.startsWith("http-header-fields=")) "http-header-fields=<hidden>" else it }
-            Log.i("VP", "Loading ${request.path} with options: $shown")
+            Log.i("VP", "Loading ${request.path} with options: ${LoadOptions.forLog(options)}")
             PerfLog.mark("loadfile-issued")
             pathGivenToMpv = request.path
             val res = MpvNative.command(handle, arrayOf("loadfile", request.path, "replace", "-1", options.joinToString(",")))
@@ -1377,31 +1221,13 @@ class PlayerEngine(
         if (FormatProfileTable.isAboveCopyBackLimit(ClipInfo(VideoFormat.OTHER, width = w, height = h))) leaveCopyBackForLargeVideo()
     }
 
-    /**
-     * A network file's size is only known once it plays. Copy-back cannot carry 4K (FormatProfileTable rule 7),
-     * so such a file moves to zero-copy then; local files got the right decoder before opening.
-     */
-    private fun leaveCopyBackForLargeVideo() {
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L || currentFormat != VideoFormat.OTHER || playbackConfig.renderer != Renderer.GLES) return@executeCommand
-            if (handleHwdec != DecodeMode.MEDIACODEC_COPY.hwdec || hwdecForcedSoftware) return@executeCommand
-            Log.i("VP", "Large video of unknown format: copy-back -> zero-copy")
-            MpvNative.setPropertyString(handle, "hwdec", DecodeMode.MEDIACODEC_ZERO_COPY.hwdec)
-            handleHwdec = DecodeMode.MEDIACODEC_ZERO_COPY.hwdec
-            movedToZeroCopy = true
-        }
+    private fun leaveCopyBackForLargeVideo() = onMpv { mpv ->
+        if (currentFormat == VideoFormat.OTHER && playbackConfig.renderer == Renderer.GLES) decoder.leaveCopyBack(mpv)
     }
 
-    fun setHwdec(hwdec: String) {
-        executeCommand {
-            assertCommandThread()
-            if (handle != 0L) {
-                MpvNative.setPropertyString(handle, "hwdec", hwdec)
-                handleHwdec = hwdec
-                Log.i("VP", "hwdec set to $hwdec")
-            }
-        }
+    fun setHwdec(hwdec: String) = onMpv {
+        decoder.set(it, hwdec)
+        Log.i("VP", "hwdec set to $hwdec")
     }
 
     /**
@@ -1467,7 +1293,7 @@ class PlayerEngine(
             playbackConfig = newConfig
             // P3-09: the new mpv handle starts at speed 1.0; a hold in progress ends with the reconfigure
             // (the speed read above is the file's own, never the hold override).
-            speedOverride = null
+            speed.endHold()
             if (!initHandle()) return@executeCommand
 
             if (surface != null && handle != 0L) {
@@ -1519,20 +1345,14 @@ class PlayerEngine(
             while (isActive && System.currentTimeMillis() - startTime < 3200L) {
                 delay(200L)
                 if (handle == 0L || handle != checkedHandle) break
-                val currentVo = MpvNative.getPropertyString(handle, "current-vo")
-                val voParams = MpvNative.getPropertyString(handle, "video-out-params")
-                if (!currentVo.isNullOrEmpty() && currentVo != "null" && currentVo != "none") {
-                    voConfigured = true
-                    break
-                }
-                if (!voParams.isNullOrEmpty() && voParams != "null") {
+                if (VideoOutput.isUp(NativeMpv(handle))) {
                     voConfigured = true
                     break
                 }
             }
             val vid = if (!voConfigured && isActive && handle != 0L) MpvNative.getPropertyString(handle, "vid") else null
             if (isActive && handle != 0L && handle == checkedHandle && playbackConfig.renderer == Renderer.VULKAN &&
-                isVulkanVoFailure(fileLoaded, attachedSurface != null, vid, hasVideoTrack(), voConfigured)
+                VideoOutput.isVulkanFailure(fileLoaded, attachedSurface != null, vid, VideoOutput.hasTrack(NativeMpv(handle)), voConfigured)
             ) {
                 handleVulkanFailure("Vulkan VO failed to initialise (no current-vo/video-out-params within 3s)", format = checkedFormat)
             }
@@ -1549,24 +1369,13 @@ class PlayerEngine(
         if (handle == 0L || playbackConfig.formatProfile?.needsSoftware == true || playbackConfig.debugMpvOptions.isNotEmpty()) return
         // The next video may be waiting already: lastLoad is that one then.
         if (MpvNative.getPropertyString(handle, "path") != load.path) return
-        val count = MpvNative.getPropertyLong(handle, "track-list/count") ?: 0L
-        val profile = (0 until count).firstNotNullOfOrNull { MpvNative.getPropertyLong(handle, "track-list/$it/dolby-vision-profile") }
-        val clip = (load.clip ?: ClipInfo(currentFormat)).copy(dolbyVision = profile?.toInt())
+        val profile = VideoOutput.dolbyVisionProfile(NativeMpv(handle))
+        val clip = (load.clip ?: ClipInfo(currentFormat)).copy(dolbyVision = profile)
         if (!clip.needsDolbyReshaping) return
         Log.i("VP", "Dolby Vision profile $profile: opening again in software with gpu-next")
         lastLoad = load.copy(clip = clip)
         val vulkan = playbackConfig.renderer == Renderer.VULKAN
         resolveAgain(if (vulkan) RendererSetting.VULKAN else RendererSetting.GLES, vulkan) { mode, decoder -> mode to decoder }
-    }
-
-    /** A video track that is not cover art, whether it is selected or not. */
-    private fun hasVideoTrack(): Boolean {
-        assertCommandThread()
-        val count = MpvNative.getPropertyLong(handle, "track-list/count") ?: 0L
-        return (0 until count).any {
-            MpvNative.getPropertyString(handle, "track-list/$it/type") == "video" &&
-                MpvNative.getPropertyBoolean(handle, "track-list/$it/albumart") != true
-        }
     }
 
     private fun checkGlesInitialization() {
@@ -1751,32 +1560,9 @@ class PlayerEngine(
     }
 
     /** A-B repeat: the first call sets A at the current position, the second sets B, the third clears both. */
-    fun cycleAbLoop() {
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            val posMs = MpvNative.getPropertyDouble(handle, "time-pos")?.takeIf { !it.isNaN() }?.let { (it * 1000.0).toLong() }
-                ?: return@executeCommand
-            val st = _state.value
-            val (a, b) = AbLoop.next(st.abLoopAMs, st.abLoopBMs, posMs)
-            val (loopA, loopB) = AbLoop.mpvValues(a, b)
-            MpvNative.setPropertyString(handle, "ab-loop-a", loopA)
-            MpvNative.setPropertyString(handle, "ab-loop-b", loopB)
-            _state.update { it.copy(abLoopAMs = a, abLoopBMs = b) }
-            Log.i("VP", "A-B repeat: a=$a b=$b")
-        }
-    }
-
-    /** Clears both A-B repeat points. */
-    fun clearAbLoop() {
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            MpvNative.setPropertyString(handle, "ab-loop-a", "no")
-            MpvNative.setPropertyString(handle, "ab-loop-b", "no")
-            _state.update { it.copy(abLoopAMs = null, abLoopBMs = null) }
-        }
-    }
+    fun cycleAbLoop() = repeat.nextPoint()
+    fun clearAbLoop() = repeat.clearPoints()
+    fun setLoopFile(on: Boolean) = repeat.setWholeFile(on)
 
     /** Deinterlacing for this file, for what the automatic does not see: hardware decoding, or a file that does not say it. */
     fun setDeinterlace(on: Boolean) {
@@ -1785,25 +1571,9 @@ class PlayerEngine(
             if (handle == 0L) return@executeCommand
             _state.update { it.copy(deinterlace = on) }
             if (playbackConfig.isDirect) return@executeCommand checkDirect()
-            applyDeinterlace(whenOff = "no")
-            Log.i("VP", "Deinterlace: $on (hwdec=$handleHwdec)")
+            decoder.deinterlace(NativeMpv(handle), on, whenOff = "no")
+            Log.i("VP", "Deinterlace: $on (hwdec=${decoder.hwdec})")
         }
-    }
-
-    /**
-     * [whenOff]: "auto" for a new file. Not for one that plays: mpv 0.42 keeps a deinterlacer that is there when it goes
-     * from "yes" to "auto", and that one doubles the frames of every video. "no" removes it.
-     */
-    private fun applyDeinterlace(whenOff: String = "auto") {
-        val on = _state.value.deinterlace
-        val direct = handleHwdec == DecodeMode.MEDIACODEC_ZERO_COPY.hwdec || handleHwdec == DecodeMode.MEDIACODEC_VULKAN.hwdec
-        val hwdec = if (on && direct) DecodeMode.MEDIACODEC_COPY.hwdec else directBeforeDeinterlace.takeIf { !on }
-        if (hwdec != null) {
-            directBeforeDeinterlace = if (on) handleHwdec else null
-            MpvNative.setPropertyString(handle, "hwdec", hwdec)
-            handleHwdec = hwdec
-        }
-        MpvNative.setPropertyString(handle, "deinterlace", if (on) "yes" else whenOff)
     }
 
     /**
@@ -1819,49 +1589,14 @@ class PlayerEngine(
             fun size(name: String) = MpvNative.getPropertyLong(handle, "osd-dimensions/$name")?.toInt() ?: 0
             FrameArea.of(size("w"), size("h"), size("ml"), size("mt"), size("mr"), size("mb"))
         } ?: return null
-        val bitmap = Bitmap.createBitmap(area.width, area.height, Bitmap.Config.ARGB_8888)
-        val rect = if (playbackConfig.isDirect) null else Rect(area.left, area.top, area.left + area.width, area.top + area.height)
-        val result = suspendCancellableCoroutine { done ->
-            try {
-                PixelCopy.request(surface, rect, bitmap, { done.resume(it) }, Handler(Looper.getMainLooper()))
-            } catch (e: IllegalArgumentException) { // the surface went away meanwhile
-                Log.w("VP", "copyFrame: ${e.message}")
-                done.resume(PixelCopy.ERROR_SOURCE_INVALID)
-            }
-        }
-        if (result != PixelCopy.SUCCESS) Log.w("VP", "copyFrame failed: $result")
-        return bitmap.takeIf { result == PixelCopy.SUCCESS }
+        return FrameCopy.of(surface, area, whole = playbackConfig.isDirect)
     }
 
-    fun setLoopFile(on: Boolean) {
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            MpvNative.setPropertyString(handle, "loop-file", if (on) "inf" else "no")
-            _state.update { it.copy(loopFile = on) }
-            Log.i("VP", "loop-file $on")
-        }
-    }
+    /** One frame forward or back while paused. */
+    fun frameStep(forward: Boolean) = seek.frame(forward)
 
-    /** One frame forward or back while paused (mpv frame-step / frame-back-step). */
-    fun frameStep(forward: Boolean) {
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            val res = MpvNative.command(handle, arrayOf(if (forward) "frame-step" else "frame-back-step"))
-            Log.i("VP", "frame step forward=$forward res=$res")
-        }
-    }
-
-    /** Jumps to the start of the previous or next subtitle line (mpv sub-seek; text subtitles mpv has read). */
-    fun subSeek(next: Boolean) {
-        executeCommand {
-            assertCommandThread()
-            if (handle == 0L) return@executeCommand
-            val res = MpvNative.command(handle, arrayOf("sub-seek", if (next) "1" else "-1"))
-            Log.i("VP", "sub-seek next=$next res=$res")
-        }
-    }
+    /** Jumps to the start of the previous or next subtitle line. */
+    fun subSeek(next: Boolean) = seek.subtitleLine(next)
 
     fun togglePause() {
         wantsPaused = !_state.value.paused
@@ -1911,34 +1646,10 @@ class PlayerEngine(
 
     fun chosenSubtitleFile(): String? = subtitleFiles.chosen()
 
-    fun setSpeed(speed: Double) {
-        executeCommand {
-            assertCommandThread()
-            if (handle != 0L) {
-                val clamped = speed.coerceIn(0.25, 4.0)
-                // During a hold the new user speed is remembered and applied when the hold ends.
-                if (speedOverride == null) MpvNative.setPropertyDouble(handle, "speed", clamped)
-                Log.i("VP", "setSpeed: speed=$clamped")
-                _state.update { it.copy(speed = clamped) }
-            }
-        }
-    }
+    fun setSpeed(speed: Double) = this.speed.set(speed)
 
-    /**
-     * P3-09: temporarily plays at [factor] (null restores the file's own speed in [PlayerState.speed]).
-     * Runs on the command thread; pitch correction (audio-pitch-correction) is left untouched.
-     */
-    fun setSpeedOverride(factor: Double?) {
-        val target = factor?.coerceIn(0.25, 4.0)
-        speedOverride = target
-        executeCommand {
-            assertCommandThread()
-            if (handle != 0L && speedOverride == target) {
-                MpvNative.setPropertyDouble(handle, "speed", target ?: _state.value.speed)
-                Log.i("VP", "setSpeedOverride: ${target ?: "cleared"}")
-            }
-        }
-    }
+    /** P3-09: plays at [factor] for now; null restores the file's own speed in [PlayerState.speed]. */
+    fun setSpeedOverride(factor: Double?) = speed.hold(factor)
 
     /** P4-13: live subtitle delay in ms (clamped); returns the applied value through [PlayerState.subDelayMs]. */
     fun setSubDelay(ms: Int) {
@@ -2012,9 +1723,6 @@ class PlayerEngine(
     /** Quieter while another app plays a short sound (CAN_DUCK), and back. */
     fun setDuck(duck: Boolean) = sound.duck(duck)
 
-    @Volatile
-    private var lastKeyframeSeekTime: Long = 0L
-
     val zoomState: StateFlow<Double> get() = videoZoom.zoom
     val zoomArea: StateFlow<ZoomArea> get() = videoZoom.area
 
@@ -2023,24 +1731,7 @@ class PlayerEngine(
 
     fun seekTo(positionMs: Long, exact: Boolean = false) {
         // The end of the seek bar, "previous" in the notification: a live channel has no place to go to.
-        if (state.value.isLive) return
-        fallbackBadge.onSeekAsked()
-        if (!exact) {
-            val now = SystemClock.uptimeMillis()
-            if (now - lastKeyframeSeekTime < 50) {
-                return
-            }
-            lastKeyframeSeekTime = now
-        }
-        scope.launch {
-            assertCommandThread()
-            if (handle != 0L) {
-                val sec = (positionMs.toDouble() / 1000.0).toString()
-                val flag = if (exact) "exact" else "keyframes"
-                MpvNative.command(handle, arrayOf("seek", sec, "absolute+$flag"))
-                Log.i("VP", "seekTo $positionMs ms ($flag)")
-            }
-        }
+        if (!state.value.isLive) seek.to(positionMs, exact)
     }
 
     /**
@@ -2053,8 +1744,7 @@ class PlayerEngine(
         if (!released) {
             val read = BoundedCall.onExecutor(commandExecutor, timeoutMs) {
                 if (released || handle == 0L || answersAreOld()) return@onExecutor null
-                val posSec = MpvNative.getPropertyDouble(handle, "time-pos")
-                if (posSec != null && !posSec.isNaN()) (posSec * 1000.0).toLong() else null
+                NativeMpv(handle).positionMs()
             }
             if (read != null) {
                 _position.value = read
@@ -2074,18 +1764,7 @@ class PlayerEngine(
         loadStartMs = lastLoad?.startPositionMs
     )
 
-    fun seekRelative(deltaSeconds: Double, exact: Boolean = false) {
-        fallbackBadge.onSeekAsked()
-        scope.launch {
-            assertCommandThread()
-            if (handle != 0L) {
-                val sec = String.format(Locale.US, "%.3f", deltaSeconds)
-                val flag = if (exact) "relative+exact" else "relative"
-                MpvNative.command(handle, arrayOf("seek", sec, flag))
-                Log.i("VP", "seekRelative $sec s ($flag)")
-            }
-        }
-    }
+    fun seekRelative(deltaSeconds: Double, exact: Boolean = false) = seek.by(deltaSeconds, exact)
 
     fun release(sync: Boolean = false) {
         // Under the abandon lock: an abandon either finished (its executor is the one shut down here)
@@ -2095,7 +1774,7 @@ class PlayerEngine(
             released = true
             commandExecutor
         }
-        speedOverride = null
+        speed.endHold()
         savedVid = null
         subtitleFiles.closeWaiting()
         watchdog.shutdownNow()

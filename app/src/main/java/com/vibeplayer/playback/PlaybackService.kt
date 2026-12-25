@@ -3,30 +3,24 @@ package com.vibeplayer.playback
 import android.app.Notification
 import android.app.Service
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
-import android.os.SystemClock
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import com.vibeplayer.data.media.ContentFile
 import com.vibeplayer.data.media.VideoFileActions
-import com.vibeplayer.data.db.Bookmark
 import com.vibeplayer.data.db.AppDatabase
 import com.vibeplayer.data.db.FileSettings
-import com.vibeplayer.data.db.FolderSettings
 import com.vibeplayer.data.media.normalizeMediaPath
 import com.vibeplayer.data.prefs.AppSettings
 import com.vibeplayer.data.prefs.AppSettingsRepository
-import com.vibeplayer.data.subs.SubtitleFiles
 import com.vibeplayer.net.NetPlaylist
 import com.vibeplayer.net.NetRepository
 import com.vibeplayer.net.TvCast
 import com.vibeplayer.net.SignIns
-import com.vibeplayer.player.Chapters
 import com.vibeplayer.player.Log
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.NetOptions
@@ -38,13 +32,11 @@ import com.vibeplayer.player.PlayerState
 import com.vibeplayer.player.SyncDelay
 import com.vibeplayer.player.Track
 import com.vibeplayer.player.VulkanFailureScope
-import com.vibeplayer.ui.player.FolderPlaylist
 import com.vibeplayer.player.FormatProfileTable
 import com.vibeplayer.player.VideoFormat
 import com.vibeplayer.ui.player.PlayerActivity
 import com.vibeplayer.ui.player.PlayerViewModel.Neighbours
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -63,9 +55,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -145,8 +135,9 @@ class PlaybackService : Service() {
         })
     }
     private val thermalManager by lazy { ThermalManager(this, playerEngine) }
-    private val subtitleFiles by lazy { SubtitleFiles(this) }
-    val subtitleEncoding: String get() = subtitleFiles.encoding
+    private val foreground by lazy { ForegroundControl(this, notification, ::mediaNotification) }
+    private val subtitles by lazy { SubtitleLoader(this, playerEngine, serviceScope, ::dao) }
+    val subtitleEncoding: String get() = subtitles.encoding
 
     /** P10-10, debug receiver only: a focus change without a second player or a real call. */
     fun debugSimulateFocusChange(focusChange: Int) = audioFocus.onChange(focusChange)
@@ -154,68 +145,24 @@ class PlaybackService : Service() {
     private lateinit var db: AppDatabase
     private val dao by lazy { db.fileSettingsDao() }
     private val folderDao by lazy { db.folderSettingsDao() }
-    private val bookmarkDao by lazy { db.bookmarkDao() }
-
-    /** History key of the file in the engine (path + size), for the bookmarks of the current file. */
-    private val _currentKeyFlow = MutableStateFlow<String?>(null)
-
-    /** P12-03: bookmarks of the current file, by position. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val bookmarks: StateFlow<List<Bookmark>> by lazy {
-        _currentKeyFlow.flatMapLatest { k ->
-            if (k == null) flowOf(emptyList()) else bookmarkDao.observe(k)
-        }.stateIn(serviceScope, SharingStarted.Eagerly, emptyList())
-    }
-
-    /** Saves the current position as a bookmark, labelled with the chapter when there is one. */
-    fun addBookmark() {
-        val key = currentKey ?: return
-        serviceScope.launch {
-            val pos = playerEngine.currentPositionMs()
-            val state = playerEngine.state.value
-            val chapter = Chapters.chapterAt(state.chapters, pos)
-            val label = chapter?.let { Chapters.displayTitle(it) }
-            val id = withContext(Dispatchers.IO) {
-                bookmarkDao.insert(Bookmark(fileKey = key, positionMs = pos, label = label))
-            }
-            Log.i("VP", "Bookmark $id added at $pos ms for key=$key")
-            playerEngine.showOnScreenMessage("Bookmark added at ${com.vibeplayer.ui.player.formatTime(pos)}")
+    private val history by lazy {
+        WatchHistory(dao, saveScope) { key, positionMs, paused, stopped ->
+            NetRepository(applicationContext).reportWatched(key, positionMs, paused = paused, stopped = stopped)
         }
     }
 
-    fun deleteBookmark(id: Long) {
-        serviceScope.launch(Dispatchers.IO) {
-            bookmarkDao.delete(id)
-            Log.i("VP", "Bookmark $id deleted")
-        }
-    }
+    /** History key of the file in the engine (path + size); null while one opens. */
+    private val keys = MutableStateFlow<String?>(null)
+    private var currentKey: String? by keys::value
+
+    /** P12-03: bookmarks of the current file. */
+    val bookmarks by lazy { Bookmarks(db.bookmarkDao(), keys, serviceScope, playerEngine) }
 
     /** P12-04: speed and auto-skip of the current file's folder (a show). */
-    private val _folderShow = MutableStateFlow(FolderShow())
-    val folderShow: StateFlow<FolderShow> = _folderShow.asStateFlow()
-    @Volatile private var globalAutoSkip = false
+    val showSettings by lazy { ShowSettings(::folderDao, serviceScope, { currentFolderPath }) { playerEngine.autoSkipChapters = it } }
 
-    private fun applyAutoSkip() {
-        playerEngine.autoSkipChapters = _folderShow.value.autoSkipChapters ?: globalAutoSkip
-    }
-
-    /** Uses [speed] for the folder's files that have no speed of their own; null back to 1x. */
-    fun setFolderSpeed(speed: Float?) = updateFolderShow { it.copy(speed = speed) }
-
-    /** Auto-skip openings and endings in this folder: true, false, or null to follow the app setting. */
-    fun setFolderAutoSkip(on: Boolean?) = updateFolderShow { it.copy(autoSkipChapters = on) }
-
-    private fun updateFolderShow(change: (FolderSettings) -> FolderSettings) {
-        val folder = currentFolderPath?.takeIf { it.startsWith("/") }?.let { normalizeMediaPath(it) } ?: return
-        serviceScope.launch {
-            val saved = withContext(Dispatchers.IO) { folderDao.edit(folder, change) }
-            if (currentFolderPath?.let { normalizeMediaPath(it) } != folder) return@launch
-            _folderShow.value = FolderShow(folder, saved.speed, saved.autoSkipChapters)
-            applyAutoSkip()
-            Log.i("VP", "Folder settings for $folder: speed=${saved.speed} autoSkip=${saved.autoSkipChapters}")
-        }
-    }
     private lateinit var appSettingsRepository: AppSettingsRepository
+    private val nextVideo = NextVideo(PlayQueue.shared) { appSettingsRepository.appSettingsFlow.first() }
     private val factsReader by lazy {
         OpenFactsReader(applicationContext, dao, folderDao, appSettingsRepository.appSettingsFlow) {
             playerEngine.availableGpuApis.ifEmpty { PlayerEngine.getGpuApiChoices() }
@@ -228,13 +175,11 @@ class PlaybackService : Service() {
     @Volatile private var boundClients = 0
     @Volatile private var backgroundAudioEnabled = false
 
-    @Volatile private var currentKey: String? = null
     /** Identity of the file being opened or played (content:// URI, stream URL or path), for P13 playlists. */
     @Volatile private var currentIdentity: String? = null
     private var currentHints: NetHints? = null
     /** History keys of live streams (IPTV) opened this session: no resume position, no Up next (P13). */
     private val liveKeys = ConcurrentHashMap.newKeySet<String>()
-    @Volatile private var currentVideoPath: String? = null
     @Volatile private var currentFolderPath: String? = null
     private var periodicSaveJob: Job? = null
     private var loadJob: Job? = null
@@ -243,6 +188,7 @@ class PlaybackService : Service() {
 
     private val _currentPath = MutableStateFlow<String?>(null)
     val currentPath: StateFlow<String?> = _currentPath.asStateFlow()
+    private var currentVideoPath: String? by _currentPath::value
 
     private val _currentVideoTitle = MutableStateFlow("Vibe Player")
     val currentVideoTitle: StateFlow<String> = _currentVideoTitle.asStateFlow()
@@ -292,7 +238,7 @@ class PlaybackService : Service() {
         // reconfigure (quality toggle, Vulkan/GLES fallback) or a B-08 reload asks for a fresh one
         // from the file's identity, the original content URI. The engine calls this on IO.
         playerEngine.pathReopener = { identity -> reopenContentUri(identity) }
-        playerEngine.subtitleReopener = { uri -> openSubtitle(uri) }
+        playerEngine.subtitleReopener = { uri -> subtitles.open(uri) }
         serviceScope.launch(Dispatchers.IO) {
             appSettingsRepository.migrateRendererDefaultIfNeeded()
         }
@@ -346,11 +292,8 @@ class PlaybackService : Service() {
         }
         PerfLog.mark("service-created")
 
-        onSetting({ it.autoSkipChapters }) {
-            globalAutoSkip = it
-            applyAutoSkip()
-        }
-        onSetting({ it.subtitleEncoding }) { subtitleFiles.encoding = it }
+        onSetting({ it.autoSkipChapters }) { showSettings.autoSkipEverywhere = it }
+        onSetting({ it.subtitleEncoding }) { subtitles.encoding = it }
         onSetting({ it.equalizer() }) { playerEngine.setEqualizer(it) }
         onSetting({ it.pictureAdjust() }) { playerEngine.setPictureAdjust(it) }
         onSetting({ it.nightMode }) { playerEngine.setNightMode(it) }
@@ -555,8 +498,6 @@ class PlaybackService : Service() {
         playerEngine.showOnScreenMessage("Sleep timer: paused")
     }
 
-    @Volatile private var isForegroundService = false
-
     /** The length of a double tap, also for the skips of the media session. */
     var skipSeconds = 10
         private set
@@ -582,31 +523,7 @@ class PlaybackService : Service() {
         ShaderFiles.extract(this@PlaybackService)
     }
 
-    /**
-     * [notice] NONE does nothing; SILENT (benchmark run) posts a minimal notification on a silent channel;
-     * MEDIA the normal one. See [ForegroundStartPolicy] for which applies where.
-     */
-    private fun startForegroundCompat(notice: ForegroundNotice = ForegroundStartPolicy.opportunistic(benchmarkRun)): Boolean {
-        if (notice == ForegroundNotice.NONE) return true
-        val notif = if (notice == ForegroundNotice.SILENT) {
-            Log.i("VP", "PlaybackService: foreground start during a benchmark run -> silent notification")
-            notification.buildSilent()
-        } else {
-            mediaNotification()
-        }
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(PlaybackNotification.ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-            } else {
-                startForeground(PlaybackNotification.ID, notif)
-            }
-            isForegroundService = true
-            return true
-        } catch (e: Exception) {
-            Log.e("VP", "Failed to startForeground: ${e.message}", e)
-            return false
-        }
-    }
+    private fun startForegroundCompat(): Boolean = foreground.start(ForegroundStartPolicy.opportunistic(benchmarkRun))
 
     /**
      * P10-10 (Android 17 background-audio hardening): before audio resumes with no activity bound
@@ -615,7 +532,7 @@ class PlaybackService : Service() {
      * A benchmark run never gets a foreground notice (NONE) and counts as fine.
      */
     private fun ensureForegroundForResume(why: String): Boolean {
-        if (!PlaybackLifecyclePolicy.needsForegroundBeforeResume(boundClients, isForegroundService)) return true
+        if (!PlaybackLifecyclePolicy.needsForegroundBeforeResume(boundClients, foreground.isOn)) return true
         val ok = startForegroundCompat()
         Log.i("VP", "ensureForegroundForResume($why): foreground=$ok")
         return ok
@@ -627,25 +544,13 @@ class PlaybackService : Service() {
         ensureForegroundForResume("media session play")
     }
 
-    private fun detachFromForeground() {
-        if (isForegroundService) {
-            try {
-                stopForeground(STOP_FOREGROUND_DETACH)
-                isForegroundService = false
-                Log.i("VP", "PlaybackService detached from foreground (media notification retained)")
-            } catch (e: Exception) {
-                Log.e("VP", "Failed to stopForeground(STOP_FOREGROUND_DETACH): ${e.message}", e)
-            }
-        }
-    }
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Log.i("VP", "PlaybackService onStartCommand (action=${intent?.action})")
         // Every startForegroundService() must be followed by startForeground() or the app is killed, also
         // during a benchmark run (silent notification) and whatever the benchmark flag says by now;
         // a service that already left the foreground (task removed while still bound) is reused.
         // Already foreground since onCreate: the notification is kept current by updateNotification().
-        startForegroundCompat(ForegroundStartPolicy.onStartCommand(intent?.action, benchmarkRun, isForegroundService))
+        foreground.start(ForegroundStartPolicy.onStartCommand(intent?.action, benchmarkRun, foreground.isOn))
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> {
                 audioFocus.forgetInterruption()
@@ -670,8 +575,7 @@ class PlaybackService : Service() {
 
     /** Out of the foreground, without the notification. */
     private fun end() {
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        isForegroundService = false
+        foreground.remove()
         stopSelf()
     }
 
@@ -759,7 +663,7 @@ class PlaybackService : Service() {
         } else {
             val shouldBeInFg = PlaybackLifecyclePolicy.shouldBeInForeground(boundClients, state.paused, audioFocus.resumesOnGain || upNext.value != null)
             if (!shouldBeInFg) {
-                detachFromForeground()
+                foreground.detach()
                 updateNotification()
                 schedulePausedTimeout()
             } else {
@@ -792,7 +696,7 @@ class PlaybackService : Service() {
             checkShouldStop()
             return
         }
-        val next = nextAfter(endedPath)
+        val next = nextVideo.after(endedPath, currentIdentity)
         if (next == null) {
             checkShouldStop()
             return
@@ -801,42 +705,19 @@ class PlaybackService : Service() {
         clocks.countDown(next)
     }
 
-    /** What plays by itself after [endedPath], and when; null when nothing does. */
-    private suspend fun nextAfter(endedPath: String): UpNext? {
-        val appSettings = appSettingsRepository.appSettingsFlow.first()
-        val queued = withContext(Dispatchers.IO) { PlayQueue.shared.peekExisting { File(it).exists() } }
-        // Queued videos were asked for one by one: they play with auto-play off too.
-        if (queued == null && !appSettings.autoPlayNext) return null
-        val netNext = if (queued != null) null else NetPlaylist.neighbour(currentIdentity, forward = true)
-        val next = queued?.path ?: netNext?.identity ?: withContext(Dispatchers.IO) { FolderPlaylist.next(endedPath) }
-        if (next == null) {
-            Log.i("VP", "Auto-play: no next file after $endedPath")
-            return null
-        }
-        val countdown = appSettings.nextCountdownSeconds
-        if (countdown > 0) Log.i("VP", "Up next: $next in $countdown s")
-        return UpNext(
-            endedPath = endedPath,
-            path = next,
-            title = queued?.title ?: netNext?.title ?: File(next).name,
-            endsAtElapsedMs = SystemClock.elapsedRealtime() + countdown * 1000L,
-            queueId = queued?.id
-        )
-    }
-
     /** The TV played [ended] to its end: opens the next video here, paused, for the TV to go on with. Null when nothing follows. */
     suspend fun nextForTv(ended: TvCast.Status): TvCast.Video? {
         val path = currentVideoPath ?: return null
         val key = currentKey ?: return null
         if (ended.video.identity != currentIdentity || key in liveKeys || clocks.videoEnded()) return null
-        val next = nextAfter(path) ?: return null
+        val next = nextVideo.after(path, currentIdentity) ?: return null
         movingOnTv = true
         try {
             savePositionSnapshot(key, ended.positionMs, playerEngine.state.value)
             if (currentVideoPath != path) return null // something else was opened here
             playNext(next, onTv = true)
             return withTimeoutOrNull(TV_NEXT_WAIT_MS) {
-                _currentKeyFlow.first { it != null && it != key }
+                keys.first { it != null && it != key }
                 playerEngine.state.first { it.durationMs > 0L && it.tracks.isNotEmpty() }
                 delay(TV_SUBTITLE_WAIT_MS) // subtitle files beside the video are added after it
                 videoForTv()
@@ -870,9 +751,7 @@ class PlaybackService : Service() {
         if (currentIdentity == playing) currentIdentity = path
         currentVideoPath = path
         currentKey = key
-        _currentKeyFlow.value = key
         _currentVideoTitle.value = newName
-        _currentPath.value = path
         Log.i("VP", "The playing video was renamed: $key")
     }
 
@@ -890,7 +769,6 @@ class PlaybackService : Service() {
         if (normalizeMediaPath(playing) != normalizeMediaPath(path)) return
         Log.i("VP", "The playing video was deleted: stopping")
         currentKey = null
-        _currentKeyFlow.value = null
         stopFromUser()
         _videoGone.tryEmit(Unit)
     }
@@ -907,7 +785,7 @@ class PlaybackService : Service() {
 
             if (currentVideoPath != from) return@launch
             if (forward) {
-                val queued = withContext(Dispatchers.IO) { PlayQueue.shared.peekExisting { File(it).exists() } }
+                val queued = nextVideo.queued()
                 if (currentVideoPath != from) return@launch
                 if (queued != null) {
                     PlayQueue.shared.remove(queued.id)
@@ -920,9 +798,7 @@ class PlaybackService : Service() {
                 openNetItem(item, leavingPositionSaved = true)
                 return@launch
             }
-            val target = withContext(Dispatchers.IO) {
-                if (forward) FolderPlaylist.next(from) else FolderPlaylist.previous(from)
-            } ?: return@launch
+            val target = nextVideo.inFolder(from, forward) ?: return@launch
             if (currentVideoPath != from) return@launch
             openVideo(OpenRequest(target, playAfterLoad = true, leavingPositionSaved = true))
         }
@@ -964,17 +840,6 @@ class PlaybackService : Service() {
     private fun reopenContentUri(identity: String): String? =
         if (identity.startsWith("content://")) ContentFile.openForMpv(contentResolver, Uri.parse(identity)) else null
 
-    /** IO only. A network file plays within the folder or channel list it was opened from (P13), any other within its folder. */
-    private fun neighboursOf(path: String, identity: String): Neighbours {
-        if (NetPlaylist.contains(identity)) return Neighbours(
-            previous = NetPlaylist.neighbour(identity, forward = false) != null,
-            next = NetPlaylist.neighbour(identity, forward = true) != null
-        )
-        val files = if (path.startsWith("/")) FolderPlaylist.list(path) else emptyList()
-        val index = files.indexOf(File(path).absolutePath)
-        return Neighbours(previous = index > 0, next = index >= 0 && index < files.lastIndex)
-    }
-
     fun openVideo(video: OpenRequest) {
         val path = video.path
         val identityKey = video.identityKey
@@ -998,10 +863,8 @@ class PlaybackService : Service() {
         resumeChipJob?.cancel()
         // Bookmarks belong to the file in the engine: none while the next one loads.
         currentKey = null
-        _currentKeyFlow.value = null
         currentVideoPath = path
         currentFolderPath = folderKey?.let(SignIns::without) ?: File(SignIns.without(path)).parent
-        _currentPath.value = path
         val resolvedTitle = video.title ?: when {
             path.startsWith("/") -> File(path).name
             identityKey?.startsWith("content://") == true -> ContentFile.name(contentResolver, Uri.parse(identityKey))
@@ -1015,11 +878,9 @@ class PlaybackService : Service() {
         val openIdentity = identityKey ?: path
         currentIdentity = openIdentity
         currentHints = netHints
-        serviceScope.launch(Dispatchers.IO) {
-            val updated = neighboursOf(path, openIdentity)
-            withContext(Dispatchers.Main.immediate) {
-                if (currentVideoPath == path) _neighbours.value = updated
-            }
+        serviceScope.launch {
+            val found = nextVideo.neighbours(path, openIdentity)
+            if (currentVideoPath == path) _neighbours.value = found
         }
         // An fdclose://N path is owned by this open until it is handed to the engine; a superseded or
         // cancelled open closes it (unless a newer open uses the same path string).
@@ -1051,8 +912,7 @@ class PlaybackService : Service() {
             val folderSpeed = OpenPlan.folderSpeed(facts.file, facts.show)
             if (folderSpeed != null) Log.i("VP", "Speed $folderSpeed from folder ${facts.folderKey}")
             // Only a real folder (not a content:// open from another app) gets the Whole folder settings.
-            _folderShow.value = FolderShow(facts.showKey.takeIf { it.startsWith("/") }, facts.show?.speed, facts.show?.autoSkipChapters)
-            applyAutoSkip()
+            showSettings.onOpen(FolderShow(facts.showKey.takeIf { it.startsWith("/") }, facts.show?.speed, facts.show?.autoSkipChapters))
 
             // Quality/efficient mode and renderer come from settings (or the launch intent) and are
             // applied here, the code path that opens every file: opens from the activity, auto-advance,
@@ -1093,7 +953,7 @@ class PlaybackService : Service() {
 
             // P4-14: re-open the remembered external subtitle off the main thread (this coroutine runs on Main).
             val externalSubUri = facts.file?.externalSubUri
-            if (!externalSubUri.isNullOrEmpty()) withContext(Dispatchers.IO) { externalSub = subtitleFiles.reopen(externalSubUri) }
+            if (!externalSubUri.isNullOrEmpty()) withContext(Dispatchers.IO) { externalSub = subtitles.reopen(externalSubUri) }
             if (generation != loadGeneration || currentVideoPath != path) return@launch
 
             thermalManager.onFileChanged()
@@ -1111,16 +971,12 @@ class PlaybackService : Service() {
                 playerEngine.addSubtitleTrack(fdPath = subFdPath, title = subTitle, select = selectExternal, sourceUri = externalSubUri)
                 Log.i("VP", "Reopening video: re-added external subtitle $externalSubUri ($subTitle, select=$selectExternal)")
             }
-            NetPlaylist.item(openIdentity)?.takeIf { it.subtitles.isNotEmpty() }?.let {
-                addNetSubtitles(it, path, generation, rememberedTitle)
-            }
-            if (facts.settings.subtitleFolders.isNotEmpty() && path.startsWith("/")) {
-                autoLoadSubtitles(path, generation, facts.settings.subtitleFolders, externalSubUri, rememberedTitle)
-            }
+            val opened = SubtitleLoader.Video(path, rememberedTitle) { generation == loadGeneration && currentVideoPath == path }
+            NetPlaylist.item(openIdentity)?.let { subtitles.addFromServer(it, opened) }
+            subtitles.addFromFolders(facts.settings.subtitleFolders, externalSubUri, opened)
             handedToEngine = true
             lastPathHandedToEngine = path
             currentKey = facts.key
-            _currentKeyFlow.value = facts.key
             if (netHints?.live == true) liveKeys += facts.key
             if (start.resumed) {
                 _resumedFrom.value = ResumeInfo(path = path, positionMs = start.positionMs, generation = generation)
@@ -1164,74 +1020,7 @@ class PlaybackService : Service() {
     /** The track as mpv numbers it now: the numbers of the next video mean other tracks. */
     private fun PlayerEngine.track(type: String, id: Int?): Track? = id?.let { state.value.tracks.firstOrNull { t -> t.id == it && t.type == type } }
 
-    /**
-     * P4-14: Opens external subtitle [uri] on IO, hands it to mpv with `sub-add` (see
-     * [com.vibeplayer.data.subs.SubtitleFiles.openForMpv]), and remembers it per file in Room.
-     */
-    fun loadSubtitleFile(uri: Uri) {
-        serviceScope.launch(Dispatchers.IO) {
-            val key = currentKey ?: return@launch
-            val displayName = ContentFile.name(contentResolver, uri)
-            // A UTF-8 file goes to mpv as fdclose://<fd>; any other encoding as a converted UTF-8 copy.
-            val fdPath = subtitleFiles.openForMpv(uri, displayName) ?: return@launch
-            if (key != currentKey) return@launch PlayerEngine.closeFdPath(fdPath) // another video by now
-
-            playerEngine.addSubtitleTrack(fdPath, displayName, select = true, sourceUri = uri.toString())
-
-            dao.edit(key) {
-                it.copy(
-                    externalSubUri = uri.toString(),
-                    subEnabled = true,
-                    subTrackId = null, // those of the track chosen before
-                    subTrackLang = null,
-                    subTrackTitle = displayName,
-                    lastPlayedAt = System.currentTimeMillis()
-                )
-            }
-            Log.i("VP", "Loaded external subtitle $uri (title=$displayName) for key=$key")
-        }
-    }
-
-    /** Provider files are read (and converted to UTF-8); a URL is handed to mpv, which reads it with the video's headers. IO only. */
-    private fun openSubtitle(uri: String, name: String? = null): String? =
-        if (uri.startsWith("content://")) subtitleFiles.openForMpv(Uri.parse(uri), name) else uri
-
-    /** Adds [files] (address to name) to the video of [generation]; the one that was chosen last time is chosen again. */
-    private suspend fun addSubtitles(files: List<Pair<String, String>>, path: String, generation: Long, rememberedTitle: String?) {
-        // No time limit: a slow server takes as long as it takes. Opening another video ends the wait.
-        val present = playerEngine.state.first { it.tracks.isNotEmpty() || generation != loadGeneration }.tracks.mapNotNull { it.file }
-        for ((uri, name) in files) {
-            if (generation != loadGeneration) return
-            if (name != rememberedTitle && SubtitleFiles.mpvHas(name, path, present)) continue
-            val file = openSubtitle(uri, name) ?: continue
-            // After the opening, which can take long: another video may have come.
-            if (generation != loadGeneration || currentVideoPath != path) return PlayerEngine.closeFdPath(file)
-            playerEngine.addSubtitleTrack(file, name, select = name == rememberedTitle, sourceUri = uri)
-            Log.i("VP", "Auto-loaded subtitle $name for $path")
-        }
-    }
-
-    /** P13: subtitle files next to a network video (same name), offered in the Subtitles panel. */
-    private fun addNetSubtitles(item: NetPlaylist.Item, path: String, generation: Long, rememberedTitle: String?) {
-        serviceScope.launch(Dispatchers.IO) { addSubtitles(item.subtitles, path, generation, rememberedTitle) }
-    }
-
-    /**
-     * Subtitle files next to [path] in the granted folders, added once the file has loaded (sub-add
-     * then runs at once, one per file). A file whose title was the last chosen subtitle is selected.
-     */
-    private fun autoLoadSubtitles(path: String, generation: Long, folders: List<String>, skipUri: String?, rememberedTitle: String?) {
-        serviceScope.launch(Dispatchers.IO) {
-            // The remembered file may be the same document under another URI form (picker document URI
-            // vs. tree URI): compare document ids so it is not added twice.
-            val skipId = skipUri?.let { SubtitleFiles.documentIdOrNull(Uri.parse(it)) }
-            val found = subtitleFiles.findNextTo(path, folders).filter {
-                it.uri.toString() != skipUri &&
-                    (skipId == null || SubtitleFiles.documentIdOrNull(it.uri) != skipId)
-            }
-            if (found.isNotEmpty()) addSubtitles(found.map { it.uri.toString() to it.name }, path, generation, rememberedTitle)
-        }
-    }
+    fun loadSubtitleFile(uri: Uri) = subtitles.load(uri) { currentKey }
 
     fun setSpeed(speed: Double) {
         playerEngine.setSpeed(speed)
@@ -1297,32 +1086,12 @@ class PlaybackService : Service() {
             } else {
                 knownPos
             }
-            val dur = state.durationMs
-
-            if (pos > 0L || dur > 0L) {
-                withContext(Dispatchers.IO) {
-                    val saved = dao.editOrCreate(key) {
-                        SavedPosition.merge(it, key, pos, state, System.currentTimeMillis())
-                    }
-                    Log.i("VP", "Saved position $pos ms (dur=${saved.durationMs} ms) for key $key")
-                    NetRepository(applicationContext).reportWatched(key, pos, paused = state.paused, stopped = releaseWhenDone != null)
-                }
-            }
+            history.save(key, pos, state, stopped = releaseWhenDone != null)
         }
     }
 
     private suspend fun savePositionSnapshot(key: String, positionMs: Long, state: PlayerState) {
-        if (benchmarkRun || key in liveKeys) return
-        withContext(Dispatchers.IO) {
-            val duration = if (state.durationMs > 0L) state.durationMs else (dao.getByKey(key)?.durationMs ?: 0L)
-            if (positionMs <= 0L && duration <= 0L) return@withContext
-            dao.edit(key) {
-                it.copy(positionMs = positionMs, durationMs = duration, lastPlayedAt = System.currentTimeMillis())
-            }
-            Log.i("VP", "Saved leaving-file position $positionMs ms (dur=$duration ms) for key $key")
-        }
-        // Not waited for: the next video must not start later because of a slow server.
-        saveScope.launch { NetRepository(applicationContext).reportWatched(key, positionMs, paused = true, stopped = true) }
+        if (!benchmarkRun && key !in liveKeys) history.saveLeft(key, positionMs, state)
     }
 
     private fun mediaNotification(): Notification =
@@ -1349,7 +1118,7 @@ class PlaybackService : Service() {
         audioFocus.watchHeadphones(false)
         audioFocus.abandon()
         notification.cancel()
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        foreground.remove()
 
         mediaSession?.release()
         mediaSession = null

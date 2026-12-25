@@ -23,6 +23,9 @@ object AbLoop {
     fun mpvValues(a: Long?, b: Long?): Pair<String, String> =
         if (a != null && b != null) seconds(a) to seconds(b) else "no" to "no"
 
+    /** The mpv `loop-file` value. */
+    fun wholeFile(on: Boolean): String = if (on) "inf" else "no"
+
     /** mpv seconds with millisecond precision. */
     fun seconds(ms: Long): String = String.format(Locale.US, "%.3f", ms / 1000.0)
 }
