@@ -564,14 +564,7 @@ class PlayerEngine(
                     val spd = (value as? Number)?.toDouble() ?: 1.0
                     _state.update { it.copy(speed = spd) }
                 }
-                "dwidth" -> {
-                    rawVideoWidth = (value as? Number)?.toInt() ?: 0
-                    publishVideoSize()
-                }
-                "dheight" -> {
-                    rawVideoHeight = (value as? Number)?.toInt() ?: 0
-                    publishVideoSize()
-                }
+                "dwidth", "dheight" -> publishVideoSize()
                 "sub-text" -> _plainSubtitles.update { it.copy(first = (value as? String).orEmpty()) }
                 "secondary-sub-text" -> _plainSubtitles.update { it.copy(second = (value as? String).orEmpty()) }
                 "video-out-params/rotate" -> {
@@ -1660,18 +1653,15 @@ class PlayerEngine(
         checkDirect()
     }
 
-    // dwidth/dheight (video-out-params) are the frame size before the VO's rotation; a phone clip filmed upright
-    // is usually stored landscape with rotate=90, which the VO applies. The state carries the size as shown,
-    // so orientation and PiP follow it.
-    @Volatile private var rawVideoWidth = 0
-    @Volatile private var rawVideoHeight = 0
     @Volatile private var videoRotate = 0
 
-    private fun publishVideoSize() {
-        // Without a file mpv reports its empty window, 960x540: the player turned to landscape for it before an
-        // upright clip was there. A video of just that size changes nothing, so the first frame publishes too.
-        if (!fileLoaded) return
-        val (w, h) = VideoRotation.displaySize(rawVideoWidth, rawVideoHeight, videoRotate)
+    // The state carries the size as shown, so orientation and PiP follow it.
+    // Without a file mpv reports its empty window: the player turned to landscape for it before an upright clip
+    // was there. A video of just that size changes nothing, so the first frame publishes too.
+    private fun publishVideoSize() = onMpv { mpv ->
+        if (!fileLoaded) return@onMpv
+        // Asked for together: as events they come one by one, and a new width with the old height is another shape.
+        val (w, h) = VideoRotation.shownSize(mpv) ?: return@onMpv
         _state.update { if (it.videoWidth == w && it.videoHeight == h) it else it.copy(videoWidth = w, videoHeight = h) }
         if (FormatProfileTable.isAboveCopyBackLimit(ClipInfo(VideoFormat.OTHER, width = w, height = h))) leaveCopyBackForLargeVideo()
     }

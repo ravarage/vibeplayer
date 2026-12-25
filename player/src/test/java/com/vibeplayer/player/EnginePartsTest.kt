@@ -24,6 +24,19 @@ class EnginePartsTest {
     private val mpv = FakeMpv()
 
     @Test
+    fun `the empty window mpv opens is not taken for a video`() {
+        assertEquals("nothing there", null, VideoRotation.shownSize(mpv))
+        mpv.properties += mapOf("dwidth" to 960L, "dheight" to 540L, "video-out-params/pixelformat" to "rgba", "video-params/pixelformat" to "yuv420p")
+        assertEquals(null, VideoRotation.shownSize(mpv))
+        mpv.properties["video-params/pixelformat"] = "rgba"
+        assertEquals("a video that is really like that", 960 to 540, VideoRotation.shownSize(mpv))
+        mpv.properties += mapOf("video-out-params/pixelformat" to "mediacodec", "video-params/pixelformat" to "mediacodec")
+        assertEquals(960 to 540, VideoRotation.shownSize(mpv))
+        mpv.properties += mapOf("dwidth" to 1920L, "dheight" to 1080L, "video-out-params/rotate" to 90L)
+        assertEquals("filmed upright", 1080 to 1920, VideoRotation.shownSize(mpv))
+    }
+
+    @Test
     fun `zoom follows the fingers in steps, stays in its limits and always ends where they lifted`() {
         var time = 1_000L
         val zoom = VideoZoom({ it(mpv) }, { time })
