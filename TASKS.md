@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P80-01 The player screen in its own file** — *Accept*: `tools/shower_check.sh` passes. By hand: lock and unlock, the aspect button, the volume and
+brightness swipes, the rotate button, loading a subtitle file, the buttons of the mini player.
+
 **P79-01 One description of what is opened** — *Accept*: `tools/shower_check.sh` passes. By hand: open a half-watched video with its own speed, tracks, delays and
 aspect ratio, switch between Efficient and Quality: all of it stays. The mini player's buttons work and it grows out of the picture's place.
 

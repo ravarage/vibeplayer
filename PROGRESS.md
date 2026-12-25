@@ -1,6 +1,6 @@
 # PROGRESS
 
-Last reviewed commit: 73aa060
+Last reviewed commit: bee4193
 
 Statuses: TODO, IN PROGRESS, DONE, BLOCKED. Notes: one or two lines; for IN PROGRESS always state the next step.
 
@@ -215,6 +215,7 @@ purpose: Kotlin, Compose, mpv, FFmpeg and libplacebo, see their notes.
 | P71-01 | The format of a video is read once per open | IN PROGRESS | CLAUDE-CLOUD | see git log (P71) | 2026-12-24, cloud: `VideoFormatLookTest`. Next: on the phone. |
 | P77-01 | Jellyfin hears the newest position next; Linux preview helper has a time limit | IN PROGRESS | CLAUDE-CLOUD | see git log (P77) | 2026-12-25, cloud: `JellyfinTest` on both sides (failed before), Linux unit test of the helper. Next: with a real server. |
 | P79-01 | One description of what is opened; duplicates and leftovers removed | IN PROGRESS | CLAUDE-CLOUD | see git log (P79) | 2026-12-25, cloud: `LoadRequestTest`, all tests, the drawn screens are the same; Android 14 emulator. Next: on the phone. |
+| P80-01 | The player screen in its own file | IN PROGRESS | CLAUDE-CLOUD | see git log (P80) | 2026-12-25, cloud: all tests; Android 14 emulator. Next: on the phone. |
 | P76-01 | Linux: the mini player stays small for the next video | IN PROGRESS | CLAUDE-CLOUD | see git log (P76) | 2026-12-25, cloud: smoke test. Next: on a real phone. |
 | P75-01 | Linux: a folder and search results are brought up to date in place | IN PROGRESS | CLAUDE-CLOUD | see git log (P75) | 2026-12-25, cloud: smoke test with 42 files, upright and sideways, mpv 0.42; unit test of the list difference. Next: on a real phone. |
 | P74-01 | The video's shape is read as one, without mpv's empty window | IN PROGRESS | CLAUDE-CLOUD | see git log (P74) | 2026-12-25, cloud: `EnginePartsTest`; Android 14 emulator: a wide clip turned the screen landscape, upright, landscape before, once now; an upright clip stayed upright although mpv reported its empty 960x540 window after loading. Next: on the phone. |

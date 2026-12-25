@@ -1,102 +1,80 @@
 package com.vibeplayer.ui.player
 
-import android.app.PictureInPictureParams
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.PictureInPictureParams
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Rect
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
 import android.view.Menu
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import com.vibeplayer.MainActivity
 import com.vibeplayer.data.media.ContentFile
+import com.vibeplayer.data.prefs.AppSettings
+import com.vibeplayer.data.prefs.AppSettingsRepository
+import com.vibeplayer.data.thumbs.ThumbnailPause
 import com.vibeplayer.playback.DeviceProfiler
 import com.vibeplayer.playback.FormatTableLoader
-import com.vibeplayer.playback.PlayQueue
+import com.vibeplayer.playback.OpenRequest
+import com.vibeplayer.playback.PlaybackService
+import com.vibeplayer.playback.VideoFormatDetector
 import com.vibeplayer.player.ClipInfo
+import com.vibeplayer.player.HdrOutputPolicy
 import com.vibeplayer.player.Log
 import com.vibeplayer.player.NativeLibs
 import com.vibeplayer.player.NetHints
 import com.vibeplayer.player.NetOptions
+import com.vibeplayer.player.PerfLog
+import com.vibeplayer.player.PlaybackConfig
+import com.vibeplayer.player.PlayerEngine
 import com.vibeplayer.player.ShaderPreset
-import com.vibeplayer.ui.theme.VibeTheme
+import com.vibeplayer.player.SubtitleCommands
+import java.io.File
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.lifecycleScope
-import com.vibeplayer.data.prefs.AppSettingsRepository
-import com.vibeplayer.playback.PlaybackService
-import com.vibeplayer.player.PerfLog
-import com.vibeplayer.player.HdrOutputPolicy
-import com.vibeplayer.player.DirectOutput
-import com.vibeplayer.player.PlayerEngine
-import com.vibeplayer.player.SubtitleCommands
-import com.vibeplayer.player.VolumeBoost
-import com.vibeplayer.data.thumbs.ThumbnailPause
-import com.vibeplayer.data.prefs.AppSettings
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
-
-import android.view.WindowManager
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-
-import com.vibeplayer.playback.OpenRequest
-import com.vibeplayer.playback.VideoFormatDetector
-import com.vibeplayer.player.PlaybackConfig
-
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.content.res.Configuration
-import android.media.AudioManager
-import android.view.KeyEvent
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class PlayerActivity : ComponentActivity() {
 
@@ -128,11 +106,7 @@ class PlayerActivity : ComponentActivity() {
     /** A screen of our own opens on top: the video must not go to the mini player for that. */
     private var ownScreenOpens = false
 
-    private var controlsVisible by mutableStateOf(true)
-    private var isLocked by mutableStateOf(false)
-    private var panelOpen = false
-    private var aspectIndicatorText by mutableStateOf("")
-    private var aspectIndicatorTrigger by mutableStateOf(0L)
+    private val ui = PlayerScreenState()
 
     /** P7-02: everything the first open needs from settings, computed on IO while the UI comes up. */
     private class Startup(val config: PlaybackConfig, val preset: ShaderPreset?)
@@ -142,10 +116,6 @@ class PlayerActivity : ComponentActivity() {
     private var currentIdentityKey: String? = null
     private var currentFolderKey: String? = null
 
-    private val _isInPipFlow = MutableStateFlow(false)
-
-    /** Rotate button in the More sheet; Auto follows the video. For this player screen only. */
-    private val rotationMode = MutableStateFlow(RotationMode.AUTO)
     private val volume by lazy {
         VolumeControl(
             getSystemService(AudioManager::class.java),
@@ -194,8 +164,8 @@ class PlayerActivity : ComponentActivity() {
     @SuppressLint("RestrictedApi") // Activity.dispatchKeyEvent is public; only AndroidX's override of it is marked.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val letters = event.device?.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC
-        val key = if (isLocked || panelOpen || isInPictureInPictureMode || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed) null
-        else PlayerKey.of(event.keyCode, letters, controlsVisible)
+        val key = if (ui.isLocked || ui.panelOpen || isInPictureInPictureMode || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed) null
+        else PlayerKey.of(event.keyCode, letters, ui.controlsVisible)
         if (key == null) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN && (event.repeatCount == 0 || key.repeats)) onPlayerKey(key)
         return true
@@ -244,15 +214,14 @@ class PlayerActivity : ComponentActivity() {
             }
             PlayerKey.ASPECT -> cycleAspect()
             PlayerKey.SAVE_FRAME -> saveFrame()
-            PlayerKey.CONTROLS -> controlsVisible = !controlsVisible
+            PlayerKey.CONTROLS -> ui.controlsVisible = !ui.controlsVisible
         }
     }
 
     private fun cycleAspect() {
         val next = nextAspect(playerEngine.state.value.aspect)
         viewModel.setAspect(next)
-        aspectIndicatorText = next
-        aspectIndicatorTrigger = System.currentTimeMillis()
+        ui.showAspect(next)
     }
 
     private val requestStorageForFrame = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -413,11 +382,11 @@ class PlayerActivity : ComponentActivity() {
             // The frame size and the rotation flag arrive as separate property changes: settle briefly so a
             // clip filmed upright does not turn to landscape and straight back.
             @OptIn(FlowPreview::class)
-            kotlinx.coroutines.flow.combine(playerEngine.state, rotationMode) { state, mode ->
+            combine(playerEngine.state, ui.rotation) { state, mode ->
                 mode.orientationFor(state.videoWidth, state.videoHeight)
             }.distinctUntilChanged().debounce(150L).collect { targetOrientation ->
-                if (targetOrientation != null && !isInPictureInPictureMode && !_isInPipFlow.value && requestedOrientation != targetOrientation) {
-                    Log.i("VP", "Orienting (${rotationMode.value}): orientation=$targetOrientation")
+                if (targetOrientation != null && !isInPictureInPictureMode && !ui.inPip.value && requestedOrientation != targetOrientation) {
+                    Log.i("VP", "Orienting (${ui.rotation.value}): orientation=$targetOrientation")
                     requestedOrientation = targetOrientation
                 }
             }
@@ -433,7 +402,7 @@ class PlayerActivity : ComponentActivity() {
 
         // P10-09: window HDR colour mode and headroom follow the engine's HDR decision (SDR in PiP).
         lifecycleScope.launch {
-            combine(playerEngine.hdrDecision.map { it.active }, _isInPipFlow) { hdr, pip -> hdr && !pip }
+            combine(playerEngine.hdrDecision.map { it.active }, ui.inPip) { hdr, pip -> hdr && !pip }
                 .distinctUntilChanged()
                 .collect { applyHdrWindowMode(it) }
         }
@@ -459,251 +428,35 @@ class PlayerActivity : ComponentActivity() {
 
         checkPermissionAndProceed()
 
+        ui.statsVisible = com.vibeplayer.BuildConfig.DEBUG &&
+            (intent.getBooleanExtra("debug_overlay", false) || intent.getStringExtra("debug_overlay")?.toBooleanStrictOrNull() == true)
         setContent {
-            val playerState by playerEngine.state.collectAsState()
-            val nowPlaying by viewModel.nowPlaying.collectAsState()
-            val activePath = nowPlaying?.path
-            val neighbours by viewModel.neighbours.collectAsState()
-            val gesturesEnabled by viewModel.gesturesEnabled.collectAsState()
-            val skipSeconds by viewModel.skipSeconds.collectAsState()
-            val matchDisplayRefreshRate by viewModel.matchDisplayRefreshRate.collectAsState()
-            val volumeBoostMax by viewModel.volumeBoostMax.collectAsState()
-            val nightMode by viewModel.nightMode.collectAsState()
-            val sleepTimer by viewModel.sleepTimer.collectAsState()
-            val resumedFrom by viewModel.resumedFrom.collectAsState()
-            val upNext by viewModel.upNext.collectAsState()
-            val bookmarks by viewModel.bookmarks.collectAsState()
-            val folderShow by viewModel.folderShow.collectAsState()
-            val pictureAdjust by viewModel.pictureAdjust.collectAsState()
-            val equalizer by viewModel.equalizer.collectAsState()
-            val showRemainingTime by viewModel.showRemainingTime.collectAsState()
-            val subtitleStyle by viewModel.subtitleStyle.collectAsState()
-            val queue by PlayQueue.shared.items.collectAsState()
-            val currentRotation by rotationMode.collectAsState()
-            LaunchedEffect(volumeBoostMax) { volume.limitBoost(volumeBoostMax) }
-            val zoomState = playerEngine.zoomState
-
-            val isInPip by _isInPipFlow.collectAsState()
-            val initialDebugOverlay = com.vibeplayer.BuildConfig.DEBUG && (
-                intent.getBooleanExtra("debug_overlay", false) ||
-                intent.getStringExtra("debug_overlay")?.toBooleanStrictOrNull() == true
+            PlayerScreen(
+                viewModel = viewModel, ui = ui, volume = volume, title = shown.title,
+                brightness = { ScreenBrightness.current(this) },
+                onBrightness = ::setBrightness,
+                onClose = ::finish,
+                onEnterPip = ::enterPip,
+                onSaveFrame = ::saveFrame,
+                onCycleAspect = ::cycleAspect,
+                onLoadSubtitle = ::pickSubtitle
             )
-            var showDebugOverlay by remember { mutableStateOf(initialDebugOverlay) }
-            val pinControls by pinControlsFlow.collectAsState()
-            LaunchedEffect(pinControls) {
-                if (pinControls) controlsVisible = true
-            }
-            // A pause tapped while the controls were already fading out (the 3 s auto-hide) left the player
-            // paused with no controls (devcheck p11_frame_step, 2026-10-23): pausing shows them.
-            LaunchedEffect(playerState.paused) {
-                if (playerState.paused && !isLocked) controlsVisible = true
-            }
-            var showAspectIndicator by remember { mutableStateOf(false) }
+        }
+    }
 
-            LaunchedEffect(aspectIndicatorTrigger) {
-                if (aspectIndicatorTrigger > 0L) {
-                    showAspectIndicator = true
-                    kotlinx.coroutines.delay(1200)
-                    showAspectIndicator = false
-                }
-            }
+    private fun setBrightness(value: Float) {
+        val lp = window.attributes
+        lp.screenBrightness = value
+        window.attributes = lp
+    }
 
-            BackHandler(enabled = showDebugOverlay && !isLocked && !isInPip) {
-                Log.i("VP", "Back press: dismiss debug overlay")
-                showDebugOverlay = false
-            }
-
-            VibeTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = Color.Black
-                ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        VideoSurface(
-                            playerEngine = playerEngine,
-                            matchDisplayRefreshRate = matchDisplayRefreshRate,
-                            currentPath = activePath,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        if (playerState.direct) {
-                            val subtitles by playerEngine.plainSubtitles.collectAsState()
-                            PlainSubtitles(subtitles.first, subtitles.second, subtitleStyle, playerState.videoWidth, playerState.videoHeight, playerState.aspect)
-                        }
-
-                        if (!isInPip) {
-                            GestureLayer(
-                                modifier = Modifier.fillMaxSize(),
-                                isLocked = isLocked,
-                                gesturesEnabled = gesturesEnabled,
-                                skipSeconds = skipSeconds,
-                                currentBrightness = { ScreenBrightness.current(this@PlayerActivity) },
-                                onBrightnessChanged = { b ->
-                                    val lp = window.attributes
-                                    lp.screenBrightness = b
-                                    window.attributes = lp
-                                },
-                                volumeFlow = volume.level,
-                                maxVolume = VolumeBoost.totalLevels(volume.systemMax, volumeBoostMax),
-                                triggerVolumeIndicatorFlow = volume.changed,
-                                onVolumeChanged = volume::set,
-                                volumePercent = { level -> VolumeBoost.percent(level, volume.systemMax, volumeBoostMax) },
-                                getCurrentPositionMs = { playerEngine.currentPositionMs() },
-                                durationMs = playerState.durationMs,
-                                video = activePath,
-                                zoomState = zoomState,
-                                onZoom = playerEngine::setZoom,
-                                pictureSize = { screen ->
-                                    DirectOutput.size(playerState.aspect, playerState.videoWidth, playerState.videoHeight, screen.width, screen.height)
-                                },
-                                onResetZoom = { playerEngine.resetZoomAndPan() },
-                                onSeekRelative = { deltaSec, exact ->
-                                    playerEngine.seekRelative(deltaSec, exact)
-                                },
-                                onSeekTo = { playerEngine.seekTo(it, exact = true) },
-                                holdSpeed = { viewModel.holdSpeed.value },
-                                onHoldStart = { playerEngine.setSpeedOverride(it) },
-                                onHoldEnd = { playerEngine.setSpeedOverride(null) },
-                                onSingleTap = {
-                                    controlsVisible = !controlsVisible
-                                },
-                                onDoubleTap = { isLeft ->
-                                    controlsVisible = false
-                                }
-                            )
-
-                            PlayerControls(
-                                playerEngine = playerEngine,
-                                playerState = playerState,
-                                title = shown.title,
-                                controlsVisible = controlsVisible,
-                                isLocked = isLocked,
-                                onToggleLock = {
-                                    isLocked = !isLocked
-                                    Log.i("VP", "Lock toggled: isLocked=$isLocked")
-                                    if (isLocked) {
-                                        controlsVisible = false
-                                    }
-                                },
-                                onBack = { finish() },
-                                onToggleDebug = { showDebugOverlay = !showDebugOverlay },
-                                onHideControls = { if (!pinControls) controlsVisible = false },
-                                onEnterPip = { enterPip() },
-                                canSkipPrevious = neighbours.previous,
-                                canSkipNext = neighbours.next,
-                                onSkipPrevious = { viewModel.skipToNeighbour(forward = false) },
-                                onSkipNext = { viewModel.skipToNeighbour(forward = true) },
-                                onSelectAudioTrack = { viewModel.setAudioTrack(it) },
-                                onSelectSubTrack = { viewModel.setSubtitleTrack(it) },
-                                onSelectSpeed = { viewModel.setSpeed(it) },
-                                onPersistSpeed = { viewModel.persistSpeed(it) },
-                                onSetSubDelay = { viewModel.setSubDelay(it) },
-                                onSetAudioDelay = { viewModel.setAudioDelay(it) },
-                                onToggleMode = { viewModel.togglePlaybackMode() },
-                                onSaveFrame = { saveFrame() },
-                                onPlayOnTv = { viewModel.playOnTv(it) },
-                                onSetDeinterlace = { viewModel.setDeinterlace(it) },
-                                onPanelOpen = { panelOpen = it },
-                                onSetDecoder = { viewModel.setDecoder(it) },
-                                nightMode = nightMode,
-                                onToggleNightMode = { viewModel.setNightMode(!nightMode) },
-                                sleepTimer = sleepTimer,
-                                onSetSleepTimer = { viewModel.setSleepTimer(it) },
-                                rotationMode = currentRotation,
-                                onCycleRotation = { rotationMode.value = rotationMode.value.next() },
-                                pictureAdjust = pictureAdjust,
-                                onPreviewPicture = { viewModel.previewPictureAdjust(it) },
-                                onSavePicture = { viewModel.savePictureAdjust(it) },
-                                equalizer = equalizer,
-                                onPreviewEqualizer = { viewModel.previewEqualizer(it) },
-                                onSaveEqualizer = { viewModel.saveEqualizer(it) },
-                                onSelectShader = { viewModel.selectShaderPreset(it) },
-                                showRemainingTime = showRemainingTime,
-                                onToggleRemainingTime = { viewModel.toggleRemainingTime() },
-                                subtitleStyle = subtitleStyle,
-                                onSaveSubtitleStyle = { viewModel.saveSubtitleStyle(it) },
-                                onSelectSecondSub = { viewModel.setSecondSubtitle(it) },
-                                queue = queue,
-                                onPlayQueued = { viewModel.playQueued(it) },
-                                bookmarks = bookmarks,
-                                onAddBookmark = { viewModel.addBookmark() },
-                                onDeleteBookmark = { viewModel.deleteBookmark(it.id) },
-                                folderShow = FolderShowControls(
-                                    show = folderShow,
-                                    currentSpeed = playerState.speed,
-                                    onSetSpeed = { viewModel.setFolderSpeed(it) },
-                                    onSetAutoSkip = { viewModel.setFolderAutoSkip(it) }
-                                ),
-                                onCycleAspect = { cycleAspect() },
-                                onLoadSubtitle = {
-                                    try {
-                                        ownScreenOpens = true
-                                        openSubtitleLauncher.launch(SubtitleCommands.OPEN_DOCUMENT_MIME_TYPES)
-                                    } catch (e: Exception) {
-                                        ownScreenOpens = false
-                                        Log.e("VP", "Failed to launch OPEN_DOCUMENT: ${e.message}")
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .windowInsetsPadding(WindowInsets.displayCutout)
-                            )
-
-                            if (!isInPip) {
-                                PlayerNotice(waiting = playerState.opening || playerState.buffering, error = playerState.error?.let { playErrorText(it, activePath) })
-                            }
-                            if (!isLocked && !isInPip) {
-                                ResumeChip(
-                                    info = resumedFrom,
-                                    onStartOver = { viewModel.startOver() },
-                                    modifier = Modifier
-                                        .align(Alignment.BottomStart)
-                                        .windowInsetsPadding(WindowInsets.displayCutout)
-                                        .padding(start = 24.dp, bottom = 112.dp)
-                                )
-                                UpNextCard(
-                                    upNext = upNext,
-                                    onPlayNow = { viewModel.playUpNext() },
-                                    onCancel = { viewModel.cancelUpNext() },
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .windowInsetsPadding(WindowInsets.displayCutout)
-                                        .padding(end = 24.dp, bottom = 112.dp)
-                                )
-                            }
-
-                            if (!isLocked) {
-                                ChapterSkipButton(
-                                    chapters = playerState.chapters,
-                                    currentChapter = playerState.currentChapter,
-                                    controlsVisible = controlsVisible,
-                                    onSkip = { playerEngine.skipChapter(it) },
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .windowInsetsPadding(WindowInsets.displayCutout)
-                                        .padding(end = 24.dp, bottom = 112.dp)
-                                )
-                            }
-
-                            AspectIndicator(
-                                visible = showAspectIndicator,
-                                aspect = aspectIndicatorText,
-                                modifier = Modifier.align(Alignment.Center)
-                            )
-
-                            if (showDebugOverlay) {
-                                DebugOverlay(
-                                    playerEngine = playerEngine,
-                                    onClose = { showDebugOverlay = false },
-                                    modifier = Modifier
-                                        .windowInsetsPadding(WindowInsets.displayCutout)
-                                        .padding(top = 80.dp, start = 16.dp)
-                                        .align(Alignment.TopStart)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+    private fun pickSubtitle() {
+        try {
+            ownScreenOpens = true
+            openSubtitleLauncher.launch(SubtitleCommands.OPEN_DOCUMENT_MIME_TYPES)
+        } catch (e: Exception) {
+            ownScreenOpens = false
+            Log.e("VP", "Failed to launch OPEN_DOCUMENT: ${e.message}")
         }
     }
 
@@ -952,7 +705,16 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private val debugReceiver by lazy { if (com.vibeplayer.BuildConfig.DEBUG) PlayerDebugReceiver(viewModel) else null }
+    /** While the screen is shown, with the actions each one listens to. */
+    private val receivers: List<Pair<BroadcastReceiver, List<String>>> by lazy {
+        buildList {
+            add(volume.receiver to listOf(VolumeControl.CHANGED))
+            add(pipReceiver to listOf(PipHelper.ACTION_REWIND, PipHelper.ACTION_PLAY_PAUSE, PipHelper.ACTION_FORWARD))
+            if (com.vibeplayer.BuildConfig.DEBUG) {
+                add(PlayerDebugReceiver(viewModel) to listOf("com.vibeplayer.DEBUG_ACTION", "com.vibeplayer.DEBUG_DOUBLE_TAP"))
+            }
+        }
+    }
 
     /** The mini player's window, and where the picture is on the screen now. */
     private fun pipParams(content: PipHelper.Content, bounds: Rect): Pair<PictureInPictureParams, Rect?> {
@@ -990,7 +752,7 @@ class PlayerActivity : ComponentActivity() {
         val bounds = windowBounds()
         val boundsStr = "${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}"
         Log.i("VP", "onPictureInPictureModeChanged: isInPictureInPictureMode=$isInPictureInPictureMode bounds=$boundsStr")
-        _isInPipFlow.value = isInPictureInPictureMode
+        ui.inPip.value = isInPictureInPictureMode
         playerEngine.setIsInPip(isInPictureInPictureMode)
         if (!isInPictureInPictureMode) {
             hideSystemBars()
@@ -1011,34 +773,11 @@ class PlayerActivity : ComponentActivity() {
         Log.i("VP", "PlayerActivity onStart")
         PlaybackService.playersShown++
         // The screen came back on over the mini player: no callback says that it is still one.
-        _isInPipFlow.value = isInPictureInPictureMode
+        ui.inPip.value = isInPictureInPictureMode
         volume.reconcile()
-        try {
-            val filter = IntentFilter(VolumeControl.CHANGED)
-            ContextCompat.registerReceiver(this, volume.receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        } catch (e: Exception) {
-            Log.w("VP", "Failed to register volume receiver: ${e.message}")
-        }
-        try {
-            val pipFilter = IntentFilter().apply {
-                addAction(PipHelper.ACTION_REWIND)
-                addAction(PipHelper.ACTION_PLAY_PAUSE)
-                addAction(PipHelper.ACTION_FORWARD)
-            }
-            ContextCompat.registerReceiver(this, pipReceiver, pipFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        } catch (e: Exception) {
-            Log.w("VP", "Failed to register pip receiver: ${e.message}")
-        }
-        if (debugReceiver != null) {
-            try {
-                val debugFilter = IntentFilter().apply {
-                    addAction("com.vibeplayer.DEBUG_ACTION")
-                    addAction("com.vibeplayer.DEBUG_DOUBLE_TAP")
-                }
-                ContextCompat.registerReceiver(this, debugReceiver, debugFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
-            } catch (e: Exception) {
-                Log.w("VP", "Failed to register debug receiver: ${e.message}")
-            }
+        receivers.forEach { (receiver, actions) ->
+            val filter = IntentFilter().apply { actions.forEach(::addAction) }
+            ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         }
     }
 
@@ -1075,9 +814,9 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        Log.i("VP", "PlayerActivity onStop (isInPip=$isInPictureInPictureMode, wasInPip=${_isInPipFlow.value})")
+        Log.i("VP", "PlayerActivity onStop (isInPip=$isInPictureInPictureMode, wasInPip=${ui.inPip.value})")
         PlaybackService.playersShown--
-        val inPip = isInPictureInPictureMode || _isInPipFlow.value
+        val inPip = isInPictureInPictureMode || ui.inPip.value
         if (inPip) {
             // P10-10: screen-off also stops the PiP activity (isInPictureInPictureMode still true).
             // Tell it apart from the user closing the mini player by the screen state: with the
@@ -1092,7 +831,7 @@ class PlayerActivity : ComponentActivity() {
                 Log.i("VP", "PiP dismissed/closed onStop -> stopping playback")
                 playerEngine.pause()
             }
-            _isInPipFlow.value = false
+            ui.inPip.value = false
         } else {
             if (isChangingConfigurations || PlaybackService.playersShown > 0) {
                 Log.i("VP", "PlayerActivity onStop: another player screen takes over, playback goes on")
@@ -1104,20 +843,8 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         viewModel.saveCurrentPosition()
-        try {
-            unregisterReceiver(volume.receiver)
-        } catch (_: Exception) {}
-        try {
-            unregisterReceiver(pipReceiver)
-        } catch (_: Exception) {}
-        if (debugReceiver != null) {
-            try {
-                unregisterReceiver(debugReceiver)
-            } catch (_: Exception) {}
-        }
-        val lp = window.attributes
-        lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-        window.attributes = lp
+        receivers.forEach { (receiver, _) -> unregisterReceiver(receiver) }
+        setBrightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
         Log.i("VP", "Reset window brightness override on exit")
     }
 
