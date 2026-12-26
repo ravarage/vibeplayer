@@ -18,6 +18,8 @@ exact acceptance. Write what fails as "P73-01: what happened"; what is not menti
 ## 2. Gestures and controls
 - [ ] All gestures once (P62-01), the rotate and aspect buttons, loading a subtitle file (P80-01), the statistics overlay, turning the phone, or coming back from background audio, and pausing at once (P81-01), a half-watched video with its own speed and tracks opened again (P82-01), every button of the player once (P83-01), the pictures in the library and in a folder (P84-01), the sliders of Picture, Equalizer and Subtitle style and the three searches (P85-01), hold for double speed, frame step, A-B repeat, deinterlacing, a bookmark and the speed of a folder (P89-01), double taps (P67-01), pinch near an edge (P46-01), swipe to seek (P46-03).
 - [ ] Pause, Home, back to the player, three times: the picture is there each time (P90-01).
+- [ ] A file with two sound tracks: choose the second. Only that row has the check mark, also after opening the file again (P91-01).
+- [ ] Tap, double tap (and more taps on the same side), swipe sideways, brightness, volume, pinch and hold work as before (P92-01).
 - [ ] In a dark room: the first brightness swipe starts at the brightness the screen has (P72-01).
 - [ ] A half-watched video with its own speed, tracks, delays and aspect ratio: switch between Efficient and Quality, all of it stays (P79-01).
 - [ ] The speed slider (P72-02); lock, wait, touch, unlock (P48-03).

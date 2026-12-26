@@ -1131,6 +1131,9 @@ scan goes on.
 **P49-03 Video without sound** — *Accept*: a screen recording without sound: lock the screen in the middle and unlock: paused at the same place, Play goes on.
 The same with Background audio on. Let it end, lock, unlock, Play: from the start.
 
+**P92-01 The gesture layer in parts** — *Accept*: `tools/shower_check.sh` passes, with `gestures` and the swipe seek; by hand tap, double tap and more taps
+on the same side, sideways swipe, brightness, volume, pinch and hold work as before.
+
 **P91-01 One check mark in the audio panel** — *Accept*: on a file with two sound tracks, choose the second: only that row has the check mark, also after
 closing and opening the file.
 

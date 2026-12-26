@@ -89,6 +89,7 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **SFTP library** JSch 2.28.9 to 2.28.10 (P70).
 
 ### Fixed
+- While the phone was busy for a moment, a tap or a swipe on the right half could count as holding, and play at double speed for an instant.
 - The audio panel could show the check mark on two tracks.
 - A saved subtitle whose video name has no ending got a wrong second name ("Film (1).Film").
 - The speed panel's round buttons and the close button of the statistics have spoken names; a sideways swipe over an hour reads "1:15:00".

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -176,7 +177,7 @@ fun BrowserNavGraph(
         ) { entry ->
             val netRepo = remember { NetRepository(context.applicationContext) }
             val id = entry.arguments?.getLong("sourceId") ?: 0L
-            val source by androidx.compose.runtime.produceState<NetSource?>(null, id) { value = netRepo.get(id) }
+            val source by produceState<NetSource?>(null, id) { value = netRepo.get(id) }
             source?.let { s -> RemoteBrowserScreen(netRepo, s, onBack = { navController.popBackStack() }) }
         }
 
