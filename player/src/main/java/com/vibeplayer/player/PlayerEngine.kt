@@ -1651,21 +1651,16 @@ class PlayerEngine(
     fun setSpeedOverride(factor: Double?) = speed.hold(factor)
 
     /** P4-13: live subtitle delay in ms (clamped); returns the applied value through [PlayerState.subDelayMs]. */
-    fun setSubDelay(ms: Int) {
-        val v = SyncDelay.clamp(ms)
-        executeCommand {
-            assertCommandThread()
-            if (handle != 0L) MpvNative.setPropertyString(handle, "sub-delay", SyncDelay.toSeconds(v))
-            _state.update { it.copy(subDelayMs = v) }
-        }
-    }
+    fun setSubDelay(ms: Int) = setDelay("sub-delay", ms) { copy(subDelayMs = it) }
 
-    fun setAudioDelay(ms: Int) {
+    fun setAudioDelay(ms: Int) = setDelay("audio-delay", ms) { copy(audioDelayMs = it) }
+
+    private fun setDelay(property: String, ms: Int, applied: PlayerState.(Int) -> PlayerState) {
         val v = SyncDelay.clamp(ms)
         executeCommand {
             assertCommandThread()
-            if (handle != 0L) MpvNative.setPropertyString(handle, "audio-delay", SyncDelay.toSeconds(v))
-            _state.update { it.copy(audioDelayMs = v) }
+            if (handle != 0L) MpvNative.setPropertyString(handle, property, SyncDelay.toSeconds(v))
+            _state.update { it.applied(v) }
         }
     }
 
