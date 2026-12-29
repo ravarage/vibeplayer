@@ -116,7 +116,7 @@ screens, gestures and settings. Experimental, never run on a phone yet.
 ## Requirements and compatibility
 
 Android 8 (SDK 26) or newer on an arm64-v8a device; OpenGL ES 3.x. The Vulkan renderer needs Vulkan 1.2 or newer
-(libplacebo); otherwise the app uses OpenGL ES. Tested on phones with Android 17;
+(libplacebo); otherwise the app uses OpenGL ES. Tested on a phone with Android 17;
 older versions were checked with simulated screens, not on a phone. See [docs/HARDWARE.md](docs/HARDWARE.md) for the
 reference device, measured numbers, what might work elsewhere and what will not.
 
