@@ -5,9 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.10.0] - unreleased (versionCode 8)
-
-Built in a cloud session without the phone; `tools/shower_check.sh` runs the device checks.
+## [0.10.0] - 2026-12-29 (versionCode 8)
 
 ### Added
 - **Play on a TV (P36)**: More > Play on a TV finds the DLNA TVs and boxes in the Wi-Fi and plays the video there from the same place, with

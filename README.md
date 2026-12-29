@@ -37,7 +37,7 @@ Except for the last one these are drawn by the UI tests with made-up videos, not
 
 ## Features
 
-Everything new in 0.10.0 (marked **new**) has not run on a phone yet; other open device checks are in
+0.10.0 passed the device checks on the POCO X5 Pro 5G; what is new (marked **new**) has not run on other phones. Open checks are in
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 **Playing**
