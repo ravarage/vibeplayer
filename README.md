@@ -10,8 +10,8 @@
 
 Vibe Player is a personal Android video player built on libmpv, with MX Player-style touch gestures, styled ASS subtitles,
 hardware decoding where the phone supports it and software AV1 where it does not. It works on every 64-bit
-ARM phone with Android 8 or newer and picks the best settings for each. Measured and tuned on the POCO X5 Pro 5G,
-and runs well on the Nothing Phone (3). Reports from other phones are welcome.
+ARM phone with Android 8 or newer and picks the best settings for each. Linux phones have
+their own [experimental app](linux/README.md). Reports from any phone are welcome.
 
 ## Screenshots
 
@@ -38,7 +38,7 @@ Except for the last one these are drawn by the UI tests with made-up videos, not
 
 ## Features
 
-0.10.0 passed the device checks on the POCO X5 Pro 5G; on the Nothing Phone (3) it runs well in daily use, without those checks. Open checks are in
+0.10.0 passed the device checks on a phone with Android 17. Open checks are in
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 **Playing**
@@ -81,7 +81,7 @@ Except for the last one these are drawn by the UI tests with made-up videos, not
   [docs/DEVICES.md](docs/DEVICES.md)
 - Matches the display refresh rate to the video, steps down when the phone gets hot, draws behind the camera cutout, predictive back
 
-**Measured on the POCO X5 Pro 5G** (release build, before 0.10.0)
+**Measured on a mid-range phone** (release build, before 0.10.0)
 - Starts playing in about 0.9 s (median 882 ms for 1080p H.264)
 - About 216 MB of memory while playing 1080p H.264, about 110 MB in the library after closing the player
 - 0 to 0.5 % janky frames on fast folder scrolls
@@ -101,7 +101,7 @@ battery ([docs/BENCHMARK.md](docs/BENCHMARK.md), "Power comparison").
 | HEVC (8/10-bit) | OpenGL ES | `gpu` | MediaCodec zero-copy | (same) | 604 mA vs 1254 mA on Vulkan, drops equal within 5% |
 | VP9 | OpenGL ES | `gpu` | MediaCodec zero-copy | (same) | 0 drops, 339 mA vs 794-1026 mA |
 | AV1 | OpenGL ES | `gpu` | Software (dav1d) | (same) | 1080p60: 7-16 drops in 15 s vs 275-305 on Vulkan (2026-12-29); Quality mode uses Vulkan up to 30 fps and 1440p |
-| H.264 10-bit (Hi10P) | Vulkan | `gpu` | Software | OpenGL ES `gpu`, software | no hardware decoder on the 778G |
+| H.264 10-bit (Hi10P) | Vulkan | `gpu` | Software | OpenGL ES `gpu`, software | no hardware decoder on this phone |
 | Other, network | OpenGL ES | `gpu` | MediaCodec copy-back (zero-copy above 1440p) | (same) | format not known before opening; not measured |
 
 **Fallback chain**: if Vulkan fails to start or fails at runtime, playback continues on OpenGL ES; if the
@@ -116,7 +116,7 @@ screens, gestures and settings. Experimental, never run on a phone yet.
 ## Requirements and compatibility
 
 Android 8 (SDK 26) or newer on an arm64-v8a device; OpenGL ES 3.x. The Vulkan renderer needs Vulkan 1.2 or newer
-(libplacebo); otherwise the app uses OpenGL ES. Tested on the POCO X5 Pro 5G (Snapdragon 778G, Android 17) and in use on the Nothing Phone (3);
+(libplacebo); otherwise the app uses OpenGL ES. Tested on phones with Android 17;
 older versions were checked with simulated screens, not on a phone. See [docs/HARDWARE.md](docs/HARDWARE.md) for the
 reference device, measured numbers, what might work elsewhere and what will not.
 
