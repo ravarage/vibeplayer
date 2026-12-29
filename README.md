@@ -99,7 +99,7 @@ battery ([docs/BENCHMARK.md](docs/BENCHMARK.md), "Power comparison").
 | H.264 8-bit | Vulkan | `gpu-next` | MediaCodec copy-back | OpenGL ES `gpu`, copy-back | 0 drops, 549 mA (lowest); zero-copy excluded for start stalls (B-08) |
 | HEVC (8/10-bit) | OpenGL ES | `gpu` | MediaCodec zero-copy | (same) | 604 mA vs 1254 mA on Vulkan, drops equal within 5% |
 | VP9 | OpenGL ES | `gpu` | MediaCodec zero-copy | (same) | 0 drops, 339 mA vs 794-1026 mA |
-| AV1 | Vulkan | `gpu` | Software (dav1d) | OpenGL ES `gpu`, software | 362 drops vs 385 (`gpu-next`) and 918 (OpenGL ES) on 4K |
+| AV1 | OpenGL ES | `gpu` | Software (dav1d) | (same) | 1080p60: 7-16 drops in 15 s vs 275-305 on Vulkan (2026-12-29); Quality mode uses Vulkan up to 30 fps and 1440p |
 | H.264 10-bit (Hi10P) | Vulkan | `gpu` | Software | OpenGL ES `gpu`, software | no hardware decoder on the 778G |
 | Other, network | OpenGL ES | `gpu` | MediaCodec copy-back (zero-copy above 1440p) | (same) | format not known before opening; not measured |
 

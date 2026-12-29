@@ -328,10 +328,11 @@ object BenchmarkRunner {
 
     private fun getMpvHandle(engine: PlayerEngine): Long {
         return try {
-            val field = PlayerEngine::class.java.getDeclaredField("handle")
-            field.isAccessible = true
-            field.getLong(engine)
-        } catch (_: Throwable) {
+            val getter = PlayerEngine::class.java.getDeclaredMethod("getHandle")
+            getter.isAccessible = true
+            getter.invoke(engine) as Long
+        } catch (e: Throwable) {
+            Log.e("VP", "Benchmark: no access to the player, every value would be 0", e)
             0L
         }
     }

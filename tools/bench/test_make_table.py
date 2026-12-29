@@ -82,14 +82,14 @@ class TestP608Table(unittest.TestCase):
         self.assertEqual((r["h264_8bit"]["renderer"], r["h264_8bit"]["vo"], r["h264_8bit"]["hwdec"]),
                          ("vulkan", "gpu-next", "mediacodec-copy"))
         self.assertEqual((r["hevc"]["renderer"], r["hevc"]["vo"], r["hevc"]["hwdec"]), ("gles", "gpu", "mediacodec"))
-        self.assertEqual((r["av1"]["renderer"], r["av1"]["vo"], r["av1"]["hwdec"]), ("vulkan", "gpu", "no"))
+        self.assertEqual((r["av1"]["renderer"], r["av1"]["vo"], r["av1"]["hwdec"]), ("gles", "gpu", "no"))
         self.assertEqual((r["vp9"]["renderer"], r["vp9"]["vo"], r["vp9"]["hwdec"]), ("gles", "gpu", "mediacodec"))
 
     def test_gles_fallbacks(self):
         # H.264 zero-copy is excluded (B-08 start stalls), so the GLES fallback is copy-back.
         self.assertEqual(self.rows["h264_8bit"]["gles"], {**self.rows["h264_8bit"]["gles"],
                                                           "hwdec": "mediacodec-copy", "vo": "gpu"})
-        self.assertEqual(self.rows["av1"]["gles"]["hwdec"], "no")
+        self.assertEqual(self.rows["h264_10bit"]["gles"]["hwdec"], "no")
         self.assertNotIn("gles", self.rows["hevc"])
 
     def test_fixed_rows_kept(self):

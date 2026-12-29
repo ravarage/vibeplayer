@@ -56,7 +56,7 @@ class DevicePolicyTest {
 
     @Test
     fun `av1 stays on dav1d where the phone has no decoder`() {
-        assertEquals(Triple(DecodeMode.SOFTWARE, Renderer.VULKAN, "gpu"), resolve(redwood, VideoFormat.AV1).setup())
+        assertEquals(Triple(DecodeMode.SOFTWARE, Renderer.GLES, "gpu"), resolve(redwood, VideoFormat.AV1).setup())
         assertEquals("h264,hevc,vp9", PlaybackConfig().getOptionTable()["hwdec-codecs"])
         // Vulkan 1.1 is stated: OpenGL ES first, Vulkan only if that stutters (the driver may be newer).
         assertEquals(Triple(DecodeMode.SOFTWARE, Renderer.GLES, "gpu"), resolve(sd845, VideoFormat.AV1).setup())

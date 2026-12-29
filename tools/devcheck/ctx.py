@@ -280,8 +280,11 @@ class Ctx:
 
     def tap_center_button(self, which):
         """"prev", "pause" or "next"."""
+        n = uix.find(self.controls_nodes(), desc={"pause": "play_pause"}.get(which, which))
+        if n:
+            return self.tap_ctrl(*uix.center(n))
         w, h = self.size()
-        self.tap_ctrl(w // 2 + self.dpx(78) * {"prev": -1, "pause": 0, "next": 1}[which], h // 2)
+        self.tap_ctrl(w // 2 + self.dpx(84) * {"prev": -1, "pause": 0, "next": 1}[which], h // 2)
 
     def seek_near_end(self, remaining_s=4.0, max_swipes=5):
         """Swipe-seek until about remaining_s seconds are left. Needs the duration from the debug log."""

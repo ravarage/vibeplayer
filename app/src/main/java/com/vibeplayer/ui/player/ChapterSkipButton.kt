@@ -38,13 +38,14 @@ private const val SKIP_BUTTON_SHOW_MS = 10_000L
 
 /**
  * "Skip opening" / "Skip ending" while the current chapter is one: shown for the first seconds of the
- * chapter, and again whenever the controls are visible.
+ * chapter, and again whenever the controls are visible; never on top of a panel.
  */
 @Composable
 fun ChapterSkipButton(
     chapters: List<Chapter>,
     currentChapter: Int,
     controlsVisible: Boolean,
+    covered: Boolean,
     onSkip: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -59,7 +60,7 @@ fun ChapterSkipButton(
         }
     }
     AnimatedVisibility(
-        visible = chapter != null && (recentlyStarted || controlsVisible),
+        visible = chapter != null && !covered && (recentlyStarted || controlsVisible),
         enter = fadeIn(),
         exit = fadeOut(),
         modifier = modifier

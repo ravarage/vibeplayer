@@ -479,3 +479,25 @@ Run with `tools/bench/run_matrix.py` (BAL fix, quoted extras, drop totals summed
 
 Result: clips above 2560x1440 now decode zero-copy on OpenGL ES (commit 73d43ed, in 0.9.0); details in
 ARCHITECTURE.md, "Copy-back size limit".
+
+## 0.10.0 on the phone (2026-12-29)
+
+Kernel 6.18, driver `c0b92d25178c8b21`, 15 s per run, charging (no power numbers), 34-36 C. Until this day the runner read zeros for
+drops and fps on 0.10.0 (it could not reach the player's handle any more); fixed in BenchmarkRunner.
+
+| Clip | Mode, renderer | Dropped frames | App CPU |
+|---|---|---|---|
+| av1_1080p60_10bit | Quality, Vulkan | 293, 275 | 330 % |
+| av1_1080p60_10bit | Quality, Vulkan, engine of 0.9.0 (mpv 0.41, libplacebo 7.360) | 36 | 304 % |
+| av1_1080p60_10bit | Efficient, Vulkan | 296, 305 | 330 % |
+| av1_1080p60_10bit | OpenGL ES (Quality / Efficient) | 6, 7, 10 / 11, 16, 17 | 188 % |
+| av1_4k30_10bit | Efficient, Vulkan | 219, 249 | 490 % |
+| av1_4k30_10bit | Efficient, OpenGL ES | 170, 149 | 533 % |
+| AV1 1080p24 episode | Quality, Vulkan / OpenGL ES | 0 / 0 | 114 % / 90 % |
+| H.264 10-bit 1080p24 | Efficient, Vulkan | 37 | 631 % |
+| same, `vd-lavc-dr=no` | Efficient, Vulkan | 0 | 80-85 % |
+| hevc10_4k (4K60) | Quality, Vulkan, copied / direct | 663 / 546 | 92 % / 85 % |
+| hevc10_4k | Efficient, OpenGL ES / straight to the screen | 1 / 0 | 46 % / 36 % |
+
+Result: AV1 is drawn with OpenGL ES (in Quality mode only above 30 fps or 1440p, Anime4K needs Vulkan), and `vd-lavc-dr=no` on Vulkan.
+Open: why AV1 on Vulkan got slower between the two engines (libplacebo, mpv and dav1d all changed).

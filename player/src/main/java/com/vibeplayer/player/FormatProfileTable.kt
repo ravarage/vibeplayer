@@ -79,12 +79,9 @@ object FormatProfileTable {
     val AV1_PROFILE = FormatProfile(
         format = VideoFormat.AV1,
         decodeMode = DecodeMode.SOFTWARE,
-        preferredRenderer = Renderer.VULKAN,
+        preferredRenderer = Renderer.GLES,
         vo = "gpu",
-        reason = "P6-08: fewest drops, 362 vs 385 gpu-next and 918 GLES",
-        glesDecodeMode = DecodeMode.SOFTWARE,
-        glesVo = "gpu",
-        glesReason = "P6-08 GLES: 918 drops",
+        reason = "2026-12-29, mpv 0.42: 1080p60 7-16 drops, Vulkan 275-305; 4K30 149-170, Vulkan 219-249",
         operatingRate = OperatingRatePolicy.OFF
     )
 
@@ -181,7 +178,8 @@ object FormatProfileTable {
      * 1. Setting Renderer = GLES forces OpenGL ES.
      * 2. Setting Renderer = VULKAN forces Vulkan if available, else falls back to GLES.
      * 3. Setting Renderer = AUTO:
-     *    - Quality mode overrides renderer column with gpu-next on Vulkan (if available, else GLES).
+     *    - Quality mode overrides renderer column with gpu-next on Vulkan (if available, else GLES);
+     *      AV1 above 30 fps or 1440p stays on OpenGL ES where that is its measured row.
      *    - Efficient mode picks the table's preferred renderer (Vulkan if available, else GLES).
      * 4. Quality mode: vo is "gpu-next"; decode is mediacodec-copy for hardware formats, software stays.
      * 5. Efficient mode: the row's vo and decode. A Vulkan row that lands on OpenGL ES uses its "gles"
@@ -220,11 +218,14 @@ object FormatProfileTable {
         val source = if (profile === tableRow) selection.source else SOURCE_DEVICE
         val tuning = if (tunes) TuningKey(case, PlaybackTuning.candidateId(profile)) else null
 
+        // Uploading these to Vulkan drops frames (av1_1080p60_10bit: a third). Lighter clips stay there: Anime4K needs it.
+        val tooHeavyForVulkan = format == VideoFormat.AV1 && profile === tableRow && profile.preferredRenderer == Renderer.GLES &&
+            ((clip?.fps ?: 0.0) > 31.0 || isAboveCopyBackLimit(clip))
         val targetRenderer = when (rendererSetting) {
             RendererSetting.GLES -> Renderer.GLES
             RendererSetting.VULKAN -> if (isVulkanAvailableForFormat) Renderer.VULKAN else Renderer.GLES
             RendererSetting.AUTO -> when {
-                quality -> if (isVulkanAvailableForFormat) Renderer.VULKAN else Renderer.GLES
+                quality -> if (isVulkanAvailableForFormat && !tooHeavyForVulkan) Renderer.VULKAN else Renderer.GLES
                 profile.preferredRenderer == Renderer.VULKAN && isVulkanAvailableForFormat -> Renderer.VULKAN
                 else -> Renderer.GLES
             }

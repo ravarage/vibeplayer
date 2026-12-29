@@ -22,10 +22,10 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
   Settings > Playback > Video decoders, and for the current video in More > Video decoder.
 - **Straight to the screen (P37)**, a fourth decoder choice: the decoder draws on the screen without the graphics chip. Meant to save
   battery, and the phone shows HDR its own way. Subtitles are plain text then. Videos that need more (picture subtitles, a turned
-  video, deinterlacing, shaders, picture settings) go back to the graphics chip by themselves. Not measured on a phone yet; off by default.
+  video, deinterlacing, shaders, picture settings) go back to the graphics chip by themselves. On the 778G: no dropped frames at 4K 60 fps, 36% processor use instead of 46%. Off by default.
 - **VP8, MPEG-2 and MPEG-4 in hardware** as a choice in Settings > Playback > Video decoders, on phones that have the decoder. Software
   stays the default for these old formats.
-- **Vulkan without copying** (new, not tried on a phone yet): with the renderer set to Vulkan, videos above 1440p go from the hardware
+- **Vulkan without copying** (new; on the 778G the picture is right, but 4K 60 fps in Quality mode still drops most frames, so OpenGL stays the default there): with the renderer set to Vulkan, videos above 1440p go from the hardware
   decoder straight to the graphics chip. Copying them dropped most frames. Other phones than the 778G also try it by themselves when
   OpenGL stutters.
 - **Dolby Vision**: files with a normal picture underneath play like any HEVC video. Profile 5 files, green and purple before, are
@@ -89,6 +89,10 @@ Built in a cloud session without the phone; `tools/shower_check.sh` runs the dev
 - **SFTP library** JSch 2.28.9 to 2.28.10 (P70).
 
 ### Fixed
+- AV1 at 60 fps or 4K dropped many frames on the 778G: it is drawn with OpenGL there now (1080p 60 fps: about 290 dropped frames in 15 s, now 10-17).
+  Quality mode keeps Vulkan for normal episodes, so Anime4K still works on them.
+- H.264 10-bit on Vulkan used seven times the processor time it needs.
+- "Skip opening" and "Resumed at" lay on top of an open panel and covered its rows.
 - While the phone was busy for a moment, a tap or a swipe on the right half could count as holding, and play at double speed for an instant.
 - The audio panel could show the check mark on two tracks.
 - A saved subtitle whose video name has no ending got a wrong second name ("Film (1).Film").

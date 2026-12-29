@@ -86,7 +86,7 @@ With the phone at hand, after the checks above:
   rejects the Anime4K passes.
 - Anime4K A and B drop about 13 frames/s on 1080p even on Vulkan (GPU-bound, P8-04); the lighter presets are
   smooth.
-- With renderer set to Vulkan, 4K clips dropped frames because of copy-back. Since P35 the frames go straight to Vulkan; not measured yet.
+- With renderer set to Vulkan, 4K clips dropped frames because of copy-back. Since P35 the frames go straight to Vulkan; 4K 60 fps in Quality mode still drops most of them (2026-12-29, docs/BENCHMARK.md).
   Auto and OpenGL ES play them smoothly.
 - Subtitle files next to a video load automatically only from folders granted in Settings > Subtitles > Subtitle folders
   (the app may only read videos on its own).

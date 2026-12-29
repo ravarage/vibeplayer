@@ -47,9 +47,9 @@ private val CardShape = RoundedCornerShape(10.dp)
 private val CardBackground = Color(0xCC000000)
 private val CardBorder = Color(0x4DFFFFFF)
 
-/** "Resumed at 12:30 · Start over" for a few seconds after a file opened at its saved position (P12-01). */
+/** "Resumed at 12:30 · Start over" for a few seconds after a file opened at its saved position (P12-01); never on top of a panel. */
 @Composable
-fun ResumeChip(info: ResumeInfo?, onStartOver: () -> Unit, modifier: Modifier = Modifier) {
+fun ResumeChip(info: ResumeInfo?, covered: Boolean, onStartOver: () -> Unit, modifier: Modifier = Modifier) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(info) {
         visible = info != null
@@ -58,7 +58,7 @@ fun ResumeChip(info: ResumeInfo?, onStartOver: () -> Unit, modifier: Modifier = 
             visible = false
         }
     }
-    AnimatedVisibility(visible = visible && info != null, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
+    AnimatedVisibility(visible = visible && info != null && !covered, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
         Row(
             modifier = Modifier
                 .clip(CardShape)

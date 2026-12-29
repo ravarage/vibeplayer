@@ -258,6 +258,8 @@ def build_rows(measurements, notes, tag):
         rows[fmt] = row
     for fmt, fixed in notes.get("fixedRows", {}).items():
         rows.setdefault(fmt, dict(fixed))
+    for fmt, newer in notes.get("newerRows", {}).items():
+        rows[fmt] = dict(newer)
     for fmt, row in rows.items():
         row.setdefault("operatingRate", operating_rate_policy(fmt, row, notes))
     return rows

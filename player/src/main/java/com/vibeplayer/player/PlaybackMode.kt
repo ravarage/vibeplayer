@@ -120,6 +120,8 @@ data class PlaybackConfig(
             if (mode == PlaybackMode.EFFICIENT || fastProfile) options["profile"] = "fast"
             options["gpu-api"] = if (renderer == Renderer.VULKAN) "vulkan" else "opengl"
             options["gpu-context"] = if (renderer == Renderer.VULKAN) "androidvk" else "android"
+            // Software decoders read their earlier frames back, very slow from Vulkan memory (H.264 10-bit: 631% CPU, 85% without).
+            if (renderer == Renderer.VULKAN) options["vd-lavc-dr"] = "no"
         }
         options.putAll(debugMpvOptions)
         return options

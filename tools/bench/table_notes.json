@@ -1,5 +1,5 @@
 {
-  "comment": "Inputs for make_table.py that are not benchmark numbers: the decision rule tolerances, which clip stands for which format, configurations excluded for a measured reason, and rows for formats the power benchmark does not cover.",
+  "comment": "Inputs for make_table.py that are not benchmark numbers: the decision rule tolerances, which clip stands for which format, configurations excluded for a measured reason, rows for formats the power benchmark does not cover, and rows measured again later that replace its result.",
   "rule": {
     "dropTolerance": 0.05,
     "currentTieTolerance": 0.02
@@ -30,6 +30,14 @@
       "renderer": "gles",
       "vo": "gpu",
       "reason": "format not known before opening: hardware decoder if there is one"
+    }
+  },
+  "newerRows": {
+    "av1": {
+      "hwdec": "no",
+      "renderer": "gles",
+      "vo": "gpu",
+      "reason": "2026-12-29, mpv 0.42, 15 s runs: 1080p60 10-bit 7-16 drops, 189% CPU (Vulkan 275-305 drops, 330% CPU); 4K30 10-bit 149-170 drops (Vulkan 219-249)"
     }
   },
   "operatingRate": {

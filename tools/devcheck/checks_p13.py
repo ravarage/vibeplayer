@@ -61,12 +61,12 @@ def p13_http_link(ctx):
     need(opts and "cache=yes" in opts[1].group(1) and "stream-lavf-o=" in opts[1].group(1),
          "the http load did not get the network options (cache, reconnect)")
     m2 = ctx.log.mark()
-    ctx.phone.broadcast(extras="--es action seek:40000")
-    need(ctx.wait_restart(m2, 10), "no playback-restart after seeking to 40 s")
+    ctx.phone.broadcast(extras="--es action seek:20000")
+    need(ctx.wait_restart(m2, 10), "no playback-restart after seeking to 20 s")
     pos = _shown_position(ctx)
-    need(pos is not None and pos >= 38_000, f"after seeking to 40 s the position is {pos} ms (no Range support?)")
+    need(pos is not None and pos >= 18_000, f"after seeking to 20 s the position is {pos} ms (no Range support?)")
     ctx.need_moving("http picture")
-    return f"played over http with the network options; seek to 40 s landed at {pos} ms"
+    return f"played over http with the network options; seek to 20 s landed at {pos} ms"
 
 
 @check("p13_hls", "An HLS stream (.m3u8, as IPTV and many sites serve) plays (P13)")

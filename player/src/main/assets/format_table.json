@@ -2,15 +2,10 @@
   "default": {
     "rows": {
       "av1": {
-        "gles": {
-          "hwdec": "no",
-          "reason": "P6 c0b92d25 GLES: 918 drops, 1668 mA, 592% CPU",
-          "vo": "gpu"
-        },
         "hwdec": "no",
         "operatingRate": "off",
-        "reason": "P6 c0b92d25: 362 drops, 1563 mA, 579% CPU (vs Vulkan gpu-next software 385 drops 1340 mA; GLES gpu software 918 drops 1668 mA)",
-        "renderer": "vulkan",
+        "reason": "2026-12-29, mpv 0.42, 15 s runs: 1080p60 10-bit 7-16 drops, 189% CPU (Vulkan 275-305 drops, 330% CPU); 4K30 10-bit 149-170 drops (Vulkan 219-249)",
+        "renderer": "gles",
         "vo": "gpu"
       },
       "h264_10bit": {
@@ -67,15 +62,10 @@
       "driverHash": "c0b92d25178c8b21",
       "rows": {
         "av1": {
-          "gles": {
-            "hwdec": "no",
-            "reason": "P6 c0b92d25 GLES: 918 drops, 1668 mA, 592% CPU",
-            "vo": "gpu"
-          },
           "hwdec": "no",
           "operatingRate": "off",
-          "reason": "P6 c0b92d25: 362 drops, 1563 mA, 579% CPU (vs Vulkan gpu-next software 385 drops 1340 mA; GLES gpu software 918 drops 1668 mA)",
-          "renderer": "vulkan",
+          "reason": "2026-12-29, mpv 0.42, 15 s runs: 1080p60 10-bit 7-16 drops, 189% CPU (Vulkan 275-305 drops, 330% CPU); 4K30 10-bit 149-170 drops (Vulkan 219-249)",
+          "renderer": "gles",
           "vo": "gpu"
         },
         "h264_10bit": {

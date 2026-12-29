@@ -762,12 +762,13 @@ def autoplay(ctx):
 
 # ---- browser and settings ---------------------------------------------------------------------------
 def _scroll_find(ctx, **kw):
-    w, h = ctx.size()
     for _ in range(10):  # landscape shows few rows per screen
         ns = ctx.nodes()
         n = uix.find(ns, **kw)
         if n:
             return n, ns
+        # the library may be upright, ctx.size() is always landscape
+        w, h = (max((x.bounds[i] for x in ns), default=d) for i, d in ((2, 1080), (3, 1080)))
         ctx.phone.swipe(w // 2, int(h * 0.75), w // 2, int(h * 0.3), 400)
         ctx.sleep(0.8)
     return None, []

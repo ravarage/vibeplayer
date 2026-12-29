@@ -78,7 +78,7 @@ class FormatProfileTableTest {
     }
 
     @Test
-    fun `av1 in efficient mode selects software and vulkan vo=gpu if available`() {
+    fun `av1 in efficient mode selects software and GLES vo=gpu`() {
         val resolved = FormatProfileTable.resolve(
             format = VideoFormat.AV1,
             mode = PlaybackMode.EFFICIENT,
@@ -86,8 +86,25 @@ class FormatProfileTableTest {
             isVulkanAvailableForFormat = true
         )
         assertEquals(DecodeMode.SOFTWARE, resolved.decodeMode)
-        assertEquals(Renderer.VULKAN, resolved.renderer)
+        assertEquals(Renderer.GLES, resolved.renderer)
         assertEquals("gpu", resolved.vo)
+    }
+
+    @Test
+    fun `heavy av1 in quality mode stays on GLES, episodes keep vulkan for Anime4K`() {
+        fun renderer(fps: Double, w: Int, h: Int, setting: RendererSetting = RendererSetting.AUTO) = FormatProfileTable.resolve(
+            VideoFormat.AV1, PlaybackMode.QUALITY, setting, isVulkanAvailableForFormat = true, clip = ClipInfo(VideoFormat.AV1, fps, w, h)
+        ).renderer
+        assertEquals(Renderer.VULKAN, renderer(23.976, 1920, 1080))
+        assertEquals(Renderer.GLES, renderer(60.0, 1920, 1080))
+        assertEquals(Renderer.GLES, renderer(24.0, 3840, 2160))
+        assertEquals(Renderer.VULKAN, renderer(60.0, 1920, 1080, RendererSetting.VULKAN))
+    }
+
+    @Test
+    fun `software decoders do not work in vulkan memory`() {
+        assertEquals("no", PlaybackConfig(renderer = Renderer.VULKAN).getOptionTable()["vd-lavc-dr"])
+        assertEquals(null, PlaybackConfig(renderer = Renderer.GLES).getOptionTable()["vd-lavc-dr"])
     }
 
     @Test

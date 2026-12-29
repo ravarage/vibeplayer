@@ -34,7 +34,7 @@ internal class PlayerScreenState {
     var statsVisible by mutableStateOf(false)
 
     /** A panel takes the keys. */
-    var panelOpen = false
+    var panelOpen by mutableStateOf(false)
     val inPip = MutableStateFlow(false)
 
     /** Rotate button in the More sheet; Auto follows the video. For this player screen only. */
@@ -232,6 +232,7 @@ internal fun PlayerScreen(
                     if (!ui.isLocked) {
                         ResumeChip(
                             info = resumedFrom,
+                            covered = ui.panelOpen,
                             onStartOver = { viewModel.startOver() },
                             modifier = Modifier.align(Alignment.BottomStart).aboveTheControls()
                         )
@@ -245,6 +246,7 @@ internal fun PlayerScreen(
                             chapters = playerState.chapters,
                             currentChapter = playerState.currentChapter,
                             controlsVisible = ui.controlsVisible,
+                            covered = ui.panelOpen,
                             onSkip = { playerEngine.skipChapter(it) },
                             modifier = Modifier.align(Alignment.BottomEnd).aboveTheControls()
                         )

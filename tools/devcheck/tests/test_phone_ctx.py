@@ -103,7 +103,8 @@ class TapTests(unittest.TestCase):
         self.assertEqual(ctx.tap_top("lock"), "fixed-xy")
         for which in ("prev", "pause", "next"):
             ctx.tap_center_button(which)
-        self.assertEqual(taps, [(2400 - 92, 112), (1200 - 195, 540), (1200, 540), (1200 + 195, 540)])
+        taps = [t for t in taps if t != (1200, 270)]  # shows the controls before looking for the button
+        self.assertEqual(taps, [(2400 - 92, 112), (1200 - 210, 540), (1200, 540), (1200 + 210, 540)])
 
 
 class CrashTests(unittest.TestCase):
