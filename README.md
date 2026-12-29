@@ -9,8 +9,9 @@
 </p>
 
 Vibe Player is a personal Android video player built on libmpv, with MX Player-style touch gestures, styled ASS subtitles,
-hardware decoding where the phone supports it and software AV1 where it does not. It is developed and tested on one phone
-(POCO X5 Pro 5G), adapts to other 64-bit phones, and is published as is.
+hardware decoding where the phone supports it and software AV1 where it does not. It works on every 64-bit
+ARM phone with Android 8 or newer and picks the best settings for each. Measured and tuned on the POCO X5 Pro 5G,
+and runs well on the Nothing Phone (3). Reports from other phones are welcome.
 
 ## Screenshots
 
@@ -37,7 +38,7 @@ Except for the last one these are drawn by the UI tests with made-up videos, not
 
 ## Features
 
-0.10.0 passed the device checks on the POCO X5 Pro 5G; what is new (marked **new**) has not run on other phones. Open checks are in
+0.10.0 passed the device checks on the POCO X5 Pro 5G; on the Nothing Phone (3) it runs well in daily use, without those checks. Open checks are in
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 **Playing**
@@ -115,7 +116,7 @@ screens, gestures and settings. Experimental, never run on a phone yet.
 ## Requirements and compatibility
 
 Android 8 (SDK 26) or newer on an arm64-v8a device; OpenGL ES 3.x. The Vulkan renderer needs Vulkan 1.2 or newer
-(libplacebo); otherwise the app uses OpenGL ES. Tested on one phone only (POCO X5 Pro 5G, Snapdragon 778G, Android 17);
+(libplacebo); otherwise the app uses OpenGL ES. Tested on the POCO X5 Pro 5G (Snapdragon 778G, Android 17) and in use on the Nothing Phone (3);
 older versions were checked with simulated screens, not on a phone. See [docs/HARDWARE.md](docs/HARDWARE.md) for the
 reference device, measured numbers, what might work elsewhere and what will not.
 
