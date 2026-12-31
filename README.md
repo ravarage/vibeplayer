@@ -23,9 +23,9 @@ their own [experimental app](linux/README.md). Reports from any phone are welcom
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/p14/home_grid.png" width="200" alt="Library"><br>Library</td>
+    <td align="center"><img src="docs/screenshots/p14/home_grid_kei.png" width="200" alt="Library"><br>Library</td>
     <td align="center"><img src="docs/screenshots/p14/videos_list.png" width="200" alt="Folder"><br>Folder</td>
-    <td align="center"><img src="docs/screenshots/p14/settings_start.png" width="200" alt="Settings"><br>Settings</td>
+    <td align="center"><img src="docs/screenshots/p14/settings_start_kei.png" width="200" alt="Settings"><br>Settings</td>
   </tr>
 </table>
 <table>
