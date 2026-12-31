@@ -177,7 +177,7 @@ fun NetworkScreen(
                             Column {
                                 Text(if (blocked) "Android is blocking this app's network" else "No network connection", fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    if (blocked) "The phone is online, but Vibe Player may not use it. Check Network permission, Wi-Fi and mobile data " +
+                                    if (blocked) "The phone is online, but Kei Player may not use it. Check Network permission, Wi-Fi and mobile data " +
                                         "in the app's settings, and restricted networking mode and data saver in the phone's."
                                     else "Nothing here can open until the phone is back online.",
                                     style = MaterialTheme.typography.bodySmall

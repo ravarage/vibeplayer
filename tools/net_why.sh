@@ -1,5 +1,5 @@
 #!/bin/bash
-# Why can the phone shell reach a server but Vibe Player cannot? About 30 s, read-only. Starts its own server on
+# Why can the phone shell reach a server but Kei Player cannot? About 30 s, read-only. Starts its own server on
 # 8765 (adb reverse) unless one is already up, then compares the shell and the app's user id against loopback,
 # the internet, and prints the phone's per-app network rules for the app.
 set -uo pipefail

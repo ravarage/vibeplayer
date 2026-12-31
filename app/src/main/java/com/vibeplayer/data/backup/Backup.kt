@@ -55,7 +55,7 @@ object Backup {
                     count++
                 }
                 zip.putNextEntry(ZipEntry(INFO_ENTRY))
-                zip.write("Vibe Player $appVersion backup, database version ${db.openHelper.readableDatabase.version}\n".toByteArray())
+                zip.write("Kei Player $appVersion backup, database version ${db.openHelper.readableDatabase.version}\n".toByteArray())
                 zip.closeEntry()
             }
         } finally {
@@ -108,7 +108,7 @@ object Backup {
                 found += e.name
             }
         }
-        if (DB_ENTRY !in found) return null to "not a Vibe Player backup (no $DB_ENTRY)"
+        if (DB_ENTRY !in found) return null to "not a Kei Player backup (no $DB_ENTRY)"
         val dbFile = File(dir, DB_ENTRY)
         val header = dbFile.inputStream().use { s -> ByteArray(16).also { s.read(it) } }
         if (!isSqlite(header)) return null to "$DB_ENTRY is not a database"
@@ -117,7 +117,7 @@ object Backup {
         } catch (e: Exception) {
             return null to "$DB_ENTRY cannot be opened: ${e.message}"
         }
-        if (version > maxDbVersion) return null to "made by a newer Vibe Player (database $version, this app $maxDbVersion)"
+        if (version > maxDbVersion) return null to "made by a newer Kei Player (database $version, this app $maxDbVersion)"
         return Checked(dir, found) to null
     }
 

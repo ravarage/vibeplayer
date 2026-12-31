@@ -55,7 +55,7 @@ def main():
         if any(d.stateless for d in found.values()) and not hardware.ffmpeg_reads_frames():
             print("The FFmpeg of this system was built without --enable-v4l2-request: these decoders stay unused")
         return 0
-    GLib.set_application_name("Vibe Player")
+    GLib.set_application_name("Kei Player")
     return App().run(sys.argv)
 
 

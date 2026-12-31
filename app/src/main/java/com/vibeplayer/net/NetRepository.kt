@@ -173,7 +173,7 @@ class NetRepository(private val context: Context, private val connector: ((NetSo
                 if (e.message?.contains("STATUS_LOGON_FAILURE") == true) "SMB: sign-in refused; check the user and password"
                 else if (e.message?.contains("STATUS_BAD_NETWORK_NAME") == true) "SMB: no share with that name; the path starts with the share"
                 else "SMB: ${e.message}"
-            e is SecurityException -> "Local network access is not allowed: Settings > Apps > Vibe Player > Permissions > Nearby devices"
+            e is SecurityException -> "Local network access is not allowed: Settings > Apps > Kei Player > Permissions > Nearby devices"
             else -> e.message ?: e.javaClass.simpleName
         }
     }

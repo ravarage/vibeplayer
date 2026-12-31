@@ -50,7 +50,7 @@ streams, pipes/redirects) raises `Refused` and the check FAILs.
 | prev_next | next, prev, prev, next from ichiban.mp4: `loadfile res=0 for <expected neighbour>` (natural order of the folder listing), playback-restart, title shows the file name |
 | autoplay | swipe-seek to ~4 s before EOF; `Auto-play: X ended -> <next>` and next plays; last file in the folder logs `Auto-play: no next file` and nothing is loaded afterwards |
 | browser | Continue Watching header, thumbnails of the test folder (luma mean>20, stddev>14 on >=70 % of rows, waits up to ~25 s), tapping ichiban.mp4 plays a moving picture |
-| settings_version | gear opens settings, `Vibe Player <versionName>` (scrolls) matches `dumpsys package` |
+| settings_version | gear opens settings, `Kei Player <versionName>` (scrolls) matches `dumpsys package` |
 | stall | N (default 5, `--stall-opens`) cold opens of ichiban.mp4 each reach playback-restart within 8 s |
 | p11_chapters | the 4-chapter clip logs `Updated chapters (4)`; the Chapters panel's Part A row logs `seekToChapter 2 res=0` and VP-Check pos is about 120 s |
 | p11_skip | inside the Opening chapter the `skip_chapter` button exists and logs `skipChapter 1 -> 120000 res=0` |
@@ -80,7 +80,7 @@ streams, pipes/redirects) raises `Refused` and the check FAILs.
 | p14_queue | A video queued from the library plays before the next file of the folder (P14) |
 | p15_decoder | More > Video decoder switches the playing file to software and back (P15, P28) |
 | p19_deinterlace | More > Deinterlace switches on and off while the picture keeps moving (P19) |
-| p19_save_frame | More > Save this frame puts a picture into Pictures/Vibe Player (P19; leaves one small picture there) |
+| p19_save_frame | More > Save this frame puts a picture into Pictures/Kei Player (P19; leaves one small picture there) |
 | p20_no_video | The player opened without a video goes to the library instead of a test file (P20) |
 | no_fatal | no `FATAL EXCEPTION` / `ANR in com.vibeplayer` / native crash seen in logcat or the crash buffer (scanned before every logcat clear and after each check) |
 

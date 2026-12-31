@@ -21,7 +21,7 @@ class PlaybackNotification(private val context: Context) {
 
     fun createChannel() {
         val channel = NotificationChannel(CHANNEL_ID, "Playback", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "Vibe Player playback controls"
+            description = "Kei Player playback controls"
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
@@ -50,7 +50,7 @@ class PlaybackNotification(private val context: Context) {
     /** [session] is still null while the app starts; the notification gets its media look with it. */
     fun build(title: String, isPlaying: Boolean, session: MediaSession?): Notification =
         NotificationCompat.Builder(context, CHANNEL_ID)
-            .setContentTitle(title.ifEmpty { "Vibe Player" })
+            .setContentTitle(title.ifEmpty { "Kei Player" })
             .setContentText(if (isPlaying) "Playing" else "Paused")
             .setSmallIcon(R.drawable.ic_pip_play)
             .setContentIntent(openPlayer)

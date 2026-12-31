@@ -723,7 +723,7 @@ class PlayerView(Gtk.Overlay):
         p = self.player
         if not p.path:
             return
-        folder = os.path.join(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or os.path.expanduser("~/Pictures"), "Vibe Player")
+        folder = os.path.join(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or os.path.expanduser("~/Pictures"), "Kei Player")
         path, png = os.path.join(folder, frame_name(self.name, p.position)), self.store["frames_png"]
 
         def work():
@@ -733,7 +733,7 @@ class PlayerView(Gtk.Overlay):
         def done(_, error):
             if error:
                 print("save frame:", error)
-            self.window.toast("The frame could not be saved" if error else "Saved to Pictures/Vibe Player")
+            self.window.toast("The frame could not be saved" if error else "Saved to Pictures/Kei Player")
         in_thread(work, done)
 
     def _change_speed(self, step):

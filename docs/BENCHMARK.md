@@ -347,7 +347,7 @@ mpv fall back to software decoding, and the CSV has no hwdec column, so discard 
 
 ### Device result (2026-10-15 05:20-05:31, CLAUDE-V2, debug cb2abcf+, driver c0b92d25178c8b21, charging, 25 s, no loop, GLES zero-copy)
 
-The broadcast only plays when Vibe Player is in front: from the home screen Android blocks the runner's
+The broadcast only plays when Kei Player is in front: from the home screen Android blocks the runner's
 activity start ("Background activity launch blocked", goo.gle/android-bal) and the run samples time-pos 0. Start
 `com.vibeplayer/.MainActivity` first (and add `-f 32` after a force-stop). Every row below logged the options as
 applied and `hwdec-current = mediacodec`.

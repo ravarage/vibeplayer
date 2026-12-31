@@ -41,7 +41,7 @@ internal fun rememberSaveToPhone(sourceId: Long, subtitlesOf: (RemoteEntry) -> L
     fun start(e: RemoteEntry) {
         val added = Downloads.shared.add(sourceId, e, subtitlesOf(e))
         if (added) DownloadService.start(context)
-        Toast.makeText(context, if (added) "Saving to Movies/Vibe Player" else "Already being saved", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, if (added) "Saving to Movies/Kei Player" else "Already being saved", Toast.LENGTH_SHORT).show()
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         pending?.let { if (granted) start(it) else Toast.makeText(context, "Needs the storage permission", Toast.LENGTH_SHORT).show() }
@@ -59,7 +59,7 @@ internal fun rememberSaveToPhone(sourceId: Long, subtitlesOf: (RemoteEntry) -> L
 internal fun downloadText(d: Downloads.Item): String = when (d.state) {
     Downloads.State.WAITING -> "Waiting"
     Downloads.State.RUNNING -> if (d.size > 0) "${d.percent} % of ${formatFileSize(d.size)}" else "Connecting"
-    Downloads.State.DONE -> "Saved in Movies/Vibe Player" + d.error?.let { ", $it" }.orEmpty()
+    Downloads.State.DONE -> "Saved in Movies/Kei Player" + d.error?.let { ", $it" }.orEmpty()
     Downloads.State.FAILED -> "${d.error}. Tap to try again"
 }
 

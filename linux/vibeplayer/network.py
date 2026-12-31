@@ -86,7 +86,7 @@ class NetworkPage(Page):
 
     def _download_row(self, item):
         d, running, failed = self.window.downloads, item.state == downloads.RUNNING, item.state == downloads.FAILED
-        text = {downloads.WAITING: "Waiting", downloads.DONE: "Saved in Videos/Vibe Player" + (f", {item.error}" if item.error else ""), downloads.FAILED: f"{item.error}. Tap to try again",
+        text = {downloads.WAITING: "Waiting", downloads.DONE: "Saved in Videos/Kei Player" + (f", {item.error}" if item.error else ""), downloads.FAILED: f"{item.error}. Tap to try again",
                 downloads.RUNNING: f"{int(item.fraction * 100)} % of {library.file_size(item.size)}" if item.size else "Connecting"}[item.state]
         texts = box(V, label(item.entry.name, "body-l", lines=2), Gtk.ProgressBar(fraction=item.fraction) if running else None,
                     label(text, "body-s", "error" if failed else "muted", wrap=failed), spacing=4, hexpand=True, valign=CENTER)
@@ -370,7 +370,7 @@ class RemotePage(Page):
 
     def _actions(self, e):
         def save():
-            self.window.toast("Saving to Videos/Vibe Player" if self.window.downloads.add(e, self._subtitles_of(e)) else "Already being saved")
+            self.window.toast("Saving to Videos/Kei Player" if self.window.downloads.add(e, self._subtitles_of(e)) else "Already being saved")
 
         done = watched_of(e, self.window.store)[1]
 

@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Vibe Player
+Name=Kei Player
 Comment=Play videos
 Exec=vibeplayer %U
 Icon=io.github.ravarage.VibePlayer

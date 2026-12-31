@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""On-device regression check runner for Vibe Player.
+"""On-device regression check runner for Kei Player.
 
   python3 tools/devcheck/run.py [--only a,b] [--skip a,b] [--out DIR] [--stall-opens N] [--list]
 

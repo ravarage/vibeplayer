@@ -780,7 +780,7 @@ def browser(ctx):
     ctx.sleep(4)
     ns = ctx.nodes()
     ctx.shot("home")
-    need(uix.find(ns, text="Vibe Player") or uix.find(ns, contains="Vibe"), "browser title not found (permission dialog? app crashed?)")
+    need(uix.find(ns, text="Kei Player") or uix.find(ns, contains="Kei"), "browser title not found (permission dialog? app crashed?)")
     cw = uix.find(ns, text="Continue Watching")
     need(cw, "'Continue Watching' section missing (history should exist after the earlier checks)")
     folder, ns = _scroll_find(ctx, desc="folder_vibeplayer-test")
@@ -846,9 +846,9 @@ def settings_version(ctx):
     g = gear.bounds
     ctx.phone.tap(g[0] + (g[2] - g[0]) // 4, (g[1] + g[3]) // 2)
     ctx.sleep(1.5)
-    n, ns = _scroll_find(ctx, regex=r"^Vibe Player \d")
+    n, ns = _scroll_find(ctx, regex=r"^Kei Player \d")
     ctx.shot("settings")
-    need(n, "no 'Vibe Player <version>' line on the settings screen")
+    need(n, "no 'Kei Player <version>' line on the settings screen")
     need(ver == "?" or ver in n.text, f"settings shows '{n.text}', package versionName is {ver}")
     return f"'{n.text}' (installed versionName {ver}, {'debug' if dbg else 'release'} build)"
 

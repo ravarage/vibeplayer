@@ -249,7 +249,7 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
             Log.i("VP", "Save frame: saved=$saved ${frame?.width}x${frame?.height}")
-            playerEngine.showOnScreenMessage(if (saved) "Saved to Pictures/Vibe Player" else "The frame could not be saved")
+            playerEngine.showOnScreenMessage(if (saved) "Saved to Pictures/Kei Player" else "The frame could not be saved")
         }
     }
 
@@ -303,7 +303,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!NativeLibs.canRun) {
-            Toast.makeText(this, "This build of Vibe Player does not run on this processor", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "This build of Kei Player does not run on this processor", Toast.LENGTH_LONG).show()
             finish()
             return
         }

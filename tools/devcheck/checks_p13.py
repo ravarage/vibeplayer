@@ -122,5 +122,5 @@ MANUAL.extend([
      "Add your provider's M3U link: groups list, a live channel starts within a few seconds, channel up/down (next/previous) "
      "switches, a dropped connection reconnects."),
     ("p13_open_with", "Open with from a browser (P13)",
-     "In a web browser, long-press a video link (mp4 or m3u8) > Open with > Vibe Player: it plays."),
+     "In a web browser, long-press a video link (mp4 or m3u8) > Open with > Kei Player: it plays."),
 ])

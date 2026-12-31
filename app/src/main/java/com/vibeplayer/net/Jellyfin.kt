@@ -83,7 +83,7 @@ object Jellyfin {
 
     class Session(val base: String, private val user: String, private val password: String, deviceId: String) {
         private val device = Build.MODEL.orEmpty().filter { it.code in 32..126 && it !in "\",\\" }.ifBlank { "Android" }
-        private val client = "MediaBrowser Client=\"Vibe Player\", Device=\"$device\", DeviceId=\"$deviceId\", Version=\"1\""
+        private val client = "MediaBrowser Client=\"Kei Player\", Device=\"$device\", DeviceId=\"$deviceId\", Version=\"1\""
         private var token: String? = null
         private var userId = ""
 

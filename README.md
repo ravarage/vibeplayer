@@ -1,6 +1,6 @@
-<p align="center"><img src="branding/icon.svg" width="128" alt="Vibe Player icon"></p>
+<p align="center"><img src="branding/icon.svg" width="128" alt="Kei Player icon"></p>
 
-<h1 align="center">Vibe Player</h1>
+<h1 align="center">Kei Player</h1>
 
 <p align="center">
   <img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue">
@@ -8,7 +8,13 @@
   <img alt="Version 0.10.0" src="https://img.shields.io/badge/version-0.10.0-orange">
 </p>
 
-Vibe Player is a personal Android video player built on libmpv, with MX Player-style touch gestures, styled ASS subtitles,
+<p align="center">
+  <a href="https://ravarage.xyz/keiplayer">Website</a> ·
+  <a href="https://ravarage.xyz/keiplayer/privacy">Privacy Policy</a> ·
+  <a href="https://github.com/ravarage/keiplayer/releases/latest">Latest Release</a>
+</p>
+
+Kei Player is a personal Android video player built on libmpv, with MX Player-style touch gestures, styled ASS subtitles,
 hardware decoding where the phone supports it and software AV1 where it does not. It works on every 64-bit
 ARM phone with Android 8 or newer and picks the best settings for each. Linux phones have
 their own [experimental app](linux/README.md). Reports from any phone are welcome.
@@ -133,18 +139,18 @@ reference device, measured numbers, what might work elsewhere and what will not.
 
 ## Download
 
-Releases and pre-built APKs are available on the [GitHub Releases](https://github.com/ravarage/vibeplayer/releases) page.
+Releases and pre-built APKs are available on the [GitHub Releases](https://github.com/ravarage/keiplayer/releases) page.
 
 ## Install
 
-1. Download `VibePlayer-<version>-arm64.apk` and `SHA256SUMS` from the [latest release](https://github.com/ravarage/vibeplayer/releases/latest).
+1. Download `KeiPlayer-<version>-arm64.apk` and `SHA256SUMS` from the [latest release](https://github.com/ravarage/keiplayer/releases/latest).
 2. Verify the SHA-256 checksum:
    ```sh
    sha256sum -c SHA256SUMS
    ```
 3. Install the APK via adb:
    ```sh
-   adb install -r VibePlayer-<version>-arm64.apk
+   adb install -r KeiPlayer-<version>-arm64.apk
    ```
 
 The APK is signed with the developer's debug key, so it updates in place only over builds signed with the same key; builds from
@@ -186,4 +192,4 @@ Ravyar Tahir ([ravarage on GitHub](https://github.com/ravarage), [ravarage.xyz](
 [dav1d](https://code.videolan.org/videolan/dav1d), [libass](https://github.com/libass/libass),
 [libplacebo](https://code.videolan.org/videolan/libplacebo), [Anime4K](https://github.com/bloc97/Anime4K),
 Qualcomm Snapdragon Game Super Resolution (mpv port by agyild). MX Player was the inspiration for the touch
-interface; Vibe Player is not affiliated with or endorsed by MX Player or any other project named here.
+interface; Kei Player is not affiliated with or endorsed by MX Player or any other project named here.

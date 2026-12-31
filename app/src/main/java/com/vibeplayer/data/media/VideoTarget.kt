@@ -16,7 +16,7 @@ import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** A new video in Movies/Vibe Player: write to [out], then [commit] or [discard]. Until then no app shows it. */
+/** A new video in Movies/Kei Player: write to [out], then [commit] or [discard]. Until then no app shows it. */
 class VideoTarget private constructor(val out: OutputStream, private val onCommit: () -> String, private val onDiscard: () -> Unit) {
     /** The name it got: "Movie (1).mkv" when there was a "Movie.mkv". */
     fun commit(): String {
@@ -30,7 +30,7 @@ class VideoTarget private constructor(val out: OutputStream, private val onCommi
     }
 
     companion object {
-        const val FOLDER = "Vibe Player"
+        const val FOLDER = "Kei Player"
         /** Stays free, so that a download does not fill the phone. */
         private const val RESERVE = 300L shl 20
         private const val SCAN_WAIT_S = 10L

@@ -210,7 +210,7 @@ def p11_audio_session(ctx):
     m = _play_p11(ctx)
     hit = ctx.log.wait(r"Audio effect session (\d+): OPEN_AUDIO_EFFECT_CONTROL_SESSION", 6, since=m)
     need(hit, "no 'Audio effect session N: OPEN_AUDIO_EFFECT_CONTROL_SESSION' log after playback started")
-    return f"session {hit[1].group(1)} announced; with ViPER4Android installed, check it lists Vibe Player"
+    return f"session {hit[1].group(1)} announced; with ViPER4Android installed, check it lists Kei Player"
 
 
 def _anime4k(ctx, renderer):
@@ -282,7 +282,7 @@ MANUAL.extend([
     ("p11_portrait", "Portrait top bar (P11-08)",
      "Rotate to Portrait: the top bar shows back, title, audio, subtitles, More and lock without overlap; speed, chapters, aspect, mini player and the mode are chips at the top of More."),
     ("p11_viper", "ViPER4Android (P11-09)",
-     "With ViPER4Android installed, play a video: ViPER lists Vibe Player's session and its effects are audible."),
+     "With ViPER4Android installed, play a video: ViPER lists Kei Player's session and its effects are audible."),
     ("p11_autoskip", "Auto-skip (P11-01)",
      "Settings > Playback > Auto-skip openings and endings on. Open p11_chapters.mkv from the start: at 0:30 it jumps to 2:00 with 'Skipped opening'; seeking back into the opening plays it."),
 ])

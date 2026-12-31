@@ -13,9 +13,9 @@ import java.io.File
 import java.io.IOException
 import java.util.Locale
 
-/** Puts a frame into Pictures/Vibe Player. Does IO. */
+/** Puts a frame into Pictures/Kei Player. Does IO. */
 object FrameSaver {
-    private const val FOLDER = "Vibe Player"
+    private const val FOLDER = "Kei Player"
 
     /** "Movie 01-02-03" for a frame at 1:02:03. */
     fun fileName(title: String, positionMs: Long): String {

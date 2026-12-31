@@ -18,7 +18,7 @@ done
 
 VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
 NOTES="docs/releases/$VERSION.md"
-APK="VibePlayer-$VERSION-arm64.apk"
+APK="KeiPlayer-$VERSION-arm64.apk"
 OUT="dist/$VERSION"
 
 [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || { echo "switch to main first (git checkout main && git pull)"; exit 1; }
@@ -60,4 +60,4 @@ fi
 
 echo "== Publish v$VERSION"
 gh release create "v$VERSION" "$OUT/$APK" "$OUT/$DEB" "$OUT/SHA256SUMS" \
-  --target "$(git rev-parse HEAD)" --title "Vibe Player $VERSION" --notes-file "$NOTES"
+  --target "$(git rev-parse HEAD)" --title "Kei Player $VERSION" --notes-file "$NOTES"

@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: Vibe Player
-Source: https://github.com/ravarage/vibeplayer
+Upstream-Name: Kei Player
+Source: https://github.com/ravarage/keiplayer
 
 Files: *
 Copyright: 2026 Ravyar Tahir (ravarage)

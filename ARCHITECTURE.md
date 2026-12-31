@@ -404,7 +404,7 @@ _Filled by P0-09 from the built libmpv (`decoder-list`, `demuxer-lavf-list`, `en
   Taking an item off the list cancels it. The list lives in memory: a killed app forgets it, and MediaStore drops the pending file.
 - Bytes come through `RandomReader`: the same readers as playback for SFTP, SMB and FTP, `HttpFile` for addresses (Range requests).
   `Downloads.copy` tries again where it stopped; a server without ranges or without a size fails rather than leave a wrong file.
-- `VideoTarget` writes to Movies/Vibe Player (MediaStore, a hidden `.part` file before Android 10). Linux: `downloads.py`.
+- `VideoTarget` writes to Movies/Kei Player (MediaStore, a hidden `.part` file before Android 10). Linux: `downloads.py`.
 
 ## Jellyfin and network pictures (P23, P24)
 - `SignIns`: an address with a sign-in is written to the disk without its password (`computeKey`, recent links); that is encrypted in its own

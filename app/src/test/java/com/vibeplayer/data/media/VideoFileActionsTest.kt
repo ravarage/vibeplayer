@@ -18,7 +18,7 @@ class VideoFileActionsTest {
 
     @Test
     fun subtitlesFollowTheirVideo() {
-        val dir = temporary.newFolder("Vibe Player")
+        val dir = temporary.newFolder("Kei Player")
         fun put(vararg names: String) = names.forEach { File(dir, it).writeText(it) }
         fun names() = dir.list()!!.sorted()
         // Film.mkv is "New.mkv" already; Part 2 keeps its own, and nothing is overwritten.

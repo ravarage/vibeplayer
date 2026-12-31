@@ -186,7 +186,7 @@ class PlaybackService : Service() {
     val currentPath: StateFlow<String?> = _currentPath.asStateFlow()
     private var currentVideoPath: String? by _currentPath::value
 
-    private val _currentVideoTitle = MutableStateFlow("Vibe Player")
+    private val _currentVideoTitle = MutableStateFlow("Kei Player")
     val currentVideoTitle: StateFlow<String> = _currentVideoTitle.asStateFlow()
 
     private val _neighbours = MutableStateFlow(Neighbours())

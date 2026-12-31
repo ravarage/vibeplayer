@@ -146,7 +146,7 @@ class Store:
     def restore(self, data):
         """Takes over a backup; ValueError when it is something else."""
         if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("settings"), dict):
-            raise ValueError("this is not a Vibe Player backup")
+            raise ValueError("this is not a Kei Player backup")
         # Measurements belong to this phone.
         self.load({**data, "samples": self.dump()["samples"]})
         self.save()

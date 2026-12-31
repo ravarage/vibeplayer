@@ -93,7 +93,7 @@ internal fun LibraryPage(hiddenFolders: List<HiddenFolder>, onUnhideFolder: (Hid
         AlertDialog(
             onDismissRequest = { candidate = null },
             title = { Text("Restore this backup?") },
-            text = { Text("Your current history, bookmarks and settings are replaced by the ones in the backup. Vibe Player restarts.") },
+            text = { Text("Your current history, bookmarks and settings are replaced by the ones in the backup. Kei Player restarts.") },
             confirmButton = {
                 TextButton(onClick = {
                     candidate = null

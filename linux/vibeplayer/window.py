@@ -101,7 +101,7 @@ class Home(Page):
     is_home = True
 
     def __init__(self, window):
-        super().__init__(window, "Vibe Player", "Search all videos")
+        super().__init__(window, "Kei Player", "Search all videos")
         self.bar.add("search", "Search", self.bar.start_search)
         self.view = self.bar.add("view-list", "List or covers", self._switch)
         self.bar.add("language", "Network", lambda: window.nav.push(NetworkPage(window)))
@@ -267,7 +267,7 @@ class FolderPage(Page):
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app, store):
-        super().__init__(application=app, title="Vibe Player", default_width=420, default_height=860)
+        super().__init__(application=app, title="Kei Player", default_width=420, default_height=860)
         self.store = store
         self.decoders = hardware.decoders()
         self.reads_frames = hardware.ffmpeg_reads_frames()

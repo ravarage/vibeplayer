@@ -1,3 +1,6 @@
+import java.util.Properties
+import org.gradle.api.GradleException
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -13,8 +16,19 @@ android {
     }
     ndkVersion = "30.0.16248370"
 
+    val isPlayStore = project.hasProperty("playstore")
+    val keystorePropsFile = rootProject.file("keystore.properties")
+    val keystoreProps = Properties().apply {
+        if (keystorePropsFile.isFile) {
+            keystorePropsFile.inputStream().use { load(it) }
+        }
+    }
+    fun signingProp(propKey: String, envKey: String): String? =
+        keystoreProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
+            ?: System.getenv(envKey)?.takeIf { it.isNotBlank() }
+
     defaultConfig {
-        applicationId = "com.vibeplayer"
+        applicationId = if (isPlayStore) "com.ravarage.keiplayer" else "com.vibeplayer"
         minSdk = 26
         targetSdk = 37
         versionCode = 8
@@ -36,11 +50,38 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (isPlayStore) {
+            val defaultStore = "${System.getProperty("user.home")}/.android/vibeplayer-release.jks"
+            val storePath = signingProp("storeFile", "KEYSTORE_PATH") ?: defaultStore
+            val resolvedStore = file(storePath)
+            val sPass = signingProp("storePassword", "KEYSTORE_PASSWORD")
+            val alias = signingProp("keyAlias", "KEY_ALIAS")
+            val kPass = signingProp("keyPassword", "KEY_PASSWORD") ?: sPass
+            if (!resolvedStore.isFile || sPass == null || alias == null || kPass == null) {
+                throw GradleException(
+                    "Play Store signing is not configured. Provide keystore.properties " +
+                        "(storeFile, storePassword, keyAlias, keyPassword) or env vars " +
+                        "(KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD). " +
+                        "Missing: " + listOfNotNull(
+                        "storeFile ($storePath)".takeIf { !resolvedStore.isFile },
+                        "storePassword".takeIf { sPass == null },
+                        "keyAlias".takeIf { alias == null },
+                        "keyPassword".takeIf { kPass == null },
+                    ).joinToString(", ")
+                )
+            }
+            create("playstore") {
+                storeFile = resolvedStore
+                storePassword = sPass
+                keyAlias = alias
+                keyPassword = kPass
+            }
+        }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("local")
+            signingConfig = signingConfigs.getByName(if (isPlayStore) "playstore" else "local")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -51,6 +92,11 @@ android {
         debug {
             signingConfig = signingConfigs.getByName("local")
         }
+    }
+
+    if (isPlayStore) {
+        // Override shortcuts.xml targetPackage so the Resume shortcut targets com.ravarage.keiplayer.
+        sourceSets.getByName("release").res.directories.add("src/playstore/res")
     }
 
     testOptions {

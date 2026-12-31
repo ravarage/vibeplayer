@@ -288,7 +288,7 @@ if half != "player":
     win.layers.close_top()
     assert [s.name for s in remote._subtitles_of(remote.entries[1])] == ["Ep 2.en.srt"]
     win.downloads.add(remote.entries[1], remote._subtitles_of(remote.entries[1]))
-    copy = home + "/Videos/Vibe Player/Ep 2.mkv"
+    copy = home + "/Videos/Kei Player/Ep 2.mkv"
     wait("a network video is saved to the phone", lambda: not win.downloads.busy and os.path.getsize(copy) == os.path.getsize(videos + "/Ep 2.mkv"))
     win.nav.pop()
     pause_for(0.5)
@@ -688,7 +688,7 @@ if half != "library":
     player.set_deinterlace(False)
     wait("and off again", lambda: 20 < fps() < 28)
     view.key(Gdk.KEY_c)
-    pictures = home + "/Pictures/Vibe Player"
+    pictures = home + "/Pictures/Kei Player"
     wait("saves a frame", lambda: os.path.isdir(pictures) and [f for f in os.listdir(pictures) if f.startswith("Ep 2 00-00-") and f.endswith(".avif") and os.path.getsize(f"{pictures}/{f}") > 1000])
     shots and subprocess.run(["cp", "-r", pictures, shots])
     store["frames_png"] = True

@@ -3,11 +3,11 @@ pkgname=vibeplayer
 pkgver=0.10.0
 pkgrel=0
 pkgdesc="Video player for phones with mpv"
-url="https://github.com/ravarage/vibeplayer"
+url="https://github.com/ravarage/keiplayer"
 arch="noarch"
 license="GPL-3.0-or-later"
 depends="python3 py3-gobject3 py3-mpv libadwaita gtk4.0 mpv-libs gvfs gvfs-fuse gvfs-smb gvfs-dav libsecret font-roboto"
-source="$pkgname-$pkgver.tar.gz::https://github.com/ravarage/vibeplayer/archive/refs/tags/v$pkgver.tar.gz"
+source="$pkgname-$pkgver.tar.gz::https://github.com/ravarage/keiplayer/archive/refs/tags/v$pkgver.tar.gz"
 builddir="$srcdir/$pkgname-$pkgver/linux"
 
 build() { :; }

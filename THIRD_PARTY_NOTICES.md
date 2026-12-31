@@ -1,6 +1,6 @@
 # Third-party notices
 
-Vibe Player, Copyright (C) 2026 Ravyar Tahir (ravarage), is licensed under GPL-3.0-or-later (see `LICENSE`). It bundles the
+Kei Player, Copyright (C) 2026 Ravyar Tahir (ravarage), is licensed under GPL-3.0-or-later (see `LICENSE`). It bundles the
 components below, each under its own licence.
 Versions are the ones recorded in `PROGRESS.md` (Versions table) and in
 `native/mpv-android/buildscripts/include/depinfo.sh` after `native/fetch.sh` has run.
@@ -107,5 +107,5 @@ The FFmpeg configure options are in `native/mpv-android/buildscripts/scripts/ffm
 obtain this source from the repository's GitHub page, which satisfies the source obligations of the GPL
 for the binaries distributed in the release. See `docs/BUILDING.md` for details.
 
-Vibe Player is not affiliated with MX Player, mpv, Qualcomm or Anime4K; names are used only to
+Kei Player is not affiliated with MX Player, mpv, Qualcomm or Anime4K; names are used only to
 credit or describe.

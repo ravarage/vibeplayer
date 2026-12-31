@@ -117,7 +117,7 @@ fun SettingsScreen(
                         SettingsGroup { SettingsPage.shown.forEach { p -> SettingsPageRow(p) { page = p } } }
                         Text(
                             // tools/devcheck reads the version from this line
-                            text = "Vibe Player ${BuildConfig.VERSION_NAME}",
+                            text = "Kei Player ${BuildConfig.VERSION_NAME}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp)

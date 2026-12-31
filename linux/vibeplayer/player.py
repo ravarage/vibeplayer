@@ -82,7 +82,7 @@ class Player(Gtk.GLArea):
         self._silent = False     # the video that plays came without a sound track
         self.mpv = mpv.MPV(
             vo="libmpv", profile="fast", hwdec=self.hwdec, volume_max=200, keep_open="yes", keep_open_pause="no", osc=False, input_default_bindings=False,
-            input_vo_keyboard=False, sub_auto="fuzzy", audio_client_name="Vibe Player", video_timing_offset=0,
+            input_vo_keyboard=False, sub_auto="fuzzy", audio_client_name="Kei Player", video_timing_offset=0,
             **without_scripts(mpv), log_handler=lambda level, prefix, text: print(f"mpv {prefix}: {net.hide_sign_in(text.strip())}"), loglevel="warn")
         for name in ("pause", "duration", "track-list", "hwdec-current", "speed", "chapter", "chapter-list", "loop-file"):
             self.mpv.observe_property(name, self._queue_change)

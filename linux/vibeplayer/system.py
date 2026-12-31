@@ -116,7 +116,7 @@ class LockScreen:
             "PlaybackStatus": ("s", "Stopped" if not p.path else "Paused" if p.paused else "Playing"), "Rate": ("d", p.speed),
             "Position": ("x", int(p.position * 1e6)), "Volume": ("d", 1.0), "MinimumRate": ("d", 0.25), "MaximumRate": ("d", 4.0),
             "CanGoNext": ("b", v.store["headset_skips"] or bool(v.next_path())),
-            "CanGoPrevious": ("b", v.store["headset_skips"] or bool(v.previous_path())), "Identity": ("s", "Vibe Player"),
+            "CanGoPrevious": ("b", v.store["headset_skips"] or bool(v.previous_path())), "Identity": ("s", "Kei Player"),
             "DesktopEntry": ("s", APP_ID), "SupportedUriSchemes": ("as", []), "SupportedMimeTypes": ("as", []),
             "CanSeek": ("b", p.duration > 0), "CanQuit": ("b", False), "HasTrackList": ("b", False)}.get(key, ("b", True))
         return GLib.Variant(kind, value)

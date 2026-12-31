@@ -1,4 +1,4 @@
-# Vibe Player for Linux phones
+# Kei Player for Linux phones
 
 A separate small app for postmarketOS, Mobian, Ubuntu Touch 24.04 and any other Linux with GTK 4: Python, GTK 4,
 libadwaita and libmpv. It has the same screens, texts, colors, icons and gestures as the

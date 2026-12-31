@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Vibe Player</string>
+    <string name="app_name">Kei Player</string>
     <string name="resume_short">Resume last</string>
     <string name="resume_long">Resume last video</string>
     <string name="tile_resume">Resume video</string>

@@ -1,6 +1,6 @@
 # Hardware and compatibility
 
-Vibe Player has been tested on exactly one device. How it adapts to others: [DEVICES.md](DEVICES.md). Everything below
+Kei Player has been tested on exactly one device. How it adapts to others: [DEVICES.md](DEVICES.md). Everything below
 about other devices is a reasoned expectation.
 
 ## Best (the reference device)

@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from .thumbs import is_remote
 
 VIDEO = {".mkv", ".mp4", ".webm", ".m4v", ".mov", ".avi", ".ts", ".m2ts", ".flv", ".wmv", ".mpg", ".mpeg", ".ogv", ".3gp", ".mts", ".vob", ".rmvb"}
-SAVED = "Vibe Player"         # the folder for saved network videos
+SAVED = "Kei Player"         # the folder for saved network videos
 SUBTITLE = {".srt", ".ass", ".ssa", ".vtt", ".sub", ".sup"}
 SORTS = {"NAME_ASC": "Name (A-Z)", "NAME_DESC": "Name (Z-A)", "DATE_DESC": "Date (Newest)", "DATE_ASC": "Date (Oldest)",
          "SIZE_DESC": "Size (Largest)", "SIZE_ASC": "Size (Smallest)"}

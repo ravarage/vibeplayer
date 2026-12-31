@@ -101,7 +101,7 @@ class Session:
     def __init__(self, source, password):
         self.base, self._user, self._password = base_of(source), source.get("user") or "", password
         device = re.sub(r'[^ !#-+\--\[\]-~]', "", platform.node()) or "Linux"
-        self._client = f'MediaBrowser Client="Vibe Player", Device="{device}", DeviceId="{source.get("device") or "vibeplayer"}", Version="1"'
+        self._client = f'MediaBrowser Client="Kei Player", Device="{device}", DeviceId="{source.get("device") or "vibeplayer"}", Version="1"'
         self.token, self._id = "", ""
         self._lock = threading.Lock()
 

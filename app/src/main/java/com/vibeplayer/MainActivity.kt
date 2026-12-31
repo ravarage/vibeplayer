@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!NativeLibs.canRun) {
-            Toast.makeText(this, "This build of Vibe Player does not run on this processor", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "This build of Kei Player does not run on this processor", Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -118,7 +118,7 @@ fun BrowserPermissionWrapper(content: @Composable () -> Unit) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = if (asksNoMore) "Vibe Player may not see your videos. Allow it in the settings, under Permissions."
+                    text = if (asksNoMore) "Kei Player may not see your videos. Allow it in the settings, under Permissions."
                     else "Permission required to access video library",
                     textAlign = TextAlign.Center
                 )

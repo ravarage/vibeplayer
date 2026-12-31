@@ -275,12 +275,12 @@ class Settings:
                 with open(path, encoding="utf-8") as f:
                     data = json.load(f)
             except (OSError, ValueError, TypeError):
-                w.dialog(None, "Cannot restore: this is not a Vibe Player backup", [("OK", None)])
+                w.dialog(None, "Cannot restore: this is not a Kei Player backup", [("OK", None)])
                 return
             w.dialog("Restore this backup?", "Your current history, bookmarks and settings are replaced by the ones in the backup.",
                      [("Cancel", None), ("Restore", lambda: restore(data))])
         files = Gio.ListStore()
-        only = Gtk.FileFilter(name="Vibe Player backup")
+        only = Gtk.FileFilter(name="Kei Player backup")
         only.add_suffix("json")
         files.append(only)
         Gtk.FileDialog(title="Restore", filters=files).open(w, None, done)
@@ -320,4 +320,4 @@ class SettingsPage(Page):
             text = box(V, label(title, "body-l", "medium"), label(summary, "body-s", "muted", wrap=True), spacing=2, hexpand=True, valign=CENTER)
             rows.append(button(box(H, icon_tile(symbol), text, icon("chevron-right", 20, "muted"), spacing=16, margin_start=16, margin_end=16, margin_top=10, margin_bottom=10,
                                    height_request=44), lambda k=kind: self.window.nav.push(SettingsPage(self.window, k)), tip=title))
-        self._fill([group(None, rows), label(f"Vibe Player {VERSION}", "body-m", "muted", xalign=0.5, margin_top=12)])
+        self._fill([group(None, rows), label(f"Kei Player {VERSION}", "body-m", "muted", xalign=0.5, margin_top=12)])

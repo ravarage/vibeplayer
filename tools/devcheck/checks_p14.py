@@ -169,7 +169,7 @@ def p19_deinterlace(ctx):
     return "on and off, plays on"
 
 
-@check("p19_save_frame", "More > Save this frame puts a picture into Pictures/Vibe Player (P19; leaves one small picture there)")
+@check("p19_save_frame", "More > Save this frame puts a picture into Pictures/Kei Player (P19; leaves one small picture there)")
 def p19_save_frame(ctx):
     _play(ctx, EP1)
     m = _tap_in_more(ctx, "save_frame")
@@ -200,7 +200,7 @@ MANUAL.extend([
      "Network > an SMB or SFTP folder with videos, tap the picture button at the top: the rows get pictures. On mobile data it only says why not."),
     ("p22_save", "Save a network video (P22)",
      "Network > a saved SMB or SFTP source, long-press a large video > Save to this phone. Close the app, switch Wi-Fi off for 20 seconds and on "
-     "again: the notification goes on to 100 %. The video is in the library under Vibe Player and plays. Cancel another one half way."),
+     "again: the notification goes on to 100 %. The video is in the library under Kei Player and plays. Cancel another one half way."),
     ("p19_interlaced", "A real interlaced video (P19)",
      "Play a TV recording or a 1080i channel with comb lines, More > Deinterlace: the lines go away and motion gets smoother."),
     ("p15_devices", "Decoder choice on another phone (P15)",

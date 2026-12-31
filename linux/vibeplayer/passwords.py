@@ -22,7 +22,7 @@ def keep(server, user, password):
     _known[server, user] = password
     if Secret:
         try:
-            Secret.password_store_sync(_SCHEMA, {"server": server, "user": user}, Secret.COLLECTION_DEFAULT, f"Vibe Player: {server}", password, None)
+            Secret.password_store_sync(_SCHEMA, {"server": server, "user": user}, Secret.COLLECTION_DEFAULT, f"Kei Player: {server}", password, None)
         except Exception as e:  # no keyring runs: asked for again next time
             print("keyring:", e)
 

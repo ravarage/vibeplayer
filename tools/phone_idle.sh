@@ -1,6 +1,6 @@
 #!/bin/bash
 # Is the user using the phone? Exit 0 = phone free for tests, 1 = the user is active (wait).
-# "Active" = screen on and a foreground app that is not Vibe Player, the launcher or the lock screen,
+# "Active" = screen on and a foreground app that is not Kei Player, the launcher or the lock screen,
 # or any touch input in the last 3 minutes that our tools did not cause. Agents call this before
 # every on-device step and wait (poll every 60 s) while it returns 1. Overnight the user may wake up
 # and pick up the phone at any time; never take it from them.

@@ -38,7 +38,7 @@ class BackupTest {
         val dir = Files.createTempDirectory("vp-backup").toFile()
         val (checked, reason) = Backup.unpack(ByteArrayInputStream(bytes), dir, maxDbVersion = 6)
         assertNull(checked)
-        assertEquals("not a Vibe Player backup (no vibeplayer.db)", reason)
+        assertEquals("not a Kei Player backup (no vibeplayer.db)", reason)
         assertFalse(File(dir.parentFile, "evil.txt").exists())
         assertEquals(setOf("app_settings.preferences_pb"), dir.list()!!.toSet())
     }

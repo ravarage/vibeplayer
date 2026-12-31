@@ -104,7 +104,7 @@ fun FolderListScreen(
         topBar = {
             SearchTopBar(
                 search, "Search all videos",
-                title = { Text("Vibe Player", fontWeight = FontWeight.Bold) },
+                title = { Text("Kei Player", fontWeight = FontWeight.Bold) },
                 actions = {
                     GridToggle(grid, onGridChange)
                     IconAction(R.drawable.ic_language, "network", onNetworkClick)
